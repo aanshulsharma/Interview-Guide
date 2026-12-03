@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🖨️ I · Interface Segregation | SOLID in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--yellow); }
+  p code, li code, td code, .box code { overflow-wrap: anywhere; }
+  .iface { background: #0b1120; border: 2px solid var(--yellow); border-radius: 12px; padding: 8px 12px; text-align: center; font-family: Consolas, monospace; transition: opacity .5s, border-color .4s; }
+  .iface b { display: block; color: var(--yellow); margin-bottom: 6px; }
+  .iface.fat { width: min(320px, 100%); margin: 0 auto; border-width: 3px; }
+  .iface.fat.broken { opacity: .35; border-style: dashed; }
+  .iface.small { width: min(150px, 44vw); opacity: 0; transform: scale(.7); transition: opacity .5s, transform .5s cubic-bezier(.34,1.56,.64,1); min-height: 74px; }
+  .iface.small.on { opacity: 1; transform: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 30px; }
+  .chip { background: #3b2f0b; border: 1px solid var(--yellow); border-radius: 16px; padding: 2px 10px; font-size: .82rem; display: inline-block; }
+  .impls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
+  .impl { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; font-size: .85rem; }
+  .impl h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .85rem; color: var(--text); word-break: break-word; }
+  .impl ul { margin: 0; padding-left: 18px; }
+  .impl li { margin: 3px 0; font-family: Consolas, monospace; font-size: .8rem; transition: opacity .5s; }
+  .forced { color: var(--red); }
+  .forced.blink { animation: blink .5s 3; }
+  .forced.cut { text-decoration: line-through; opacity: .25; }
+  .impl.rebuild { border-color: var(--red); background: #3f1717; animation: shake .5s; }
+  .impl.calm { border-color: var(--green); }
+  .modebar { text-align: center; font-weight: 700; margin-bottom: 6px; color: var(--yellow); }
+  @keyframes blink { 50% { background: #7f1d1d; } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .cl-methods { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .cl-m { background: #0b1120; border: 2px solid #334155; border-radius: 16px; padding: 3px 10px; font-family: Consolas, monospace; font-size: .78rem; transition: opacity .3s, border-color .3s, background .3s; }
+  .cl-methods.lens .cl-m { opacity: .25; }
+  .cl-methods.lens .cl-m.use { opacity: 1; border-color: var(--yellow); background: #3b2f0b; }
+  .cl-clients { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-top: 12px; }
+  .cl-c { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; text-align: center; font-size: .82rem; transition: border-color .3s, transform .3s; }
+  .cl-c.on { border-color: var(--yellow); transform: translateY(-3px); }
+  .cl-c .role { display: block; font-family: Consolas, monospace; color: var(--green); font-size: .78rem; min-height: 1.2em; opacity: 0; transition: opacity .4s; }
+  .cl-c.done .role { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🖨️ I · Interface Segregation Principle</h1>
+  <p>SOLID Principle 4 · "Jo method chahiye hi nahi, uska bojh mat daalo"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-srp.html">S · SRP</a>
+    <a href="02-ocp.html">O · OCP</a>
+    <a href="03-lsp.html">L · LSP</a>
+    <a href="04-isp.html" class="active">I · ISP</a>
+    <a href="05-dip.html">D · DIP</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ ISP kya hai?</h2>
+    <p class="step">Official definition (Robert C. Martin): <b>"Clients should not be forced to depend on interfaces (methods) they do not use."</b></p>
+    <p class="step">Matlab: ek <b>mota (fat) interface</b> mat banao jisme 10 methods hon. Usko <b>chhote, focused (role) interfaces</b> mein todo, taaki har class/client sirf wahi le jo use chahiye.</p>
+    <p class="step">Fat interface ka sabse bada lakshan: implementing class ko kuch methods mein <b>zabardasti</b> <code>throw new NotSupportedException()</code> likhna padta hai.</p>
+    <p class="step">ISP interface ko <b>client ke nazariye</b> se design karta hai: "is client ko kya chahiye?", na ki "is class ke paas kya-kya hai?".</p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Fixed thali vs a la carte</b>Restaurant bole "sirf 15 item wali thali milegi". Aapko sirf daal-chawal chahiye, phir bhi poori thali ka bill aur bojh. A la carte menu = chhote interfaces: jo chahiye wahi order karo.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: TV remote</b>50 buttons wala remote dadi ko de do: sirf volume aur channel chahiye, baaki buttons confuse karte hain aur galti se dab jaate hain. Dadi ke liye 4 button wala simple remote = segregated interface.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: fat IWorker ko todo</h2>
+    <p class="step">Ek factory mein <code>IWorker</code> interface hai: <code>Work()</code>, <code>Eat()</code>, <code>Sleep()</code>. Human ke liye theek. Lekin <b>Robot</b> ko bhi ye implement karna pada...</p>
+    <div class="demo step" data-onshow="splitWorker">
+      <span class="tag">ANIMATION · interface split</span>
+      <div class="iface fat" id="fatBox"><b id="fatTitle">interface IWorker</b><div class="chips" id="fatChips">
+        <span class="chip" id="ch0">Work()</span><span class="chip" id="ch1">Eat()</span><span class="chip" id="ch2">Sleep()</span>
+      </div></div>
+      <div class="row" style="margin-top:12px">
+        <div class="iface small" id="if0"><b>IWorkable</b><div class="chips"></div></div>
+        <div class="iface small" id="if1"><b>IFeedable</b><div class="chips"></div></div>
+        <div class="iface small" id="if2"><b>ISleepable</b><div class="chips"></div></div>
+      </div>
+      <div class="impls">
+        <div class="impl"><h4 id="humanH">👨 Human : IWorker</h4><ul><li>Work() ✅</li><li>Eat() ✅</li><li>Sleep() ✅</li></ul></div>
+        <div class="impl"><h4 id="robotH">🤖 Robot : IWorker</h4><ul><li>Work() ✅</li><li class="forced" id="rf0">Eat() → throw NotSupportedException 😖</li><li class="forced" id="rf1">Sleep() → throw NotSupportedException 😖</li></ul></div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="splitWorker()">▶ Phir se todo</button></div>
+      <div class="log" id="wLog">// ...</div>
+    </div>
+    <p class="step">Ab ek doosra asar dekho: interface mein <b>ek method ka signature badla</b>, to kaun-kaun si classes ko badalna/rebuild/retest karna padta hai?</p>
+    <div class="demo step" data-onshow="faxChange">
+      <span class="tag">ANIMATION · change ka asar</span>
+      <div class="modebar" id="faxMode">...</div>
+      <div class="impls" style="margin-top:4px">
+        <div class="impl" id="dv0"><h4>🖨️ BasicPrinter</h4><small>Sirf print karta hai</small></div>
+        <div class="impl" id="dv1"><h4>📠 Photocopier</h4><small>Print + Scan</small></div>
+        <div class="impl" id="dv2"><h4>🏢 AllInOne</h4><small>Print + Scan + Fax</small></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="clearT('faxAuto'); faxRun('fat')">📦 Fat IMachine mein Fax() badlo</button>
+        <button class="ok" onclick="clearT('faxAuto'); faxRun('split')">🧩 Segregated IFax mein Fax() badlo</button>
+      </div>
+      <div class="log" id="faxLog">// ...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Nateeja</b>Fat interface mein <b>Fax ka change</b> un classes tak bhi pahuncha jo fax karti hi nahi. Segregated interfaces mein change sirf <b>us capability</b> ke users tak simit raha.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: fat interface ❌ vs chhote interfaces ✅</h2>
+    <h3 class="step">❌ Violation: IMachine sab kuch maangta hai</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IMachine</span>
+{
+    <span class="kw">void</span> Print(<span class="ty">Document</span> doc);
+    <span class="kw">void</span> Scan(<span class="ty">Document</span> doc);
+    <span class="kw">void</span> Fax(<span class="ty">Document</span> doc);
+}
+
+<span class="kw">public class</span> <span class="ty">BasicPrinter</span> : <span class="ty">IMachine</span>
+{
+    <span class="kw">public void</span> Print(<span class="ty">Document</span> doc) =&gt; Console.WriteLine(<span class="st">"Printing..."</span>);
+    <span class="kw">public void</span> Scan(<span class="ty">Document</span> doc)  =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();  <span class="cm">// 😖 zabardasti</span>
+    <span class="kw">public void</span> Fax(<span class="ty">Document</span> doc)   =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();  <span class="cm">// 😖 zabardasti</span>
+}
+
+<span class="cm">// Same bimari: IWorker</span>
+<span class="kw">public interface</span> <span class="ty">IWorker</span> { <span class="kw">void</span> Work(); <span class="kw">void</span> Eat(); <span class="kw">void</span> Sleep(); }
+<span class="kw">public class</span> <span class="ty">Robot</span> : <span class="ty">IWorker</span>
+{
+    <span class="kw">public void</span> Work()  =&gt; Console.WriteLine(<span class="st">"Kaam chalu 🤖"</span>);
+    <span class="kw">public void</span> Eat()   =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();   <span class="cm">// robot khana nahi khaata</span>
+    <span class="kw">public void</span> Sleep() =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b><code>NotSupportedException</code> wale methods = jhootha promise. Jo code <code>IMachine.Scan()</code> pe bharosa karega, wo <code>BasicPrinter</code> pe crash hoga: yaani ISP todne se <b>LSP bhi toot gaya</b>. Upar se tests mein mock banate waqt bhi 3 methods setup karne padte hain.</div>
+
+    <h3 class="step">✅ Fix: role interfaces, aur zaroorat ho to compose karo</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPrinter</span> { <span class="kw">void</span> Print(<span class="ty">Document</span> doc); }
+<span class="kw">public interface</span> <span class="ty">IScanner</span> { <span class="kw">void</span> Scan(<span class="ty">Document</span> doc); }
+<span class="kw">public interface</span> <span class="ty">IFax</span>     { <span class="kw">void</span> Fax(<span class="ty">Document</span> doc); }
+
+<span class="cm">// Combo chahiye to chhote interfaces ko jodo</span>
+<span class="kw">public interface</span> <span class="ty">IMultiFunctionDevice</span> : <span class="ty">IPrinter</span>, <span class="ty">IScanner</span>, <span class="ty">IFax</span> { }
+
+<span class="kw">public sealed class</span> <span class="ty">BasicPrinter</span> : <span class="ty">IPrinter</span>                 <span class="cm">// sirf jo aata hai</span>
+{
+    <span class="kw">public void</span> Print(<span class="ty">Document</span> doc) =&gt; Console.WriteLine(<span class="st">"Printing..."</span>);
+}
+<span class="kw">public sealed class</span> <span class="ty">Photocopier</span> : <span class="ty">IPrinter</span>, <span class="ty">IScanner</span> { <span class="cm">/* Print + Scan */</span> }
+<span class="kw">public sealed class</span> <span class="ty">AllInOne</span> : <span class="ty">IMultiFunctionDevice</span>       { <span class="cm">/* teeno */</span> }
+
+<span class="cm">// Client bhi sirf wahi maange jo use karta hai</span>
+<span class="kw">public class</span> <span class="ty">InvoicePrintService</span>(<span class="ty">IPrinter</span> printer)
+{
+    <span class="kw">public void</span> PrintInvoice(<span class="ty">Document</span> invoice) =&gt; printer.Print(invoice);
+}
+
+<span class="cm">// IWorker ka fix bhi wahi</span>
+<span class="kw">public interface</span> <span class="ty">IWorkable</span>  { <span class="kw">void</span> Work(); }
+<span class="kw">public interface</span> <span class="ty">IFeedable</span>  { <span class="kw">void</span> Eat(); }
+<span class="kw">public interface</span> <span class="ty">ISleepable</span> { <span class="kw">void</span> Sleep(); }
+<span class="kw">public sealed class</span> <span class="ty">Human</span> : <span class="ty">IWorkable</span>, <span class="ty">IFeedable</span>, <span class="ty">ISleepable</span> { <span class="cm">/* teeno */</span> }
+<span class="kw">public sealed class</span> <span class="ty">Robot</span> : <span class="ty">IWorkable</span> { <span class="kw">public void</span> Work() =&gt; Console.WriteLine(<span class="st">"Kaam chalu 🤖"</span>); }</code></pre>
+    <ul>
+      <li class="step">Koi bhi class ab <b>jhootha promise</b> nahi karti. <code>NotSupportedException</code> gayab.</li>
+      <li class="step"><code>InvoicePrintService</code> ke unit test mein sirf <code>IPrinter</code> ka chhota sa fake chahiye.</li>
+      <li class="step">C# mein class <b>kai interfaces</b> implement kar sakti hai, isliye chhote interfaces jodna bilkul natural hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Real project: ASP.NET Core repository</h2>
+    <p class="step">Bahut projects mein ek "sab kuch karne wala" generic repository hota hai. Reporting service ko sirf <b>read</b> chahiye, lekin use poora interface mil jaata hai (aur galti se <code>Delete</code> bhi call ho sakta hai!).</p>
+<pre class="step"><code><span class="cm">// ❌ Fat</span>
+<span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id);
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync();
+    <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity);
+    <span class="ty">Task</span> UpdateAsync(<span class="ty">T</span> entity);
+    <span class="ty">Task</span> DeleteAsync(<span class="ty">T</span> entity);
+    <span class="ty">Task</span> BulkImportAsync(<span class="ty">Stream</span> csv);         <span class="cm">// sirf admin import ko chahiye</span>
+}
+
+<span class="cm">// ✅ Segregated (CQRS-style read/write split)</span>
+<span class="kw">public interface</span> <span class="ty">IReadRepository</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+<span class="kw">public interface</span> <span class="ty">IWriteRepository</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span> UpdateAsync(<span class="ty">T</span> entity, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span> DeleteAsync(<span class="ty">T</span> entity, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">ProductRepository</span>(<span class="ty">AppDbContext</span> db)
+    : <span class="ty">IReadRepository</span>&lt;<span class="ty">Product</span>&gt;, <span class="ty">IWriteRepository</span>&lt;<span class="ty">Product</span>&gt; { <span class="cm">/* EF Core code */</span> }
+
+<span class="kw">public class</span> <span class="ty">SalesReportService</span>(<span class="ty">IReadRepository</span>&lt;<span class="ty">Product</span>&gt; products) { <span class="cm">/* sirf read ✅ */</span> }</code></pre>
+<pre class="step"><code><span class="cm">// Program.cs: ek hi class, do interfaces, same scoped instance</span>
+builder.Services.AddScoped&lt;<span class="ty">ProductRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IReadRepository</span>&lt;<span class="ty">Product</span>&gt;&gt;(sp =&gt; sp.GetRequiredService&lt;<span class="ty">ProductRepository</span>&gt;());
+builder.Services.AddScoped&lt;<span class="ty">IWriteRepository</span>&lt;<span class="ty">Product</span>&gt;&gt;(sp =&gt; sp.GetRequiredService&lt;<span class="ty">ProductRepository</span>&gt;());</code></pre>
+    <ul>
+      <li class="step">🧱 .NET khud ISP ka example hai: <code>IEnumerable&lt;T&gt;</code> (sirf loop), <code>IReadOnlyList&lt;T&gt;</code> (index se padho), <code>ICollection&lt;T&gt;</code> (add/remove), <code>IList&lt;T&gt;</code> (sab). Method sirf utna maange jitna chahiye.</li>
+      <li class="step">🧩 ASP.NET Core mein <code>IMiddleware</code> (ek method), <code>IHostedService</code> (Start/Stop), <code>IDisposable</code> / <code>IAsyncDisposable</code>: sab chhote, focused contracts.</li>
+      <li class="step">📝 Logging bhi segregated hai: <code>ILogger&lt;T&gt;</code> (log likho), <code>ILoggerFactory</code> (logger banao), <code>ILoggerProvider</code> (naya sink). Aam class ko sirf <code>ILogger&lt;T&gt;</code> chahiye.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Common galtiyan &amp; over-engineering ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Interface explosion:</b> har method ka alag interface (<code>IGetById</code>, <code>IGetAll</code>, <code>IAdd</code>...). Jo methods hamesha saath use hote hain, wo saath rahein.</li>
+      <li class="step">❌ <b>Header interface:</b> class ke saare public methods copy karke <code>IProductService</code> bana dena. Interface <b>client ki zaroorat</b> se banao, class ke "menu" se nahi.</li>
+      <li class="step">❌ Fat interface ka "jugaad" fix: default interface methods (C# 8) mein <code>throw</code> daal dena. Bimari wahi hai, bas chhup gayi.</li>
+      <li class="step">✅ Thumb rule: agar koi implementer kisi method mein <code>NotSupportedException</code> likh raha hai, ya koi client interface ka aadha hissa kabhi call nahi karta, to <b>todne ka time</b> hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Role interfaces vs Header interfaces</h2>
+    <p class="step">Martin Fowler ke do shabd yaad rakho: <b>Header interface</b> = class ke <i>saare</i> public methods ka copy (jaise C++ header file). <b>Role interface</b> = ek client ke <i>ek role</i> ke liye jitna chahiye utna.</p>
+    <div class="tbl step"><table>
+      <tr><th>Point</th><th>Header interface ❌</th><th>Role interface ✅</th></tr>
+      <tr><td>Kaun design karta hai?</td><td>Implementer ("meri class mein kya hai")</td><td>Client ("mujhe kya chahiye")</td></tr>
+      <tr><td>Size</td><td>Class jitna bada, class ke saath badhta hai</td><td>Chhota, stable</td></tr>
+      <tr><td>Example</td><td><code>IOrderService</code> with 15 methods</td><td><code>IOrderPlacer</code>, <code>IOrderLookup</code>, <code>IOrderCanceller</code></td></tr>
+      <tr><td>Mocking</td><td>15 methods ka mock, 14 irrelevant</td><td>1-2 methods ka chhota fake</td></tr>
+      <tr><td>Change ka asar</td><td>Har client recompile/retest</td><td>Sirf us role ke clients</td></tr>
+    </table></div>
+<pre class="step"><code><span class="cm">// ❌ Header interface: class ka "menu" copy kar diya</span>
+<span class="kw">public interface</span> <span class="ty">IOrderService</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">Guid</span>&gt; PlaceAsync(<span class="ty">PlaceOrder</span> cmd);   <span class="ty">Task</span> CancelAsync(<span class="ty">Guid</span> id);
+    <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>?&gt; GetAsync(<span class="ty">Guid</span> id);       <span class="ty">Task</span>&lt;<span class="kw">byte</span>[]&gt; ExportCsvAsync();
+    <span class="ty">Task</span> RecalculateAllTaxesAsync();             <span class="cm">// ... 10 aur</span>
+}
+
+<span class="cm">// ✅ Role interfaces: har client apna role maange</span>
+<span class="kw">public interface</span> <span class="ty">IOrderPlacer</span>    { <span class="ty">Task</span>&lt;<span class="ty">Guid</span>&gt; PlaceAsync(<span class="ty">PlaceOrder</span> cmd, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IOrderLookup</span>    { <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>?&gt; GetAsync(<span class="ty">Guid</span> id, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IOrderExporter</span>  { <span class="ty">Task</span>&lt;<span class="kw">byte</span>[]&gt; ExportCsvAsync(<span class="ty">CancellationToken</span> ct); }
+
+<span class="kw">public sealed class</span> <span class="ty">OrderService</span> : <span class="ty">IOrderPlacer</span>, <span class="ty">IOrderLookup</span>, <span class="ty">IOrderExporter</span> { <span class="cm">/* ek class, kai roles */</span> }</code></pre>
+    <div class="demo step" data-onshow="ispClientLens">
+      <span class="tag">ANIMATION · client lens</span>
+      <p class="center" style="margin:0 0 8px">Fat <code>IOrderService</code> ke 6 methods. Dekho har client <b>asal mein</b> kya use karta hai:</p>
+      <div class="cl-methods" id="clMethods"></div>
+      <div class="cl-clients" id="clClients"></div>
+      <div class="center" style="margin-top:8px"><button onclick="ispClientLens()">▶ Client lens phir se chalao</button></div>
+      <div class="log" id="clLog">// ...</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: IReadOnlyRepository vs IRepository + CQRS ka rishta</h2>
+    <p class="step">Read aur write ki zaroorat alag hai: read ko <b>fast projections</b> chahiye, write ko <b>business rules + transactions</b>. ISP inhe alag interfaces deta hai; CQRS (Command Query Responsibility Segregation) yahi idea architecture level pe le jaata hai.</p>
+<pre class="step"><code><span class="cm">// Read contract: sirf padhna. (Note: yahan "out T" nahi laga sakte, kyunki Task&lt;T&gt; covariant nahi hai)</span>
+<span class="kw">public interface</span> <span class="ty">IReadOnlyRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="ty">Guid</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">T</span>&gt; StreamAllAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="cm">// Full repository = read + write (interface inheritance se compose)</span>
+<span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; : <span class="ty">IReadOnlyRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>
+{
+    <span class="kw">void</span> Add(<span class="ty">T</span> entity);
+    <span class="kw">void</span> Remove(<span class="ty">T</span> entity);
+}</code></pre>
+<pre class="step"><code><span class="cm">// CQRS style: query side repository bhi skip kar sakta hai, seedha projection</span>
+<span class="kw">public sealed class</span> <span class="ty">GetOrderSummaryQueryHandler</span>(<span class="ty">AppDbContext</span> db)
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">OrderSummaryDto</span>?&gt; Handle(<span class="ty">Guid</span> id, <span class="ty">CancellationToken</span> ct) =&gt;
+        db.Orders.AsNoTracking()
+          .Where(o =&gt; o.Id == id)
+          .Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderSummaryDto</span>(o.Id, o.Total, o.Lines.Count))   <span class="cm">// sirf chahiye wale columns</span>
+          .FirstOrDefaultAsync(ct);
+}
+
+<span class="cm">// Command side: aggregate load, rule chalao, save</span>
+<span class="kw">public sealed class</span> <span class="ty">CancelOrderHandler</span>(<span class="ty">IRepository</span>&lt;<span class="ty">Order</span>&gt; orders, <span class="ty">IUnitOfWork</span> uow) { <span class="cm">/* ... */</span> }</code></pre>
+    <ul>
+      <li class="step">✅ Dashboard / reporting services ko sirf <code>IReadOnlyRepository&lt;T&gt;</code>: galti se <code>Remove</code> call ho hi nahi sakta (principle of least privilege).</li>
+      <li class="step">⚠️ <code>IQueryable&lt;T&gt;</code> expose karne wala repository "chhota dikhne wala fat interface" hai: client poora LINQ provider use kar sakta hai, aur EF-specific behaviour leak hota hai.</li>
+      <li class="step">🔗 CQRS = ISP + SRP ka architecture version: alag models, alag handlers, chahe to alag databases (read replica).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🏗️ ASP.NET Core / .NET mein ISP kahan dikhta hai</h2>
+    <h3 class="step">⚙️ <code>IOptions&lt;T&gt;</code> vs <code>IOptionsSnapshot&lt;T&gt;</code> vs <code>IOptionsMonitor&lt;T&gt;</code></h3>
+    <div class="tbl step"><table>
+      <tr><th>Interface</th><th>Lifetime</th><th>Reload on change?</th><th>Kis client ke liye</th></tr>
+      <tr><td><code>IOptions&lt;T&gt;</code></td><td>Singleton</td><td>Nahi (startup value)</td><td>Jo config kabhi nahi badalta</td></tr>
+      <tr><td><code>IOptionsSnapshot&lt;T&gt;</code></td><td>Scoped</td><td>Haan, har request pe naya</td><td>Per-request services; named options (<code>Get(name)</code>)</td></tr>
+      <tr><td><code>IOptionsMonitor&lt;T&gt;</code></td><td>Singleton</td><td>Haan, live + <code>OnChange</code> callback</td><td>Singletons / background services jinhe live value chahiye</td></tr>
+    </table></div>
+    <p class="step">Ek hi "options" concept ke <b>teen chhote contracts</b>: har client sirf wahi capability leta hai jo chahiye. ⚠️ <code>IOptionsSnapshot</code> scoped hai, singleton mein inject karoge to scope validation error (captive dependency).</p>
+    <h3 class="step">🧩 Hosting aur middleware</h3>
+<pre class="step"><code><span class="cm">// IHostedService: sirf 2 methods</span>
+<span class="kw">public interface</span> <span class="ty">IHostedService</span> { <span class="ty">Task</span> StartAsync(<span class="ty">CancellationToken</span> ct); <span class="ty">Task</span> StopAsync(<span class="ty">CancellationToken</span> ct); }
+
+<span class="cm">// .NET 8: extra lifecycle hooks chahiye the, to IHostedService ko mota NAHI kiya,</span>
+<span class="cm">// naya interface banaya. Sirf jinhe chahiye wo implement karein = textbook ISP</span>
+<span class="kw">public interface</span> <span class="ty">IHostedLifecycleService</span> : <span class="ty">IHostedService</span>
+{
+    <span class="ty">Task</span> StartingAsync(<span class="ty">CancellationToken</span> ct); <span class="ty">Task</span> StartedAsync(<span class="ty">CancellationToken</span> ct);
+    <span class="ty">Task</span> StoppingAsync(<span class="ty">CancellationToken</span> ct); <span class="ty">Task</span> StoppedAsync(<span class="ty">CancellationToken</span> ct);
+}
+
+<span class="cm">// IMiddleware: ek hi method, factory-activated (DI se resolve, scoped deps safe)</span>
+<span class="kw">public sealed class</span> <span class="ty">TenantMiddleware</span>(<span class="ty">ITenantResolver</span> tenants) : <span class="ty">IMiddleware</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> InvokeAsync(<span class="ty">HttpContext</span> ctx, <span class="ty">RequestDelegate</span> next)
+    {
+        ctx.Items[<span class="st">"tenant"</span>] = <span class="kw">await</span> tenants.ResolveAsync(ctx);
+        <span class="kw">await</span> next(ctx);
+    }
+}
+builder.Services.AddScoped&lt;<span class="ty">TenantMiddleware</span>&gt;();   <span class="cm">// IMiddleware ko register karna zaroori</span>
+app.UseMiddleware&lt;<span class="ty">TenantMiddleware</span>&gt;();</code></pre>
+    <ul>
+      <li class="step">🧮 <b>Generic math (.NET 7):</b> <code>INumber&lt;T&gt;</code> ek giant interface nahi, balki <code>IAdditionOperators</code>, <code>IComparisonOperators</code>, <code>IIncrementOperators</code>... jaise dozens chhote interfaces ka combination hai. Generic method sirf utna constraint lagaye jitna chahiye.</li>
+      <li class="step">🔐 <b>Auth:</b> <code>IAuthorizationHandler</code>, <code>IAuthorizationRequirement</code> (marker), <code>IAuthorizationPolicyProvider</code>: alag roles, alag interfaces.</li>
+      <li class="step">♻️ <code>IDisposable</code> aur <code>IAsyncDisposable</code> alag hain: sync-only class ko async ka bojh nahi.</li>
+      <li class="step">📦 Collections: <code>IEnumerable&lt;T&gt;</code> → <code>IReadOnlyCollection&lt;T&gt;</code> → <code>IReadOnlyList&lt;T&gt;</code> → <code>IList&lt;T&gt;</code>: parameters mein sabse chhota maango.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🚩 Violation kaise pehchaane + "interface pollution"</h2>
+    <ul>
+      <li class="step">💣 Implementers mein <code>NotSupportedException</code> / khaali methods.</li>
+      <li class="step">📊 <b>Usage matrix:</b> clients aur methods ki table banao. Agar har client sirf ek-chhota hissa use karta hai, interface fat hai.</li>
+      <li class="step">🧪 Mock setup mein irrelevant methods ka <code>Setup(...)</code> / strict mock failures.</li>
+      <li class="step">🔁 Ek method ka signature badla to un classes ko bhi rebuild/redeploy karna pada jo use karti hi nahi.</li>
+      <li class="step">🔓 Read-only client ke paas write/delete access.</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Interface pollution (ulti bimari)</b><b>Har class ke liye 1:1 interface</b> (<code>IFoo</code> for <code>Foo</code>, sirf ek implementation, sirf mocking ke liye), har method ka alag interface, ya marker interfaces ka jungle. Isse navigation mushkil, "Go to implementation" ka chakkar, aur abstraction ka koi fayda nahi.</div>
+    <ul>
+      <li class="step">✅ Interface tab banao jab: <b>2+ implementations</b> hain/aane wale hain, <b>boundary</b> hai (DB, HTTP, file, clock), ya alag clients ko alag role chahiye.</li>
+      <li class="step">✅ Pure logic class (calculator, mapper) ko interface ki zaroorat nahi: seedha concrete use karo aur real object se test karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🛠️ Refactoring step-by-step: fat INotificationService ko todo</h2>
+    <h3 class="step">Step 0: ❌ Shuruaat</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">INotificationService</span>
+{
+    <span class="ty">Task</span> SendEmailAsync(<span class="ty">EmailMessage</span> m);
+    <span class="ty">Task</span> SendSmsAsync(<span class="ty">SmsMessage</span> m);
+    <span class="ty">Task</span> SendPushAsync(<span class="ty">PushMessage</span> m);
+    <span class="ty">Task</span>&lt;<span class="ty">DeliveryReport</span>&gt; GetReportAsync(<span class="ty">DateOnly</span> day);
+    <span class="ty">Task</span> RetryFailedAsync();
+}</code></pre>
+    <h3 class="step">Step 1: Usage matrix banao</h3>
+    <div class="tbl step"><table>
+      <tr><th>Client</th><th>Email</th><th>Sms</th><th>Push</th><th>Report</th><th>Retry</th></tr>
+      <tr><td><code>OrderPlacedHandler</code></td><td>✅</td><td>✅</td><td></td><td></td><td></td></tr>
+      <tr><td><code>MobileAlertsJob</code></td><td></td><td></td><td>✅</td><td></td><td></td></tr>
+      <tr><td><code>AdminDashboard</code></td><td></td><td></td><td></td><td>✅</td><td></td></tr>
+      <tr><td><code>RetryWorker</code></td><td></td><td></td><td></td><td></td><td>✅</td></tr>
+    </table></div>
+    <h3 class="step">Step 2: Role interfaces nikaalo (client ke hisaab se group)</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IEmailSender</span>     { <span class="ty">Task</span> SendEmailAsync(<span class="ty">EmailMessage</span> m, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>); }
+<span class="kw">public interface</span> <span class="ty">ISmsSender</span>       { <span class="ty">Task</span> SendSmsAsync(<span class="ty">SmsMessage</span> m, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>); }
+<span class="kw">public interface</span> <span class="ty">IPushSender</span>      { <span class="ty">Task</span> SendPushAsync(<span class="ty">PushMessage</span> m, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>); }
+<span class="kw">public interface</span> <span class="ty">IDeliveryReports</span> { <span class="ty">Task</span>&lt;<span class="ty">DeliveryReport</span>&gt; GetReportAsync(<span class="ty">DateOnly</span> day, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>); }
+<span class="kw">public interface</span> <span class="ty">IFailedDeliveryRetrier</span> { <span class="ty">Task</span> RetryFailedAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>); }</code></pre>
+    <h3 class="step">Step 3: Migration ke liye purana interface composite bana do</h3>
+<pre class="step"><code>[<span class="ty">Obsolete</span>(<span class="st">"Role interfaces use karo: IEmailSender, ISmsSender, ..."</span>)]
+<span class="kw">public interface</span> <span class="ty">INotificationService</span>
+    : <span class="ty">IEmailSender</span>, <span class="ty">ISmsSender</span>, <span class="ty">IPushSender</span>, <span class="ty">IDeliveryReports</span>, <span class="ty">IFailedDeliveryRetrier</span> { }
+<span class="cm">// Purane callers abhi bhi compile honge; warnings se pata chalega kisko migrate karna hai</span></code></pre>
+    <h3 class="step">Step 4: DI mein forwarding registration (ek instance, kai interfaces)</h3>
+<pre class="step"><code>builder.Services.AddScoped&lt;<span class="ty">NotificationService</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IEmailSender</span>&gt;(sp =&gt; sp.GetRequiredService&lt;<span class="ty">NotificationService</span>&gt;());
+builder.Services.AddScoped&lt;<span class="ty">ISmsSender</span>&gt;(sp =&gt; sp.GetRequiredService&lt;<span class="ty">NotificationService</span>&gt;());
+<span class="cm">// ... baaki roles bhi. Baad mein chaaho to har role ki alag class bana do (SRP), clients ko farak nahi padega</span></code></pre>
+    <h3 class="step">Step 5: Clients ke constructors chhote karo</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">OrderPlacedHandler</span>(<span class="ty">IEmailSender</span> email, <span class="ty">ISmsSender</span> sms) { <span class="cm">/* sirf jo chahiye */</span> }
+<span class="kw">public sealed class</span> <span class="ty">AdminDashboard</span>(<span class="ty">IDeliveryReports</span> reports) { <span class="cm">/* send kar hi nahi sakta ✅ */</span> }</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🧬 Default interface methods (C# 8) aur ISP</h2>
+    <p class="step">C# 8 se interface mein <b>method body</b> de sakte ho. Iska main use: <b>API versioning</b>, yaani purane implementers ko tode bina interface mein naya member jodna.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IAuditSink</span>
+{
+    <span class="ty">Task</span> WriteAsync(<span class="ty">AuditEntry</span> entry, <span class="ty">CancellationToken</span> ct);
+
+    <span class="cm">// ✅ Accha use: core method pe bani convenience. Implementers ko kuch naya likhna nahi</span>
+    <span class="ty">Task</span> WriteManyAsync(<span class="ty">IEnumerable</span>&lt;<span class="ty">AuditEntry</span>&gt; entries, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="ty">Task</span>.WhenAll(entries.Select(e =&gt; WriteAsync(e, ct)));
+}
+
+<span class="kw">public interface</span> <span class="ty">IMachine</span>
+{
+    <span class="kw">void</span> Print(<span class="ty">Document</span> d);
+    <span class="kw">void</span> Fax(<span class="ty">Document</span> d) =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();   <span class="cm">// ❌ jugaad: fat interface chhupa diya</span>
+}</code></pre>
+    <ul>
+      <li class="step">✅ DIM theek: naya optional behaviour jo <b>existing members se ban sake</b>, ya library ka backward-compatible evolution.</li>
+      <li class="step">❌ DIM galat: unsupported capability ko default <code>throw</code> se chhupana. Client ko abhi bhi <code>Fax()</code> dikhta hai = ISP + LSP dono toote.</li>
+      <li class="step">ℹ️ DIM sirf <b>interface reference</b> se call hota hai: <code>((IAuditSink)sink).WriteManyAsync(...)</code>; class ke public API mein nahi aata jab tak class khud implement na kare.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 Doosre principles se rishta + ⚖️ trade-offs</h2>
+    <ul>
+      <li class="step"><b>ISP ↔ SRP:</b> SRP implementer ki taraf se (class ke reasons to change), ISP client ki taraf se (client kitna dekhe).</li>
+      <li class="step"><b>ISP ↔ LSP:</b> fat interface implementers ko jhoothe promise pe majboor karta hai → LSP violation.</li>
+      <li class="step"><b>ISP ↔ DIP:</b> DIP kehta hai interface client (high-level) own kare. Client-owned interface naturally chhota aur role-based hota hai.</li>
+      <li class="step"><b>Architecture level:</b> BFF (Backend for Frontend) pattern = har client (mobile, web) ka apna API; GraphQL client ko sirf chahiye wale fields dene deta hai.</li>
+      <li class="step">⚖️ <b>Trade-off:</b> zyada interfaces = zyada DI registrations aur navigation. Fat = coupling. Balance: <b>"jo methods saath use hote hain, wo saath"</b>.</li>
+      <li class="step">⚖️ Single-method interface vs <code>Func&lt;T&gt;</code>: delegate halka hai, lekin naam/intent aur DI discoverability ke liye named interface (<code>IClock</code>) zyada readable.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧩 Scenario: code review mein kya bologe?</h2>
+    <h3 class="step">Snippet 1</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IUserService</span>
+{
+    <span class="ty">Task</span> RegisterAsync(<span class="ty">RegisterDto</span> d); <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; LoginAsync(<span class="ty">LoginDto</span> d);
+    <span class="ty">Task</span> BanAsync(<span class="ty">Guid</span> id);           <span class="ty">Task</span>&lt;<span class="kw">byte</span>[]&gt; ExportAllCsvAsync();
+    <span class="ty">Task</span>&lt;<span class="ty">Stats</span>&gt; GetDashboardStatsAsync();
+}
+<span class="kw">public class</span> <span class="ty">LoginController</span>(<span class="ty">IUserService</span> users) { <span class="cm">/* sirf LoginAsync use karta hai */</span> }</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>ISP violation (header interface):</b> login endpoint ko ban/export/stats ka access mil gaya; mock mein 5 methods; kisi bhi method ka change LoginController ko chhoota hai.</p>
+      <p><b>Fix:</b> <code>IAuthenticator</code> (Login), <code>IUserRegistration</code>, <code>IUserAdministration</code> (Ban), <code>IUserReports</code> (Export, Stats). LoginController sirf <code>IAuthenticator</code> le.</p>
+    </details>
+    <h3 class="step">Snippet 2</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">ICache</span> { <span class="ty">T</span>? Get&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key); <span class="kw">void</span> Set&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, <span class="ty">T</span> value); <span class="kw">void</span> Clear(); }
+<span class="kw">public class</span> <span class="ty">CdnEdgeCache</span> : <span class="ty">ICache</span>
+{
+    <span class="kw">public</span> <span class="ty">T</span>? Get&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key) =&gt; <span class="cm">/* read */</span> <span class="kw">default</span>;
+    <span class="kw">public void</span> Set&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, <span class="ty">T</span> value) =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();
+    <span class="kw">public void</span> Clear() =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>ISP + LSP violation:</b> read-only cache ko write/clear ka jhootha promise karna pada.</p>
+      <p><b>Fix:</b> <code>ICacheReader</code> (Get) aur <code>ICacheWriter</code> (Set, Clear). <code>CdnEdgeCache : ICacheReader</code>. Jo client sirf padhta hai wo <code>ICacheReader</code> maange.</p>
+    </details>
+    <h3 class="step">Snippet 3</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IProductRepository</span>
+{
+    <span class="ty">IQueryable</span>&lt;<span class="ty">Product</span>&gt; Query();   <span class="cm">// "bas ek hi method, ISP perfect!"</span>
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>Chhupa hua fat interface:</b> ek method dikhta hai, lekin <code>IQueryable</code> poora LINQ provider (Include, GroupBy, raw expressions) client ko de deta hai. Har client apni query likhega, EF-specific behaviour leak hoga, aur test mein fake banana mushkil.</p>
+      <p><b>Fix:</b> intent-revealing methods (<code>GetActiveByCategoryAsync</code>) ya Specification pattern, aur read side pe dedicated query handlers.</p>
+    </details>
+    <h3 class="step">Snippet 4</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IClock</span> { <span class="ty">DateTimeOffset</span> UtcNow { <span class="kw">get</span>; } }
+<span class="kw">public interface</span> <span class="ty">IClockLocal</span> { <span class="ty">DateTimeOffset</span> LocalNow { <span class="kw">get</span>; } }
+<span class="kw">public interface</span> <span class="ty">IClockToday</span> { <span class="ty">DateOnly</span> Today { <span class="kw">get</span>; } }</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>Over-segregation (interface explosion):</b> ye teeno hamesha saath chahiye honge aur ek hi concept (time) hain. 3 registrations, 3 mocks, zero fayda.</p>
+      <p><b>Fix:</b> ek cohesive abstraction. .NET 8 mein ye already hai: <code>TimeProvider</code> (<code>GetUtcNow()</code>, <code>GetLocalNow()</code>, timers), aur tests ke liye <code>FakeTimeProvider</code>.</p>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Har class ke liye interface banana chahiye (mocking ke liye)?</b><br>➡️ Nahi. Boundaries (DB, HTTP, clock, file) aur multiple implementations pe banao; pure logic ko real object se test karo.</li>
+      <li class="step"><b>Q: ISP sirf <code>interface</code> keyword pe lagta hai?</b><br>➡️ Nahi. Kisi bhi dependency ki public surface pe: class ka public API, NuGet package, REST endpoint (BFF).</li>
+      <li class="step"><b>Q: Ek class 3 interfaces implement kare, DI mein 3 alag instances banenge?</b><br>➡️ Agar teeno ko alag <code>AddScoped&lt;I, C&gt;</code> kiya to haan. Ek instance chahiye to concrete register karke forwarding factory use karo.</li>
+      <li class="step"><b>Q: Explicit interface implementation se ISP solve hota hai?</b><br>➡️ Nahi. Sirf class ke public view se method chhupta hai (jaise <code>ReadOnlyCollection</code> ka <code>Add</code>); interface reference se abhi bhi call ho sakta hai.</li>
+      <li class="step"><b>Q: <code>IOptionsSnapshot</code> singleton mein inject kar sakte ho?</b><br>➡️ Nahi, wo scoped hai (captive dependency). Singleton mein <code>IOptionsMonitor&lt;T&gt;</code> use karo.</li>
+      <li class="step"><b>Q: Marker interface (bina methods) ISP ke against hai?</b><br>➡️ Nahi, lekin aksar attribute behtar hai. Generic constraints / DI scanning ke liye marker theek hai (<code>IAuthorizationRequirement</code>).</li>
+      <li class="step"><b>Q: Interface mein naya method add karna breaking change hai?</b><br>➡️ Haan, saare implementers toot jaate hain. Options: naya chhota interface (jaise <code>IHostedLifecycleService</code>) ya default interface method.</li>
+      <li class="step"><b>Q: ISP aur microservices?</b><br>➡️ Consumer-driven contracts aur BFF: har consumer ko apni zaroorat ka API, ek giant "god API" nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Interface Segregation Principle kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + printer example + "forced NotSupportedException" smell.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ISP kehta hai ki kisi client ko un methods pe depend karne ke liye majboor nahi karna chahiye jo wo use nahi karta. Jaise agar ek <code>IMachine</code> interface mein Print, Scan aur Fax teeno hain, to ek basic printer ko bhi Scan aur Fax implement karna padega, aur wahan wo <code>NotSupportedException</code> phenkega. Main isko <code>IPrinter</code>, <code>IScanner</code> aur <code>IFax</code> mein todta hoon, aur all-in-one device teeno implement karta hai. Isse classes jhoothe promise nahi karti aur changes ka asar sirf relevant classes tak rehta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Role interfaces" shabd use karo, aur end mein bolo ki C# mein multiple interfaces implement karna isko natural banata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. ISP aur SRP mein kya fark hai? Dono same nahi lagte?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>SRP = class/implementation ki taraf se (kitne reasons to change). ISP = client/consumer ki taraf se (client ko kitna dikhna chahiye).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono cohesion ke baare mein hain, lekin angle alag hai. SRP implementation ke perspective se dekhta hai: ek class ke badalne ka ek hi reason ho. ISP consumer ke perspective se dekhta hai: ek client ko sirf wahi methods dikhne chahiye jo wo use karta hai. Ek class SRP follow karte hue bhi do interfaces expose kar sakti hai, jaise <code>ProductRepository</code> jo <code>IReadRepository</code> aur <code>IWriteRepository</code> dono implement karti hai, taaki reporting service ko sirf read access mile."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Implementer ka nazariya vs client ka nazariya": ye ek line fark ko turant clear kar deti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Fat interface ke kya-kya nuksaan hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chaar nuksaan: forced implementations, LSP violation, change ripple, heavy mocks.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehla, implementers ko wo methods likhne padte hain jo unke kaam ke nahi, to wo exception phenkte hain ya khaali chhod dete hain. Doosra, ye LSP violation ban jaata hai kyunki caller interface pe bharosa karke crash ho sakta hai. Teesra, interface mein kisi ek method ka change saare implementers aur consumers ko affect karta hai, chahe wo method use karein ya nahi. Aur chautha, unit tests mein mocks bade aur confusing ho jaate hain, aur ek read-only service ko galti se write methods bhi mil jaate hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Security angle bolo ("read-only service ko Delete mil gaya"). Ye practical aur yaadgaar point hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Interface kitna chhota hona chahiye? Over-segregation kab hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har method ka interface = explosion. Client ke use-case ke hisaab se group karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface ka size client decide karta hai. Agar har client hamesha GetById aur List saath mein use karta hai, to wo ek hi <code>IReadRepository</code> mein rahenge. Har method ke liye alag interface banana interface explosion hai: DI registrations aur constructors bhar jaate hain aur code samajhna mushkil hota hai. Main tab todta hoon jab ya to koi implementer methods ko support nahi kar pata, ya alag clients interface ke alag hisse use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Dono taraf ka risk bolo (fat bhi bura, explosion bhi bura). Balanced answer hamesha jeetta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. .NET ya apne project mein ISP ka example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>.NET collections hierarchy + apna read/write repository split.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>".NET collections ISP ka accha example hain: <code>IEnumerable&lt;T&gt;</code> sirf iteration deta hai, <code>IReadOnlyList&lt;T&gt;</code> indexed read, aur <code>IList&lt;T&gt;</code> poora mutation. Isliye main method parameters mein sabse chhota interface leta hoon, jaise <code>IEnumerable&lt;T&gt;</code>. Apne project mein humne generic repository ko <code>IReadRepository</code> aur <code>IWriteRepository</code> mein toda. Reporting aur dashboard services ko sirf read interface inject hua, jisse galti se data modify hone ka risk khatam hua aur unke tests ke fakes bahut chhote ho gaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Framework example + apna example, dono do. Pehla knowledge dikhata hai, doosra experience.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Role interface aur header interface mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Header = class ka menu copy (implementer-driven). Role = client ki zaroorat (client-driven). Martin Fowler ke terms.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Header interface wo hota hai jo class ke saare public methods ko copy karke banta hai, jaise <code>OrderService</code> ke liye 15 methods wala <code>IOrderService</code>. Ye implementer ke nazariye se bana hai aur class ke saath badhta rehta hai. Role interface client ke nazariye se banta hai: checkout ko sirf <code>IOrderPlacer</code> chahiye, support desk ko <code>IOrderLookup</code>. Ek class kai role interfaces implement kar sakti hai. Role interfaces chhote, stable aur mock karne mein aasaan hote hain, aur kisi ek role ka change baaki clients ko affect nahi karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Martin Fowler ne ye terms diye" bolna credible lagta hai; phir ek line mein client vs implementer contrast.</div>
+    </details>
+
+    <details class="step"><summary>Q7. IOptions, IOptionsSnapshot aur IOptionsMonitor mein kya fark hai? ISP se kya lena-dena?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Teen clients, teen zarooratein: static value (singleton), per-request fresh (scoped), live + change callback (singleton).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>IOptions&lt;T&gt;</code> singleton hai aur startup ki value deta hai, reload nahi hota. <code>IOptionsSnapshot&lt;T&gt;</code> scoped hai, har request pe latest configuration compute karta hai aur named options support karta hai. <code>IOptionsMonitor&lt;T&gt;</code> singleton hai, <code>CurrentValue</code> se hamesha latest value deta hai aur <code>OnChange</code> callback bhi. ISP angle ye hai ki framework ne ek giant options interface nahi banaya; har client apni zaroorat ke hisaab se chhota contract leta hai. Practical gotcha: singleton service mein <code>IOptionsSnapshot</code> inject nahi kar sakte kyunki wo scoped hai, wahan <code>IOptionsMonitor</code> use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Lifetime ke saath batao aur captive dependency wala gotcha zaroor bolo. Ye real production bug hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Default interface methods (C# 8) ISP ke saath kaise fit hote hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Accha use: versioning + convenience built on core. Bura use: default <code>throw</code> se fat interface chhupana.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Default interface methods ka main purpose API evolution hai: library interface mein naya member jod sakti hai bina existing implementers ko tode. Accha use ye hai ki naya method existing core methods ke upar bana ho, jaise <code>WriteManyAsync</code> jo andar <code>WriteAsync</code> call karta hai. Lekin agar koi unsupported capability ko default implementation mein <code>NotSupportedException</code> se chhupata hai, to client ko abhi bhi wo method dikhta hai aur runtime pe crash hoga. Wo ISP aur LSP dono ka violation hai. Waisi situation mein main interface ko split karta hoon, jaise .NET ne <code>IHostedLifecycleService</code> alag banaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>.NET 8 ka <code>IHostedLifecycleService</code> example dena dikhata hai ki aap framework ke design decisions follow karte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q9. ISP aur CQRS ka kya rishta hai? IReadOnlyRepository kab banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Read clients aur write clients ki zarooratein alag. ISP interface level pe todta hai, CQRS architecture level pe.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Read aur write ke clients alag hote hain aur unki needs bhi. Dashboard ko fast, no-tracking projections chahiye, jabki commands ko aggregate load karke business rules chalane hain. ISP ke hisaab se main <code>IReadOnlyRepository&lt;T&gt;</code> aur <code>IRepository&lt;T&gt;</code> alag rakhta hoon, taaki reporting service ke paas write access hi na ho. CQRS isi idea ko aage le jaata hai: commands aur queries ke alag handlers, alag models, aur zaroorat ho to alag read store. Query side pe main aksar repository skip karke seedha EF Core <code>AsNoTracking</code> projection ya Dapper use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Least privilege" angle bolo: read-only client ko write capability dena security risk bhi hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Interface pollution kya hai? Kya har class ka interface hona chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ulti bimari: 1:1 interfaces, single-implementation, sirf mocking ke liye. Interface tab jab boundary ya multiple implementations.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface pollution tab hota hai jab har class ke saath ek 1:1 interface bana diya jaata hai, sirf isliye ki mock kar sakein, jabki implementation ek hi hai aur aage bhi ek hi rahegi. Isse navigation mushkil hota hai aur abstraction koi value nahi deti. Main interface tab banata hoon jab koi external boundary ho jaise database, HTTP, file system ya clock, jab multiple implementations hon ya aane wale hon, ya jab alag clients ko alag roles chahiye. Pure domain logic jaise price calculator ko main concrete rakhta hoon aur real object se test karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye answer dikhata hai ki aap SOLID ko dogma ki tarah nahi, judgement ke saath use karte ho. Senior roles mein yahi dekhte hain.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">📜 "Clients should not be forced to depend on methods they do not use." Client ke nazariye se design.</li>
+      <li class="step">🎭 Role interface (client-driven) ✅ vs Header interface (class ka menu copy) ❌.</li>
+      <li class="step">📚 <code>IReadOnlyRepository&lt;T&gt;</code> vs <code>IRepository&lt;T&gt;</code>; CQRS = ISP architecture level pe; <code>IQueryable</code> repository = chhupa fat interface.</li>
+      <li class="step">🏗️ ASP.NET Core: <code>IHostedService</code> + <code>IHostedLifecycleService</code> (.NET 8), <code>IMiddleware</code>, <code>IOptions</code> / <code>IOptionsSnapshot</code> (scoped) / <code>IOptionsMonitor</code>, generic math <code>INumber&lt;T&gt;</code>.</li>
+      <li class="step">🧬 DIM: versioning + convenience ✅, default <code>throw</code> se fat interface chhupana ❌.</li>
+      <li class="step">⚠️ Interface pollution: 1:1 interfaces sirf mocking ke liye. Interface = boundary / multiple impls / alag roles.</li>
+      <li class="step">🛠️ Refactor: usage matrix → role interfaces → old interface composite [Obsolete] → DI forwarding → clients chhote.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="03-lsp.html">◀ Pichla: L · LSP</a>
+    <a href="05-dip.html">Agla: D · Dependency Inversion ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const timers = {};
+  function clearT(k) { (timers[k] || []).forEach(clearTimeout); timers[k] = []; }
+  function at(k, ms, fn) { (timers[k] = timers[k] || []).push(setTimeout(fn, ms)); }
+
+  // FLIP: element ko naye parent mein le jao aur purani jagah se smooth slide karao
+  function moveFlip(el, newParent) {
+    const a = el.getBoundingClientRect();
+    newParent.appendChild(el);
+    const b = el.getBoundingClientRect();
+    if (el.animate) el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'translate(0, 0)' }], { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+
+  function splitWorker() {
+    clearT('w');
+    const fat = document.getElementById('fatBox'), fatChips = document.getElementById('fatChips'), log = document.getElementById('wLog');
+    [0, 1, 2].forEach(i => {
+      fatChips.appendChild(document.getElementById('ch' + i));
+      document.getElementById('if' + i).classList.remove('on');
+      const rf = document.getElementById('rf' + i);
+      if (rf) rf.className = 'forced';
+    });
+    fat.classList.remove('broken');
+    document.getElementById('fatTitle').textContent = 'interface IWorker';
+    document.getElementById('humanH').textContent = '👨 Human : IWorker';
+    document.getElementById('robotH').textContent = '🤖 Robot : IWorker';
+    log.textContent = '📦 IWorker { Work(); Eat(); Sleep(); }: Human aur Robot dono ko implement karna hai.';
+    at('w', 900, () => {
+      ['rf0', 'rf1'].forEach(id => document.getElementById(id).classList.add('blink'));
+      log.textContent += '\n😖 Robot: "Main khaata-sota nahi!" Phir bhi Eat()/Sleep() likhne pade → NotSupportedException';
+    });
+    at('w', 2600, () => {
+      [0, 1, 2].forEach(i => document.getElementById('if' + i).classList.add('on'));
+      log.textContent += '\n✂️ ISP: IWorker ko 3 role interfaces mein todo...';
+    });
+    at('w', 3200, () => {
+      [0, 1, 2].forEach(i => moveFlip(document.getElementById('ch' + i), document.querySelector('#if' + i + ' .chips')));
+      fat.classList.add('broken');
+      document.getElementById('fatTitle').textContent = 'IWorker (toot gaya 💥)';
+    });
+    at('w', 4300, () => {
+      ['rf0', 'rf1'].forEach(id => document.getElementById(id).className = 'forced cut');
+      document.getElementById('humanH').textContent = '👨 Human : IWorkable, IFeedable, ISleepable';
+      document.getElementById('robotH').textContent = '🤖 Robot : IWorkable';
+      log.textContent += '\n✅ Human teeno implement karta hai, Robot sirf IWorkable. Koi jhootha promise nahi!';
+    });
+  }
+
+  const devs = [
+    { name: 'BasicPrinter', usesFax: false },
+    { name: 'Photocopier', usesFax: false },
+    { name: 'AllInOne', usesFax: true }
+  ];
+  function faxRun(mode) {
+    clearT('fax');
+    const log = document.getElementById('faxLog'), bar = document.getElementById('faxMode');
+    devs.forEach((d, i) => document.getElementById('dv' + i).className = 'impl');
+    bar.textContent = mode === 'fat' ? '📦 Sab IMachine { Print; Scan; Fax } implement karte hain' : '🧩 IPrinter · IScanner · IFax alag-alag';
+    log.textContent = '✏️ Change: Fax(Document) → FaxAsync(Document, CancellationToken)';
+    devs.forEach((d, i) => at('fax', 700 + i * 500, () => {
+      const el = document.getElementById('dv' + i);
+      const hit = mode === 'fat' || d.usesFax;
+      el.classList.add(hit ? 'rebuild' : 'calm');
+      log.textContent += hit
+        ? `\n🔴 ${d.name}: badlo + rebuild + retest` + (d.usesFax ? '' : ' (fax karta bhi nahi, phir bhi! 😤)')
+        : `\n🟢 ${d.name}: IFax implement hi nahi karta, koi asar nahi`;
+    }));
+    at('fax', 700 + 3 * 500 + 200, () => {
+      log.textContent += mode === 'fat' ? '\n😱 3 mein se 3 classes affect hui.' : '\n✅ 3 mein se sirf 1 class affect hui.';
+    });
+  }
+  function faxChange() {
+    clearT('faxAuto');
+    faxRun('fat');
+    at('faxAuto', 3800, () => faxRun('split'));
+  }
+
+  // Client lens: har client ke liye uske use kiye methods highlight, phir role interface
+  function ispClientLens() {
+    clearT('cl');
+    const mBox = document.getElementById('clMethods'), cBox = document.getElementById('clClients'), log = document.getElementById('clLog');
+    if (!mBox || !cBox || !log) return;
+    const methods = ['PlaceAsync', 'CancelAsync', 'GetAsync', 'ExportCsvAsync', 'RecalcTaxesAsync', 'GetStatsAsync'];
+    const clients = [
+      { n: '🛒 CheckoutPage', use: [0, 2], role: 'IOrderPlacer + IOrderLookup' },
+      { n: '🎧 SupportDesk', use: [1, 2], role: 'IOrderCanceller + IOrderLookup' },
+      { n: '📊 ReportsJob', use: [3, 5], role: 'IOrderReports' },
+      { n: '🧾 TaxJob', use: [4], role: 'ITaxRecalculator' }
+    ];
+    mBox.className = 'cl-methods';
+    mBox.innerHTML = methods.map((m, i) => '<span class="cl-m" id="clm' + i + '">' + m + '()</span>').join('');
+    cBox.innerHTML = clients.map((c, i) => '<div class="cl-c" id="clc' + i + '">' + c.n + '<span class="role">' + c.role + '</span></div>').join('');
+    log.textContent = '📦 IOrderService: 6 methods. Har client ko poora interface inject hota hai.';
+    clients.forEach((c, i) => {
+      at('cl', 600 + i * 1300, () => {
+        mBox.classList.add('lens');
+        clients.forEach((_, k) => document.getElementById('clc' + k).classList.remove('on'));
+        document.getElementById('clc' + i).classList.add('on');
+        methods.forEach((_, j) => document.getElementById('clm' + j).classList.toggle('use', c.use.includes(j)));
+        log.textContent += '\n' + c.n + ': ' + c.use.length + '/6 methods use, ' + (6 - c.use.length) + ' ka bojh zabardasti 😖';
+      });
+    });
+    at('cl', 600 + clients.length * 1300, () => {
+      mBox.classList.remove('lens');
+      methods.forEach((_, j) => document.getElementById('clm' + j).classList.remove('use'));
+      clients.forEach((_, k) => { const el = document.getElementById('clc' + k); el.classList.remove('on'); el.classList.add('done'); });
+      log.textContent += '\n✂️ ISP: har client ka apna role interface. OrderService class sab implement kare, clients sirf apna role dekhein ✅';
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "ISP ki definition kya hai?", o: ["Har class ka ek interface ho", "Clients ko un methods pe depend karne pe majboor mat karo jo wo use nahi karte", "Interface mein sirf ek method ho", "Interfaces ko inherit mat karo"], a: 1, why: "Client-centric design: sirf zaroori contract." },
+    { q: "BasicPrinter ko IMachine implement karte waqt Scan() mein NotSupportedException likhna pada. Ye kya signal hai?", o: ["Sab theek hai", "Interface fat hai, todna chahiye (ISP, aur LSP bhi toot raha hai)", "Class abstract honi chahiye", "Exception ki jagah null return karo"], a: 1, why: "Forced implementation = fat interface ka sabse bada lakshan." },
+    { q: "Reporting service ko sirf data padhna hai. Kya inject karna best hai?", o: ["Poora IRepository<T> (with Delete)", "IReadRepository<T>", "AppDbContext seedha", "IServiceProvider"], a: 1, why: "Sirf utna do jitna chahiye: read-only interface." },
+    { q: "Har method ke liye alag interface banana kya kehlata hai?", o: ["Perfect ISP", "Interface explosion (over-segregation)", "Dependency Inversion", "Liskov"], a: 1, why: "Jo methods hamesha saath use hote hain, unhe saath rakho." },
+    { q: "Singleton background service ko live-reloading config chahiye. Kya inject karoge?", o: ["IOptions<T>", "IOptionsSnapshot<T>", "IOptionsMonitor<T>", "IConfiguration ko har baar parse karo"], a: 2, why: "IOptionsMonitor&lt;T&gt; singleton-safe hai aur CurrentValue + OnChange deta hai. IOptionsSnapshot scoped hai (captive dependency)." },
+    { q: ".NET 8 ne hosted services ke liye extra lifecycle hooks (Starting/Started/Stopping/Stopped) kaise diye?", o: ["IHostedService mein 4 naye methods jod ke", "Naya IHostedLifecycleService : IHostedService interface bana ke", "Reflection se", "BackgroundService ko sealed karke"], a: 1, why: "Existing interface mota nahi kiya; jinhe chahiye wo naya chhota interface implement karein: textbook ISP." }
+  ]);
+</script>
+</body>
+</html>

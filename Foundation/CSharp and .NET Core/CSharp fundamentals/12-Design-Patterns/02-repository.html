@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🗄️ Repository + Unit of Work | Design Patterns in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  .layers { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; }
+  .layer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; transition: border-color .3s, background .3s, transform .3s; }
+  .layer b { font-size: .92rem; }
+  .layer small { color: var(--muted); display: block; font-size: .75rem; }
+  .layer.down { border-color: var(--yellow); background: #3b2f0b; transform: translateX(6px); }
+  .layer.up { border-color: var(--green); background: #14532d; transform: translateX(-6px); }
+  .pk { font-family: Consolas, monospace; font-size: .75rem; padding: 3px 8px; border-radius: 6px; opacity: 0; transition: opacity .3s; }
+  .layer.down .pk, .layer.up .pk { opacity: 1; }
+  .layer.down .pk { background: var(--yellow); color: #0f172a; }
+  .layer.up .pk { background: var(--green); color: #052e16; }
+  .arrowcol { text-align: center; color: var(--muted); font-size: .8rem; line-height: 1; }
+  .uow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+  .zone { border: 2px dashed #475569; border-radius: 12px; padding: 10px; min-height: 140px; }
+  .zone h4 { margin: 0 0 8px; font-size: .9rem; }
+  .zone.tracker h4 { color: var(--yellow); } .zone.db h4 { color: var(--green); }
+  .zone.db.commit { border-color: var(--green); box-shadow: 0 0 18px #4ade8066; }
+  .zone.tracker.fail { border-color: var(--red); animation: shake .5s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%,75%{transform:translateX(-8px)} 50%{transform:translateX(8px)} }
+  .chg { display: block; font-family: Consolas, monospace; font-size: .78rem; padding: 5px 8px; margin: 5px 0; border-radius: 6px; background: #273449; border-left: 4px solid var(--yellow); animation: pop .4s cubic-bezier(.34,1.56,.64,1); }
+  .chg.saved { border-left-color: var(--green); background: #14532d; }
+  .chg.gone { opacity: .2; text-decoration: line-through; border-left-color: var(--red); transition: opacity .5s; }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* UML structure diagram */
+  .uml { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .uml-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; width: 100%; }
+  .uml-box { flex: 1 1 200px; max-width: 290px; background: #0b1120; border: 2px solid var(--accent); border-radius: 8px; font-family: Consolas, monospace; font-size: .78rem; }
+  .uml-box .nm { background: #0c3020; padding: 6px; text-align: center; font-weight: 700; border-bottom: 1px solid var(--accent); }
+  .uml-box .nm i { display: block; font-weight: 400; color: var(--muted); font-size: .7rem; }
+  .uml-box .mb { padding: 6px 8px; }
+  .uml-box.client { border-style: dashed; border-color: var(--blue); }
+  .uml-box.iface { border-color: var(--yellow); }
+  .uml-box.iface .nm { background: #3b2f0b; border-bottom-color: var(--yellow); }
+  .uml-box.infra { border-color: var(--purple); }
+  .uml-box.infra .nm { background: #2a1a3f; border-bottom-color: var(--purple); }
+  .uml-arrow { color: var(--muted); font-size: .75rem; text-align: center; line-height: 1.2; }
+  .uml-arrow b { display: block; font-size: 1.25rem; color: var(--accent); }
+  /* IQueryable vs IEnumerable animation */
+  .rq-wrap { display: flex; flex-wrap: wrap; gap: 12px; }
+  .rq-lane { flex: 1 1 240px; background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; }
+  .rq-lane h4 { margin: 0 0 6px; font-size: .88rem; text-align: center; }
+  .rq-lane.bad h4 { color: var(--red); } .rq-lane.good h4 { color: var(--green); }
+  .rq-sql { font-family: Consolas, monospace; font-size: .72rem; color: var(--muted); background: #111827; border-radius: 6px; padding: 5px 7px; min-height: 30px; margin-bottom: 6px; word-break: break-word; }
+  .rq-sub { font-size: .72rem; color: var(--muted); margin: 6px 0 3px; }
+  .rq-rows { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; }
+  .rq-dot { width: 16px; height: 16px; border-radius: 4px; background: #334155; border: 1px solid #475569; transition: background .3s, opacity .4s, transform .3s; }
+  .rq-dot.hit { background: var(--yellow); border-color: var(--yellow); }
+  .rq-dot.flow { animation: rqfly .35s ease-out; }
+  .rq-dot.drop { opacity: .15; transform: scale(.6); }
+  .rq-lane.bad.busy { border-color: var(--red); } .rq-lane.good.busy { border-color: var(--green); }
+  .rq-stat { font-family: Consolas, monospace; font-size: .78rem; margin-top: 8px; text-align: center; }
+  @keyframes rqfly { from { transform: translateY(-18px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗄️ Repository + Unit of Work</h1>
+  <p>Data Access Pattern (Fowler, PoEAA) · "Database ko collection ki tarah use karo"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-factory.html">🏭 Factory</a>
+    <a href="02-repository.html" class="active">🗄️ Repository</a>
+    <a href="03-strategy.html">♟️ Strategy</a>
+    <a href="04-singleton.html">☝️ Singleton</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Repository Pattern kya hai?</h2>
+    <p class="step"><b>Repository</b> ek layer hai jo <b>business logic aur database ke beech</b> baithti hai. Business code ko lagta hai wo ek <b>in-memory collection</b> se baat kar raha hai: <code>GetByIdAsync()</code>, <code>Add()</code>, <code>Remove()</code>.</p>
+    <p class="step">SQL kaise likha gaya, EF Core hai ya Dapper, ye sab <b>repository ke andar chhupa</b> rehta hai. Service ko sirf <code>IOrderRepository</code> interface pata hai.</p>
+    <p class="step"><b>Unit of Work (UoW)</b> ek "transaction ka manager" hai: request ke dauran hue <b>saare changes track</b> karta hai aur end mein <b>ek saath commit</b> (ya sab rollback) karta hai.</p>
+    <ul>
+      <li class="step">🧹 <b>Problem 1:</b> Controller/service mein seedha SQL ya <code>DbContext</code> queries bikhri hain. Same query 5 jagah copy.</li>
+      <li class="step">🧪 <b>Problem 2:</b> Business logic ko unit test karna hai, lekin har test ko real database chahiye.</li>
+      <li class="step">💥 <b>Problem 3:</b> Order save hua, stock update fail hua: data <b>half-saved</b> (inconsistent). UoW isse bachata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Library ka librarian</b>Aap librarian (repository) se bolte ho "C# ki book do". Aapko nahi pata book kaunsi almari, kaunse shelf pe hai. Kal library naye building mein shift ho (SQL Server se PostgreSQL), <b>aapka tarika same rahega</b>.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Online shopping cart = Unit of Work</b>Aap cart mein items daalte ho, hatate ho, quantity badalte ho. Kuch bhi abhi pay nahi hua. End mein <b>"Place Order"</b> (SaveChanges) dabate ho, aur sab ek saath confirm. Payment fail ho to <b>poora order cancel</b>, aadha nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Request ka safar (layers)</h2>
+    <p class="step">Ek request <b>upar se neeche</b> jaati hai (peela), aur data <b>neeche se upar</b> wapas aata hai (hara). Har layer ka apna kaam hai.</p>
+    <div class="demo step" data-onshow="layerDemo">
+      <span class="tag">ANIMATION · request bhejo</span>
+      <div class="layers">
+        <div class="layer" id="L0"><div><b>🌐 OrdersController</b><small>HTTP in/out, status codes</small></div><span class="pk" id="P0"></span></div>
+        <div class="arrowcol">⬇ ⬆</div>
+        <div class="layer" id="L1"><div><b>🧠 OrderService</b><small>Business rules, validation</small></div><span class="pk" id="P1"></span></div>
+        <div class="arrowcol">⬇ ⬆</div>
+        <div class="layer" id="L2"><div><b>🗄️ IOrderRepository</b><small>Data access, queries chhupi hui</small></div><span class="pk" id="P2"></span></div>
+        <div class="arrowcol">⬇ ⬆</div>
+        <div class="layer" id="L3"><div><b>🛢️ AppDbContext → SQL Server</b><small>EF Core, actual SQL</small></div><span class="pk" id="P3"></span></div>
+      </div>
+      <div class="center" style="margin-top:12px">
+        <button onclick="layerRun('get')">GET /api/orders/42</button>
+        <button class="alt" onclick="layerRun('miss')">GET /api/orders/999</button>
+      </div>
+      <div class="log" id="layLog">// Button dabao aur request ka safar dekho</div>
+    </div>
+    <p class="step">Note karo: <b>controller ko SQL ka pata nahi</b>, aur <b>repository ko HTTP status codes ka pata nahi</b>. Har layer sirf apne neeche wale ke <b>interface</b> ko jaanti hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: Before ❌ vs Generic Repository ✅</h2>
+    <h3 class="step">❌ Kharab tarika: controller mein seedha DbContext + logic</h3>
+<pre class="step"><code>[<span class="ty">HttpPost</span>]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Place(<span class="ty">OrderDto</span> dto)
+{
+    <span class="cm">// query, business rule, save: sab controller mein ghusa hai 😱</span>
+    <span class="kw">var</span> product = <span class="kw">await</span> _db.Products.FirstOrDefaultAsync(p =&gt; p.Id == dto.ProductId);
+    <span class="kw">if</span> (product <span class="kw">is null</span> || product.Stock &lt; dto.Qty) <span class="kw">return</span> BadRequest();
+    product.Stock -= dto.Qty;
+    _db.Orders.Add(<span class="kw">new</span> <span class="ty">Order</span>(dto.ProductId, dto.Qty));
+    <span class="kw">await</span> _db.SaveChangesAsync();
+    <span class="kw">return</span> Ok();
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b>Business rule (stock check) controller mein hai, reuse nahi ho sakta. Test karne ke liye database chahiye. Same <code>Products.FirstOrDefaultAsync</code> query aur 10 jagah copy hogi.</div>
+    <h3 class="step">✅ Generic Repository: IRepository&lt;T&gt;</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">class</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="kw">void</span> Add(<span class="ty">T</span> entity);
+    <span class="kw">void</span> Remove(<span class="ty">T</span> entity);
+    <span class="cm">// note: SaveChanges yahan nahi! wo Unit of Work ka kaam hai</span>
+}
+
+<span class="kw">public class</span> <span class="ty">EfRepository</span>&lt;<span class="ty">T</span>&gt;(<span class="ty">AppDbContext</span> db) : <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">class</span>
+{
+    <span class="kw">protected readonly</span> <span class="ty">DbSet</span>&lt;<span class="ty">T</span>&gt; Set = db.Set&lt;<span class="ty">T</span>&gt;();
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="kw">await</span> Set.FindAsync([id], ct);
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="kw">await</span> Set.AsNoTracking().ToListAsync(ct);
+    <span class="kw">public void</span> Add(<span class="ty">T</span> entity)    =&gt; Set.Add(entity);
+    <span class="kw">public void</span> Remove(<span class="ty">T</span> entity) =&gt; Set.Remove(entity);
+}
+
+<span class="cm">// specific queries ke liye specific repository (generic ko extend karo)</span>
+<span class="kw">public interface</span> <span class="ty">IOrderRepository</span> : <span class="ty">IRepository</span>&lt;<span class="ty">Order</span>&gt;
+{
+    <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetWithItemsAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">OrderRepository</span>(<span class="ty">AppDbContext</span> db) : <span class="ty">EfRepository</span>&lt;<span class="ty">Order</span>&gt;(db), <span class="ty">IOrderRepository</span>
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetWithItemsAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; Set.Include(o =&gt; o.Items).FirstOrDefaultAsync(o =&gt; o.Id == id, ct);
+}</code></pre>
+    <ul>
+      <li class="step">Repository <b><code>IQueryable&lt;T&gt;</code> return nahi karti</b>. Agar kare to EF ki query bahar leak hoti hai aur abstraction ka fayda khatam (leaky abstraction).</li>
+      <li class="step">Generic repo common CRUD deta hai, aur <b>specific repo</b> (<code>IOrderRepository</code>) domain ki meaningful queries. Sirf generic se kaam chalana aksar kaafi nahi hota.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Unit of Work: sab ek saath save, ya kuch nahi</h2>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IUnitOfWork</span>
+{
+    <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; SaveChangesAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="cm">// AppDbContext khud hi UoW hai, bas interface laga do</span>
+<span class="kw">public class</span> <span class="ty">AppDbContext</span>(<span class="ty">DbContextOptions</span>&lt;<span class="ty">AppDbContext</span>&gt; options)
+    : <span class="ty">DbContext</span>(options), <span class="ty">IUnitOfWork</span>
+{
+    <span class="kw">public</span> <span class="ty">DbSet</span>&lt;<span class="ty">Order</span>&gt; Orders =&gt; Set&lt;<span class="ty">Order</span>&gt;();
+    <span class="kw">public</span> <span class="ty">DbSet</span>&lt;<span class="ty">Product</span>&gt; Products =&gt; Set&lt;<span class="ty">Product</span>&gt;();
+}
+
+<span class="kw">public class</span> <span class="ty">OrderService</span>(<span class="ty">IOrderRepository</span> orders, <span class="ty">IRepository</span>&lt;<span class="ty">Product</span>&gt; products, <span class="ty">IUnitOfWork</span> uow)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Result</span>&gt; PlaceAsync(<span class="kw">int</span> productId, <span class="kw">int</span> qty, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> product = <span class="kw">await</span> products.GetByIdAsync(productId, ct);
+        <span class="kw">if</span> (product <span class="kw">is null</span>) <span class="kw">return</span> <span class="ty">Result</span>.NotFound();
+        <span class="kw">if</span> (product.Stock &lt; qty) <span class="kw">return</span> <span class="ty">Result</span>.Fail(<span class="st">"Stock kam hai"</span>);
+
+        product.ReduceStock(qty);                  <span class="cm">// change 1 (tracked)</span>
+        orders.Add(<span class="kw">new</span> <span class="ty">Order</span>(productId, qty));      <span class="cm">// change 2 (tracked)</span>
+
+        <span class="kw">await</span> uow.SaveChangesAsync(ct);            <span class="cm">// 👈 dono ek hi DB transaction mein</span>
+        <span class="kw">return</span> <span class="ty">Result</span>.Ok();
+    }
+}
+
+<span class="cm">// Program.cs: sab Scoped, taaki ek request = ek DbContext = ek UoW</span>
+builder.Services.AddDbContext&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(cs));
+builder.Services.AddScoped&lt;<span class="ty">IUnitOfWork</span>&gt;(sp =&gt; sp.GetRequiredService&lt;<span class="ty">AppDbContext</span>&gt;());
+builder.Services.AddScoped(<span class="kw">typeof</span>(<span class="ty">IRepository</span>&lt;&gt;), <span class="kw">typeof</span>(<span class="ty">EfRepository</span>&lt;&gt;));   <span class="cm">// open generic</span>
+builder.Services.AddScoped&lt;<span class="ty">IOrderRepository</span>, <span class="ty">OrderRepository</span>&gt;();</code></pre>
+    <div class="demo step" data-onshow="uowDemo">
+      <span class="tag">ANIMATION · Unit of Work</span>
+      <div class="uow">
+        <div class="zone tracker" id="zTrack"><h4>🧾 Change Tracker (abhi save nahi hua)</h4><div id="trackList"></div></div>
+        <div class="zone db" id="zDb"><h4>🛢️ Database</h4><div id="dbList"></div></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="uowAdd()">+ Change add karo</button>
+        <button class="ok" onclick="uowCommit(true)">SaveChangesAsync() ✅</button>
+        <button class="danger" onclick="uowCommit(false)">SaveChanges fail 💥</button>
+        <button class="ghost" onclick="uowDemo()">▶ Auto</button>
+      </div>
+      <div class="log" id="uowLog">// Changes pehle tracker mein jamaa hote hain, DB mein nahi</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Kyun SaveChanges repository mein nahi?</b>Agar har repository khud save kare, to <code>products.Save()</code> success aur <code>orders.Save()</code> fail ho sakta hai, aur data half-saved reh jaata. UoW se <b>ek business operation = ek commit</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Bada debate: EF Core already Repository + UoW hai!</h2>
+    <p class="step">Microsoft docs khud kehte hain: <b><code>DbContext</code> ek Unit of Work hai</b> aur <b><code>DbSet&lt;T&gt;</code> ek Repository hai</b>. To uske upar ek aur repository kyun?</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Repository ke upar repository ✅ (paksh)</th><th>Seedha DbContext use karo ✅ (vipaksh)</th></tr>
+        <tr><td>Domain/service layer EF Core pe depend nahi karti (Clean Architecture, DDD)</td><td>Extra layer = extra code, aur aksar sirf pass-through methods</td></tr>
+        <tr><td>Queries ek jagah, naam meaningful (<code>GetOverdueOrders</code>)</td><td>Generic repo EF ke features (Include, projection, AsSplitQuery) chhupa deta hai</td></tr>
+        <tr><td>Service ko simple mock se unit test kar sakte ho</td><td>Testing ke liye SQLite in-memory / Testcontainers se real behaviour test hota hai</td></tr>
+        <tr><td>Aggregate boundaries enforce hoti hain (DDD)</td><td>ORM badalna real life mein bahut rare hai</td></tr>
+      </table>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Balanced answer</b>"Chhoti CRUD app mein main seedha DbContext use karta hoon. Bade domain-heavy project mein, specially Clean Architecture/DDD mein, <b>aggregate-specific repositories</b> (blind generic nahi) banata hoon, taaki domain EF se independent rahe." Ye line interviewer ko bahut pasand aati hai.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Testing note</b>EF Core ka <b>InMemory provider</b> testing ke liye Microsoft recommend nahi karta (wo relational behaviour, transactions, constraints simulate nahi karta). Repository mock karo, ya SQLite in-memory / Testcontainers use karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Testability: Mock repository se unit test</h2>
+<pre class="step"><code><span class="cm">// xUnit + Moq: database ki zaroorat hi nahi</span>
+[<span class="ty">Fact</span>]
+<span class="kw">public async</span> <span class="ty">Task</span> PlaceAsync_StockKam_HaiTo_FailKare()
+{
+    <span class="kw">var</span> products = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">IRepository</span>&lt;<span class="ty">Product</span>&gt;&gt;();
+    products.Setup(r =&gt; r.GetByIdAsync(1, <span class="ty">It</span>.IsAny&lt;<span class="ty">CancellationToken</span>&gt;()))
+            .ReturnsAsync(<span class="kw">new</span> <span class="ty">Product</span>(id: 1, stock: 2));
+
+    <span class="kw">var</span> orders = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">IOrderRepository</span>&gt;();
+    <span class="kw">var</span> uow    = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">IUnitOfWork</span>&gt;();
+    <span class="kw">var</span> sut    = <span class="kw">new</span> <span class="ty">OrderService</span>(orders.Object, products.Object, uow.Object);
+
+    <span class="kw">var</span> result = <span class="kw">await</span> sut.PlaceAsync(1, qty: 5, <span class="ty">CancellationToken</span>.None);
+
+    <span class="ty">Assert</span>.False(result.IsSuccess);
+    uow.Verify(u =&gt; u.SaveChangesAsync(<span class="ty">It</span>.IsAny&lt;<span class="ty">CancellationToken</span>&gt;()), <span class="ty">Times</span>.Never);  <span class="cm">// save hua hi nahi ✅</span>
+}</code></pre>
+    <p class="step">Test milliseconds mein chalta hai, aur sirf <b>business rule</b> check karta hai. Real DB wale tests (integration tests) alag rakho.</p>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Real project: Order API (Clean Architecture)</h2>
+    <ul>
+      <li class="step">📁 <b>Domain</b> project: <code>Order</code>, <code>Product</code> entities + <code>IOrderRepository</code> interface. EF Core ka reference nahi.</li>
+      <li class="step">📁 <b>Application</b> project: <code>OrderService</code> / MediatR handlers, jo sirf interfaces use karte hain.</li>
+      <li class="step">📁 <b>Infrastructure</b> project: <code>AppDbContext</code>, <code>OrderRepository</code> (EF Core implementation). Yahi DB jaanta hai.</li>
+      <li class="step">📁 <b>Api</b> project: controllers + <code>Program.cs</code> jahan DI registration hoti hai (composition root).</li>
+    </ul>
+<pre class="step"><code>[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"api/orders"</span>)]
+<span class="kw">public class</span> <span class="ty">OrdersController</span>(<span class="ty">OrderService</span> service, <span class="ty">IOrderRepository</span> orders) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpGet</span>(<span class="st">"{id:int}"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Get(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct)
+        =&gt; <span class="kw">await</span> orders.GetWithItemsAsync(id, ct) <span class="kw">is</span> { } order
+            ? Ok(order.ToDto())       <span class="cm">// entity nahi, DTO bhejo</span>
+            : NotFound();
+
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Place(<span class="ty">PlaceOrderDto</span> dto, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> r = <span class="kw">await</span> service.PlaceAsync(dto.ProductId, dto.Qty, ct);
+        <span class="kw">return</span> r.IsSuccess ? Ok() : BadRequest(r.Error);
+    }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Common galtiyan / Kab use NAHI karna ⚠️</h2>
+    <ul>
+      <li class="step">❌ Repository se <code>IQueryable&lt;T&gt;</code> return karna. EF ki query poore app mein leak ho jaati hai.</li>
+      <li class="step">❌ Har repository method ke andar <code>SaveChangesAsync()</code> call karna. Transaction boundary toot jaati hai, UoW ka matlab khatam.</li>
+      <li class="step">❌ Repository ko <b>Singleton</b> register karna jabki wo scoped <code>DbContext</code> use karti hai. DbContext thread-safe nahi hai; ye captive dependency bug hai.</li>
+      <li class="step">❌ Sirf generic <code>IRepository&lt;T&gt;</code> pe tikna, aur service mein filtering ke liye <code>ListAsync()</code> karke memory mein <code>.Where()</code> lagana. Poori table memory mein aa jaayegi!</li>
+      <li class="step">❌ Chhoti CRUD app / prototype mein 3 extra layers bana dena. Wahan seedha DbContext ya Minimal API kaafi hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: UML structure (kaun kis pe depend karta hai)</h2>
+    <p class="step">Whiteboard pe "architecture draw karo" bola jaaye to ye <b>participants</b> yaad rakho: <b>Client</b> (Controller), <b>Service</b> (business logic), <b>Repository abstraction</b> (<code>IRepository&lt;T&gt;</code>, <code>IOrderRepository</code>), <b>Unit of Work</b> (<code>IUnitOfWork</code>), <b>Concrete repository</b> (<code>OrderRepository</code>) aur <b>persistence</b> (<code>AppDbContext</code> → DB).</p>
+    <div class="demo step">
+      <span class="tag">UML · Repository + Unit of Work</span>
+      <div class="uml">
+        <div class="uml-row">
+          <div class="uml-box client"><div class="nm">OrdersController<i>Client · Api project</i></div><div class="mb">- service: OrderService<br>+ Get(id, ct): IActionResult<br>+ Place(dto, ct): IActionResult</div></div>
+        </div>
+        <div class="uml-arrow"><b>↓</b>uses (DI constructor)</div>
+        <div class="uml-row">
+          <div class="uml-box"><div class="nm">OrderService<i>Application layer</i></div><div class="mb">- orders: IOrderRepository<br>- uow: IUnitOfWork<br>+ PlaceAsync(...): Task&lt;Result&gt;</div></div>
+        </div>
+        <div class="uml-arrow"><b>↓</b>sirf interfaces jaanta hai (DIP)</div>
+        <div class="uml-row">
+          <div class="uml-box iface"><div class="nm">IOrderRepository : IRepository&lt;Order&gt;<i>«interface» Domain/Application</i></div><div class="mb">+ GetByIdAsync(id, ct)<br>+ GetWithItemsAsync(id, ct)<br>+ Add(order) · Remove(order)</div></div>
+          <div class="uml-box iface"><div class="nm">IUnitOfWork<i>«interface» Domain/Application</i></div><div class="mb">+ SaveChangesAsync(ct): Task&lt;int&gt;</div></div>
+        </div>
+        <div class="uml-arrow"><b>▲</b>implements (Infrastructure project)</div>
+        <div class="uml-row">
+          <div class="uml-box infra"><div class="nm">OrderRepository : EfRepository&lt;Order&gt;<i>Concrete repository</i></div><div class="mb">- db: AppDbContext (shared)<br>EF LINQ queries yahan</div></div>
+          <div class="uml-box infra"><div class="nm">AppDbContext : DbContext, IUnitOfWork<i>Concrete UoW</i></div><div class="mb">Change Tracker<br>DbSet&lt;Order&gt;, DbSet&lt;Product&gt;</div></div>
+        </div>
+        <div class="uml-arrow"><b>↓</b>SQL (EF Core provider)</div>
+        <div class="uml-row">
+          <div class="uml-box infra"><div class="nm">🛢️ SQL Server / PostgreSQL<i>Database</i></div><div class="mb">ek SaveChanges = ek transaction</div></div>
+        </div>
+      </div>
+      <p class="center" style="font-size:.8rem;color:var(--muted)">Dependency arrows andar ki taraf: Infrastructure → Domain. Domain ko EF Core ka pata hi nahi.</p>
+    </div>
+    <ul>
+      <li class="step">🔑 <b>Key rule:</b> <code>OrderRepository</code> aur <code>AppDbContext</code> (as UoW) dono ko <b>same scoped DbContext instance</b> milta hai. Isi wajah se repository ka <code>Add()</code> aur UoW ka <code>SaveChangesAsync()</code> ek hi change tracker pe kaam karte hain.</li>
+      <li class="step">📦 <b>Interface kahan rakhein?</b> Domain/Application project mein (jo use karta hai, wahi contract own karta hai). Implementation Infrastructure mein. Isse <b>Dependency Inversion</b> hota hai.</li>
+      <li class="step">🧱 <b>DDD rule:</b> repository sirf <b>aggregate root</b> ke liye banti hai (<code>Order</code>), child entities (<code>OrderItem</code>) ke liye nahi. <code>OrderItem</code> hamesha <code>Order</code> ke through badlega.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Return type ka sawaal: IQueryable vs IEnumerable vs IReadOnlyList (+ async, CancellationToken)</h2>
+    <p class="step">Ye <b>sabse zyada poocha jaane wala</b> follow-up hai. Fark ye hai ki <b>query kahan execute hoti hai</b> aur kitna data DB se app mein aata hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Return type</th><th>Kya hota hai</th><th>Verdict</th></tr>
+        <tr><td><code>IQueryable&lt;T&gt;</code></td><td>Query abhi chali nahi (deferred). Caller aur <code>.Where/.Include</code> laga sakta hai, sab SQL mein translate hota hai.</td><td>⚠️ Leaky: EF ki query poore app mein phail jaati hai, caller EF-specific cheezein likhta hai, test karna mushkil. Sirf repository ke <b>andar</b> use karo.</td></tr>
+        <tr><td><code>IEnumerable&lt;T&gt;</code></td><td>Agar andar <code>DbSet</code> hi hai to bhi aage ki <code>.Where()</code> <b>LINQ-to-Objects</b> (memory) mein chalegi. Deferred bhi ho sakta hai, DbContext dispose hone ke baad enumerate kiya to exception.</td><td>❌ Confusing: "materialized hai ya nahi?" pata nahi chalta. Multiple enumeration ka risk.</td></tr>
+        <tr><td><code>IReadOnlyList&lt;T&gt;</code></td><td><code>ToListAsync()</code> ho chuka, data memory mein, count pata hai, modify nahi kar sakte.</td><td>✅ Best default for repository methods. Clear contract: "query chal chuki hai".</td></tr>
+        <tr><td><code>IAsyncEnumerable&lt;T&gt;</code></td><td>Rows ek-ek karke stream hoti hain (<code>AsAsyncEnumerable()</code>), poori list memory mein nahi.</td><td>✅ Bade exports/streaming ke liye. <code>await foreach</code> se consume.</td></tr>
+      </table>
+    </div>
+    <div class="demo step" data-onshow="repoQueryDemo">
+      <span class="tag">ANIMATION · filter kahan laga?</span>
+      <div class="rq-wrap">
+        <div class="rq-lane bad" id="rqBadLane">
+          <h4>❌ (await repo.ListAsync()).Where(o =&gt; o.IsOverdue)</h4>
+          <div class="rq-sql" id="rqBadSql">SQL: ...</div>
+          <div class="rq-sub">🛢️ DB se app memory mein aaye rows:</div>
+          <div class="rq-rows" id="rqBadRows"></div>
+          <div class="rq-stat" id="rqBadStat">Rows transferred: 0</div>
+        </div>
+        <div class="rq-lane good" id="rqGoodLane">
+          <h4>✅ repo.ListAsync(new OverdueOrdersSpec())</h4>
+          <div class="rq-sql" id="rqGoodSql">SQL: ...</div>
+          <div class="rq-sub">🛢️ DB se app memory mein aaye rows:</div>
+          <div class="rq-rows" id="rqGoodRows"></div>
+          <div class="rq-stat" id="rqGoodStat">Rows transferred: 0</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="repoQueryDemo()">▶ Phir se chalao</button>
+      </div>
+      <div class="log" id="rqLog">// Table mein 24 orders hain, sirf 4 overdue (peele) hain</div>
+    </div>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IOrderRepository</span>
+{
+    <span class="cm">// ✅ async + CancellationToken har method mein, materialized result</span>
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Order</span>&gt;&gt; GetOverdueAsync(<span class="ty">DateTime</span> today, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; ExistsAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">Order</span>&gt; StreamAllAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);   <span class="cm">// bade export ke liye</span>
+}
+
+<span class="kw">public sealed class</span> <span class="ty">OrderRepository</span>(<span class="ty">AppDbContext</span> db) : <span class="ty">IOrderRepository</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Order</span>&gt;&gt; GetOverdueAsync(<span class="ty">DateTime</span> today, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="kw">await</span> db.Orders.AsNoTracking()
+                  .Where(o =&gt; o.DueDate &lt; today &amp;&amp; !o.IsPaid)   <span class="cm">// IQueryable sirf andar: SQL WHERE</span>
+                  .OrderBy(o =&gt; o.DueDate)
+                  .ToListAsync(ct);                               <span class="cm">// ct DB tak jaata hai</span>
+
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; ExistsAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; db.Orders.AnyAsync(o =&gt; o.Id == id, ct);                 <span class="cm">// SELECT EXISTS, poori row nahi</span>
+
+    <span class="kw">public</span> <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">Order</span>&gt; StreamAllAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; db.Orders.AsNoTracking().AsAsyncEnumerable();   <span class="cm">// caller: await foreach (... .WithCancellation(ct))</span>
+}</code></pre>
+    <ul>
+      <li class="step">⏹️ <b>CancellationToken kyun?</b> User ne browser band kiya to ASP.NET Core <code>HttpContext.RequestAborted</code> cancel karta hai. Token DB tak pahuncha to <b>SQL command bhi cancel</b> hoti hai, server resources bachte hain. Token action parameter mein lo aur neeche tak pass karo.</li>
+      <li class="step">🚫 <b>Sync-over-async mat karo:</b> repository mein <code>.Result</code> / <code>.Wait()</code> = thread pool starvation. Aur ek hi <code>DbContext</code> pe <b>parallel</b> queries (<code>Task.WhenAll</code>) mat chalao: "A second operation was started on this context instance" exception aata hai.</li>
+      <li class="step">👀 <b>Read methods mein <code>AsNoTracking()</code></b>: change tracker ka overhead nahi. Lekin jis entity ko update karna hai, use tracked hi laao, warna <code>SaveChanges</code> ko change dikhega hi nahi.</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Leaky abstraction ke aur roop</b>Sirf <code>IQueryable</code> hi leak nahi hai: (1) method params mein <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> lena jisme caller aisa C# method call likhe jo SQL mein translate na ho, to runtime <code>InvalidOperationException</code>; (2) lazy-loading proxies, jahan entity ki navigation property repository ke bahar bhi DB hit karti hai (N+1); (3) <code>DbUpdateConcurrencyException</code> jaisi EF exceptions service tak pahunchna. Fix: repository ke andar translate karke domain exceptions (<code>ConcurrencyConflictException</code>) throw karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Specification pattern + Generic vs Specific repository debate</h2>
+    <p class="step"><b>Problem:</b> specific repository mein methods badhte jaate hain: <code>GetOverdue</code>, <code>GetOverdueByCustomer</code>, <code>GetOverduePaged</code>... "method explosion". <b>Specification</b> query ke rule ko ek <b>named, reusable, testable object</b> bana deta hai, aur repository ek hi generic method se sab handle karti hai.</p>
+<pre class="step"><code><span class="cm">// 1) Specification: query ka rule + includes + paging ek object mein</span>
+<span class="kw">public abstract class</span> <span class="ty">Specification</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="kw">public</span> <span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">T</span>, <span class="kw">bool</span>&gt;&gt;? Criteria { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+    <span class="kw">public</span> <span class="ty">List</span>&lt;<span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">T</span>, <span class="kw">object</span>&gt;&gt;&gt; Includes { <span class="kw">get</span>; } = [];
+    <span class="kw">public</span> <span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">T</span>, <span class="kw">object</span>&gt;&gt;? OrderBy { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+    <span class="kw">public int</span>? Skip { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+    <span class="kw">public int</span>? Take { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+}
+
+<span class="cm">// 2) Concrete spec: domain ki bhasha mein naam</span>
+<span class="kw">public sealed class</span> <span class="ty">OverdueOrdersSpec</span> : <span class="ty">Specification</span>&lt;<span class="ty">Order</span>&gt;
+{
+    <span class="kw">public</span> OverdueOrdersSpec(<span class="ty">DateTime</span> today, <span class="kw">int</span> page = <span class="kw">1</span>, <span class="kw">int</span> size = <span class="kw">20</span>)
+    {
+        Criteria = o =&gt; o.DueDate &lt; today &amp;&amp; !o.IsPaid;
+        Includes.Add(o =&gt; o.Customer);
+        OrderBy = o =&gt; o.DueDate;
+        Skip = (page - <span class="kw">1</span>) * size; Take = size;
+    }
+}
+
+<span class="cm">// 3) Evaluator: spec ko IQueryable pe apply karo (sirf Infrastructure mein)</span>
+<span class="kw">internal static class</span> <span class="ty">SpecEvaluator</span>
+{
+    <span class="kw">public static</span> <span class="ty">IQueryable</span>&lt;<span class="ty">T</span>&gt; Apply&lt;<span class="ty">T</span>&gt;(<span class="ty">IQueryable</span>&lt;<span class="ty">T</span>&gt; q, <span class="ty">Specification</span>&lt;<span class="ty">T</span>&gt; s) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>
+    {
+        <span class="kw">if</span> (s.Criteria <span class="kw">is not null</span>) q = q.Where(s.Criteria);
+        q = s.Includes.Aggregate(q, (cur, inc) =&gt; cur.Include(inc));
+        <span class="kw">if</span> (s.OrderBy <span class="kw">is not null</span>) q = q.OrderBy(s.OrderBy);
+        <span class="kw">if</span> (s.Skip <span class="kw">is</span> { } skip) q = q.Skip(skip);
+        <span class="kw">if</span> (s.Take <span class="kw">is</span> { } take) q = q.Take(take);
+        <span class="kw">return</span> q;
+    }
+}
+
+<span class="cm">// 4) Repository: ek method, unlimited queries</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">Specification</span>&lt;<span class="ty">T</span>&gt; spec, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    =&gt; <span class="kw">await</span> <span class="ty">SpecEvaluator</span>.Apply(Set.AsNoTracking(), spec).ToListAsync(ct);
+
+<span class="cm">// Service: var overdue = await orders.ListAsync(new OverdueOrdersSpec(clock.Today), ct);</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Specification ke fayde</b>(1) Query logic <b>naam wali class</b> mein, duplicate nahi; (2) spec ko alag se unit test kar sakte ho (<code>Criteria.Compile()(order)</code>); (3) repository chhoti rehti hai; (4) <code>IQueryable</code> bahar leak nahi hota. Production mein log <b>Ardalis.Specification</b> NuGet use karte hain, jo yahi shape deta hai.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Generic <code>IRepository&lt;T&gt;</code></th><th>Specific <code>IOrderRepository</code></th></tr>
+        <tr><td>✅ CRUD ka boilerplate ek jagah, naye entity pe zero code</td><td>✅ Domain ki bhasha: <code>GetOverdueAsync</code>, intent clear</td></tr>
+        <tr><td>❌ Har entity ko <code>Remove</code> mil jaata hai (audit log, ledger pe galat)</td><td>✅ Sirf wahi operations jo aggregate allow karta hai</td></tr>
+        <tr><td>❌ Specific queries ke liye IQueryable/Expression leak ka laalach</td><td>❌ Methods ka explosion ho sakta hai (Specification se control)</td></tr>
+        <tr><td>❌ Child entities ke liye bhi repo ban jaata hai (aggregate boundary toot ti hai)</td><td>✅ Sirf aggregate roots ke liye, DDD friendly</td></tr>
+      </table>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Balanced stance</b>"Generic repository ko main <b>internal base class</b> ki tarah use karta hoon (<code>EfRepository&lt;T&gt;</code>), lekin service ko <b>specific interface</b> deta hoon jo aggregate ke hisaab se operations expose kare. Complex filters ke liye Specification." Is line mein teeno cheezein aa gayi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Unit of Work + explicit transactions, aur CQRS (Dapper read side)</h2>
+    <p class="step"><b>Golden rule:</b> ek business operation mein <b>SaveChanges sirf ek baar</b>, end mein. EF Core ek <code>SaveChangesAsync()</code> ke saare INSERT/UPDATE/DELETE <b>khud ek transaction</b> mein chalata hai. Explicit transaction tab chahiye jab <b>ek se zyada SaveChanges</b> ya <b>raw SQL / <code>ExecuteUpdateAsync</code></b> bhi usi atomic unit mein ho.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IUnitOfWork</span>
+{
+    <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; SaveChangesAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span> ExecuteInTransactionAsync(<span class="ty">Func</span>&lt;<span class="ty">CancellationToken</span>, <span class="ty">Task</span>&gt; work, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">AppDbContext</span>(<span class="ty">DbContextOptions</span>&lt;<span class="ty">AppDbContext</span>&gt; options) : <span class="ty">DbContext</span>(options), <span class="ty">IUnitOfWork</span>
+{
+    <span class="cm">// SaveChangesAsync(ct) DbContext se already mil gaya, IUnitOfWork ka pehla member satisfy</span>
+    <span class="kw">public async</span> <span class="ty">Task</span> ExecuteInTransactionAsync(<span class="ty">Func</span>&lt;<span class="ty">CancellationToken</span>, <span class="ty">Task</span>&gt; work, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    {
+        <span class="cm">// EnableRetryOnFailure on hai to user transaction ko execution strategy mein wrap karna ZAROORI hai</span>
+        <span class="kw">var</span> strategy = Database.CreateExecutionStrategy();
+        <span class="kw">await</span> strategy.ExecuteAsync(<span class="kw">async</span> () =&gt;
+        {
+            <span class="kw">await using var</span> tx = <span class="kw">await</span> Database.BeginTransactionAsync(ct);
+            <span class="kw">await</span> work(ct);                 <span class="cm">// repositories changes jamaa karti hain</span>
+            <span class="kw">await</span> SaveChangesAsync(ct);      <span class="cm">// tracked changes flush (abhi commit nahi)</span>
+            <span class="kw">await</span> tx.CommitAsync(ct);        <span class="cm">// 👈 sab ek saath commit</span>
+        });                                   <span class="cm">// exception = tx dispose = automatic rollback</span>
+    }
+}
+
+<span class="cm">// Service: tracked changes + bulk ExecuteUpdateAsync ek hi atomic unit mein</span>
+<span class="kw">await</span> uow.ExecuteInTransactionAsync(<span class="kw">async</span> ct =&gt;
+{
+    orders.Add(<span class="kw">new</span> <span class="ty">Order</span>(customerId, items));
+    <span class="kw">await</span> carts.ClearForCustomerAsync(customerId, ct);  <span class="cm">// andar ExecuteDeleteAsync: turant DB pe chalta hai</span>
+}, ct);</code></pre>
+    <ul>
+      <li class="step">⚡ <b><code>ExecuteUpdateAsync</code> / <code>ExecuteDeleteAsync</code></b> (EF Core 7+) change tracker ko bypass karke <b>turant</b> SQL chalate hain. Ye <code>SaveChanges</code> ka hissa nahi, isliye atomic chahiye to explicit transaction lagao.</li>
+      <li class="step">🌐 <b>DB + message broker</b> (Service Bus) ko ek transaction mein nahi baandh sakte. Wahan <b>Outbox pattern</b>: event ko usi DB transaction mein Outbox table mein likho, background worker baad mein publish kare.</li>
+      <li class="step">🔁 <b>Concurrency:</b> UoW lost updates nahi rokta. Entity pe <code>[Timestamp] byte[] RowVersion</code> lagao; conflict pe <code>DbUpdateConcurrencyException</code>, jise repository/UoW domain error mein badle.</li>
+    </ul>
+    <p class="step"><b>CQRS ke saath:</b> write side (commands) <b>repository + UoW</b> se jaata hai kyunki wahan business rules, aggregates aur consistency chahiye. Read side (queries) ko aggregates ki zaroorat nahi: seedha <b>DTO</b> chahiye, fast. Wahan repository skip karke <b>Dapper</b> ya EF projection use karo.</p>
+<pre class="step"><code><span class="cm">// Write side: command handler, repository + UoW</span>
+<span class="kw">public sealed class</span> <span class="ty">PlaceOrderHandler</span>(<span class="ty">IOrderRepository</span> orders, <span class="ty">IUnitOfWork</span> uow)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; Handle(<span class="ty">PlaceOrder</span> cmd, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> order = <span class="ty">Order</span>.Create(cmd.CustomerId, cmd.Lines);   <span class="cm">// domain rules yahan</span>
+        orders.Add(order);
+        <span class="kw">await</span> uow.SaveChangesAsync(ct);
+        <span class="kw">return</span> order.Id;
+    }
+}
+
+<span class="cm">// Read side: query handler, Dapper, seedha DTO (no tracking, no aggregate)</span>
+<span class="kw">public sealed class</span> <span class="ty">OrderSummaryQuery</span>(<span class="ty">IDbConnectionFactory</span> cf)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">OrderSummaryDto</span>&gt;&gt; Handle(<span class="kw">int</span> customerId, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">const string</span> sql = <span class="st">"""
+            SELECT o.Id, o.PlacedAt, SUM(i.Qty * i.Price) AS Total
+            FROM Orders o JOIN OrderItems i ON i.OrderId = o.Id
+            WHERE o.CustomerId = @customerId
+            GROUP BY o.Id, o.PlacedAt
+            """</span>;
+        <span class="kw">await using var</span> conn = cf.Create();
+        <span class="kw">var</span> rows = <span class="kw">await</span> conn.QueryAsync&lt;<span class="ty">OrderSummaryDto</span>&gt;(
+            <span class="kw">new</span> <span class="ty">CommandDefinition</span>(sql, <span class="kw">new</span> { customerId }, cancellationToken: ct));
+        <span class="kw">return</span> rows.AsList();
+    }
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"Repository <b>write model</b> ke liye hai jahan invariants protect karne hain. Read model ke liye repository ki zaroorat nahi, wahan main Dapper ya EF <code>Select</code> projection se seedha DTO nikaalta hoon. Isse repository mein 50 reporting methods nahi bharte."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Testing strategy (fake vs EF InMemory vs SQLite vs Testcontainers)</h2>
+    <p class="step">Repository ka asli fayda testing mein dikhta hai, lekin <b>sahi test double</b> chunna bhi interview mein poocha jaata hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Option</th><th>Kya test karta hai</th><th>Speed</th><th>Dikkat</th></tr>
+        <tr><td>Moq / NSubstitute mock</td><td>Service ka interaction ("SaveChanges call hua?")</td><td>⚡⚡⚡</td><td>Over-specified tests, implementation se coupled</td></tr>
+        <tr><td>Hand-written in-memory fake</td><td>Service ka behaviour, state-based asserts</td><td>⚡⚡⚡</td><td>Fake ka code maintain karna; LINQ semantics real DB jaise nahi</td></tr>
+        <tr><td>EF Core InMemory provider</td><td>"Kuch" EF behaviour</td><td>⚡⚡</td><td>Relational nahi: transactions, FK constraints, raw SQL, case-sensitivity alag. Microsoft khud discourage karta hai</td></tr>
+        <tr><td>SQLite in-memory</td><td>Real relational engine, constraints, transactions</td><td>⚡⚡</td><td>SQL Server se dialect alag (schemas, some functions, types)</td></tr>
+        <tr><td>Testcontainers (real SQL Server/Postgres in Docker)</td><td>Repository ke actual queries, migrations, production jaisa</td><td>⚡</td><td>Docker chahiye, slow startup (container per test class/collection share karo)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Unit test ke liye hand-written fake: state-based, readable</span>
+<span class="kw">public sealed class</span> <span class="ty">FakeOrderRepository</span> : <span class="ty">IOrderRepository</span>, <span class="ty">IUnitOfWork</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="ty">Order</span>&gt; _store = [];
+    <span class="kw">public int</span> SaveCalls { <span class="kw">get</span>; <span class="kw">private set</span>; }
+
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="ty">Task</span>.FromResult(_store.FirstOrDefault(o =&gt; o.Id == id));
+    <span class="kw">public void</span> Add(<span class="ty">Order</span> o)    =&gt; _store.Add(o);
+    <span class="kw">public void</span> Remove(<span class="ty">Order</span> o) =&gt; _store.Remove(o);
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; SaveChangesAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>) { SaveCalls++; <span class="kw">return</span> <span class="ty">Task</span>.FromResult(<span class="kw">1</span>); }
+    <span class="cm">// ...baaki members</span>
+}
+
+<span class="cm">// Integration test: SQLite in-memory (connection open rakho, warna DB gayab)</span>
+<span class="kw">var</span> conn = <span class="kw">new</span> <span class="ty">SqliteConnection</span>(<span class="st">"DataSource=:memory:"</span>);
+<span class="kw">await</span> conn.OpenAsync();
+<span class="kw">var</span> opts = <span class="kw">new</span> <span class="ty">DbContextOptionsBuilder</span>&lt;<span class="ty">AppDbContext</span>&gt;().UseSqlite(conn).Options;
+<span class="kw">await using var</span> db = <span class="kw">new</span> <span class="ty">AppDbContext</span>(opts);
+<span class="kw">await</span> db.Database.EnsureCreatedAsync();
+<span class="kw">var</span> repo = <span class="kw">new</span> <span class="ty">OrderRepository</span>(db);
+
+<span class="cm">// Integration test: Testcontainers (real SQL Server)</span>
+<span class="kw">var</span> sql = <span class="kw">new</span> <span class="ty">MsSqlBuilder</span>().WithImage(<span class="st">"mcr.microsoft.com/mssql/server:2022-latest"</span>).Build();
+<span class="kw">await</span> sql.StartAsync();
+<span class="kw">var</span> opts2 = <span class="kw">new</span> <span class="ty">DbContextOptionsBuilder</span>&lt;<span class="ty">AppDbContext</span>&gt;().UseSqlServer(sql.GetConnectionString()).Options;</code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Testing pyramid answer</b>"Service/business rules: repository ke <b>fake ya mock</b> se fast unit tests. Repository khud: <b>Testcontainers</b> (ya SQLite) ke saath integration tests, kyunki repository ka kaam hi SQL sahi banana hai, use mock karke test karna bekaar hai. EF InMemory provider avoid."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Pros/Cons aur similar patterns se fark</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>✅ Pros</th><th>❌ Cons</th></tr>
+        <tr><td>Business logic persistence se decoupled (DIP, Clean Architecture)</td><td>EF Core ke upar extra layer: aksar pass-through boilerplate</td></tr>
+        <tr><td>Queries ek jagah, meaningful naam, duplicate kam</td><td>EF ke features (Include, projection, split query, ExecuteUpdate) chhup jaate hain</td></tr>
+        <tr><td>Service ko fake/mock se unit test karna aasaan</td><td>Mock repository real SQL behaviour test nahi karta (false confidence)</td></tr>
+        <tr><td>Aggregate boundaries aur invariants enforce hote hain (DDD)</td><td>Generic repo + IQueryable = leaky abstraction, worst of both worlds</td></tr>
+        <tr><td>Caching, logging, retries ko Decorator se repository pe laga sakte ho</td><td>Method explosion (har filter ka naya method) agar Specification na ho</td></tr>
+        <tr><td>Data source badalna (SQL → Cosmos/API) theoretically aasaan</td><td>Real life mein ORM/DB badalna rare, to ye fayda aksar hypothetical</td></tr>
+      </table>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>🆚 Pattern</th><th>Kya hai</th><th>Repository se fark</th></tr>
+        <tr><td><b>DAO</b> (Data Access Object)</td><td>Table-centric CRUD class: <code>OrderDao.Insert(row)</code></td><td>DAO <b>table/persistence</b> ke kareeb hai; Repository <b>domain/aggregate</b> ke kareeb, collection jaisa. DAO mein aksar har method khud save karta hai.</td></tr>
+        <tr><td><b>Active Record</b></td><td>Entity khud apne aap ko save kare: <code>order.Save()</code></td><td>Persistence entity ke andar hi (Rails, Laravel Eloquent). Repository mein entity persistence-ignorant (POCO) hai.</td></tr>
+        <tr><td><b>Query Object</b></td><td>Ek query ko object bana do (Fowler)</td><td>Specification iska close cousin hai. Query Object repository ke saath ya bina use ho sakta hai.</td></tr>
+        <tr><td><b>CQRS read model</b></td><td>Reads ke liye alag model/store, seedha DTOs</td><td>Repository write side ke liye; read side repository bypass karke Dapper/projections/denormalized views use karta hai.</td></tr>
+        <tr><td><b>Unit of Work</b></td><td>Changes track + ek commit</td><td>Partner pattern: Repository <b>collection</b> deta hai, UoW <b>transaction</b>. EF Core: DbSet ≈ Repository, DbContext ≈ UoW.</td></tr>
+        <tr><td><b>Table/Row Data Gateway</b></td><td>Ek class per table, SQL wrap kare</td><td>Gateway records/rows lautata hai, domain objects nahi. Repository domain objects deta hai.</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Bonus: Decorator se caching, repository ya service ko chhuye bina (Scrutor ke Decorate se)</span>
+<span class="kw">public sealed class</span> <span class="ty">CachedProductRepository</span>(<span class="ty">IProductRepository</span> inner, <span class="ty">HybridCache</span> cache) : <span class="ty">IProductRepository</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ProductDto</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="kw">await</span> cache.GetOrCreateAsync(<span class="st">$"product:{id}"</span>,
+               <span class="kw">async</span> token =&gt; <span class="kw">await</span> inner.GetByIdAsync(id, token), cancellationToken: ct);
+}
+builder.Services.AddScoped&lt;<span class="ty">IProductRepository</span>, <span class="ty">ProductRepository</span>&gt;();
+builder.Services.Decorate&lt;<span class="ty">IProductRepository</span>, <span class="ty">CachedProductRepository</span>&gt;();   <span class="cm">// Scrutor</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Cache gotcha</b>Tracked <b>entity</b> ko cache mat karo (wo ek DbContext se bandhi hai). Cache mein <b>DTO / read-only data</b> rakho. <code>HybridCache</code> .NET 9 ke saath aaya (<code>Microsoft.Extensions.Caching.Hybrid</code>), <code>IMemoryCache</code> bhi chalega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao / bug dhoondho</h2>
+    <p class="step">Interviewer code dikha ke poochta hai "kya hoga?". Pehle khud socho, phir jawab kholo.</p>
+    <div class="step"><pre><code><span class="kw">public</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">Order</span>&gt; GetAll() =&gt; _db.Orders;   <span class="cm">// repository</span>
+
+<span class="cm">// service</span>
+<span class="kw">var</span> bigCount = _repo.GetAll().Where(o =&gt; o.Total &gt; <span class="kw">10000</span>).Count();
+<span class="cm">// Orders table mein 20 lakh rows hain. Kaunsa SQL chalega?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Static type <code>IEnumerable&lt;Order&gt;</code> hai, to <code>.Where()</code> aur <code>.Count()</code> <b>Enumerable</b> (LINQ-to-Objects) ke extension methods resolve hote hain, Queryable ke nahi. SQL bas <code>SELECT ... FROM Orders</code> (koi WHERE nahi) chalega, <b>20 lakh rows</b> memory mein aayengi (tracked bhi!), phir filter. Fix: repository mein <code>CountAsync(o =&gt; o.Total &gt; min, ct)</code> jaisa specific method ya Specification.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="kw">public async</span> <span class="ty">Task</span> TransferStock(<span class="kw">int</span> fromId, <span class="kw">int</span> toId, <span class="kw">int</span> qty)
+{
+    <span class="kw">await</span> _warehouseRepo.ReduceAsync(fromId, qty);   <span class="cm">// andar: SaveChangesAsync()</span>
+    <span class="kw">await</span> _warehouseRepo.IncreaseAsync(toId, qty);   <span class="cm">// andar: SaveChangesAsync() → FK violation throw</span>
+}
+<span class="cm">// Exception ke baad database ki state kya hogi?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Pehla <code>SaveChangesAsync</code> apne transaction mein <b>commit ho chuka</b>. Doosra fail hua aur sirf apna rollback kiya. Result: stock source se <b>kam ho gaya</b>, destination mein <b>aaya hi nahi</b>: half-saved, inconsistent data. Fix: repositories se SaveChanges hatao, service end mein <b>ek</b> <code>uow.SaveChangesAsync()</code> kare (ya explicit transaction).</div></details>
+    </div>
+    <div class="step"><pre><code><span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct)
+    =&gt; _db.Products.AsNoTracking().FirstOrDefaultAsync(p =&gt; p.Id == id, ct);
+
+<span class="cm">// service</span>
+<span class="kw">var</span> p = <span class="kw">await</span> _products.GetByIdAsync(<span class="kw">7</span>, ct);
+p!.Price = <span class="kw">499</span>;
+<span class="kw">var</span> n = <span class="kw">await</span> _uow.SaveChangesAsync(ct);
+<span class="ty">Console</span>.WriteLine(n);   <span class="cm">// output? DB mein price badla?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Output <b><code>0</code></b>, aur DB mein price <b>nahi badla</b>, koi exception bhi nahi. <code>AsNoTracking</code> entity change tracker mein hai hi nahi, to SaveChanges ko koi change dikhta nahi. Fix: update ke liye tracked query (<code>FindAsync</code>) wala alag method rakho, ya <code>_db.Update(p)</code> (lekin wo saare columns update karega).</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddDbContext&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(cs));
+builder.Services.AddSingleton&lt;<span class="ty">IOrderRepository</span>, <span class="ty">OrderRepository</span>&gt;();   <span class="cm">// "performance ke liye"</span>
+<span class="kw">var</span> app = builder.Build();
+<span class="cm">// Development environment mein app start karo. Kya hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Development mein <code>ValidateScopes</code> aur <code>ValidateOnBuild</code> on hote hain, to <code>builder.Build()</code> pe hi <code>AggregateException</code> / <code>InvalidOperationException: Cannot consume scoped service 'AppDbContext' from singleton 'IOrderRepository'</code>. Production mein (validation off) chupchaap <b>captive dependency</b>: ek DbContext saari requests share karengi, jo thread-safe nahi, to random "second operation started on this context" errors aur stale data. Fix: repository <b>Scoped</b>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>"Repository interface kis project mein rakhoge?"</b> Domain/Application mein (consumer owns the contract). Implementation Infrastructure mein. Warna Domain ko EF reference lena padega.</li>
+      <li class="step"><b>"Repository DTO return kare ya entity?"</b> Write side repository <b>domain entity/aggregate</b> lautati hai. DTO mapping service/read side ka kaam hai. Reporting ke liye alag query service jo seedha DTO de.</li>
+      <li class="step"><b>"Har table ka ek repository?"</b> Nahi. Ek repository per <b>aggregate root</b>. <code>OrderItem</code> ki repository nahi, wo <code>Order</code> ke through aayega.</li>
+      <li class="step"><b>"Kya repository mein caching daaloge?"</b> Repository class mein nahi, <b>Decorator</b> (<code>CachedProductRepository</code>) se, taaki SRP rahe aur caching on/off DI se ho.</li>
+      <li class="step"><b>"Kya ek repository doosri repository ko call kare?"</b> Avoid. Orchestration service ka kaam hai. Repository-to-repository dependency hidden coupling aur circular dependencies laati hai.</li>
+      <li class="step"><b>"Paging kaise karoge?"</b> Repository mein <code>Skip/Take</code> + <code>OrderBy</code> (stable ordering zaroori) DB pe, aur <code>PagedResult&lt;T&gt;(Items, TotalCount)</code> return. Bade tables pe keyset paging (<code>WHERE Id &gt; lastId</code>).</li>
+      <li class="step"><b>"Soft delete kahan handle karoge?"</b> <code>Remove()</code> mein <code>IsDeleted = true</code> set karo aur EF <b>global query filter</b> (<code>HasQueryFilter(o =&gt; !o.IsDeleted)</code>) lagao, taaki har query mein khud filter lage.</li>
+      <li class="step"><b>"Background service (singleton) mein repository kaise use karoge?"</b> <code>IServiceScopeFactory.CreateAsyncScope()</code> se naya scope banao, usme se repository resolve karo, kaam ke baad scope dispose. Ya <code>IDbContextFactory&lt;T&gt;</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Repository pattern kya hai aur kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Librarian example: business code ko pata nahi data kahan se aaya. Benefit: separation, testability, queries ek jagah.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Repository pattern business logic aur data access ke beech ek abstraction layer hai. Ye domain objects ke liye collection jaisa interface deta hai, jaise <code>GetByIdAsync</code>, <code>Add</code>, <code>Remove</code>, aur andar ki persistence details, chahe EF Core ho ya Dapper, chhupa leta hai. Iske teen main fayde hain: separation of concerns, kyunki service mein SQL nahi hota; testability, kyunki service ko mock repository ke saath unit test kar sakte hain; aur queries ek jagah centralise hoti hain. Mere project mein Clean Architecture thi jahan repository interfaces Domain mein aur EF Core implementations Infrastructure project mein the."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Teen fayde" bol ke count karo. Structured answer interviewer ko yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Unit of Work kya hai? Repository ke saath kaise kaam karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Shopping cart: sab changes jamaa, end mein ek "Place Order". Ek business operation = ek transaction.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Unit of Work ek business transaction ke dauran hue saare changes ko track karta hai aur unhe ek saath atomically commit karta hai. Multiple repositories same UoW share karti hain, aur save ki responsibility repository ki nahi, UoW ki hoti hai. Jaise order place karte waqt stock kam karna aur order insert karna dono ek <code>SaveChangesAsync</code> mein jaate hain, to ya dono honge ya koi nahi. EF Core mein <code>DbContext</code> khud UoW hai, aur ASP.NET Core mein scoped lifetime ki wajah se ek request mein sab repositories ko same DbContext milta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Atomic" aur "scoped lifetime = ek request ek DbContext" ye do technical words zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q3. EF Core already Repository aur UoW hai, to uske upar repository banana sahi hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye opinion question hai. "It depends" + dono side ke points + apna decision criteria.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye valid debate hai. <code>DbSet</code> repository jaisa aur <code>DbContext</code> unit of work jaisa hi hai, isliye simple CRUD apps mein main extra layer nahi banata, kyunki wo sirf pass-through code ban jaata hai aur EF ke features jaise Include ya projections chhup jaate hain. Lekin domain-heavy project mein, jahan Clean Architecture ya DDD follow ho raha ho, main aggregate-specific repositories banata hoon, jaise <code>IOrderRepository</code> with meaningful methods, taaki domain layer EF Core pe depend na kare aur business logic aasaani se unit test ho. Blind generic repository jo <code>IQueryable</code> expose kare, wo main avoid karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Dono side bolo, phir <b>apna clear decision rule</b> do. "It depends" ke baad "on what" batana zaroori hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Generic repository ke kya nuksaan hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sab entities ke liye same methods: kuch entities delete nahi honi chahiye, specific queries nahi hain, IQueryable leak.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generic repository har entity ko same operations deta hai, jo hamesha sahi nahi hota. Jaise audit log entity pe <code>Remove</code> hona hi nahi chahiye. Doosra, wo meaningful domain queries nahi de sakta, to log <code>IQueryable</code> expose kar dete hain, jisse abstraction leak hoti hai, ya poora data memory mein laake filter karte hain jo performance issue hai. Isliye main generic repo ko sirf base class ki tarah use karta hoon aur upar specific repository interfaces banata hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek <b>concrete example</b> (audit log delete) dena answer ko real banata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Repository ko kaunsi DI lifetime mein register karoge aur kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>DbContext scoped hai, to repository bhi scoped. Singleton = captive dependency + thread-safety bug.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Scoped, kyunki repository <code>DbContext</code> pe depend karti hai jo <code>AddDbContext</code> se by default scoped hota hai. Isse ek HTTP request mein saari repositories ek hi DbContext aur ek hi unit of work share karti hain. Agar repository singleton hoti to wo pehla DbContext hamesha pakde rehti, jo captive dependency hai, aur DbContext thread-safe nahi hai to concurrent requests pe exceptions aate. Development mein ASP.NET Core ka scope validation ye galti startup pe hi pakad leta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Captive dependency" term bolna, aur scope validation ka mention, DI ki deep understanding dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Repository se IQueryable, IEnumerable ya IReadOnlyList: kya return karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>IQueryable = adhoori recipe jo caller badal sakta hai (leak). IEnumerable = pata nahi khana bana ya nahi. IReadOnlyList = thaali taiyaar, bas khao.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main repository se by default <code>Task&lt;IReadOnlyList&lt;T&gt;&gt;</code> return karta hoon, kyunki isse clear hota hai ki query DB pe chal chuki hai, data materialized hai aur caller use modify nahi kar sakta. <code>IQueryable</code> return karna leaky abstraction hai: caller EF-specific operators likhne lagta hai, query poore app mein bikhar jaati hai, aur unit test mein fake karna mushkil ho jaata hai. <code>IEnumerable</code> aur bhi confusing hai kyunki agar andar DbSet hai to aage ki <code>Where</code> memory mein chalegi aur poori table load ho sakti hai, ya DbContext dispose hone ke baad enumerate karne pe exception aayega. Filtering ke liye main specific methods ya Specification pattern use karta hoon, aur bahut bade data ke liye <code>IAsyncEnumerable</code> se streaming."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Query kahan execute hoti hai" ye phrase bolo. Teeno ka fark <b>execution location</b> se samjhaana senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Specification pattern kya hai? Repository ke saath kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har filter ke liye naya repository method = method explosion. Spec = query rule ko ek naam wali class bana do, repository ek generic <code>ListAsync(spec)</code> se sab chala de.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Specification pattern ek business rule ya query criteria ko ek alag object mein encapsulate karta hai. Repository ke context mein spec ke andar <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> criteria, includes, ordering aur paging hoti hai, aur repository ke andar ek evaluator ise <code>IQueryable</code> pe apply karke SQL banata hai. Fayde: repository mein methods ka explosion nahi hota, query logic naam wali reusable class mein hota hai jaise <code>OverdueOrdersSpec</code>, spec ko alag se unit test kar sakte hain, aur <code>IQueryable</code> bahar leak nahi hota. Production mein main Ardalis.Specification library use karta hoon. Bas dhyaan rakhna padta hai ki criteria mein sirf wahi expressions hon jo EF SQL mein translate kar sake."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Problem ("method explosion") se shuru karo, phir solution. Library ka naam (Ardalis.Specification) practical experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Multiple repositories ke changes ek transaction mein kaise rakhoge? Explicit transaction kab chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sab repositories same scoped DbContext share karti hain → ek <code>SaveChangesAsync</code> = ek transaction. Explicit transaction sirf jab multiple saves / raw SQL / ExecuteUpdate ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core mein DbContext scoped hai, to ek request mein saari repositories ek hi DbContext share karti hain. Main repositories mein kabhi SaveChanges nahi karta; service end mein ek baar <code>uow.SaveChangesAsync</code> call karti hai, aur EF Core us ek call ke saare statements ko apne aap ek transaction mein chalata hai. Explicit transaction, yaani <code>Database.BeginTransactionAsync</code> aur <code>CommitAsync</code>, tab lagata hoon jab ek operation mein multiple SaveChanges hon, ya <code>ExecuteUpdateAsync</code> ya raw SQL bhi usi atomic unit mein ho. Agar retry ke liye <code>EnableRetryOnFailure</code> on hai to transaction ko <code>CreateExecutionStrategy().ExecuteAsync</code> ke andar wrap karna padta hai. Aur agar database ke saath message bhi publish karna hai, to distributed transaction ki jagah Outbox pattern use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen levels mein bolo: <b>implicit (ek SaveChanges) → explicit (BeginTransaction) → cross-system (Outbox)</b>. Execution strategy ka gotcha bonus point hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. CQRS mein repository ka kya role hai? Read side pe bhi repository chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Write = rules wala counter (repository + aggregate). Read = menu board (seedha DTO, Dapper). Menu board padhne ke liye chef ko bulana zaroori nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CQRS mein commands aur queries alag hote hain. Write side pe main repository aur Unit of Work use karta hoon, kyunki wahan aggregate load karke business invariants check karne hote hain aur consistent save chahiye. Read side pe aggregates ki zaroorat nahi, wahan screen ke liye shaped DTO chahiye, isliye main repository bypass karke Dapper ya EF Core ki <code>AsNoTracking</code> projection se seedha DTO nikaalta hoon. Isse read queries fast rehti hain aur repository reporting methods se nahi bharti. Bade scale pe read side alag denormalized store ya read replica bhi ho sakta hai, jo events se update hota hai, lekin us case mein eventual consistency accept karni padti hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Repository write model ke liye, read model ke liye nahi" ye ek line yaad rakho. Eventual consistency ka trade-off bolna mat bhoolo.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Live coding: ek generic repository + Unit of Work implement karo.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Order: interface (async + CancellationToken, IReadOnlyList, no SaveChanges) → EF implementation (<code>db.Set&lt;T&gt;()</code>) → IUnitOfWork on DbContext → open generic DI registration → ek test.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle main <code>IRepository&lt;T&gt; where T : class</code> interface banaunga jisme <code>GetByIdAsync(id, ct)</code>, <code>ListAsync(ct)</code>, <code>ListAsync(spec, ct)</code>, <code>Add</code> aur <code>Remove</code> honge. Saare reads async honge, CancellationToken lenge aur <code>IReadOnlyList</code> return karenge, aur SaveChanges is interface mein jaan-bujhkar nahi hoga. Implementation <code>EfRepository&lt;T&gt;</code> primary constructor se <code>AppDbContext</code> lega, <code>db.Set&lt;T&gt;()</code> ko protected field mein rakhega taaki specific repositories extend kar sakein, reads mein <code>AsNoTracking</code> lagayega aur <code>GetByIdAsync</code> mein tracked <code>FindAsync</code> use karega taaki update ho sake. Phir <code>IUnitOfWork</code> mein sirf <code>SaveChangesAsync</code>, jo AppDbContext implement karega. DI mein <code>AddScoped(typeof(IRepository&lt;&gt;), typeof(EfRepository&lt;&gt;))</code> open generic registration aur UoW ko same scoped DbContext pe forward karunga. Last mein ek test: service mein do changes karo aur verify karo ki SaveChanges sirf ek baar call hua."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code likhte hue <b>design decisions bolte jao</b>: "SaveChanges yahan nahi kyunki...", "IReadOnlyList kyunki...". Interviewer reasoning dekhta hai, typing nahi.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">🗄️ Repository = <b>data access ko collection jaisa interface</b> (Fowler PoEAA, GoF nahi). Service sirf interface jaane (DIP).</li>
+      <li class="step">🧾 Unit of Work = changes track + <b>ek business operation = ek SaveChanges</b>. EF Core: DbSet ≈ Repository, DbContext ≈ UoW.</li>
+      <li class="step">📤 Return <code>Task&lt;IReadOnlyList&lt;T&gt;&gt;</code>; <code>IQueryable</code> bahar = leaky; <code>IEnumerable</code> pe Where = memory mein filter.</li>
+      <li class="step">⏹️ Har method async + <code>CancellationToken</code> DB tak; ek DbContext pe parallel queries nahi; reads pe <code>AsNoTracking</code>.</li>
+      <li class="step">📐 Specification = method explosion ka ilaaj; generic repo base class, service ko specific aggregate repo.</li>
+      <li class="step">🔐 Explicit <code>BeginTransactionAsync</code> sirf multiple saves / ExecuteUpdate / raw SQL ke liye; retry on ho to execution strategy; DB + broker = Outbox.</li>
+      <li class="step">⚖️ CQRS: write side repository + UoW, read side Dapper/projection se DTO.</li>
+      <li class="step">🧪 Service: fake/mock. Repository: Testcontainers ya SQLite. EF InMemory avoid. Lifetime hamesha <b>Scoped</b>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-factory.html">◀ Pichhla: 🏭 Factory</a>
+    <a href="03-strategy.html">Agla: ♟️ Strategy ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let layTimers = [];
+  function layerRun(kind) {
+    layTimers.forEach(clearTimeout); layTimers = [];
+    const log = document.getElementById('layLog');
+    for (let i = 0; i < 4; i++) { document.getElementById('L' + i).classList.remove('down', 'up'); document.getElementById('P' + i).textContent = ''; }
+    const id = kind === 'get' ? 42 : 999;
+    const down = ['GET /orders/' + id, 'GetOrder(' + id + ')', 'GetWithItemsAsync(' + id + ')', 'SELECT ... WHERE Id=' + id];
+    const downLog = ['🌐 Controller: HTTP request aaya, service ko bola', '🧠 Service: rule check, repository se maanga', '🗄️ Repository: EF query banayi', '🛢️ DbContext: SQL chala database pe'];
+    const up = kind === 'get'
+      ? ['200 OK + OrderDto', 'Order (rules applied)', 'Order entity', '1 row']
+      : ['404 Not Found', 'null → NotFound', 'null', '0 rows'];
+    const upLog = kind === 'get'
+      ? ['🛢️ DB ne 1 row di', '🗄️ Repository ne Order entity banayi', '🧠 Service ne result diya', '🌐 Controller: 200 OK + DTO ✅']
+      : ['🛢️ DB: 0 rows', '🗄️ Repository: null return', '🧠 Service: NotFound result', '🌐 Controller: 404 Not Found (DB ko HTTP ka pata nahi, controller ne decide kiya)'];
+    log.textContent = '⬇ Request neeche ja rahi hai...';
+    down.forEach((t, i) => layTimers.push(setTimeout(() => {
+      if (i > 0) document.getElementById('L' + (i - 1)).classList.remove('down');
+      document.getElementById('L' + i).classList.add('down');
+      document.getElementById('P' + i).textContent = '⬇ ' + t;
+      log.textContent += '\n' + downLog[i];
+    }, 200 + i * 750)));
+    const base = 200 + 4 * 750;
+    [3, 2, 1, 0].forEach((L, k) => layTimers.push(setTimeout(() => {
+      document.getElementById('L' + L).classList.remove('down');
+      if (L < 3) document.getElementById('L' + (L + 1)).classList.remove('up');
+      document.getElementById('L' + L).classList.add('up');
+      document.getElementById('P' + L).textContent = '⬆ ' + up[3 - L];
+      log.textContent += '\n' + upLog[k];
+    }, base + k * 750)));
+  }
+  function layerDemo() { layerRun('get'); }
+
+  let uowTimers = [], uowCount = 0;
+  const uowChanges = ['UPDATE Product#1 Stock 10→8', 'INSERT Order#501', 'INSERT Payment#77', 'UPDATE Customer#5 Points+20'];
+  function uowAdd() {
+    const t = document.getElementById('trackList');
+    const c = document.createElement('span'); c.className = 'chg';
+    c.textContent = '✏️ ' + uowChanges[uowCount % uowChanges.length]; uowCount++;
+    t.appendChild(c);
+    document.getElementById('uowLog').textContent = '🧾 Change tracker mein jamaa: ' + t.children.length + ' change(s). Database abhi tak untouched.';
+  }
+  function uowCommit(ok) {
+    const t = document.getElementById('trackList'), d = document.getElementById('dbList');
+    const zt = document.getElementById('zTrack'), zd = document.getElementById('zDb'), log = document.getElementById('uowLog');
+    const items = Array.from(t.children);
+    zt.classList.remove('fail'); zd.classList.remove('commit'); void zt.offsetWidth;
+    if (!items.length) { log.textContent = '// Pehle kuch changes add karo'; return; }
+    if (ok) {
+      items.forEach(c => { c.classList.add('saved'); c.textContent = c.textContent.replace('✏️', '✅'); d.appendChild(c); });
+      zd.classList.add('commit');
+      log.textContent = '✅ SaveChangesAsync(): BEGIN TRAN → ' + items.length + ' statements → COMMIT\n→ Saare changes ek saath save hue (atomic).';
+    } else {
+      zt.classList.add('fail');
+      items.forEach(c => c.classList.add('gone'));
+      log.textContent = '💥 Statement fail hua (jaise constraint violation) → ROLLBACK\n→ Ek bhi change DB mein nahi gaya. Half-saved data ka risk zero.';
+      uowTimers.push(setTimeout(() => items.forEach(c => c.remove()), 1200));
+    }
+  }
+  function uowDemo() {
+    uowTimers.forEach(clearTimeout); uowTimers = [];
+    document.getElementById('trackList').innerHTML = ''; document.getElementById('dbList').innerHTML = '';
+    document.getElementById('zDb').classList.remove('commit'); document.getElementById('zTrack').classList.remove('fail');
+    uowCount = 0;
+    [0, 1, 2].forEach(i => uowTimers.push(setTimeout(uowAdd, 300 + i * 700)));
+    uowTimers.push(setTimeout(() => uowCommit(true), 2700));
+    [0, 1].forEach(i => uowTimers.push(setTimeout(uowAdd, 4800 + i * 700)));
+    uowTimers.push(setTimeout(() => uowCommit(false), 6600));
+  }
+
+  let rqTimers = [];
+  function repoQueryDemo() {
+    rqTimers.forEach(clearTimeout); rqTimers = [];
+    const total = 24, hits = [3, 9, 15, 20];
+    const el = id => document.getElementById(id);
+    const badRows = el('rqBadRows'), goodRows = el('rqGoodRows'), log = el('rqLog');
+    if (!badRows || !goodRows) return;
+    badRows.innerHTML = ''; goodRows.innerHTML = '';
+    el('rqBadLane').classList.remove('busy'); el('rqGoodLane').classList.remove('busy');
+    el('rqBadSql').textContent = 'SQL: ...'; el('rqGoodSql').textContent = 'SQL: ...';
+    el('rqBadStat').textContent = 'Rows transferred: 0'; el('rqGoodStat').textContent = 'Rows transferred: 0';
+    log.textContent = '// Table mein 24 orders hain, sirf 4 overdue (peele) hain';
+    const mkDot = (isHit) => { const d = document.createElement('span'); d.className = 'rq-dot flow' + (isHit ? ' hit' : ''); return d; };
+    rqTimers.push(setTimeout(() => {
+      el('rqBadLane').classList.add('busy'); el('rqGoodLane').classList.add('busy');
+      el('rqBadSql').textContent = 'SQL: SELECT * FROM Orders';
+      el('rqGoodSql').textContent = 'SQL: SELECT ... FROM Orders WHERE DueDate < @today AND IsPaid = 0 ORDER BY DueDate';
+      log.textContent = '🛢️ Dono taraf query DB pe gayi. Fark SQL mein dekho: right wale mein WHERE hai.';
+    }, 300));
+    for (let i = 0; i < total; i++) {
+      rqTimers.push(setTimeout(() => {
+        badRows.appendChild(mkDot(hits.includes(i)));
+        el('rqBadStat').textContent = 'Rows transferred: ' + (i + 1);
+      }, 1100 + i * 110));
+    }
+    hits.forEach((h, k) => rqTimers.push(setTimeout(() => {
+      goodRows.appendChild(mkDot(true));
+      el('rqGoodStat').textContent = 'Rows transferred: ' + (k + 1);
+    }, 1100 + k * 400)));
+    const afterLoad = 1100 + total * 110 + 300;
+    rqTimers.push(setTimeout(() => {
+      Array.from(badRows.children).forEach(d => { if (!d.classList.contains('hit')) d.classList.add('drop'); });
+      el('rqBadStat').textContent = 'Rows transferred: 24 → memory mein .Where() → 4 kaam ke, 20 bekaar';
+      el('rqGoodStat').textContent = 'Rows transferred: 4 ✅ (filter DB ne lagaya)';
+      el('rqBadLane').classList.remove('busy');
+      log.textContent += '\n❌ Left: poori table app memory mein aayi, phir LINQ-to-Objects ne filter kiya (20 lakh rows pe server down).\n✅ Right: IQueryable sirf repository ke andar, Specification se WHERE SQL mein, sirf 4 rows aayi, result IReadOnlyList.';
+    }, afterLoad));
+    rqTimers.push(setTimeout(() => el('rqGoodLane').classList.remove('busy'), afterLoad + 600));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Repository pattern ka main kaam kya hai?", o: ["UI render karna", "Business logic ko data access details se alag rakhna", "HTTP requests handle karna", "Threads manage karna"], a: 1, why: "Repository persistence chhupata hai, service sirf interface se baat karti hai." },
+    { q: "SaveChangesAsync() kahan call hona chahiye?", o: ["Har repository method ke andar", "Unit of Work / service mein, business operation ke end mein", "Controller ke constructor mein", "Kahin nahi"], a: 1, why: "Ek business operation = ek commit. Har repo mein save karne se atomicity toot jaati hai." },
+    { q: "EF Core mein kaun Unit of Work ka kaam karta hai?", o: ["DbSet&lt;T&gt;", "DbContext", "IQueryable", "Migration"], a: 1, why: "DbContext changes track karta hai aur SaveChanges pe ek transaction mein commit karta hai. DbSet repository jaisa hai." },
+    { q: "Repository se IQueryable&lt;T&gt; return karne mein kya problem hai?", o: ["Compile error aata hai", "Query logic bahar leak hota hai, abstraction toot jaata hai", "Data encrypt ho jaata hai", "Koi problem nahi"], a: 1, why: "Leaky abstraction: callers EF-specific queries likhne lagte hain aur repository ka matlab khatam." },
+    { q: "Repository method IEnumerable&lt;Order&gt; return karta hai (andar DbSet). Service ne .Where(o =&gt; o.Total &gt; 1000).Count() lagaya. Filter kahan chalega?", o: ["SQL WHERE clause mein", "App memory mein, poori table load hone ke baad", "Compile error aayega", "Redis cache mein"], a: 1, why: "Static type IEnumerable hai, to Enumerable.Where (LINQ-to-Objects) chalta hai. Fix: IReadOnlyList + specific method ya Specification." },
+    { q: "EnableRetryOnFailure on hai aur aap BeginTransactionAsync se explicit transaction chala rahe ho. Kya karna zaroori hai?", o: ["Kuch nahi", "Transaction ko Database.CreateExecutionStrategy().ExecuteAsync(...) ke andar wrap karo", "Repository ko Singleton banao", "SaveChanges har repository mein call karo"], a: 1, why: "Retrying execution strategy user-initiated transactions ko directly support nahi karti; poora transactional block strategy ke andar retry hona chahiye." }
+  ]);
+</script>
+</body>
+</html>

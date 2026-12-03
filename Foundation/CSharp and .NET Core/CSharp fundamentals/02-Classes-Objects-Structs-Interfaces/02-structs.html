@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📦 Structs | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--yellow); }
+  .cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .side { background: #0b1120; border-radius: 10px; padding: 12px; border: 2px solid #334155; }
+  .side h4 { margin: 0 0 8px; font-size: .95rem; }
+  .vars { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .vbox { min-width: 96px; padding: 8px 10px; border-radius: 8px; text-align: center; font-family: Consolas, monospace; font-size: .82rem; background: #1e293b; border: 2px solid #475569; transition: background .3s, border-color .3s, box-shadow .3s; }
+  .vbox.val { background: #3b2f0b; border-color: var(--yellow); }
+  .vbox.ref { background: #1e3a8a; border-color: var(--blue); }
+  .vbox.heapo { background: #14532d; border-color: var(--green); }
+  .vbox.hot { box-shadow: 0 0 18px var(--orange); }
+  .vbox.ghost { opacity: .3; }
+  .copyfly { animation: copyfly .7s ease-out; }
+  @keyframes copyfly { from { transform: translateX(-60px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .readout { margin-top: 8px; text-align: center; font-family: Consolas, monospace; font-size: .85rem; color: var(--muted); }
+  .meter { height: 26px; background: #0b1120; border-radius: 14px; overflow: hidden; border: 1px solid #334155; position: relative; }
+  .meter .fill { height: 100%; width: 0; background: var(--green); transition: width .5s, background .5s; }
+  .meter .mark { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--yellow); }
+  .fields { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 34px; margin: 8px 0; }
+  .fchip { padding: 4px 10px; border-radius: 14px; background: #273449; border: 1px solid #475569; font-family: Consolas, monospace; font-size: .8rem; animation: pop .4s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .trapgrid { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin: 6px 0; }
+  .trarrow { font-family: Consolas, monospace; font-size: .85rem; color: var(--muted); opacity: .3; transition: opacity .3s, transform .3s; }
+  .trarrow.on { opacity: 1; transform: scale(1.15); color: var(--orange); }
+  .vbox.ok { border-color: var(--green); box-shadow: 0 0 18px var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Structs</h1>
+  <p>Topic 02 · Part 2 · "Doge to photocopy jaayegi, original nahi"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-classes-objects.html">🏗️ Classes &amp; Objects</a>
+    <a href="02-structs.html" class="active">📦 Structs</a>
+    <a href="03-interfaces.html">🔌 Interfaces</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Struct kya hai?</h2>
+    <p class="step"><b>Struct</b> ek <b>user-defined value type</b> hai. Class ki tarah isme bhi fields, properties, methods, constructors ho sakte hain.</p>
+    <p class="step">Fark ye hai: struct variable ke andar <b>khud data</b> hota hai, reference nahi. Isliye assign karne ya method mein pass karne pe <b>poori copy</b> banti hai. Isko <b>value semantics</b> kehte hain.</p>
+    <p class="step">Local variable ho to struct ka data aksar <b>stack</b> pe hota hai, aur kisi class ka field ho to us object ke andar <b>inline</b> heap pe. Har ek struct ke liye alag heap allocation nahi hota, isliye GC pe pressure kam.</p>
+    <p class="step">.NET mein aap roz structs use karte ho: <code>int</code>, <code>double</code>, <code>bool</code>, <code>DateTime</code>, <code>TimeSpan</code>, <code>Guid</code>, <code>decimal</code>, <code>KeyValuePair&lt;K,V&gt;</code>, <code>Span&lt;T&gt;</code>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Photocopy vs Google Doc link</b><b>Struct</b> = kagaz ki <b>photocopy</b>. Dost ko di, usne us pe kuch likha, aapka original same rahega. <b>Class</b> = Google Doc ka <b>link</b>. Dost ne edit kiya to aapko bhi dikhega, kyunki document ek hi hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Note (paisa)</b>₹500 ka note ek <b>value</b> hai. Do ₹500 ke note barabar hain, chahe alag-alag hon. Inki koi "identity" nahi chahiye. Aisa chhota, value jaisa data struct ke liye perfect hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: struct copy vs class reference</h2>
+    <p class="step">Left mein <code>struct Point</code>, right mein <code>class PointC</code>. Same code dono pe chalao aur fark dekho.</p>
+    <div class="demo step" data-onshow="copyAuto">
+      <span class="tag">ANIMATION · buttons dabao</span>
+      <div class="cmp">
+        <div class="side">
+          <h4 style="color:var(--yellow)">📦 struct Point (value type)</h4>
+          <div class="vars">
+            <div class="vbox val" id="sp1">p1<br>{ X = 1 }</div>
+            <div class="vbox val ghost" id="sp2">p2<br>—</div>
+          </div>
+          <div class="readout" id="sRead">p1.X = 1</div>
+        </div>
+        <div class="side">
+          <h4 style="color:var(--blue)">🏗️ class PointC (reference type)</h4>
+          <div class="vars">
+            <div class="vbox ref" id="cp1">p1<br>→ #H1</div>
+            <div class="vbox ref ghost" id="cp2">p2<br>—</div>
+            <div class="vbox heapo" id="ch">heap #H1<br>{ X = 1 }</div>
+          </div>
+          <div class="readout" id="cRead">p1.X = 1</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="copyStep(1)">1. var p2 = p1;</button>
+        <button class="alt" onclick="copyStep(2)">2. p2.X = 99;</button>
+        <button class="ghost" onclick="copyAuto()">↺ Auto play</button>
+      </div>
+      <div class="log" id="copyLog">// Button dabao aur dono side compare karo</div>
+    </div>
+    <p class="step">Dekha? Struct mein <code>p1</code> safe raha, kyunki <code>p2</code> ek <b>alag copy</b> thi. Class mein dono ek hi object pe the, to <code>p1</code> bhi badal gaya.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Code: struct define karna aur copy behaviour</h2>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Point</span>
+{
+    <span class="kw">public int</span> X { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public int</span> Y { <span class="kw">get</span>; <span class="kw">set</span>; }
+
+    <span class="kw">public</span> Point(<span class="kw">int</span> x, <span class="kw">int</span> y) { X = x; Y = y; }
+    <span class="kw">public override string</span> ToString() => <span class="st">$"({X}, {Y})"</span>;
+}
+
+<span class="kw">var</span> p1 = <span class="kw">new</span> <span class="ty">Point</span>(1, 2);   <span class="cm">// struct pe 'new' heap allocation nahi karta, bas constructor chalata hai</span>
+<span class="kw">var</span> p2 = p1;                 <span class="cm">// poori copy bani</span>
+p2.X = 99;
+Console.WriteLine(p1);        <span class="cm">// (1, 2) ✅ original safe</span>
+
+<span class="kw">void</span> Move(<span class="ty">Point</span> p) => p.X += 10;      <span class="cm">// method ko copy mili</span>
+<span class="kw">void</span> MoveRef(<span class="kw">ref</span> <span class="ty">Point</span> p) => p.X += 10; <span class="cm">// 'ref' se original pe kaam</span>
+
+Move(p1);        <span class="cm">// p1 abhi bhi (1, 2)</span>
+MoveRef(<span class="kw">ref</span> p1); <span class="cm">// p1 ab (11, 2)</span></code></pre>
+    <ul>
+      <li class="step">Struct <b>null nahi ho sakta</b>. Null chahiye to <code>Point?</code> yaani <code>Nullable&lt;Point&gt;</code> use karo.</li>
+      <li class="step">Bade struct ko baar-baar copy karna mehenga hai. Read-only pass karna ho to <code>in</code> parameter use karo: <code>void Draw(in Point p)</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Struct kab use karein? (16-byte guideline)</h2>
+    <p class="step">Microsoft ki design guidelines kehti hain: struct tab <b>consider</b> karo jab ye sab sach ho:</p>
+    <ul>
+      <li class="step">📏 <b>Chhota</b>: instance size lagbhag <b>16 bytes se kam</b> ho.</li>
+      <li class="step">🧊 <b>Immutable</b>: ek baar bana to badle nahi.</li>
+      <li class="step">🔢 <b>Ek single value jaisa</b> lage: jaise point, money, coordinate, date range.</li>
+      <li class="step">⏱️ <b>Short-lived</b> ho ya doosre objects ke andar embedded ho.</li>
+      <li class="step">📦 Baar-baar <b>box</b> na karna pade (<code>object</code> ya interface mein daalna).</li>
+    </ul>
+    <p class="step">Neeche fields add karke dekho ki struct kitna bada ho raha hai:</p>
+    <div class="demo step" data-onshow="sizeAuto">
+      <span class="tag">ANIMATION · size meter</span>
+      <div class="fields" id="fields"></div>
+      <div class="meter"><div class="fill" id="fill"></div><div class="mark" title="16 bytes"></div></div>
+      <div class="readout">Size ≈ <b id="sz">0</b> bytes · peeli line = 16 bytes</div>
+      <div class="center" style="margin-top:8px">
+        <button onclick="addField('int', 4)">+ int (4)</button>
+        <button onclick="addField('double', 8)">+ double (8)</button>
+        <button onclick="addField('bool', 1)">+ bool (1)</button>
+        <button class="alt" onclick="addField('Guid', 16)">+ Guid (16)</button>
+        <button class="alt" onclick="addField('decimal', 16)">+ decimal (16)</button>
+        <button class="ghost" onclick="clearFields()">↺ Khaali karo</button>
+      </div>
+      <div class="log" id="sizeLog">// Fields add karo</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Note</b>Ye approx size hai. Asli size mein <b>padding/alignment</b> bhi judta hai. 16 bytes ek <b>guideline</b> hai, hard rule nahi. Asli sawaal ye hai: copy ka cost zyada hai ya heap allocation ka? Doubt ho to benchmark (BenchmarkDotNet) karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ readonly struct, record struct aur ref struct</h2>
+    <h3 class="step">🧊 readonly struct (C# 7.2)</h3>
+    <p class="step">Saare fields <b>readonly</b> hone chahiye. Compiler immutability guarantee karta hai, aur <code>in</code> parameters ya readonly fields pe <b>defensive copy</b> nahi banani padti, to performance bhi better.</p>
+<pre class="step"><code><span class="kw">public readonly struct</span> <span class="ty">Money</span>
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; }
+    <span class="kw">public string</span> Currency { <span class="kw">get</span>; }
+
+    <span class="kw">public</span> Money(<span class="kw">decimal</span> amount, <span class="kw">string</span> currency) { Amount = amount; Currency = currency; }
+
+    <span class="cm">// badalne ki jagah naya Money return karo</span>
+    <span class="kw">public</span> <span class="ty">Money</span> Add(<span class="ty">Money</span> other) => other.Currency == Currency
+        ? <span class="kw">new</span>(Amount + other.Amount, Currency)
+        : <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Currency alag hai"</span>);
+}</code></pre>
+    <h3 class="step">📜 record struct (C# 10)</h3>
+    <p class="step">Struct ke saath <b>generated value equality</b> (<code>==</code>, <code>Equals</code>, <code>GetHashCode</code>), <code>ToString()</code> aur <code>with</code> expression free mein. Immutable chahiye to <code>readonly record struct</code> likho.</p>
+<pre class="step"><code><span class="kw">public readonly record struct</span> <span class="ty">OrderId</span>(<span class="ty">Guid</span> Value);       <span class="cm">// strongly-typed ID</span>
+<span class="kw">public record struct</span> <span class="ty">Pixel</span>(<span class="kw">int</span> X, <span class="kw">int</span> Y);               <span class="cm">// ⚠️ positional record struct ki properties mutable (get; set;)</span>
+
+<span class="kw">var</span> a = <span class="kw">new</span> <span class="ty">Pixel</span>(1, 2);
+<span class="kw">var</span> b = a <span class="kw">with</span> { Y = 5 };
+Console.WriteLine(a == <span class="kw">new</span> <span class="ty">Pixel</span>(1, 2));  <span class="cm">// True, == compiler ne bana diya</span></code></pre>
+    <h3 class="step">🚧 ref struct (bonus)</h3>
+    <p class="step"><code>ref struct</code> (jaise <code>Span&lt;T&gt;</code>) <b>hamesha stack pe</b> rehta hai: box nahi ho sakta, class ka field nahi ban sakta, aur purane C# mein <code>async</code> method ke andar bhi use nahi hota. High-performance parsing ke liye use hota hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Struct ki limitations</h2>
+    <ul>
+      <li class="step">🚫 <b>Inheritance nahi</b>: struct kisi class/struct se inherit nahi kar sakta, aur koi usse inherit nahi kar sakta (implicitly <code>sealed</code>, base hamesha <code>System.ValueType</code>). Lekin <b>interfaces implement kar sakta hai</b>.</li>
+      <li class="step">🚫 <code>abstract</code>, <code>virtual</code>, <code>protected</code> members nahi (inheritance hi nahi hai). Finalizer (<code>~Point()</code>) bhi nahi.</li>
+      <li class="step">🛠️ <b>Default ctor rules</b>: C# 10 se pehle parameterless constructor khud nahi likh sakte the. C# 10+ mein likh sakte ho, aur field initializers bhi, lekin initializer ke saath ek explicit constructor declare karna padta hai.</li>
+      <li class="step">🪤 <b>Trap</b>: <code>default(Point)</code> aur <code>new Point[3]</code> aapka parameterless constructor <b>call nahi karte</b>. Sab fields zero/null hi rehte hain.</li>
+      <li class="step">⚖️ <code>==</code> custom struct pe by default <b>compile error</b> deta hai (operator overload karo ya record struct lo). Default <code>Equals</code> reflection-based ho sakta hai, yaani slow.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Config</span>
+{
+    <span class="kw">public int</span> Retries { <span class="kw">get</span>; <span class="kw">set</span>; } = 3;     <span class="cm">// field/property initializer (C# 10)</span>
+    <span class="kw">public</span> Config() { }                         <span class="cm">// explicit ctor zaroori, initializer ke saath</span>
+}
+
+<span class="kw">var</span> c1 = <span class="kw">new</span> <span class="ty">Config</span>();         <span class="cm">// Retries = 3 ✅ (ctor chala)</span>
+<span class="kw">var</span> c2 = <span class="kw">default</span>(<span class="ty">Config</span>);     <span class="cm">// Retries = 0 😮 (ctor nahi chala)</span>
+<span class="kw">var</span> arr = <span class="kw">new</span> <span class="ty">Config</span>[2];      <span class="cm">// arr[0].Retries = 0 😮</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Class vs Struct: poora comparison</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>🏗️ class</th><th>📦 struct</th></tr>
+        <tr><td>Type</td><td>Reference type</td><td>Value type (<code>System.ValueType</code>)</td></tr>
+        <tr><td>Memory</td><td>Object heap pe, variable mein reference</td><td>Data variable ke andar (local = stack, field = containing object ke andar)</td></tr>
+        <tr><td>Assignment / pass</td><td>Reference copy (same object)</td><td>Poori value copy</td></tr>
+        <tr><td>null</td><td>Ho sakta hai</td><td>Nahi (sirf <code>Nullable&lt;T&gt;</code> se)</td></tr>
+        <tr><td>Inheritance</td><td>✅ Ek base class</td><td>❌ Nahi (sirf interfaces)</td></tr>
+        <tr><td>Parameterless ctor</td><td>Free milta hai agar koi ctor na ho</td><td>C# 10+ mein likh sakte ho, par <code>default</code>/arrays ignore karte hain</td></tr>
+        <tr><td>Equality (default)</td><td>Reference equality</td><td>Field-by-field value equality (<code>Equals</code>), <code>==</code> nahi</td></tr>
+        <tr><td>GC</td><td>Har object GC track karta hai</td><td>Alag allocation nahi (jab tak box na ho)</td></tr>
+        <tr><td>Boxing</td><td>Nahi hota</td><td><code>object</code>/interface mein daalne pe hota hai</td></tr>
+        <tr><td>Best for</td><td>Entities, services, bade/mutable objects, identity wale</td><td>Chhote, immutable values: Money, Point, IDs, coordinates</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Real project mein</h2>
+    <p class="step">Real Web API mein structs ka sabse accha use: <b>strongly-typed IDs</b> aur <b>value objects</b>. Isse galti se <code>CustomerId</code> ki jagah <code>OrderId</code> pass karna compile error ban jaata hai.</p>
+<pre class="step"><code><span class="kw">public readonly record struct</span> <span class="ty">OrderId</span>(<span class="ty">Guid</span> Value)
+{
+    <span class="kw">public static</span> <span class="ty">OrderId</span> New() => <span class="kw">new</span>(<span class="ty">Guid</span>.NewGuid());
+}
+<span class="kw">public readonly record struct</span> <span class="ty">CustomerId</span>(<span class="ty">Guid</span> Value);
+
+<span class="kw">public class</span> <span class="ty">OrderService</span>(<span class="ty">AppDbContext</span> db)
+{
+    <span class="cm">// CancellationToken bhi ek struct hai!</span>
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetAsync(<span class="ty">OrderId</span> id, <span class="ty">CancellationToken</span> ct) =>
+        db.Orders.FirstOrDefaultAsync(o => o.Id == id, ct);
+}
+
+<span class="cm">// service.GetAsync(customerId, ct);  ❌ compile error: type mismatch. Bug pakda gaya!</span>
+
+<span class="cm">// Minimal API: DateOnly / TimeSpan jaise built-in structs</span>
+app.MapGet(<span class="st">"/slots"</span>, (<span class="ty">DateOnly</span> date) => <span class="ty">Results</span>.Ok(<span class="ty">SlotFinder</span>.For(date)));</code></pre>
+    <ul>
+      <li class="step"><code>readonly record struct</code> = immutable + value equality + koi heap allocation nahi. IDs ke liye ideal.</li>
+      <li class="step">EF Core mein aise IDs ke liye <b>value converter</b> configure karna padta hai (<code>HasConversion</code>).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Mutable struct</b> banana. Copy pe change hota hai aur original same rehta hai, bug pakadna mushkil. Structs ko immutable rakho.</li>
+      <li class="step">❌ <code>list[0].X = 5;</code> jahan <code>List&lt;Point&gt;</code> hai. Compile error CS1612, kyunki indexer copy return karta hai. (Array mein <code>arr[0].X = 5</code> chalta hai.)</li>
+      <li class="step">❌ Bada struct (jaise 10 fields) banana. Har assignment/pass pe poora data copy hoga, class se bhi slow.</li>
+      <li class="step">❌ Struct ko baar-baar <code>object</code> ya interface variable mein daalna. Har baar <b>boxing</b> = heap allocation, struct ka fayda khatam.</li>
+      <li class="step">❌ Sochna ki "struct hamesha stack pe hota hai". Class ka field ho, array mein ho, ya box hua ho to heap pe hota hai.</li>
+      <li class="step">❌ Parameterless constructor pe bharosa karna aur phir <code>default</code> ya array se zero values milna.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Memory layout, size aur default values</h2>
+    <p class="step">Struct ka size = uske fields ka size + <b>padding</b>. CPU ko aligned data pasand hai (<code>int</code> 4 ke multiple pe, <code>long</code> 8 pe), isliye runtime fields ke beech khaali bytes daal deta hai. Structs ka default layout <code>LayoutKind.Sequential</code> hai (fields usi order mein), classes ka <code>Auto</code> (runtime reorder kar sakta hai).</p>
+<pre class="step"><code><span class="kw">struct</span> <span class="ty">Bad</span>  { <span class="kw">byte</span> a; <span class="kw">int</span> b; <span class="kw">byte</span> c; }   <span class="cm">// a(1) +3 pad + b(4) + c(1) +3 pad = 12 bytes 😬</span>
+<span class="kw">struct</span> <span class="ty">Good</span> { <span class="kw">int</span> b; <span class="kw">byte</span> a; <span class="kw">byte</span> c; }   <span class="cm">// b(4) + a(1) + c(1) +2 pad      = 8 bytes ✅</span>
+
+Console.WriteLine(<span class="ty">Unsafe</span>.SizeOf&lt;<span class="ty">Bad</span>&gt;());   <span class="cm">// 12  (System.Runtime.CompilerServices)</span>
+Console.WriteLine(<span class="ty">Unsafe</span>.SizeOf&lt;<span class="ty">Good</span>&gt;());  <span class="cm">// 8</span>
+<span class="cm">// sizeof(Good) bhi likh sakte ho, lekin custom struct ke liye 'unsafe' context chahiye (sizeof(int) jaise built-ins safe hain)</span>
+
+[<span class="ty">StructLayout</span>(<span class="ty">LayoutKind</span>.Explicit)]           <span class="cm">// interop ke liye: har field ka offset khud do</span>
+<span class="kw">struct</span> <span class="ty">IntBytes</span> { [<span class="ty">FieldOffset</span>(0)] <span class="kw">public int</span> Value; [<span class="ty">FieldOffset</span>(0)] <span class="kw">public byte</span> Low; } <span class="cm">// union jaisa</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Class object ka hidden cost</b>64-bit pe har class object ke saath ~16 bytes overhead (object header + method table pointer) aur minimum ~24 bytes. <code>class Point { int X, Y; }</code> ka 1 object ≈ 24 bytes + variable mein 8 byte reference. <code>struct Point</code> = sirf 8 bytes, koi header nahi. Million items pe ye fark MBs ka hota hai.</div>
+    <p class="step"><b>Default value</b>: struct ka <code>default</code> = saare bits zero. Har field apne type ka default leta hai. Generic code mein <code>default(T)</code> / <code>default</code> literal value types ke liye zero struct, reference types ke liye <code>null</code>.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th><code>default</code> value</th></tr>
+        <tr><td><code>int</code>, <code>long</code>, <code>double</code>, <code>decimal</code></td><td><code>0</code></td></tr>
+        <tr><td><code>bool</code></td><td><code>false</code></td></tr>
+        <tr><td><code>char</code></td><td><code>'\0'</code></td></tr>
+        <tr><td><code>DateTime</code></td><td><code>0001-01-01 00:00:00</code> (<code>DateTime.MinValue</code>)</td></tr>
+        <tr><td><code>Guid</code></td><td><code>00000000-0000-...</code> (<code>Guid.Empty</code>)</td></tr>
+        <tr><td><code>int?</code> (<code>Nullable&lt;int&gt;</code>)</td><td><code>null</code> (<code>HasValue = false</code>)</td></tr>
+        <tr><td>Custom struct</td><td>Har field zero/null, ctor <b>nahi</b> chalta</td></tr>
+        <tr><td>Koi bhi class</td><td><code>null</code></td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Design rule</b>Struct ka <b>all-zero state valid hona chahiye</b>. <code>default(Money)</code> ka <code>Currency</code> <code>null</code> hoga. Isko handle karo (jaise <code>Currency ?? "INR"</code>), kyunki arrays aur <code>default</code> hamesha ye state denge.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Constructors (C# 10/11) aur mutable struct ke jaal</h2>
+    <ul>
+      <li class="step">🆕 <b>C# 10</b>: explicit <b>parameterless constructor</b> aur <b>field/property initializers</b> allowed. Initializer likha to kam se kam ek constructor explicitly declare karna padta hai.</li>
+      <li class="step">🆕 <b>C# 11 (auto-default structs)</b>: constructor mein jo field assign nahi kiya, compiler use khud zero kar deta hai. Pehle ye CS0171 error tha.</li>
+      <li class="step">🪤 <b>Bypass kab</b>: <code>default(T)</code>, <code>default</code> literal, <code>new T[n]</code> arrays, class ke uninitialized struct fields: inme se koi bhi parameterless ctor/initializers <b>nahi chalata</b>. Sirf <code>new S()</code> chalata hai.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Temp</span>
+{
+    <span class="kw">public double</span> Celsius;
+    <span class="kw">public string</span> Unit = <span class="st">"C"</span>;                 <span class="cm">// initializer (C# 10)</span>
+    <span class="kw">public</span> Temp(<span class="kw">double</span> c) { Celsius = c; }    <span class="cm">// Unit = "C" initializer se aayega</span>
+    <span class="kw">public</span> Temp() : <span class="kw">this</span>(25) { }              <span class="cm">// parameterless ctor bhi chain kar sakta hai</span>
+}
+<span class="kw">var</span> t1 = <span class="kw">new</span> <span class="ty">Temp</span>();      <span class="cm">// 25, "C"</span>
+<span class="ty">Temp</span> t2 = <span class="kw">default</span>;       <span class="cm">// 0, null 😮</span></code></pre>
+    <h3 class="step">🪤 Mutable struct ke 3 classic jaal</h3>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Counter</span> { <span class="kw">public int</span> N; <span class="kw">public void</span> Inc() => N++; }   <span class="cm">// ❌ mutable struct</span>
+
+<span class="cm">// Jaal 1: List indexer copy deta hai</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Counter</span>&gt; { <span class="kw">new</span>() };
+<span class="cm">// list[0].N = 5;     ❌ CS1612: return value variable nahi hai (copy hai)</span>
+list[0].Inc();         <span class="cm">// ✅ compile hota hai, lekin COPY pe chala → list[0].N abhi bhi 0 😱</span>
+<span class="kw">var</span> tmp = list[0]; tmp.N = 5; list[0] = tmp;   <span class="cm">// sahi tarika: copy nikalo, badlo, wapas daalo</span>
+<span class="ty">CollectionsMarshal</span>.AsSpan(list)[0].N = 5;     <span class="cm">// ya Span se direct (advanced, careful)</span>
+
+<span class="cm">// Jaal 2: foreach variable readonly hai</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> c <span class="kw">in</span> list) { <span class="cm">/* c.N = 1; ❌ CS1654 */</span> c.Inc(); }  <span class="cm">// Inc() copy pe → koi asar nahi</span>
+
+<span class="cm">// Jaal 3: readonly field → defensive copy</span>
+<span class="kw">class</span> <span class="ty">Stats</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Counter</span> _hits;
+    <span class="kw">public void</span> Hit() => _hits.Inc();        <span class="cm">// compiler ne _hits ki COPY pe Inc chalaya</span>
+    <span class="kw">public int</span> Hits => _hits.N;              <span class="cm">// hamesha 0 😱</span>
+}</code></pre>
+    <p class="step">Neeche dekho "original" aur "copy" ke saath kya hota hai. Har mode ek jaal hai:</p>
+    <div class="demo step" data-onshow="trapAuto">
+      <span class="tag">ANIMATION · defensive copy ka jaal</span>
+      <div class="trapgrid">
+        <div class="vbox val" id="trOrig">original<br>N = 0</div>
+        <div class="trarrow" id="trArrow">➡️ copy</div>
+        <div class="vbox val ghost" id="trCopy">copy<br>—</div>
+      </div>
+      <div class="readout" id="trCode">// mode chuno</div>
+      <div class="center" style="margin-top:8px">
+        <button onclick="trapRun('list')">list[0].Inc()</button>
+        <button onclick="trapRun('foreach')">foreach (var c ...) c.Inc()</button>
+        <button onclick="trapRun('ro')">readonly _hits.Inc()</button>
+        <button class="alt" onclick="trapRun('fix')">✅ readonly struct (fix)</button>
+        <button class="ghost" onclick="trapAuto()">↺ Auto play</button>
+      </div>
+      <div class="log" id="trLog">// Button dabao</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Asli fix</b>Struct ko <b>immutable</b> banao (<code>readonly struct</code>, ya <code>init</code> properties). Badlaav chahiye to <b>naya struct return</b> karo: <code>counter = counter.Increment();</code>. Phir koi jaal hi nahi bachta.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: readonly members, <code>in</code> parameters aur ref struct / Span&lt;T&gt;</h2>
+    <h3 class="step">🧊 readonly members (C# 8)</h3>
+    <p class="step">Poora struct readonly nahi kar sakte (kuch mutation chahiye), to <b>individual methods/properties</b> pe <code>readonly</code> lagao. Compiler guarantee karta hai ki wo method state nahi badlega, aur readonly context mein call karne pe <b>defensive copy nahi</b> banegi.</p>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Vector</span>
+{
+    <span class="kw">public double</span> X, Y;
+    <span class="kw">public readonly double</span> Length => <span class="ty">Math</span>.Sqrt(X * X + Y * Y);   <span class="cm">// readonly member</span>
+    <span class="kw">public readonly override string</span> ToString() => <span class="st">$"({X}, {Y})"</span>;
+    <span class="kw">public void</span> Scale(<span class="kw">double</span> k) { X *= k; Y *= k; }               <span class="cm">// mutating, readonly nahi</span>
+    <span class="cm">// public readonly void Bad() { X = 1; }  ❌ CS1604: readonly member mein assign nahi</span>
+}</code></pre>
+    <h3 class="step">📥 <code>in</code>, <code>ref readonly</code> aur defensive copies</h3>
+    <p class="step"><code>in</code> parameter = <b>by reference pass, lekin read-only</b>. Bada struct copy nahi hota. Lekin agar struct <b>readonly nahi</b> hai aur aap koi non-readonly method/property call karo, to compiler safety ke liye <b>chupke se copy</b> bana deta hai (defensive copy), aur <code>in</code> ka fayda gaya.</p>
+<pre class="step"><code><span class="kw">double</span> Len(<span class="kw">in</span> <span class="ty">Vector</span> v) => v.Length;           <span class="cm">// Length readonly member hai → no copy ✅</span>
+<span class="kw">double</span> Len2(<span class="kw">in</span> <span class="ty">BigMutable</span> v) => v.Compute();   <span class="cm">// Compute() readonly nahi → hidden copy ❌</span>
+
+<span class="cm">// Rule of thumb: 'in' sirf readonly struct (ya readonly members) ke saath, aur bade structs (&gt; ~16 bytes) ke liye</span>
+<span class="kw">void</span> Draw(<span class="kw">ref readonly</span> <span class="ty">Matrix4x4</span> m) { }        <span class="cm">// C# 12: ref readonly param, call site pe 'ref'/'in' explicit</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Modifier</th><th>Pass kaise</th><th>Method badal sakta?</th><th>Caller ko assign karna zaroori?</th></tr>
+        <tr><td>(kuch nahi)</td><td>Copy</td><td>Copy hi badlegi</td><td>Haan</td></tr>
+        <tr><td><code>ref</code></td><td>Reference</td><td>✅ Original</td><td>Haan</td></tr>
+        <tr><td><code>out</code></td><td>Reference</td><td>✅ Assign karna compulsory</td><td>Nahi</td></tr>
+        <tr><td><code>in</code></td><td>Reference (read-only)</td><td>❌</td><td>Haan</td></tr>
+        <tr><td><code>ref readonly</code> (C# 12)</td><td>Reference (read-only)</td><td>❌</td><td>Haan (lvalue expected)</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🚧 ref struct aur Span&lt;T&gt;</h3>
+    <p class="step"><code>ref struct</code> <b>stack-only</b> type hai. <code>Span&lt;T&gt;</code> andar ek managed pointer (ref field, C# 11) rakhta hai jo stack memory, array ya native memory pe point kar sakta hai. Agar ye heap pe chala jaaye to wo pointer stack frame se zyada jee sakta hai, isliye compiler sakht rules lagata hai:</p>
+    <ul>
+      <li class="step">❌ Box nahi ho sakta (<code>object</code> mein nahi), class ya normal struct ka <b>field nahi</b> ban sakta, <b>array element</b> nahi ban sakta.</li>
+      <li class="step">❌ Lambda/local function mein <b>capture</b> nahi ho sakta. <code>async</code> method ya iterator mein <b><code>await</code>/<code>yield</code> ke paar</b> nahi ja sakta (C# 13 se pehle to async/iterator mein local hi nahi bana sakte the).</li>
+      <li class="step">🆕 <b>C# 13</b>: ref struct interfaces implement kar sakta hai (lekin interface type mein convert nahi, boxing hogi), aur generic argument ban sakta hai agar method <code>where T : allows ref struct</code> bole.</li>
+      <li class="step">✅ Heap pe store karna ho to <b><code>Memory&lt;T&gt;</code></b> lo (normal struct), aur kaam ke waqt <code>.Span</code> nikalo.</li>
+    </ul>
+<pre class="step"><code><span class="kw">static int</span> SumDigits(<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; s)       <span class="cm">// string ka slice bina allocation</span>
+{
+    <span class="kw">int</span> sum = 0;
+    <span class="kw">foreach</span> (<span class="kw">var</span> ch <span class="kw">in</span> s) <span class="kw">if</span> (<span class="kw">char</span>.IsDigit(ch)) sum += ch - <span class="st">'0'</span>;
+    <span class="kw">return</span> sum;
+}
+SumDigits(<span class="st">"PIN-411001"</span>.AsSpan(4));                  <span class="cm">// substring nahi bana, zero allocation</span>
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; buf = <span class="kw">stackalloc byte</span>[256];              <span class="cm">// stack pe buffer, GC ka kaam nahi</span>
+
+<span class="kw">class</span> <span class="ty">Parser</span> { <span class="cm">/* private Span&lt;char&gt; _s;  ❌ CS8345: ref struct class field nahi ban sakta */</span> }</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Equality, boxing, Nullable&lt;T&gt; aur ValueTuple</h2>
+    <h3 class="step">⚖️ Default <code>Equals</code>/<code>GetHashCode</code> kyun slow/bura hai?</h3>
+    <p class="step"><code>ValueType.Equals(object)</code> (base) ko <b>boxing</b> chahiye (parameter <code>object</code> hai). Agar struct mein reference fields ya padding hai, to ye <b>reflection</b> se har field compare karta hai: bahut slow. Aur default <code>GetHashCode</code> kuch cases mein sirf <b>pehle field</b> pe based hota hai, to <code>Dictionary</code>/<code>HashSet</code> mein collisions badhte hain.</p>
+<pre class="step"><code><span class="kw">public readonly struct</span> <span class="ty">GeoPoint</span> : <span class="ty">IEquatable</span>&lt;<span class="ty">GeoPoint</span>&gt;
+{
+    <span class="kw">public double</span> Lat { <span class="kw">get</span>; }
+    <span class="kw">public double</span> Lng { <span class="kw">get</span>; }
+    <span class="kw">public</span> GeoPoint(<span class="kw">double</span> lat, <span class="kw">double</span> lng) { Lat = lat; Lng = lng; }
+
+    <span class="kw">public bool</span> Equals(<span class="ty">GeoPoint</span> o) => Lat == o.Lat &amp;&amp; Lng == o.Lng;   <span class="cm">// typed: no boxing, no reflection</span>
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? obj) => obj <span class="kw">is</span> <span class="ty">GeoPoint</span> g &amp;&amp; Equals(g);
+    <span class="kw">public override int</span> GetHashCode() => <span class="ty">HashCode</span>.Combine(Lat, Lng);   <span class="cm">// achha distribution</span>
+    <span class="kw">public static bool operator</span> ==(<span class="ty">GeoPoint</span> a, <span class="ty">GeoPoint</span> b) => a.Equals(b);
+    <span class="kw">public static bool operator</span> !=(<span class="ty">GeoPoint</span> a, <span class="ty">GeoPoint</span> b) => !a.Equals(b);
+}
+<span class="cm">// Ya ye sab ek line mein: public readonly record struct GeoPoint(double Lat, double Lng);</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kyun IEquatable&lt;T&gt;?</b><code>Dictionary&lt;K,V&gt;</code>, <code>HashSet&lt;T&gt;</code>, <code>List.Contains</code> sab <code>EqualityComparer&lt;T&gt;.Default</code> use karte hain, jo <code>IEquatable&lt;T&gt;</code> mile to typed <code>Equals(T)</code> call karta hai: <b>no boxing</b>. Struct ko key banana hai to ye must hai.</div>
+    <h3 class="step">📜 record struct vs readonly record struct</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>record struct P(int X)</code></th><th><code>readonly record struct P(int X)</code></th><th><code>record P(int X)</code> (class)</th></tr>
+        <tr><td>Kind</td><td>Value type</td><td>Value type</td><td>Reference type</td></tr>
+        <tr><td>Positional property</td><td><code>{ get; set; }</code> mutable</td><td><code>{ get; init; }</code></td><td><code>{ get; init; }</code></td></tr>
+        <tr><td>Equality</td><td>Generated, typed (<code>IEquatable</code>)</td><td>Same</td><td>Value + <code>EqualityContract</code></td></tr>
+        <tr><td><code>with</code></td><td>✅ (value copy)</td><td>✅</td><td>✅ (clone)</td></tr>
+        <tr><td>Inheritance</td><td>❌</td><td>❌</td><td>✅ record se record</td></tr>
+        <tr><td>Best for</td><td>Rare (mutable value chahiye)</td><td>✅ IDs, value objects</td><td>DTOs, events, bade data</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🎁 Interfaces implement karna aur boxing</h3>
+<pre class="step"><code><span class="kw">interface</span> <span class="ty">IShape</span> { <span class="kw">double</span> Area(); }
+<span class="kw">readonly struct</span> <span class="ty">Square</span>(<span class="kw">double</span> s) : <span class="ty">IShape</span> { <span class="kw">public double</span> Area() => s * s; }
+
+<span class="ty">IShape</span> boxed = <span class="kw">new</span> <span class="ty">Square</span>(2);                        <span class="cm">// ❌ boxing: heap allocation</span>
+<span class="kw">double</span> Total1(<span class="ty">IShape</span>[] shapes) => shapes.Sum(x => x.Area()); <span class="cm">// har element boxed</span>
+
+<span class="kw">double</span> AreaOf&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> shape) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IShape</span> => shape.Area(); <span class="cm">// ✅ constrained call: NO boxing</span>
+AreaOf(<span class="kw">new</span> <span class="ty">Square</span>(2));                                   <span class="cm">// JIT har struct T ke liye specialized code banata hai</span></code></pre>
+    <h3 class="step">❓ Nullable&lt;T&gt; khud ek struct hai</h3>
+    <p class="step"><code>int?</code> = <code>Nullable&lt;int&gt;</code> = ek struct jisme do cheezein: <code>bool hasValue</code> + <code>T value</code>. Isliye <code>int?</code> ka size <code>int</code> se bada (aksar 8 bytes). <code>where T : struct</code> constraint mein <code>Nullable&lt;T&gt;</code> allowed nahi (nesting <code>int??</code> nahi hota).</p>
+<pre class="step"><code><span class="kw">int</span>? a = <span class="kw">null</span>;
+<span class="kw">object</span> o1 = a;                  <span class="cm">// boxing special: HasValue false → seedha null reference</span>
+<span class="kw">int</span>? b = 5;
+<span class="kw">object</span> o2 = b;                  <span class="cm">// boxed int (boxed Nullable&lt;int&gt; NAHI)</span>
+Console.WriteLine(o2.GetType()); <span class="cm">// System.Int32</span>
+<span class="kw">int</span> c = b ?? 0;                  <span class="cm">// b.GetValueOrDefault() jaisa</span>
+<span class="cm">// int d = a.Value;  💥 InvalidOperationException: Nullable object must have a value</span></code></pre>
+    <h3 class="step">🎯 ValueTuple bhi struct hai (aur mutable!)</h3>
+<pre class="step"><code>(<span class="kw">int</span> Min, <span class="kw">int</span> Max) range = (1, 10);   <span class="cm">// System.ValueTuple&lt;int,int&gt;: struct, public FIELDS</span>
+<span class="kw">var</span> copy = range;
+copy.Min = 99;                          <span class="cm">// fields mutable hain</span>
+Console.WriteLine(range.Min);           <span class="cm">// 1 (value copy)</span>
+Console.WriteLine((1, 2) == (1, 2));    <span class="cm">// True: C# 7.3 tuple equality, element-wise</span>
+<span class="cm">// Purana System.Tuple&lt;T1,T2&gt; ek CLASS hai (immutable, Item1/Item2, heap allocation)</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Struct vs class: benchmark-style decision guide</h2>
+    <p class="step">Asli sawaal: <b>"heap allocation + GC ka cost"</b> vs <b>"copy ka cost"</b>. Chhota struct copy karna allocation se sasta hai. Bada struct baar-baar copy karna class se bhi mehenga.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Scenario</th><th>Better choice</th><th>Kyun</th></tr>
+        <tr><td>1 crore <code>Point(X,Y)</code> array mein</td><td>📦 struct</td><td>Ek contiguous block (~80 MB vs class: 1 crore objects + references, GC heavy), cache-friendly</td></tr>
+        <tr><td>Hot loop mein temporary values</td><td>📦 struct / <code>Span&lt;T&gt;</code></td><td>Zero allocation, GC pause kam</td></tr>
+        <tr><td>Strongly-typed ID, Money</td><td>📦 readonly record struct</td><td>Chhota, immutable, value equality</td></tr>
+        <tr><td>64+ bytes data, baar-baar pass</td><td>🏗️ class (ya <code>in</code> + readonly struct)</td><td>Har copy 64 bytes; reference sirf 8</td></tr>
+        <tr><td>Interface/object ke through use (List&lt;IShape&gt;)</td><td>🏗️ class</td><td>Struct har baar box hoga, fayda khatam</td></tr>
+        <tr><td>Identity chahiye, shared mutable state</td><td>🏗️ class</td><td>Struct copy ho jaata hai, sab ko alag version milega</td></tr>
+        <tr><td>EF Core entity</td><td>🏗️ class</td><td>Tracking, identity, navigation</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Guess mat karo, naapo: BenchmarkDotNet</span>
+[<span class="ty">MemoryDiagnoser</span>]                          <span class="cm">// allocations bhi dikhayega</span>
+<span class="kw">public class</span> <span class="ty">PointBench</span>
+{
+    [<span class="ty">Benchmark</span>(Baseline = <span class="kw">true</span>)] <span class="kw">public long</span> Class()  { <span class="kw">long</span> s = 0; <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) s += <span class="kw">new</span> <span class="ty">PointC</span>(i, i).X; <span class="kw">return</span> s; }
+    [<span class="ty">Benchmark</span>]                  <span class="kw">public long</span> Struct() { <span class="kw">long</span> s = 0; <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) s += <span class="kw">new</span> <span class="ty">PointS</span>(i, i).X; <span class="kw">return</span> s; }
+}
+<span class="cm">// Typical result: Struct ka "Allocated" = 0 B, Class ka ~24 KB. (JIT kabhi-kabhi class allocation bhi optimize kar deta hai, isliye naapna zaroori)</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Sab mein ye struct use ho raha hai: <code>struct Counter { public int N; public void Inc() =&gt; N++; }</code></p>
+    <div class="step"><pre><code><span class="kw">class</span> <span class="ty">Holder</span>
+{
+    <span class="kw">public readonly</span> <span class="ty">Counter</span> C;
+    <span class="kw">public void</span> Bump() { C.Inc(); C.Inc(); }
+}
+<span class="kw">var</span> h = <span class="kw">new</span> <span class="ty">Holder</span>(); h.Bump();
+Console.WriteLine(h.C.N);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>0</code></b><br><code>C</code> readonly field hai aur <code>Inc()</code> readonly member nahi, to compiler har call pe <b>defensive copy</b> banata hai. Dono increments copies pe hue, original zero raha.</div></details></div>
+    <div class="step"><pre><code><span class="kw">interface</span> <span class="ty">IInc</span> { <span class="kw">void</span> Inc(); }
+<span class="kw">struct</span> <span class="ty">C2</span> : <span class="ty">IInc</span> { <span class="kw">public int</span> N; <span class="kw">public void</span> Inc() => N++; }
+
+<span class="kw">var</span> b = <span class="kw">new</span> <span class="ty">C2</span>();
+<span class="ty">IInc</span> i = b;
+i.Inc(); i.Inc();
+Console.WriteLine(<span class="st">$"{b.N} {((C2)i).N}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>0 2</code></b><br><code>IInc i = b</code> pe <b>boxing</b> hui: heap pe ek alag copy. Increments us boxed copy pe hue (2). <code>b</code> original hai (0). Unbox karke padha to 2.</div></details></div>
+    <div class="step"><pre><code><span class="kw">struct</span> <span class="ty">S</span> { <span class="kw">public int</span> A = 5; <span class="kw">public</span> S() { } }
+
+Console.WriteLine(<span class="st">$"{new S().A} {default(S).A} {new S[1][0].A}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>5 0 0</code></b><br>Sirf <code>new S()</code> constructor + initializer chalata hai. <code>default</code> aur array elements zero-initialized hote hain, ctor bypass.</div></details></div>
+    <div class="step"><pre><code><span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Counter</span>&gt; { <span class="kw">new</span>(), <span class="kw">new</span>() };
+<span class="kw">foreach</span> (<span class="kw">var</span> c <span class="kw">in</span> list) c.Inc();
+list[1].Inc();
+<span class="kw">var</span> arr = <span class="kw">new</span> <span class="ty">Counter</span>[1];
+arr[0].Inc();
+Console.WriteLine(<span class="st">$"{list[0].N} {list[1].N} {arr[0].N}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>0 0 1</code></b><br>foreach variable aur <code>List</code> indexer dono <b>copies</b> dete hain, to Inc bekaar. Lekin <b>array indexer</b> element ka direct reference (variable) deta hai, isliye <code>arr[0].Inc()</code> original badalta hai.</div></details></div>
+    <div class="step"><pre><code><span class="kw">int</span>? x = <span class="kw">null</span>;
+<span class="kw">object</span> o = x;
+<span class="kw">int</span>? y = 7;
+Console.WriteLine(o == <span class="kw">null</span>);
+Console.WriteLine(((<span class="kw">object</span>)y).GetType().Name);
+Console.WriteLine(x.HasValue + <span class="st">" "</span> + x.GetValueOrDefault());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>True</code>, <code>Int32</code>, <code>False 0</code></b><br>Null Nullable box hone pe seedha <code>null</code> reference banta hai. Value wala Nullable underlying <code>int</code> ki tarah box hota hai. <code>GetValueOrDefault()</code> null pe exception nahi, default deta hai.</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Ek-do line mein crisp jawab:</p>
+    <ul>
+      <li class="step"><b>Struct mein reference type field ho (jaise <code>List</code>) to copy pe kya hota hai?</b> Sirf reference copy hota hai (shallow). Dono copies same list share karti hain.</li>
+      <li class="step"><b>Struct ko <code>lock</code> kar sakte ho?</b> Nahi, CS0185. <code>lock</code> ko reference type chahiye; struct box hota to har baar naya object banta.</li>
+      <li class="step"><b>Struct abstract ya sealed ho sakta?</b> Implicitly sealed hai; abstract nahi ho sakta. Base hamesha <code>System.ValueType</code>.</li>
+      <li class="step"><b><code>Span&lt;T&gt;</code> ko class field ya List mein rakh sakte ho?</b> Nahi (ref struct). <code>Memory&lt;T&gt;</code> rakho aur use ke waqt <code>.Span</code> lo.</li>
+      <li class="step"><b><code>in</code> parameter hamesha fast hai?</b> Nahi. Non-readonly struct pe member call se defensive copy banti hai, aur chhote struct (≤ 8-16 bytes) ke liye seedha copy hi sasta.</li>
+      <li class="step"><b><code>default</code> struct aur <code>new S()</code> same hai?</b> C# 10 se pehle haan. Ab agar explicit parameterless ctor/initializers hain to <code>new S()</code> unhe chalata hai, <code>default</code> nahi.</li>
+      <li class="step"><b>Positional <code>record struct</code> immutable hai?</b> Nahi, properties <code>get; set;</code> hain. Immutable ke liye <code>readonly record struct</code>.</li>
+      <li class="step"><b><code>ValueTuple</code> immutable hai?</b> Nahi, public mutable fields. Purana <code>System.Tuple</code> class hai aur immutable.</li>
+      <li class="step"><b>Struct ka <code>==</code> kyun nahi chalta?</b> Compiler default <code>==</code> generate nahi karta (sirf record struct mein). Operator overload karo.</li>
+      <li class="step"><b>Struct ko <code>Dictionary</code> key banaya, kya dhyan rakhoge?</b> <code>IEquatable&lt;T&gt;</code> + achha <code>GetHashCode</code> (<code>HashCode.Combine</code>), aur immutable rakho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Class aur struct mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Google Doc link (class) vs photocopy (struct). Phir inheritance, null, memory.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Class reference type hai aur struct value type. Class ka object heap pe banta hai aur variable mein uska reference hota hai, to assignment pe dono variables same object share karte hain. Struct ka data variable ke andar hi hota hai, to assignment ya method call pe poori copy banti hai. Struct inheritance support nahi karta, sirf interfaces implement karta hai, aur by default null nahi ho sakta. Main struct sirf chhote, immutable, value jaise data ke liye use karta hoon, jaise Money ya strongly-typed IDs, baaki sab ke liye class."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line mein <b>"kab kya use karta hoon"</b> zaroor bolo. Sirf fark ginana kaafi nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Kya struct hamesha stack pe store hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye trick question hai. Struct wahan rehta hai jahan uska "container" hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, ye common myth hai. Value type ka data wahan store hota hai jahan variable declare hua hai. Local variable ho to usually stack pe, lekin agar wo kisi class ka field hai, array ka element hai, lambda ya async method mein capture hua hai, ya box hua hai, to heap pe hota hai. Asli definition memory location nahi, balki copy semantics hai: value type assign karne pe copy hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Myth" shabd use karo aur 2-3 exceptions ginao. Interviewer ko pata chalta hai aapne gehraai se padha hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Struct kab use karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chhota (&lt;16 bytes), immutable, single value, kam boxing. Ye 4 checkpoints.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Microsoft ki guideline ke hisaab se struct tab lena chahiye jab type logically ek single value represent kare, uska size chhota ho, roughly 16 bytes se kam, wo immutable ho, aur use baar-baar box na karna pade. Jaise <code>DateTime</code>, <code>Guid</code>, ya hamare project ke <code>Money</code> aur <code>OrderId</code>. Isse heap allocations aur GC pressure kam hota hai. Agar type bada hai, mutable hai, ya identity chahiye, to class better hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"GC pressure kam hota hai" bolna performance awareness dikhata hai. Saath mein "benchmark karke decide karta hoon" bhi bol sakte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q4. readonly struct aur record struct kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>readonly = immutability guarantee + defensive copy se bachav. record struct = equality, ToString, with free mein.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>readonly struct</code>, C# 7.2 se, guarantee karta hai ki saare fields readonly hain, to struct immutable hai. Iska performance fayda bhi hai: jab struct <code>in</code> parameter ya readonly field ke through use hota hai, compiler ko defensive copies nahi banani padti. <code>record struct</code>, C# 10 se, compiler-generated value equality, <code>==</code> operator, <code>ToString</code> aur <code>with</code> expression deta hai. Main strongly-typed IDs ke liye <code>readonly record struct</code> use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Versions (C# 7.2, C# 10) bolna accha impression deta hai, lekin galat version bolne se behtar hai version na bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Struct mein parameterless constructor likh sakte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>C# 10 se haan. Lekin <code>default</code> aur arrays usko bypass karte hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 10 se pehle nahi likh sakte the, runtime hamesha zero-initialized default value deta tha. C# 10 se explicit parameterless constructor aur field initializers allowed hain. Lekin dhyan rakhna padta hai ki <code>default(T)</code>, array elements aur uninitialized fields is constructor ko call nahi karte, wo zero-initialized hi rehte hain. Isliye struct ko aise design karna chahiye ki uski default value bhi valid ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Default value bhi valid honi chahiye" ek design-level insight hai. Ye line yaad rakho.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Struct interface implement kar sakta hai? Koi side effect?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Haan kar sakta hai. Lekin interface variable mein daalte hi boxing.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, struct interfaces implement kar sakta hai, jaise <code>int</code> <code>IComparable&lt;int&gt;</code> implement karta hai. Lekin agar hum struct ko interface type ke variable mein assign karein, to boxing hoti hai: heap pe ek copy banti hai, aur us copy pe kiye changes original struct pe nahi dikhte. Isse bachne ke liye generics with constraints use karte hain, jaise <code>void Sort&lt;T&gt;(T x) where T : IComparable&lt;T&gt;</code>, jisme boxing nahi hoti."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Generic constraint wala solution bolna aapko baaki candidates se alag karta hai.</div>
+    </details>
+
+          <details class="step"><summary>Q7. Mutable structs ko "evil" kyun kehte hain?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Aapne photocopy pe sign kar diya aur soch rahe ho original pe ho gaya. Struct mein bahut jagah chupke se photocopy milti hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Kyunki value semantics ki wajah se bahut jagah hume original ki jagah copy milti hai aur mutation silently copy pe ho jaata hai. Teen common cases: <code>List&lt;T&gt;</code> ka indexer copy return karta hai, to <code>list[0].X = 5</code> compile error CS1612 deta hai aur <code>list[0].Mutate()</code> chup-chaap copy badal deta hai; foreach ka iteration variable readonly copy hai; aur readonly field pe non-readonly method call karne pe compiler defensive copy banata hai. Array indexer real element deta hai, to wahan chal jaata hai, jo confusion aur badhata hai. Isliye main structs immutable rakhta hoon, <code>readonly struct</code> ya <code>init</code> ke saath, aur change ke liye naya value return karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen jaal (List indexer, foreach, readonly field) ginao aur ek fix (immutable) do. Structured answer = senior feel.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Defensive copy kya hai? <code>in</code> parameter aur readonly members se iska kya rishta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Museum ki painting ko chhoona mana hai. Agar aap "kuch bhi kar sakne wala" tool lao, to guard asli ki jagah replica de deta hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab struct readonly context mein hota hai, jaise <code>in</code> parameter, readonly field ya <code>ref readonly</code> local, aur hum us pe aisa member call karte hain jo compiler ki nazar mein state badal sakta hai, to compiler readonly guarantee bachane ke liye pehle uski hidden copy banata hai aur call copy pe karta hai. Isse bade struct mein performance jaati hai aur mutation ka asar bhi nahi dikhta. Isse bachne ke liye struct ko <code>readonly struct</code> banao, ya C# 8 ke readonly members use karo, taaki compiler jaan le ki method state nahi badlega. Isliye <code>in</code> ko main sirf readonly structs ke saath use karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"in + non-readonly struct = hidden copy" ye ek line performance-aware candidate ki pehchaan hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. ref struct aur Span&lt;T&gt; kya hain? Inpe itni restrictions kyun?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Span = kisi doosre ki memory ki "khidki". Agar khidki ghar se zyada der tak bachi rahe (heap pe chali jaaye), to wo toote ghar mein jhaankegi. Isliye khidki ko stack se bahar jaane hi nahi dete.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Span&lt;T&gt;</code> ek <code>ref struct</code> hai jo contiguous memory ka view deta hai, chahe wo array ho, <code>stackalloc</code> buffer ho ya native memory, bina copy ya allocation ke. Uske andar ek managed reference hota hai jo stack memory pe bhi point kar sakta hai, isliye runtime guarantee chahiye ki Span kabhi heap pe na jaaye. Isliye ref struct box nahi ho sakta, class field ya array element nahi ban sakta, lambda mein capture nahi hota aur await/yield ke paar nahi jaata. C# 13 ne kuch dheel di: ref struct interfaces implement kar sakta hai aur <code>allows ref struct</code> wale generics mein jaa sakta hai. Heap pe rakhna ho to <code>Memory&lt;T&gt;</code> use karta hoon. Maine iska use parsing mein substring allocations hataane ke liye kiya hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Restrictions ko ratne ki jagah unka <b>ek reason</b> bolo: "stack memory se zyada jeena nahi chahiye". Baaki rules usi se nikalte hain.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Struct mein Equals/GetHashCode override kyun karna chahiye? IEquatable&lt;T&gt; ka role?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Default equality = har field ko magnifying glass (reflection) se check karna. IEquatable = seedha checklist.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Struct ko default value equality <code>ValueType.Equals</code> se milti hai, lekin wo <code>object</code> leta hai to boxing hoti hai, aur reference fields ya padding hone pe reflection se compare karta hai, jo slow hai. Default <code>GetHashCode</code> bhi kabhi-kabhi sirf pehle field pe based hota hai, to hash collisions badhte hain. Isliye struct ko key ya set mein use karna ho to main <code>IEquatable&lt;T&gt;</code> implement karta hoon, <code>Equals(object)</code> aur <code>GetHashCode</code> ko <code>HashCode.Combine</code> se override karta hoon aur <code>==</code>/<code>!=</code> operators deta hoon. Sabse aasaan tarika <code>readonly record struct</code> hai, jo ye sab generate kar deta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"EqualityComparer&lt;T&gt;.Default IEquatable ko prefer karta hai" bolo. Collections ke internals ki samajh dikhti hai.</div>
+          </details>
+
+          <details class="step"><summary>Q11. Nullable&lt;T&gt; andar se kaise kaam karta hai? Boxing pe kya hota hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek dabba jisme ek "bhara hai?" flag aur ek value. Flag false to dabba khaali.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>int?</code> actually <code>Nullable&lt;int&gt;</code> struct hai jisme <code>HasValue</code> flag aur <code>Value</code> hota hai, to ye khud value type hai aur heap allocation nahi karta. <code>Value</code> ko bina value ke access karo to <code>InvalidOperationException</code> aata hai, isliye <code>??</code> ya <code>GetValueOrDefault()</code> use karte hain. Boxing ka special rule hai: agar HasValue false hai to box karne pe null reference milta hai, aur value hai to underlying type box hota hai, yaani <code>GetType()</code> <code>Int32</code> deta hai, Nullable nahi. Lifted operators bhi milte hain, jaise <code>null + 5</code> = null."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Nullable value types (<code>int?</code>, runtime struct) ko nullable reference types (<code>string?</code>, sirf compiler annotation) se alag batao. Ye common confusion hai.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Scenario) Ek telemetry system har second laakhon readings process karta hai. Reading ko struct banaoge ya class?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Laakhon chhote parcels: har ek ke liye alag godown (heap object) lena mehenga. Ek lambi conveyor belt (struct array) pe rakh do.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar reading chhoti hai, jaise <code>SensorId</code>, timestamp aur value, roughly 16 se 24 bytes, aur immutable hai, to main <code>readonly record struct</code> lunga. Isse har reading ke liye heap allocation nahi hoga, arrays contiguous aur cache-friendly honge, aur Gen 0 GC pressure bahut kam hoga. Processing <code>Span&lt;T&gt;</code> ya <code>ArrayPool</code> buffers pe karunga. Dhyan rakhunga ki readings ko <code>object</code> ya interface collections mein na daalun, warna boxing fayda khatam kar degi, aur bade struct ko <code>in</code> se pass karunga. Final decision BenchmarkDotNet ke <code>MemoryDiagnoser</code> se allocations aur throughput naap ke lunga. Agar reading bada ya mutable object hai jo kai jagah share hota hai, to class better hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Scenario answers mein "depends" ke baad turant <b>criteria</b> do (size, immutability, boxing, sharing) aur end mein "measure karunga" bolo.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Struct = value type, copy semantics, <code>System.ValueType</code>, implicitly sealed, no finalizer.</li>
+            <li class="step">Size = fields + padding; field order matters. Class object ka ~16 B header overhead, struct ka nahi.</li>
+            <li class="step"><code>default</code> = all-zero; <code>default</code>, arrays aur uninit fields ctor/initializers bypass karte hain. All-zero state valid rakho.</li>
+            <li class="step">C# 10: parameterless ctor + initializers. C# 11: auto-default (unassigned fields zero).</li>
+            <li class="step">Jaal: <code>list[0].X = 5</code> CS1612, <code>list[0].Inc()</code> copy pe, foreach copy, readonly field defensive copy. Array indexer original deta hai.</li>
+            <li class="step">Fix: <code>readonly struct</code> / readonly members (C# 8); <code>in</code> sirf readonly structs ke saath.</li>
+            <li class="step"><code>ref struct</code>/<code>Span&lt;T&gt;</code>: stack-only, no box/field/capture/await; heap ke liye <code>Memory&lt;T&gt;</code>. C# 13: interfaces + <code>allows ref struct</code>.</li>
+            <li class="step">Equality: <code>IEquatable&lt;T&gt;</code> + <code>HashCode.Combine</code> + operators, ya <code>readonly record struct</code>.</li>
+            <li class="step">Interface variable = boxing; generic constraint <code>where T : IShape</code> = no boxing.</li>
+            <li class="step"><code>int?</code> = <code>Nullable&lt;int&gt;</code> struct; null box → null; value box → underlying type. <code>ValueTuple</code> = mutable struct.</li>
+            <li class="step">Decision: chhota + immutable + bahut saare + no boxing → struct; warna class. Doubt → BenchmarkDotNet.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-classes-objects.html">◀ Pichla: 🏗️ Classes &amp; Objects</a>
+    <a href="03-interfaces.html">Agla: 🔌 Interfaces ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  /* ---------- Copy demo ---------- */
+  let copyTimers = [], copied = false;
+  const $ = id => document.getElementById(id);
+  function bump(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function copyInit() {
+    copied = false;
+    $('sp1').innerHTML = 'p1<br>{ X = 1 }'; $('sp2').innerHTML = 'p2<br>—'; $('sp2').classList.add('ghost');
+    $('cp1').innerHTML = 'p1<br>→ #H1'; $('cp2').innerHTML = 'p2<br>—'; $('cp2').classList.add('ghost');
+    $('ch').innerHTML = 'heap #H1<br>{ X = 1 }';
+    ['sp1','sp2','cp1','cp2','ch'].forEach(id => $(id).classList.remove('hot', 'copyfly'));
+    $('sRead').textContent = 'p1.X = 1'; $('cRead').textContent = 'p1.X = 1';
+  }
+  function copyStep(n) {
+    if (n === 1) {
+      copyInit(); copied = true;
+      $('sp2').classList.remove('ghost'); $('sp2').innerHTML = 'p2<br>{ X = 1 }'; bump($('sp2'), 'copyfly');
+      $('cp2').classList.remove('ghost'); $('cp2').innerHTML = 'p2<br>→ #H1'; bump($('cp2'), 'copyfly');
+      $('copyLog').textContent = '📦 Struct: p2 ko poore data ki NAYI copy mili.\n🏗️ Class: p2 ko sirf address (#H1) mila. Object ek hi hai.';
+    } else {
+      if (!copied) { $('copyLog').textContent = '⚠️ Pehle step 1 (var p2 = p1) dabao.'; return; }
+      $('sp2').innerHTML = 'p2<br>{ X = 99 }'; bump($('sp2'), 'hot');
+      $('ch').innerHTML = 'heap #H1<br>{ X = 99 }'; bump($('ch'), 'hot');
+      $('sRead').textContent = 'p1.X = 1 ✅ (safe)'; $('cRead').textContent = 'p1.X = 99 😮 (badal gaya)';
+      $('copyLog').textContent = '📦 Struct: sirf p2 ki copy badli, p1.X abhi bhi 1.\n🏗️ Class: shared object badla, to p1.X bhi 99!';
+    }
+  }
+  function copyAuto() {
+    copyTimers.forEach(clearTimeout); copyTimers = [];
+    copyInit(); $('copyLog').textContent = '▶ Auto play shuru...';
+    copyTimers.push(setTimeout(() => copyStep(1), 500));
+    copyTimers.push(setTimeout(() => copyStep(2), 2300));
+  }
+
+  /* ---------- Size meter demo ---------- */
+  let fieldList = [], sizeTimers = [];
+  function sizeRender() {
+    const total = fieldList.reduce((s, f) => s + f.b, 0);
+    $('fields').innerHTML = fieldList.map(f => `<span class="fchip">${f.t}</span>`).join('');
+    $('sz').textContent = total;
+    const fill = $('fill');
+    fill.style.width = Math.min(100, (total / 32) * 100) + '%';
+    fill.style.background = total <= 16 ? 'var(--green)' : total <= 24 ? 'var(--orange)' : 'var(--red)';
+    $('sizeLog').textContent = total === 0 ? '// Fields add karo'
+      : total <= 16 ? `✅ ~${total} bytes: struct ke liye accha size. Immutable rakho to perfect.`
+      : total <= 24 ? `🟠 ~${total} bytes: 16 se upar. Copy cost badh raha hai, 'in' parameter ya class pe socho.`
+      : `❌ ~${total} bytes: bahut bada. Har copy mehengi. Class better choice hai (ya benchmark karo).`;
+  }
+  function addField(t, b) { if (fieldList.length >= 8) return; fieldList.push({ t, b }); sizeRender(); }
+  function clearFields() { sizeTimers.forEach(clearTimeout); sizeTimers = []; fieldList = []; sizeRender(); }
+  function sizeAuto() {
+    clearFields();
+    const plan = [['double', 8], ['double', 8], ['Guid', 16]];
+    plan.forEach((p, i) => sizeTimers.push(setTimeout(() => addField(p[0], p[1]), 400 + i * 1100)));
+  }
+
+  copyInit(); sizeRender();
+
+  /* ---------- Defensive copy trap demo ---------- */
+  let trapTimers = [];
+  const trapModes = {
+    list:    { code: 'list[0].Inc();', why: 'List<T> indexer ek getter method hai: COPY return karta hai.', fix: false },
+    foreach: { code: 'foreach (var c in list) c.Inc();', why: 'foreach ka iteration variable readonly copy hai.', fix: false },
+    ro:      { code: 'private readonly Counter _hits; _hits.Inc();', why: 'readonly field + non-readonly method = compiler ki DEFENSIVE copy.', fix: false },
+    fix:     { code: 'readonly struct Counter { public Counter Inc() => new(N + 1); }  _c = _c.Inc();', why: 'Immutable struct: naya value return hua aur wapas assign. Koi chupi copy ka jaal nahi.', fix: true }
+  };
+  function trapRun(mode) {
+    trapTimers.forEach(clearTimeout); trapTimers = [];
+    const m = trapModes[mode] || trapModes.list;
+    const orig = $('trOrig'), cp = $('trCopy'), arr = $('trArrow'), log = $('trLog');
+    orig.innerHTML = 'original<br>N = 0'; cp.innerHTML = 'copy<br>—';
+    cp.classList.add('ghost'); arr.classList.remove('on');
+    [orig, cp].forEach(e => e.classList.remove('hot', 'ok', 'copyfly'));
+    $('trCode').textContent = m.code;
+    log.textContent = '▶ ' + m.code;
+    if (m.fix) {
+      trapTimers.push(setTimeout(() => { arr.classList.add('on'); arr.textContent = '➡️ new value'; cp.classList.remove('ghost'); cp.innerHTML = 'Inc() result<br>N = 1'; bump(cp, 'copyfly'); log.textContent += '\n① Inc() ne naya Counter(N = 1) return kiya'; }, 400));
+      trapTimers.push(setTimeout(() => { orig.innerHTML = 'original (_c)<br>N = 1'; bump(orig, 'ok'); log.textContent += '\n② _c = result → original ab N = 1 ✅\n💡 ' + m.why; }, 1600));
+      return;
+    }
+    arr.textContent = '➡️ copy';
+    trapTimers.push(setTimeout(() => { arr.classList.add('on'); cp.classList.remove('ghost'); cp.innerHTML = 'copy<br>N = 0'; bump(cp, 'copyfly'); log.textContent += '\n① Chupke se copy bani'; }, 400));
+    trapTimers.push(setTimeout(() => { cp.innerHTML = 'copy<br>N = 1'; bump(cp, 'hot'); log.textContent += '\n② Inc() COPY pe chala → copy.N = 1'; }, 1400));
+    trapTimers.push(setTimeout(() => { cp.classList.add('ghost'); cp.innerHTML = 'copy<br>(discard 🗑️)'; log.textContent += '\n③ Copy phenk di gayi. original.N = 0 😱\n💡 ' + m.why; }, 2500));
+  }
+  function trapAuto() {
+    trapTimers.forEach(clearTimeout); trapTimers = [];
+    const seq = ['list', 'ro', 'fix'];
+    trapRun(seq[0]);
+    trapTimers.push(setTimeout(() => { trapRun(seq[1]);
+      trapTimers.push(setTimeout(() => trapRun(seq[2]), 3600)); }, 3600));
+  }
+
+  renderQuiz('quiz', [
+    { q: "struct Point p2 = p1; p2.X = 99; ke baad p1.X?", o: ["99", "Purani value hi", "0", "Compile error"], a: 1, why: "Struct value type hai, assignment pe copy banti hai." },
+    { q: "Struct ke baare mein kya galat hai?", o: ["Interface implement kar sakta hai", "Doosre struct se inherit kar sakta hai", "Constructor ho sakta hai", "Methods ho sakte hain"], a: 1, why: "Struct implicitly sealed hai aur inheritance support nahi karta." },
+    { q: "Microsoft guideline ke hisaab se struct ka size lagbhag kitne se kam hona chahiye?", o: ["16 bytes", "256 bytes", "1 KB", "Koi limit nahi"], a: 0 },
+    { q: "var arr = new Config[2]; (Config mein parameterless ctor Retries = 3 set karta hai). arr[0].Retries?", o: ["3", "0", "null", "Exception"], a: 1, why: "Arrays aur default(T) parameterless constructor call nahi karte." },
+    { q: "Strongly-typed ID (OrderId) ke liye sabse accha choice?", o: ["class OrderId", "readonly record struct OrderId(Guid Value)", "static class", "interface IOrderId"], a: 1, why: "Immutable, value equality, aur koi heap allocation nahi." },
+    { q: "class Holder { readonly Counter C; } mein C.Inc() (Inc mutating hai) call kiya. C.N?", o: ["Badh jaayega", "0 hi rahega (defensive copy)", "Compile error", "Exception"], a: 1, why: "Readonly field pe non-readonly member call = hidden copy pe call." },
+    { q: "Span&lt;T&gt; ke baare mein kya sahi hai?", o: ["Class ka field ban sakta hai", "Box karke object mein rakh sakte hain", "ref struct hai, stack-only; heap ke liye Memory<T>", "Sirf arrays pe kaam karta hai"], a: 2 },
+    { q: "int? y = 5; object o = y; o.GetType() kya dega?", o: ["System.Nullable`1[Int32]", "System.Int32", "null", "System.Object"], a: 1, why: "Nullable box hone pe underlying type box hota hai." }
+  ]);
+</script>
+</body>
+</html>

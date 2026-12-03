@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎁 Boxing &amp; Unboxing | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .mcode { margin: 0 0 12px; }
+  .mcode .ln { display: block; padding: 0 6px; border-radius: 4px; transition: background .3s; }
+  .mcode .ln.hl { background: #334155; box-shadow: inset 3px 0 0 var(--purple); }
+
+  /* ---------- Boxing stage ---------- */
+  .bstage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(18px, 6vw, 56px); }
+  .zone { background: #0b1120; border: 1px dashed #334155; border-radius: 10px; padding: 8px; min-height: 190px; display: flex; flex-direction: column; gap: 6px; }
+  .zone h4 { margin: 0 0 4px; font-size: .72rem; letter-spacing: .12em; color: var(--muted); text-align: center; }
+  .zone.heap { align-items: center; justify-content: center; }
+  .bslot { background: #1e3a8a; border-radius: 6px; padding: 4px 8px; font-family: Consolas, monospace; font-size: clamp(.68rem, 2.5vw, .85rem); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; align-items: center; transition: opacity .3s, background .3s; }
+  .bslot small { color: #93c5fd; }
+  .bslot.off { opacity: .3; }
+  .bslot.err { background: #7f1d1d; animation: shake .5s; }
+  .crate { position: relative; width: min(150px, 100%); margin-top: 22px; opacity: 0; transform: scale(.4); transition: opacity .4s, transform .5s cubic-bezier(.34,1.56,.64,1); }
+  .crate.on { opacity: 1; transform: none; }
+  .crate .cbody { background: #78350f; border: 3px solid #fb923c; border-radius: 0 0 10px 10px; padding: 10px 6px 8px; text-align: center; font-family: Consolas, monospace; min-height: 70px; }
+  .crate .cbody small { display: block; color: #fed7aa; font-size: .68rem; }
+  .crate .cbody b { font-size: 1.4rem; }
+  .crate .lid { position: absolute; left: -4px; right: -4px; top: -16px; height: 16px; background: #fb923c; border-radius: 6px 6px 0 0; transform-origin: 0 100%; transform: rotate(-38deg); transition: transform .45s; }
+  .crate.closed .lid { transform: none; }
+  .fly { position: absolute; z-index: 5; left: 0; top: 0; padding: 4px 10px; border-radius: 20px; background: var(--yellow); color: #0f172a; font-weight: 700; font-family: Consolas, monospace; opacity: 0; pointer-events: none; }
+  .fly.go { transition: left .9s cubic-bezier(.5,0,.3,1), top .9s cubic-bezier(.5,0,.3,1), opacity .2s; }
+  .bstage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .bstage svg path.arr { fill: none; stroke: var(--yellow); stroke-width: 2; stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw .8s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .pop { animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+  .chg { animation: chg 1s; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes chg { 0%,100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px var(--yellow), 0 0 18px var(--yellow); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25%,75% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+
+  /* ---------- Race ---------- */
+  .lane { background: #0b1120; border-radius: 10px; padding: 10px; margin: 10px 0; }
+  .lane .lname { font-family: Consolas, monospace; font-weight: 700; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+  .track { height: 16px; background: #1e293b; border-radius: 8px; overflow: hidden; margin: 8px 0; }
+  .bar { height: 100%; width: 0; border-radius: 8px; }
+  .bar.a { background: linear-gradient(90deg, #f87171, #fb923c); }
+  .bar.b { background: linear-gradient(90deg, #4ade80, #38bdf8); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 6px; font-size: .8rem; }
+  .stats div { background: #1e293b; border-radius: 6px; padding: 4px 8px; }
+  .stats b { display: block; font-family: Consolas, monospace; font-size: .95rem; }
+  .heapstrip { display: flex; flex-wrap: wrap; gap: 2px; min-height: 22px; font-size: .8rem; line-height: 1; }
+  .heapstrip span { animation: pop .3s; }
+  .arrbar { height: 18px; background: #14532d; border: 1px solid var(--green); border-radius: 4px; width: 0; transition: width .3s; font-size: .65rem; padding-left: 4px; color: #bbf7d0; white-space: nowrap; overflow: hidden; }
+  .winner { color: var(--green); font-weight: 700; }
+
+  /* ---------- Spot the box ---------- */
+  .spot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: #0b1120; border-radius: 8px; padding: 6px 10px; margin: 6px 0; opacity: .35; transition: opacity .3s; }
+  .spot.on { opacity: 1; }
+  .spot code { font-size: clamp(.68rem, 2.4vw, .85rem); word-break: break-word; }
+  .spot .verdict { font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 12px; opacity: 0; transform: scale(.5); transition: opacity .3s, transform .3s; white-space: nowrap; }
+  .spot.on .verdict { opacity: 1; transform: none; }
+  .verdict.box { background: #7f1d1d; color: #fecaca; } .verdict.ok { background: #14532d; color: #bbf7d0; }
+  .spot .why { grid-column: 1 / -1; font-size: .78rem; color: var(--muted); display: none; }
+  .spot.on .why { display: block; }
+
+  /* ---------- Deep dive: IL stepper ---------- */
+  .ilwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .illist { background: #0b1120; border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: clamp(.68rem, 2.3vw, .82rem); }
+  .illist .iln { display: block; padding: 2px 6px; border-radius: 4px; transition: background .3s; white-space: pre-wrap; word-break: break-word; }
+  .illist .iln.hl { background: #334155; box-shadow: inset 3px 0 0 var(--yellow); }
+  .illist .iln.boxop { color: #fca5a5; } .illist .iln.unop { color: #86efac; }
+  .ilpanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px; }
+  .ilpane { background: #0b1120; border: 1px dashed #334155; border-radius: 8px; padding: 6px; min-height: 96px; }
+  .ilpane h4 { margin: 0 0 4px; font-size: .68rem; letter-spacing: .1em; color: var(--muted); text-align: center; }
+  .ilitem { background: #1e3a8a; border-radius: 5px; padding: 2px 6px; margin: 3px 0; font-family: Consolas, monospace; font-size: .78rem; text-align: center; animation: pop .35s; }
+  .ilitem.ref { background: #4c1d95; } .ilitem.hbox { background: #78350f; border: 1px solid var(--orange); }
+
+  /* ---------- Deep dive: memory layout ---------- */
+  .memrow { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .mseg { flex: 1 1 auto; min-width: 64px; border-radius: 6px; padding: 6px 4px; text-align: center; font-family: Consolas, monospace; font-size: clamp(.62rem, 2.2vw, .78rem); opacity: 0; transform: scale(.6); transition: opacity .35s, transform .45s cubic-bezier(.34,1.56,.64,1); }
+  .mseg.on { opacity: 1; transform: none; }
+  .mseg small { display: block; color: #e2e8f0b0; }
+  .mseg.hdr { background: #334155; flex-grow: 2; } .mseg.mt { background: #4c1d95; flex-grow: 2; } .mseg.val { background: #1e3a8a; flex-grow: 1; } .mseg.pad { background: #1f2937; border: 1px dashed #475569; flex-grow: 1; }
+  .mseg.raw { background: #14532d; flex-grow: 0; min-width: 72px; }
+  .memptr { font-family: Consolas, monospace; font-size: .78rem; color: var(--yellow); opacity: 0; transition: opacity .4s; }
+  .memptr.on { opacity: 1; }
+  .memtotal { font-family: Consolas, monospace; font-weight: 700; color: var(--orange); }
+
+  /* ---------- Deep dive: constrained call race ---------- */
+  .cclane { background: #0b1120; border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  .cclane .cchead { font-family: Consolas, monospace; font-size: clamp(.68rem, 2.3vw, .82rem); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+  .cctrail { display: flex; flex-wrap: wrap; gap: 3px; min-height: 24px; margin-top: 6px; font-size: .9rem; }
+  .cctrail span { animation: pop .3s; }
+  .ccbytes { font-weight: 700; }
+  .ccbytes.bad { color: var(--red); } .ccbytes.good { color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎁 Boxing &amp; Unboxing</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 05 · "Value ko dabbe mein band karna, aur wapas nikaalna"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="../04-Value-vs-Reference-Types/index.html">◀ 04 Value vs Reference</a>
+    <a href="index.html" class="active">🎁 Boxing/Unboxing</a>
+    <a href="../06-Generics-Collections/index.html">06 Generics &amp; Collections ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Boxing aur Unboxing kya hai?</h2>
+    <p class="step"><b>Boxing</b>: jab ek <b>value type</b> (jaise <code>int</code>, <code>struct</code>) ko <code>object</code> ya kisi <b>interface</b> type mein rakha jaata hai, to runtime <b>heap pe ek naya object (box)</b> banata hai aur value ki <b>copy</b> usme daal deta hai.</p>
+    <p class="step">Boxing <b>implicit</b> hoti hai: <code>object o = 42;</code> likhte hi ho jaati hai, koi cast nahi likhna padta. Isliye ye <b>chupke se</b> ho jaati hai.</p>
+    <p class="step"><b>Unboxing</b>: box ke andar se value <b>wapas value type</b> mein nikaalna. Ye <b>explicit cast</b> se hota hai: <code>int y = (int)o;</code></p>
+    <p class="step">Unboxing ka rule strict hai: cast ka type box ke andar wale type se <b>exactly match</b> hona chahiye (ya uska <code>Nullable&lt;T&gt;</code>). Warna <code>InvalidCastException</code>.</p>
+<pre class="step"><code><span class="kw">int</span> x = 42;
+<span class="kw">object</span> o = x;          <span class="cm">// 📦 boxing (implicit): heap pe naya box, 42 ki copy</span>
+<span class="kw">int</span> y = (<span class="kw">int</span>)o;        <span class="cm">// 📤 unboxing (explicit): type check + value copy wapas</span>
+<span class="kw">long</span> z = (<span class="kw">long</span>)o;      <span class="cm">// 💥 InvalidCastException: box mein Int32 hai, Int64 nahi</span>
+<span class="kw">long</span> ok = (<span class="kw">int</span>)o;      <span class="cm">// ✅ pehle exact type (int) mein unbox, phir int → long widening</span>
+
+<span class="cm">// IL mein dikhta hai:  box [System.Runtime]System.Int32   aur   unbox.any [System.Runtime]System.Int32</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Courier ka parcel</b>Tumhare haath mein ek phone hai (value). Courier wala sirf <b>dabba</b> (object) accept karta hai. To tum phone ko <b>packing karke dabbe mein</b> daalte ho (boxing): time laga, cardboard laga. Wahan pahunch ke dabba <b>kholna</b> padta hai (unboxing). Har baar packing-unpacking = extra kaam.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Label wala dabba</b>Dabbe pe label laga hai "📱 Phone". Agar tum use kholke bolo "isme laptop hai" (galat type ka cast), to warehouse wala mana kar dega: <b>InvalidCastException</b>. Jo andar hai, wahi label se nikaalna padega.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Photocopy dabbe mein</b>Dabbe mein jo gaya wo <b>photocopy</b> hai. Baad mein original <code>x</code> badlo, dabbe wali copy nahi badlegi. Box aur original ka koi rishta nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: value box mein jaati hai, phir wapas</h2>
+    <p class="step">Dekho kaise <code>42</code> stack se udke heap ke <b>dabbe</b> mein band hota hai, aur unboxing pe dabba khulke copy wapas aati hai.</p>
+    <div class="demo step" data-onshow="playBoxing">
+      <span class="tag">ANIMATION · boxing / unboxing</span>
+<pre class="mcode"><code id="bxCode"><span class="ln"><span class="kw">int</span> x = 42;</span><span class="ln"><span class="kw">object</span> o = x;        <span class="cm">// boxing</span></span><span class="ln">x = 99;</span><span class="ln"><span class="kw">int</span> y = (<span class="kw">int</span>)o;      <span class="cm">// unboxing</span></span><span class="ln"><span class="kw">long</span> z = (<span class="kw">long</span>)o;    <span class="cm">// galat type!</span></span></code></pre>
+      <div class="bstage" id="bst">
+        <div class="zone">
+          <h4>STACK</h4>
+          <div class="bslot off" id="sx"><span><small>int</small> <b>x</b></span><b id="sxv">–</b></div>
+          <div class="bslot off" id="so"><span><small>object</small> <b>o</b></span><b id="sov">null</b></div>
+          <div class="bslot off" id="sy"><span><small>int</small> <b>y</b></span><b id="syv">–</b></div>
+          <div class="bslot off" id="sz"><span><small>long</small> <b>z</b></span><b id="szv">–</b></div>
+        </div>
+        <div class="zone heap">
+          <h4>HEAP</h4>
+          <div class="crate" id="crate"><div class="lid"></div><div class="cbody"><small>📦 boxed System.Int32</small><small>[header | type ptr]</small><b id="crv"></b></div></div>
+        </div>
+        <svg id="bsvg" aria-hidden="true"></svg>
+        <div class="fly" id="fly">42</div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="playBoxing()">▶ Phir se chalao</button></div>
+      <div class="log" id="bxLog">// Animation chal rahi hai...</div>
+    </div>
+    <ul>
+      <li class="step">Boxing = <b>heap allocation</b> + <b>copy</b>. 64-bit pe ek boxed <code>int</code> ~<b>24 bytes</b> leta hai (8 byte object header + 8 byte type pointer + 4 byte value + padding), jabki asli int sirf 4 bytes ka hai.</li>
+      <li class="step">Unboxing = <b>type check</b> + <b>copy</b>. Allocation nahi hoti, lekin galat type pe exception.</li>
+      <li class="step">Box ke baad original badlo (<code>x = 99</code>), box mein <code>42</code> hi rahega. Dono alag copies hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Unboxing ke rules (interview favourite)</h2>
+<pre class="step"><code><span class="kw">object</span> o = 42;                 <span class="cm">// andar Int32</span>
+<span class="kw">int</span>  a = (<span class="kw">int</span>)o;               <span class="cm">// ✅ exact type</span>
+<span class="kw">int</span>? b = (<span class="kw">int</span>?)o;              <span class="cm">// ✅ Nullable&lt;int&gt; bhi chalega</span>
+<span class="kw">long</span> c = (<span class="kw">long</span>)o;              <span class="cm">// ❌ InvalidCastException</span>
+<span class="kw">long</span> d = <span class="ty">Convert</span>.ToInt64(o);   <span class="cm">// ✅ conversion (unboxing nahi), IConvertible se</span>
+
+<span class="kw">object</span> n = <span class="kw">null</span>;
+<span class="kw">int</span>  e = (<span class="kw">int</span>)n;               <span class="cm">// ❌ NullReferenceException</span>
+<span class="kw">int</span>? f = (<span class="kw">int</span>?)n;              <span class="cm">// ✅ f = null</span>
+
+<span class="kw">int</span>? maybe = <span class="kw">null</span>;
+<span class="kw">object</span> boxed = maybe;           <span class="cm">// null hi rehta hai, koi box nahi banta</span>
+<span class="kw">int</span>? five = 5;
+<span class="kw">object</span> b5 = five;              <span class="cm">// box mein Int32 jaata hai, Nullable&lt;int&gt; nahi</span>
+
+<span class="kw">if</span> (o <span class="kw">is int</span> value)            <span class="cm">// ✅ safest: pattern matching, exception ka darr nahi</span>
+    <span class="ty">Console</span>.WriteLine(value);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Pro tip</b>Unknown <code>object</code> se value nikaalni ho to <code>(int)o</code> ki jagah <code>o is int v</code> pattern use karo. Type galat hua to bas <code>false</code>, exception nahi.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Ek chhota exception</b>CLR enum aur uske underlying type ke beech unboxing allow karta hai: <code>object e = DayOfWeek.Monday; int i = (int)e;</code> chal jaata hai. Lekin isse depend mat karo, clarity ke liye pehle enum mein unbox karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Boxing kahan chupke se hoti hai?</h2>
+    <p class="step">Boxing implicit hai, isliye code dekh ke pakadna mushkil. Neeche har line pe verdict aayega: 📦 boxing ya ✅ safe.</p>
+    <div class="demo step" data-onshow="playSpot">
+      <span class="tag">ANIMATION · spot the box</span>
+      <div id="spotList"></div>
+      <div class="center"><button onclick="playSpot()">▶ Phir se dikhao</button></div>
+    </div>
+    <ul>
+      <li class="step">📦 <b>Non-generic collections</b>: <code>ArrayList</code>, <code>Hashtable</code>, <code>Queue</code>, <code>Stack</code> (System.Collections) sab <code>object</code> store karte hain.</li>
+      <li class="step">📦 <b><code>object</code> / <code>params object[]</code> parameters</b>: <code>string.Format</code>, <code>Console.WriteLine("{0}", x)</code>, <code>ILogger.LogInformation(..., args)</code>.</li>
+      <li class="step">📦 <b>Struct → interface</b>: <code>IComparable c = 5;</code>, ya non-generic <code>IComparable.CompareTo(object)</code>.</li>
+      <li class="step">📦 <b>Purane code / compilers</b> mein <code>"Total: " + count</code> → <code>string.Concat(object, object)</code>. Modern Roslyn <code>count.ToString()</code> call karta hai, aur C# 10+ ka <code>$"..."</code> interpolated string handler boxing avoid karta hai.</li>
+      <li class="step">📦 <b><code>Enum.HasFlag</code></b> .NET Framework mein box karta tha. .NET Core 2.1+ mein JIT ise optimize kar deta hai.</li>
+      <li class="step">📦 <b>Struct pe <code>GetType()</code></b>, ya struct jo <code>ToString</code>/<code>Equals</code>/<code>GetHashCode</code> override nahi karta: base <code>ValueType</code>/<code>object</code> method call karne ke liye box banta hai.</li>
+      <li class="step">📦 <b><code>Dictionary&lt;string, object&gt;</code></b>, <code>HttpContext.Items</code>, <code>DataRow["col"]</code>, ADO.NET <code>SqlParameter.Value</code>: sab <code>object</code> hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ 🎬 Performance: ArrayList vs List&lt;int&gt; race</h2>
+    <p class="step">10 lakh (1,000,000) integers add karo. <code>ArrayList</code> har int ko box karega (10 lakh heap objects!), <code>List&lt;int&gt;</code> seedha ek <code>int[]</code> mein rakhega.</p>
+    <div class="demo step" data-onshow="playRace">
+      <span class="tag">ANIMATION · benchmark-style (illustrative)</span>
+      <div class="lane">
+        <div class="lname"><span>🐢 ArrayList (object)</span><span id="doneA"></span></div>
+        <div class="track"><div class="bar a" id="barA"></div></div>
+        <div class="heapstrip" id="stripA" title="Har 📦 = hazaaron boxed ints"></div>
+        <div class="stats"><div>Items<b id="itA">0</b></div><div>Heap objects<b id="obA">0</b></div><div>Memory<b id="mbA">0 MB</b></div><div>Gen0 GCs<b id="gcA">0</b></div></div>
+      </div>
+      <div class="lane">
+        <div class="lname"><span>🚀 List&lt;int&gt;</span><span id="doneB"></span></div>
+        <div class="track"><div class="bar b" id="barB"></div></div>
+        <div class="heapstrip"><div class="arrbar" id="arrB">int[ ] ek hi contiguous array</div></div>
+        <div class="stats"><div>Items<b id="itB">0</b></div><div>Heap objects<b id="obB">0</b></div><div>Memory<b id="mbB">0 MB</b></div><div>Gen0 GCs<b id="gcB">0</b></div></div>
+      </div>
+      <div class="center"><button onclick="playRace()">▶ Race phir se</button></div>
+      <div class="log" id="raceLog">// Race shuru...</div>
+    </div>
+<pre class="step"><code><span class="cm">// BenchmarkDotNet se khud measure karo (dotnet add package BenchmarkDotNet)</span>
+[<span class="ty">MemoryDiagnoser</span>]
+<span class="kw">public class</span> <span class="ty">BoxingBench</span>
+{
+    <span class="kw">const int</span> N = 1_000_000;
+
+    [<span class="ty">Benchmark</span>(Baseline = <span class="kw">true</span>)]
+    <span class="kw">public long</span> GenericList()
+    {
+        <span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;(N);
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; N; i++) list.Add(i);       <span class="cm">// koi boxing nahi</span>
+        <span class="kw">long</span> sum = 0; <span class="kw">foreach</span> (<span class="kw">int</span> v <span class="kw">in</span> list) sum += v;
+        <span class="kw">return</span> sum;
+    }
+
+    [<span class="ty">Benchmark</span>]
+    <span class="kw">public long</span> NonGenericArrayList()
+    {
+        <span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">ArrayList</span>(N);
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; N; i++) list.Add(i);       <span class="cm">// 📦 har Add pe boxing</span>
+        <span class="kw">long</span> sum = 0; <span class="kw">foreach</span> (<span class="kw">object</span> v <span class="kw">in</span> list) sum += (<span class="kw">int</span>)v;  <span class="cm">// 📤 har item pe unboxing</span>
+        <span class="kw">return</span> sum;
+    }
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Method</th><th>Time (approx.)</th><th>Allocated</th><th>Heap objects</th><th>Gen0 GC</th></tr>
+        <tr><td><code>List&lt;int&gt;</code></td><td>1x (baseline)</td><td>~4 MB (1M × 4 bytes)</td><td>1 array</td><td>Bahut kam / zero</td></tr>
+        <tr><td><code>ArrayList</code></td><td>~3x se 6x slow</td><td>~32 MB (8 MB references + 24 MB boxes)</td><td>~10 lakh boxes + 1 array</td><td>Kai baar</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Numbers illustrative hain</b>Exact time machine, .NET version aur GC mode pe depend karta hai. Pattern hamesha same rahega: <b>boxing = zyada allocation = zyada GC = zyada latency</b>. Apne code pe BenchmarkDotNet chala ke dekho.</div>
+    <ul>
+      <li class="step">💸 <b>Heap allocation</b>: har box ek naya object. Allocation sasta hai, lekin free nahi.</li>
+      <li class="step">🧹 <b>GC pressure</b>: lakhon chhote objects → baar-baar Gen0 collection → CPU time + request latency mein spikes.</li>
+      <li class="step">🐌 <b>Cache misses</b>: <code>List&lt;int&gt;</code> ka data ek line mein (contiguous) hai. <code>ArrayList</code> mein references hain jo heap mein bikhre boxes ko point karte hain, CPU cache ka fayda kam.</li>
+      <li class="step">🔍 <b>Type check</b>: har unboxing pe runtime type verify karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Boxing se kaise bachein?</h2>
+    <p class="step"><b>1. Generics use karo.</b> <code>List&lt;T&gt;</code>, <code>Dictionary&lt;TKey, TValue&gt;</code>. JIT har value type ke liye alag specialized code banata hai, isliye <code>T = int</code> pe koi box nahi.</p>
+<pre class="step"><code><span class="cm">// ❌ object parameter → har call pe boxing</span>
+<span class="kw">static void</span> Print(<span class="kw">object</span> value) => <span class="ty">Console</span>.WriteLine(value);
+
+<span class="cm">// ✅ generic method → T = int ke liye specialized code, box nahi</span>
+<span class="kw">static void</span> Print&lt;T&gt;(T value) => <span class="ty">Console</span>.WriteLine(value?.ToString());
+
+<span class="cm">// ✅ generic constraint → struct pe interface method bina boxing (constrained call)</span>
+<span class="kw">static</span> T Max&lt;T&gt;(T a, T b) <span class="kw">where</span> T : <span class="ty">IComparable</span>&lt;T&gt; => a.CompareTo(b) >= 0 ? a : b;</code></pre>
+    <p class="step"><b>2. Specific overloads do.</b> Jaise <code>Console.WriteLine(int)</code> ka apna overload hai, to <code>Console.WriteLine(5)</code> box nahi karta. Apni hot-path APIs mein bhi <code>int</code>/<code>long</code>/<code>double</code> overloads ya generic version do.</p>
+    <p class="step"><b>3. Structs pe <code>IEquatable&lt;T&gt;</code> implement karo</b> (ya <code>record struct</code> lo) aur <code>ToString</code>/<code>GetHashCode</code> override karo. Warna <code>Dictionary</code>/<code>List.Contains</code> har comparison pe box karenge.</p>
+    <p class="step"><b>4. <code>Span&lt;T&gt;</code> / <code>stackalloc</code></b> se allocation-free processing. <code>Span&lt;T&gt;</code> ek <code>ref struct</code> hai, jo kabhi box nahi ho sakta (compiler hi rok deta hai), aur substring/array copy bina heap allocation ke kaam karta hai.</p>
+<pre class="step"><code><span class="cm">// "12,45,78" parse karna bina Split() aur bina substrings ke</span>
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; input = <span class="st">"12,45,78"</span>;
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; nums = <span class="kw">stackalloc int</span>[3];          <span class="cm">// stack pe, heap allocation zero</span>
+<span class="ty">Span</span>&lt;<span class="ty">Range</span>&gt; parts = <span class="kw">stackalloc</span> <span class="ty">Range</span>[3];
+<span class="kw">int</span> count = input.Split(parts, <span class="st">','</span>);        <span class="cm">// .NET 8+: MemoryExtensions.Split</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; count; i++)
+    nums[i] = <span class="kw">int</span>.Parse(input[parts[i]]);     <span class="cm">// span slice parse hua, koi string nahi bani</span></code></pre>
+    <p class="step"><b>5. String banate waqt</b> <code>$"..."</code> interpolation (C# 10+ handler) use karo, <code>string.Format("{0}", x)</code> nahi.</p>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Real project mein (ASP.NET Core Web API)</h2>
+    <p class="step"><b>Story:</b> ek high-traffic Order API mein profiler (dotnet-counters / dotnet-trace) ne dikhaya ki allocation rate bahut zyada hai aur Gen0 GC har second chal raha hai. Wajah nikli: <b>hot path ki logging</b>.</p>
+<pre class="step"><code><span class="cm">// ❌ LogInformation(string, params object?[] args): orderId (int) aur total (decimal) dono BOX honge,</span>
+<span class="cm">//    aur object[] array bhi allocate hoga. Har request pe.</span>
+_logger.LogInformation(<span class="st">"Order {OrderId} placed, total {Total}"</span>, orderId, total);
+
+<span class="cm">// ✅ LoggerMessage source generator (.NET 6+): strongly-typed, koi boxing nahi,</span>
+<span class="cm">//    aur level disabled ho to IsEnabled check se kuch kaam hi nahi hota</span>
+<span class="kw">public static partial class</span> <span class="ty">OrderLogs</span>
+{
+    [<span class="ty">LoggerMessage</span>(EventId = 1001, Level = <span class="ty">LogLevel</span>.Information,
+                   Message = <span class="st">"Order {OrderId} placed, total {Total}"</span>)]
+    <span class="kw">public static partial void</span> OrderPlaced(<span class="ty">ILogger</span> logger, <span class="kw">int</span> orderId, <span class="kw">decimal</span> total);
+}
+
+<span class="ty">OrderLogs</span>.OrderPlaced(_logger, orderId, total);</code></pre>
+    <p class="step"><b>Doosra fix:</b> metrics middleware response times <code>ArrayList</code> mein jama karta tha. <code>List&lt;double&gt;</code> (ya .NET 8 ka <code>System.Diagnostics.Metrics.Histogram&lt;double&gt;</code>) pe shift kiya, boxing khatam.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">TimingMiddleware</span>(<span class="ty">RequestDelegate</span> next, <span class="ty">IMeterFactory</span> meters)
+{
+    <span class="kw">private readonly</span> <span class="ty">Histogram</span>&lt;<span class="kw">double</span>&gt; _duration =
+        meters.Create(<span class="st">"Orders.Api"</span>).CreateHistogram&lt;<span class="kw">double</span>&gt;(<span class="st">"request.duration.ms"</span>);
+
+    <span class="kw">public async</span> <span class="ty">Task</span> InvokeAsync(<span class="ty">HttpContext</span> ctx)
+    {
+        <span class="kw">long</span> start = <span class="ty">Stopwatch</span>.GetTimestamp();
+        <span class="kw">await</span> next(ctx);
+        _duration.Record(<span class="ty">Stopwatch</span>.GetElapsedTime(start).TotalMilliseconds);   <span class="cm">// generic, koi box nahi</span>
+    }
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Result bolne ka tarika</b>"Allocation rate kaafi gira, Gen0 GC count kam hua aur p99 latency improve hui." Interview mein numbers yaad ho to zaroor bolo, warna trend batao.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ <code>object a = 5, b = 5; a == b</code> ko <code>true</code> samajhna. Ye <b>false</b> hai! Do alag boxes, aur <code>object</code> ka <code>==</code> reference compare karta hai. <code>a.Equals(b)</code> true dega.</li>
+      <li class="step">❌ Galat type mein unbox: <code>(long)o</code> jab andar <code>int</code> hai → <code>InvalidCastException</code>. Pehle <code>(int)o</code>, ya <code>Convert.ToInt64(o)</code>, ya <code>o is int v</code>.</li>
+      <li class="step">❌ <code>null</code> object ko non-nullable value type mein unbox karna: <code>(int)nullObj</code> → <code>NullReferenceException</code>.</li>
+      <li class="step">❌ Struct ko interface variable mein daal ke mutate karna aur sochna ki original badlega. Interface variable ke andar <b>box (copy)</b> hai, original nahi badlega (neeche code).</li>
+      <li class="step">❌ Naye code mein <code>ArrayList</code>/<code>Hashtable</code> use karna. Inki jagah <code>List&lt;T&gt;</code>/<code>Dictionary&lt;TKey,TValue&gt;</code> lo.</li>
+      <li class="step">❌ Struct ko <code>Dictionary</code> key banana bina <code>IEquatable&lt;T&gt;</code> ke. Har lookup pe boxing + slow <code>ValueType.Equals</code>.</li>
+      <li class="step">❌ Ulta extreme: har jagah boxing ka darr. Cold path (startup, admin screen) mein ek-do boxing se kuch nahi hota. <b>Pehle measure karo, phir optimize karo.</b></li>
+    </ul>
+<pre class="step"><code><span class="kw">interface</span> <span class="ty">ICounter</span> { <span class="kw">void</span> Inc(); <span class="kw">int</span> Value { <span class="kw">get</span>; } }
+<span class="kw">struct</span> <span class="ty">Counter</span> : <span class="ty">ICounter</span> { <span class="kw">public int</span> Value { <span class="kw">get</span>; <span class="kw">private set</span>; } <span class="kw">public void</span> Inc() => Value++; }
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">Counter</span>();
+<span class="ty">ICounter</span> i = c;               <span class="cm">// 📦 boxing: c ki COPY heap pe</span>
+i.Inc();                        <span class="cm">// box ki value 1 hui</span>
+<span class="ty">Console</span>.WriteLine(c.Value);     <span class="cm">// 0 😱 original struct nahi badla</span>
+<span class="ty">Console</span>.WriteLine(i.Value);     <span class="cm">// 1</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: IL mein box / unbox / unbox.any</h2>
+    <p class="step">C# compiler tumhara code <b>IL (Intermediate Language)</b> mein badalta hai. Boxing ka asli saboot IL mein milta hai: <code>box</code> opcode. Senior interviews mein ye poocha jaata hai ki teen opcodes mein farq kya hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Opcode</th><th>Kya karta hai</th><th>Allocation?</th><th>Fail kab?</th></tr>
+        <tr><td><code>box T</code></td><td>Eval stack se value uthata hai, heap pe naya object banata hai, value copy karta hai, reference stack pe rakhta hai</td><td>📦 Haan (heap)</td><td>Kabhi nahi (sirf OutOfMemory). <code>Nullable&lt;T&gt;</code> null ho to null reference deta hai</td></tr>
+        <tr><td><code>unbox T</code></td><td>Type check karke box ke andar ki value ka <b>address</b> (managed pointer) deta hai. Copy nahi karta</td><td>✅ Nahi</td><td>Null pe <code>NullReferenceException</code>, galat type pe <code>InvalidCastException</code></td></tr>
+        <tr><td><code>unbox.any T</code></td><td>Value type ke liye = <code>unbox</code> + <code>ldobj</code> (address se value copy). Reference type <code>T</code> ke liye <code>castclass</code> jaisa</td><td>✅ Nahi</td><td>Same as <code>unbox</code>. <code>T</code> Nullable ho to null box se null value banata hai</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// C# source</span>
+<span class="kw">int</span> x = 42;
+<span class="kw">object</span> o = x;
+<span class="kw">int</span> y = (<span class="kw">int</span>)o;
+
+<span class="cm">// Simplified IL (Release build, SharpLab.io pe "IL" view mein khud dekho)</span>
+ldc.i4.s   42                              <span class="cm">// eval stack pe 42</span>
+stloc.0                                    <span class="cm">// x = 42</span>
+ldloc.0                                    <span class="cm">// x ki value stack pe</span>
+box        [System.Runtime]System.Int32    <span class="cm">// 📦 heap pe box, stack pe ab reference</span>
+stloc.1                                    <span class="cm">// o = reference</span>
+ldloc.1
+unbox.any  [System.Runtime]System.Int32    <span class="cm">// 📤 type check + value copy</span>
+stloc.2                                    <span class="cm">// y = 42</span></code></pre>
+    <div class="demo step" data-onshow="playILStep">
+      <span class="tag">ANIMATION · IL stepper</span>
+      <div class="ilwrap">
+        <div class="illist" id="ilList"></div>
+        <div class="ilpanes">
+          <div class="ilpane"><h4>EVAL STACK</h4><div id="ilEval"></div></div>
+          <div class="ilpane"><h4>LOCALS</h4><div id="ilLocals"></div></div>
+          <div class="ilpane"><h4>HEAP</h4><div id="ilHeap"></div></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:8px"><button onclick="playILStep()">▶ IL phir se chalao</button></div>
+      <div class="log" id="ilLog">// IL ek-ek instruction chal raha hai...</div>
+    </div>
+    <ul>
+      <li class="step">C# compiler unboxing cast ke liye normally <code>unbox.any</code> emit karta hai. Plain <code>unbox</code> tab dikhta hai jab sirf address chahiye, jaise boxed struct ka field padhna: <code>((Point)o).X</code> → <code>unbox</code> + <code>ldfld</code> (poori struct copy nahi hoti).</li>
+      <li class="step">IL mein <code>box</code> dhundhna = hidden boxing pakadne ka sabse pakka tarika. SharpLab, ILSpy, ya <code>dotnet ildasm</code> use karo.</li>
+      <li class="step">Generic code mein IL <code>box !!T</code> dikha sakta hai (jaise <code>value == null</code> check), lekin JIT value-type specialization mein <code>box + brtrue</code> ya <code>box + isinst + unbox.any</code> jaise patterns ko hata deta hai. Isliye final word <b>JIT ka asm / allocation measurement</b> hai, sirf IL nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Boxed object memory mein kaisa dikhta hai?</h2>
+    <p class="step">Har heap object (box bhi) ke saath <b>runtime overhead</b> aata hai. 64-bit .NET pe layout aisa hai:</p>
+    <div class="demo step" data-onshow="playMemLayout">
+      <span class="tag">ANIMATION · boxed int layout (64-bit)</span>
+      <p style="margin:0 0 4px">Raw <code>int</code> (stack / array / field mein):</p>
+      <div class="memrow"><div class="mseg raw" id="mlRaw">42<small>4 bytes</small></div></div>
+      <p style="margin:10px 0 4px">Boxed <code>System.Int32</code> (heap pe):</p>
+      <div class="memrow">
+        <div class="mseg hdr" id="mlHdr">Object Header<small>8 bytes · sync block / lock / hash</small></div>
+        <div class="mseg mt" id="mlMt">MethodTable ptr<small>8 bytes · "main Int32 hoon"</small></div>
+        <div class="mseg val" id="mlVal">42<small>4 bytes · value copy</small></div>
+        <div class="mseg pad" id="mlPad">padding<small>4 bytes</small></div>
+      </div>
+      <div class="memptr" id="mlPtr">⬆ object o ka reference yahan (MethodTable pointer) point karta hai, header uske theek pehle (negative offset) hai</div>
+      <p class="memtotal" id="mlTotal"></p>
+      <div class="center"><button onclick="playMemLayout()">▶ Layout phir se</button></div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Value type</th><th>Raw size</th><th>Boxed size (64-bit)</th><th>Overhead</th></tr>
+        <tr><td><code>byte</code> / <code>bool</code></td><td>1 byte</td><td>24 bytes (minimum object size)</td><td>24x</td></tr>
+        <tr><td><code>int</code></td><td>4 bytes</td><td>24 bytes</td><td>6x</td></tr>
+        <tr><td><code>long</code> / <code>double</code></td><td>8 bytes</td><td>24 bytes</td><td>3x</td></tr>
+        <tr><td><code>decimal</code> / <code>Guid</code></td><td>16 bytes</td><td>32 bytes</td><td>2x</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step"><b>Object header</b>: lock (<code>Monitor</code>), cached hash code, GC bits rakhta hai. Isliye boxed object pe <code>lock</code> technically chalta hai, lekin har box naya object hai, to <code>lock((object)x)</code> kabhi kaam ka lock nahi banega. C# compiler value type pe direct <code>lock(x)</code> ko error deta hai (CS0185).</li>
+      <li class="step"><b>MethodTable pointer</b>: box ko pata hai ki andar kaunsa type hai. Isi ki wajah se unboxing pe runtime exact type check kar paata hai, aur <code>o.GetType()</code> sahi type deta hai.</li>
+      <li class="step">Raw struct mein ye dono nahi hote. Struct sirf apne fields hai, uski type information compile time / JIT ko pata hoti hai. Isliye struct "lightweight" hai, aur box usko <b>full object</b> bana deta hai.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"Box ek normal heap object hai: header + MethodTable pointer + value ki copy. 64-bit pe minimum 24 bytes, chahe value 1 byte ki ho."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Generics, constrained calls aur struct pe interface methods</h2>
+    <p class="step">Struct ko interface type ke variable/parameter mein bhejte hi boxing hoti hai. Lekin <b>generic type parameter</b> ke through same interface method call karo to boxing nahi hoti. Kyun? <b>JIT specialization + <code>constrained.</code> prefix</b>.</p>
+<pre class="step"><code><span class="kw">readonly record struct</span> <span class="ty">Money</span>(<span class="kw">decimal</span> Amount) : <span class="ty">IComparable</span>&lt;<span class="ty">Money</span>&gt;
+{
+    <span class="kw">public int</span> CompareTo(<span class="ty">Money</span> other) => Amount.CompareTo(other.Amount);
+}
+
+<span class="cm">// ❌ Parameter interface type ka hai → har call pe a aur b dono BOX</span>
+<span class="kw">static bool</span> IsBigger(<span class="ty">IComparable</span>&lt;<span class="ty">Money</span>&gt; a, <span class="ty">Money</span> b) => a.CompareTo(b) &gt; 0;
+
+<span class="cm">// ✅ Generic + constraint → T = Money ke liye JIT alag code banata hai, koi box nahi</span>
+<span class="kw">static bool</span> IsBigger&lt;T&gt;(T a, T b) <span class="kw">where</span> T : <span class="ty">IComparable</span>&lt;T&gt; => a.CompareTo(b) &gt; 0;
+
+<span class="cm">// IL (generic version):  ldarga.s a</span>
+<span class="cm">//                        constrained. !!T</span>
+<span class="cm">//                        callvirt instance int32 IComparable`1&lt;!!T&gt;::CompareTo(!0)</span>
+<span class="cm">// constrained. ka matlab: "agar T value type hai aur method implement karta hai, to seedha call karo, box mat karo"</span></code></pre>
+    <div class="demo step" data-onshow="playConstrainedRace">
+      <span class="tag">ANIMATION · 8 calls: interface param vs generic constraint</span>
+      <div class="cclane">
+        <div class="cchead"><span>❌ IsBigger(IComparable&lt;Money&gt; a, Money b)</span><span>Allocated: <span class="ccbytes bad" id="ccA">0 B</span></span></div>
+        <div class="cctrail" id="ccTrailA"></div>
+      </div>
+      <div class="cclane">
+        <div class="cchead"><span>✅ IsBigger&lt;T&gt;(T a, T b) where T : IComparable&lt;T&gt;</span><span>Allocated: <span class="ccbytes good" id="ccB">0 B</span></span></div>
+        <div class="cctrail" id="ccTrailB"></div>
+      </div>
+      <div class="center"><button onclick="playConstrainedRace()">▶ Calls phir se</button></div>
+      <div class="log" id="ccLog">// Dono methods 8 baar call ho rahe hain...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Call style</th><th>Struct pe boxing?</th><th>Kyun</th></tr>
+        <tr><td><code>IComparable c = s; c.CompareTo(x)</code></td><td>📦 Haan (s aur x dono)</td><td>Interface variable = reference; non-generic <code>CompareTo(object)</code></td></tr>
+        <tr><td><code>IComparable&lt;S&gt; c = s; c.CompareTo(x)</code></td><td>📦 Haan (sirf s)</td><td>Variable interface type ka hai; argument typed hai</td></tr>
+        <tr><td><code>void M&lt;T&gt;(T v) where T : IComparable&lt;T&gt;</code></td><td>✅ Nahi</td><td><code>constrained.</code> call + JIT specialization for value types</td></tr>
+        <tr><td><code>s.CompareTo(x)</code> direct</td><td>✅ Nahi</td><td>Compiler seedha struct ka method call karta hai</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step"><b>JIT specialization</b>: har value type <code>T</code> (int, Money, Guid...) ke liye JIT alag native code banata hai, jisme <code>T</code> ka exact size aur methods pata hote hain. Saare reference types ek shared (<code>__Canon</code>) code use karte hain.</li>
+      <li class="step">Isi wajah se <code>List&lt;int&gt;</code>, <code>Dictionary&lt;int, T&gt;</code>, <code>EqualityComparer&lt;T&gt;.Default</code>, <code>Comparer&lt;T&gt;.Default</code> value types ke saath box nahi karte, <b>agar</b> struct ne generic interface (<code>IEquatable&lt;T&gt;</code>, <code>IComparable&lt;T&gt;</code>) implement kiya ho.</li>
+      <li class="step">C# 11+ <b>static abstract interface members</b> (generic math: <code>where T : INumber&lt;T&gt;</code>) bhi isi model pe chalte hain: <code>T.Zero</code>, <code>a + b</code> bina boxing ke.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Struct pe GetType / ToString / Equals / GetHashCode, Dictionary keys aur Enum</h2>
+    <p class="step">Har struct <code>System.ValueType</code> se aata hai, jo khud <code>object</code> se aata hai. <code>object</code> ke methods reference type pe define hain, to struct pe unhe call karne ke liye kabhi-kabhi <b>box banana padta hai</b>.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Method (struct pe)</th><th>Override nahi kiya</th><th>Override kiya</th></tr>
+        <tr><td><code>GetType()</code></td><td>📦 Hamesha box (non-virtual, <code>object</code> pe defined)</td><td>Override ho hi nahi sakta. Generic code mein <code>typeof(T)</code> use karo (JIT constant bana deta hai)</td></tr>
+        <tr><td><code>ToString()</code></td><td>📦 Box + <code>ValueType.ToString()</code> (type ka naam deta hai)</td><td>✅ Direct call, box nahi</td></tr>
+        <tr><td><code>GetHashCode()</code></td><td>📦 Box + <code>ValueType.GetHashCode</code> (slow, kabhi reflection)</td><td>✅ Box nahi</td></tr>
+        <tr><td><code>Equals(object)</code></td><td>📦 Dono taraf box + field-by-field compare (reference fields hon to reflection)</td><td>📦 Argument ab bhi <code>object</code> hai, to wo box hota hai</td></tr>
+        <tr><td><code>Equals(T)</code> via <code>IEquatable&lt;T&gt;</code></td><td colspan="2">✅ Koi boxing nahi. Yahi asli fix hai</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Plain struct as Dictionary key</span>
+<span class="kw">struct</span> <span class="ty">GridKey</span> { <span class="kw">public int</span> X, Y; }
+<span class="kw">var</span> map = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="ty">GridKey</span>, <span class="kw">string</span>&gt;();
+<span class="cm">// EqualityComparer&lt;GridKey&gt;.Default → ObjectEqualityComparer (kyunki IEquatable nahi hai)</span>
+<span class="cm">// → har lookup pe GetHashCode() + Equals(object): BOX + slow ValueType implementation</span>
+
+<span class="cm">// ✅ Fix 1: readonly struct + IEquatable&lt;T&gt; + GetHashCode override</span>
+<span class="kw">readonly struct</span> <span class="ty">GridKey2</span>(<span class="kw">int</span> x, <span class="kw">int</span> y) : <span class="ty">IEquatable</span>&lt;<span class="ty">GridKey2</span>&gt;
+{
+    <span class="kw">public int</span> X { <span class="kw">get</span>; } = x;
+    <span class="kw">public int</span> Y { <span class="kw">get</span>; } = y;
+    <span class="kw">public bool</span> Equals(<span class="ty">GridKey2</span> o) => X == o.X &amp;&amp; Y == o.Y;      <span class="cm">// typed, box nahi</span>
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? o) => o <span class="kw">is</span> <span class="ty">GridKey2</span> k &amp;&amp; Equals(k);
+    <span class="kw">public override int</span> GetHashCode() => <span class="ty">HashCode</span>.Combine(X, Y);
+}
+
+<span class="cm">// ✅ Fix 2 (shortest): record struct sab kuch generate kar deta hai</span>
+<span class="kw">readonly record struct</span> <span class="ty">GridKey3</span>(<span class="kw">int</span> X, <span class="kw">int</span> Y);</code></pre>
+    <p class="step"><b>HashSet&lt;T&gt;</b>, <b>List&lt;T&gt;.Contains/IndexOf</b>, <b>Distinct()</b>, <b>GroupBy()</b> sab <code>EqualityComparer&lt;T&gt;.Default</code> use karte hain. Same rule: struct pe <code>IEquatable&lt;T&gt;</code> nahi hai to har comparison pe boxing. Ya phir apna <code>IEqualityComparer&lt;T&gt;</code> constructor mein pass karo.</p>
+    <h3 class="step">Enum boxing</h3>
+<pre class="step"><code>[<span class="ty">Flags</span>] <span class="kw">enum</span> <span class="ty">Perm</span> { None = 0, Read = 1, Write = 2 }
+<span class="ty">Perm</span> p = <span class="ty">Perm</span>.Read | <span class="ty">Perm</span>.Write;
+
+<span class="kw">bool</span> a = p.HasFlag(<span class="ty">Perm</span>.Read);           <span class="cm">// .NET Framework: 📦 dono box. .NET Core 2.1+: JIT intrinsic, box nahi</span>
+<span class="kw">bool</span> b = (p &amp; <span class="ty">Perm</span>.Read) != 0;          <span class="cm">// ✅ har runtime pe zero-alloc, purana safe tarika</span>
+<span class="kw">object</span> o = p;                           <span class="cm">// 📦 enum bhi value type hai → box (andar Perm type)</span>
+<span class="kw">var</span> bag = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">object</span>&gt; { [<span class="st">"perm"</span>] = p };   <span class="cm">// 📦</span>
+<span class="kw">var</span> all = <span class="ty">Enum</span>.GetValues&lt;<span class="ty">Perm</span>&gt;();       <span class="cm">// ✅ .NET 5+ generic: Perm[] milta hai, non-generic Array nahi</span>
+<span class="ty">Perm</span> parsed = <span class="ty">Enum</span>.Parse&lt;<span class="ty">Perm</span>&gt;(<span class="st">"Read"</span>);  <span class="cm">// ✅ generic overload, object return nahi</span></code></pre>
+    <ul>
+      <li class="step">Enum ke methods (<code>ToString</code>, <code>HasFlag</code>, <code>CompareTo</code>) <code>System.Enum</code> class pe hain, jo reference type hai. Isliye historically enum pe inhe call karna = box. Modern .NET ne kai cases optimize kar diye, lekin <b>hot path</b> mein bitwise operators aur <code>==</code> sabse safe hain.</li>
+      <li class="step">Enum ko <code>object</code>-based API (<code>string.Format</code>, <code>Dictionary&lt;string, object&gt;</code>, old logging) mein dena ab bhi box karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Nullable&lt;T&gt; boxing, pattern matching aur <code>as</code></h2>
+    <p class="step"><code>Nullable&lt;T&gt;</code> (<code>int?</code>) khud ek struct hai, lekin CLR uski boxing ko <b>special treat</b> karta hai. Box ke andar kabhi <code>Nullable&lt;int&gt;</code> nahi hota.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Operation</th><th>Result</th></tr>
+        <tr><td><code>int? n = null; object o = n;</code></td><td><code>o</code> = <b>null reference</b>. Koi box allocate nahi hua</td></tr>
+        <tr><td><code>int? n = 5; object o = n;</code></td><td>Boxed <b><code>System.Int32</code></b> (Nullable nahi). <code>o.GetType()</code> → <code>System.Int32</code></td></tr>
+        <tr><td><code>(int)o</code> jab box Int32 hai</td><td>✅ 5</td></tr>
+        <tr><td><code>(int?)o</code> jab box Int32 hai</td><td>✅ 5 (boxed T → T? allowed)</td></tr>
+        <tr><td><code>(int?)o</code> jab <code>o == null</code></td><td>✅ <code>null</code> (HasValue = false)</td></tr>
+        <tr><td><code>(int)o</code> jab <code>o == null</code></td><td>💥 <code>NullReferenceException</code></td></tr>
+        <tr><td><code>n.GetType()</code> jab <code>int? n = null</code></td><td>💥 <code>NullReferenceException</code> (GetType ke liye box → null → call fail)</td></tr>
+      </table>
+    </div>
+    <p class="step">Ye design isliye hai taaki <code>object o = nullableValue; if (o == null)</code> natural tarike se kaam kare. Agar box mein "Nullable jiska HasValue false hai" hota, to <code>o == null</code> false aata aur bahut bugs hote.</p>
+<pre class="step"><code><span class="kw">object</span> o = <span class="ty">GetValue</span>();                 <span class="cm">// pata nahi andar kya hai</span>
+
+<span class="cm">// ❌ as non-nullable value type ke saath compile hi nahi hota</span>
+<span class="cm">// int x = o as int;                  // CS0077: as sirf reference ya nullable type ke saath</span>
+<span class="kw">int</span>? maybe = o <span class="kw">as int</span>?;               <span class="cm">// ✅ Int32 box hai to value, warna null (exception nahi)</span>
+
+<span class="cm">// ✅ Best: pattern matching = type check + unbox ek hi step mein</span>
+<span class="kw">if</span> (o <span class="kw">is int</span> n &amp;&amp; n &gt; 0) <span class="ty">Console</span>.WriteLine(n);
+
+<span class="cm">// ✅ switch expression se multiple types safely</span>
+<span class="kw">string</span> describe = o <span class="kw">switch</span>
+{
+    <span class="kw">int</span> i <span class="kw">when</span> i &lt; 0 =&gt; <span class="st">"negative int"</span>,
+    <span class="kw">int</span> i             =&gt; <span class="st">$"int {i}"</span>,
+    <span class="kw">long</span> l            =&gt; <span class="st">$"long {l}"</span>,     <span class="cm">// boxed long alag type hai, int case match nahi karega</span>
+    <span class="ty">Perm</span> p            =&gt; <span class="st">$"enum {p}"</span>,
+    <span class="kw">null</span>              =&gt; <span class="st">"null (ya null int?)"</span>,
+    _                 =&gt; <span class="st">"kuch aur"</span>
+};</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Yaad rakho</b><code>o is int i</code> boxed <code>long</code> ya boxed <code>short</code> ke liye <b>false</b> dega. Pattern matching bhi exact type unboxing rule follow karta hai, numeric conversion nahi karta. Conversion chahiye to <code>Convert.ToInt32(o)</code> ya <code>IConvertible</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Interpolation handlers, params object[], LINQ, logging, dynamic</h2>
+    <p class="step"><b>String interpolation (C# 10 / .NET 6+)</b>: compiler <code>$"..."</code> ko <code>DefaultInterpolatedStringHandler</code> mein badal deta hai. Uska <code>AppendFormatted&lt;T&gt;(T value)</code> generic hai, aur <code>ISpanFormattable</code> types (int, double, DateTime, Guid...) seedha buffer mein format hote hain. Na box, na temporary string.</p>
+<pre class="step"><code><span class="kw">int</span> id = 7; <span class="kw">double</span> amt = 99.5;
+<span class="kw">string</span> s1 = <span class="kw">string</span>.Format(<span class="st">"{0} - {1}"</span>, id, amt);   <span class="cm">// 📦📦 params object?[] → dono box + array</span>
+<span class="kw">string</span> s2 = <span class="st">$"{id} - {amt}"</span>;                         <span class="cm">// ✅ C# 10+: handler, zero boxing</span>
+
+<span class="cm">// compiler roughly ye likhta hai:</span>
+<span class="kw">var</span> h = <span class="kw">new</span> <span class="ty">DefaultInterpolatedStringHandler</span>(3, 2);
+h.AppendFormatted(id);                 <span class="cm">// AppendFormatted&lt;int&gt;, box nahi</span>
+h.AppendLiteral(<span class="st">" - "</span>);
+h.AppendFormatted(amt);
+<span class="kw">string</span> s3 = h.ToStringAndClear();
+
+<span class="cm">// ✅ .NET 8+: format string runtime pe aaye to CompositeFormat + generic overloads</span>
+<span class="kw">static readonly</span> <span class="ty">CompositeFormat</span> Fmt = <span class="ty">CompositeFormat</span>.Parse(<span class="st">"{0} - {1}"</span>);
+<span class="kw">string</span> s4 = <span class="kw">string</span>.Format(<span class="kw">null</span>, Fmt, id, amt);     <span class="cm">// Format&lt;TArg0, TArg1&gt;, box nahi</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Jagah</th><th>Boxing kyun</th><th>Fix</th></tr>
+        <tr><td><code>params object[]</code> APIs</td><td>Har value type argument box + array allocate. C# 13 <code>params ReadOnlySpan&lt;object?&gt;</code> overloads array bacha sakte hain, lekin <b>box phir bhi</b> hota hai</td><td>Typed / generic overloads do</td></tr>
+        <tr><td><code>ILogger.LogInformation("{Id}", id)</code></td><td><code>params object?[]</code> → box + array, level disabled ho tab bhi args ban jaate hain</td><td><code>[LoggerMessage]</code> source generator (ya <code>LoggerMessage.Define&lt;T1,T2&gt;</code>), <code>IsEnabled</code> check</td></tr>
+        <tr><td>LINQ <code>Cast&lt;object&gt;()</code>, <code>Select(x =&gt; (object)x)</code></td><td>Har item box</td><td>Typed pipeline rakho</td></tr>
+        <tr><td>Non-generic <code>IEnumerable</code> (<code>ArrayList</code>, <code>DataTable.Rows</code>) + <code>Cast&lt;int&gt;()</code></td><td>Andar se boxed items → har item unbox</td><td>Generic collection pe migrate karo</td></tr>
+        <tr><td><code>IEnumerable&lt;int&gt; seq = list; foreach (var x in seq)</code></td><td><code>List&lt;T&gt;.Enumerator</code> struct hai; interface ke through <code>GetEnumerator()</code> = <b>enumerator box</b></td><td>Concrete type (<code>List&lt;T&gt;</code>, array, <code>Span&lt;T&gt;</code>) pe foreach karo hot path mein</td></tr>
+        <tr><td><code>dynamic d = 5; d = d + 1;</code></td><td><code>dynamic</code> runtime pe <code>object</code> hai → har value aur result box, upar se DLR binder cost</td><td>Hot path mein dynamic avoid; generics / interfaces use karo</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// LINQ: hidden boxing vs clean</span>
+<span class="ty">List</span>&lt;<span class="kw">int</span>&gt; nums = [1, 2, 3];
+<span class="kw">var</span> bad  = nums.Cast&lt;<span class="kw">object</span>&gt;().ToList();          <span class="cm">// 📦 3 boxes</span>
+<span class="kw">var</span> good = nums.Where(n =&gt; n &gt; 1).Sum();          <span class="cm">// ✅ generic, box nahi (delegate/iterator allocation alag baat hai)</span>
+
+<span class="cm">// dynamic</span>
+<span class="kw">dynamic</span> d = 10;                                    <span class="cm">// 📦 box</span>
+d += 5;                                            <span class="cm">// runtime binder, result phir se box</span>
+<span class="kw">int</span> r = d;                                         <span class="cm">// runtime conversion + unbox</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Allocation ≠ sirf boxing</b>LINQ mein lambda closures, iterators, delegates bhi allocate hote hain. Interview mein farq clear rakho: "boxing value type ka heap copy hai; closure/iterator allocation alag cost hai."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Boxing detect kaise karein, aur kab chalne do</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tool</th><th>Kya dikhata hai</th><th>Kab use karo</th></tr>
+        <tr><td><b>SharpLab.io</b> / ILSpy / <code>dotnet ildasm</code></td><td>IL mein <code>box</code> opcode, JIT asm bhi (SharpLab)</td><td>Ek snippet pe shak ho</td></tr>
+        <tr><td><b>Rider / ReSharper Heap Allocations Viewer</b></td><td>Editor mein hi "Boxing allocation" highlight</td><td>Code likhte waqt</td></tr>
+        <tr><td><b>BenchmarkDotNet <code>[MemoryDiagnoser]</code></b></td><td><code>Allocated</code> column (bytes/op), Gen0 count</td><td>Do implementations compare karni ho</td></tr>
+        <tr><td><b><code>dotnet-counters monitor -p &lt;pid&gt;</code></b></td><td>Allocation rate, GC count, heap size (System.Runtime)</td><td>Live service mein symptom dekhna</td></tr>
+        <tr><td><b>dotnet-trace / VS .NET Object Allocation / PerfView</b></td><td>Kaunsa type (jaise <code>System.Int32</code>) kahan se allocate ho raha hai, call stack ke saath</td><td>Root cause dhundhna</td></tr>
+        <tr><td><b><code>GC.GetAllocatedBytesForCurrentThread()</code></b></td><td>Code block se pehle/baad bytes ka diff</td><td>Unit test mein "zero alloc" guard</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Chhota guard test: hot method allocate na kare</span>
+[<span class="ty">Fact</span>]
+<span class="kw">public void</span> Hot_path_does_not_box()
+{
+    <span class="kw">var</span> key = <span class="kw">new</span> <span class="ty">GridKey3</span>(1, 2);
+    <span class="kw">var</span> set = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="ty">GridKey3</span>&gt; { key };
+    set.Contains(key);                                       <span class="cm">// warm-up (JIT, tiering)</span>
+
+    <span class="kw">long</span> before = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1_000; i++) set.Contains(key);
+    <span class="kw">long</span> after = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+
+    <span class="ty">Assert</span>.Equal(0, after - before);                         <span class="cm">// record struct → IEquatable → zero boxing</span>
+}</code></pre>
+    <h3 class="step">Kab boxing chalegi (acceptable)?</h3>
+    <ul>
+      <li class="step">✅ <b>Cold paths</b>: startup, configuration binding, admin screens, error/exception handling, one-time reflection.</li>
+      <li class="step">✅ <b>Kam frequency</b>: per-request ek-do box ka cost nanoseconds mein hai. Readability zyada important hai.</li>
+      <li class="step">✅ <b>Framework boundaries</b>: <code>DataRow</code>, <code>HttpContext.Items</code>, reflection <code>Invoke</code>, serializers ke object APIs. Inko force-fit mat karo.</li>
+      <li class="step">❌ <b>Hot paths</b>: tight loops, per-item processing, high-RPS middleware, logging in loops, struct keys in big dictionaries, game/trading/real-time code.</li>
+      <li class="step">🆕 .NET 9+ JIT ka <b>escape analysis</b> kuch simple cases mein non-escaping box ko stack pe allocate kar sakta hai. Achhi baat hai, lekin design isse rely karke mat banao. Measure karo.</li>
+    </ul>
+    <div class="box frame step"><b class="lbl">🎯 Senior signal</b>"Main boxing ko blindly avoid nahi karta. Profiler mein allocation hotspot dikhe, tabhi fix karta hoon, aur fix ke baad BenchmarkDotNet se proof deta hoon."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo. Interviewer exactly aise snippets deta hai.</p>
+
+    <div class="step"><p><b>Puzzle 1:</b> Kya print hoga?</p>
+<pre><code><span class="kw">object</span> o = 5;
+<span class="ty">Console</span>.WriteLine((<span class="kw">long</span>)(<span class="kw">int</span>)o);
+<span class="ty">Console</span>.WriteLine((<span class="kw">long</span>)o);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Pehli line <b>5</b> print karegi, phir doosri line pe <b><code>InvalidCastException</code></b> ("Unable to cast object of type 'System.Int32' to type 'System.Int64'"). Kyun: unboxing sirf exact type (Int32) ya <code>int?</code> mein hoti hai. <code>(long)(int)o</code> mein pehle sahi unbox, phir normal int → long widening. Compiler error nahi deta kyunki <code>object</code> → <code>long</code> cast compile time pe valid hai, check runtime pe hota hai.</div></details>
+    </div>
+
+    <div class="step"><p><b>Puzzle 2:</b> Teen lines, teen output?</p>
+<pre><code><span class="kw">object</span> a = 5, b = 5;
+<span class="kw">object</span> c = a;
+<span class="ty">Console</span>.WriteLine(a == b);
+<span class="ty">Console</span>.WriteLine(a.Equals(b));
+<span class="ty">Console</span>.WriteLine(a == c);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>False, True, True.</b> <code>a</code> aur <code>b</code> do alag boxes hain; <code>object</code> ka <code>==</code> reference equality hai → False. <code>a.Equals(b)</code> virtual hai, <code>Int32.Equals(object)</code> chalta hai jo value compare karta hai → True. <code>c = a</code> sirf reference copy hai (koi naya box nahi), same object → True. (Compiler <code>a == b</code> pe "possible unintended reference comparison" type warning nahi deta object-object pe, isliye ye bug chupke se aata hai.)</div></details>
+    </div>
+
+    <div class="step"><p><b>Puzzle 3:</b> Struct ko interface ke through mutate kiya:</p>
+<pre><code><span class="kw">interface</span> <span class="ty">ICounter</span> { <span class="kw">void</span> Inc(); <span class="kw">int</span> Value { <span class="kw">get</span>; } }
+<span class="kw">struct</span> <span class="ty">Counter</span> : <span class="ty">ICounter</span> { <span class="kw">public int</span> Value { <span class="kw">get</span>; <span class="kw">private set</span>; } <span class="kw">public void</span> Inc() =&gt; Value++; }
+
+<span class="ty">Counter</span> c = <span class="kw">new</span>();
+<span class="ty">ICounter</span> i = c;
+i.Inc(); i.Inc();
+c.Inc();
+((<span class="ty">ICounter</span>)c).Inc();
+<span class="ty">ICounter</span> j = c;
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{c.Value} {i.Value} {j.Value}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1 2 1.</b> <code>i = c</code> pe box #1 bana (copy, Value 0) → do Inc → <code>i.Value = 2</code>. <code>c.Inc()</code> direct struct pe → <code>c.Value = 1</code>. <code>((ICounter)c).Inc()</code> ek <b>temporary naya box</b> banata hai, usko badhata hai aur phenk deta hai → <code>c</code> pe koi asar nahi. <code>j = c</code> pe box #3 bana, copy of 1. Lesson: mutable struct + interface = bugs. Struct ko <code>readonly</code> rakho.</div></details>
+    </div>
+
+    <div class="step"><p><b>Puzzle 4:</b> Null Nullable ko box kiya:</p>
+<pre><code><span class="kw">int</span>? n = <span class="kw">null</span>;
+<span class="kw">object</span> o = n;
+<span class="ty">Console</span>.WriteLine(o <span class="kw">is null</span>);
+<span class="ty">Console</span>.WriteLine(n.HasValue);
+<span class="ty">Console</span>.WriteLine(n.GetType());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True, False</b>, phir <b><code>NullReferenceException</code></b>. Null <code>Nullable&lt;int&gt;</code> box hone pe <b>null reference</b> ban jaata hai, koi object allocate nahi hota. <code>n.HasValue</code> direct struct pe call hai (box nahi) → False. Lekin <code>GetType()</code> non-virtual <code>object</code> method hai, uske liye <code>n</code> box hota hai → null → call pe NRE. Agar <code>n = 5</code> hota to <code>GetType()</code> <code>System.Int32</code> deta, <code>Nullable`1</code> nahi.</div></details>
+    </div>
+
+    <div class="step"><p><b>Puzzle 5:</b> <code>int?</code> mein unboxing:</p>
+<pre><code><span class="kw">object</span> o = 5;
+<span class="kw">object</span> s = <span class="st">"5"</span>;
+<span class="kw">object</span> e = (<span class="kw">int</span>?)7;
+<span class="kw">int</span>? a = (<span class="kw">int</span>?)o;
+<span class="kw">int</span>? b = s <span class="kw">as int</span>?;
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{a} | {b.HasValue} | {e.GetType().Name}"</span>);
+<span class="kw">int</span>? d = (<span class="kw">int</span>?)s;</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b><code>5 | False | Int32</code></b>, phir last line pe <b><code>InvalidCastException</code></b>. Boxed Int32 ko <code>int?</code> mein unbox karna allowed hai → 5. <code>as int?</code> galat type (string) pe exception nahi, <code>null</code> deta hai → False. <code>(int?)7</code> box hone pe andar plain <code>Int32</code> jaata hai → "Int32". <code>(int?)s</code> explicit cast hai, string box nahi hai Int32 ka → exception.</div></details>
+    </div>
+
+    <div class="step"><p><b>Puzzle 6:</b> ArrayList ke andar struct badla:</p>
+<pre><code><span class="kw">struct</span> <span class="ty">P</span> { <span class="kw">public int</span> X; }
+
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">ArrayList</span> { <span class="kw">new</span> <span class="ty">P</span> { X = 1 } };
+<span class="ty">P</span> p = (<span class="ty">P</span>)list[0];
+p.X = 99;
+<span class="ty">Console</span>.WriteLine(((<span class="ty">P</span>)list[0]).X);
+<span class="cm">// ((P)list[0]).X = 5;   // ye line uncomment karo to?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1</b> print hoga. <code>list.Add</code> pe <code>P</code> box hua. <code>(P)list[0]</code> unboxing = box se <b>copy</b> nikaali; <code>p.X = 99</code> sirf local copy badalta hai, box mein X abhi bhi 1. Commented line <b>compile error CS0445</b> deti hai: "Cannot modify the result of an unboxing conversion". <code>List&lt;P&gt;</code> mein <code>list[0].X = 5</code> bhi CS1612 deta hai (indexer copy return karta hai). Fix: copy nikaalo, badlo, wapas assign karo (<code>list[0] = p;</code>), ya <code>CollectionsMarshal.AsSpan(list)[0].X = 5</code> for <code>List&lt;P&gt;</code>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main jawab ke baad interviewer turant ye follow-ups maarta hai. Chhota, crisp jawab do.</p>
+    <ul>
+      <li class="step"><b>"Boxing implicit kyun hai aur unboxing explicit kyun?"</b> → Boxing kabhi fail nahi hoti (har value type object hai), isliye safe = implicit. Unboxing fail ho sakti hai (galat type/null), isliye explicit cast maangti hai.</li>
+      <li class="step"><b>"Kya unboxing mein allocation hoti hai?"</b> → Nahi. Sirf type check + value copy (stack/register mein). Allocation sirf boxing pe.</li>
+      <li class="step"><b>"String ko object mein daalna boxing hai?"</b> → Nahi. <code>string</code> reference type hai; ye sirf reference conversion hai, koi naya object nahi.</li>
+      <li class="step"><b>"Struct pe interface implement kiya to kya hamesha box hoga?"</b> → Nahi. Sirf tab jab interface type ke variable/param mein jaaye. Direct call ya <code>where T : IFoo</code> generic call pe nahi.</li>
+      <li class="step"><b>"<code>ref struct</code> (jaise <code>Span&lt;T&gt;</code>) box ho sakta hai?"</b> → Nahi. Compiler rokta hai: object/interface mein convert nahi ho sakta (C# 13 mein <code>allows ref struct</code> generic constraint aaya, lekin boxing ab bhi allowed nahi).</li>
+      <li class="step"><b>"<code>o as int</code> kyun nahi chalta?"</b> → <code>as</code> fail hone pe <code>null</code> return karta hai, aur <code>int</code> null nahi ho sakta. Isliye CS0077. <code>o as int?</code> ya <code>o is int i</code> use karo.</li>
+      <li class="step"><b>"Boxed value ko modify kar sakte ho?"</b> → C# se directly nahi (CS0445). Box ki value badalni ho to interface method ke through hi hoga (mutable struct), jo khud ek anti-pattern hai.</li>
+      <li class="step"><b>"Ek hi value do baar box karo to same object milega?"</b> → Nahi, har boxing naya object. Isliye <code>(object)5 == (object)5</code> false. (Runtime koi cache nahi rakhta, <code>string</code> interning jaisa kuch nahi.)</li>
+      <li class="step"><b>"<code>Dictionary&lt;int, string&gt;</code> mein int key box hoti hai?"</b> → Nahi. <code>EqualityComparer&lt;int&gt;.Default</code> generic hai aur <code>int : IEquatable&lt;int&gt;</code>. Problem sirf custom struct keys bina <code>IEquatable&lt;T&gt;</code> ke.</li>
+      <li class="step"><b>"Generic mein <code>T value; value == null</code> boxing karta hai?"</b> → IL mein <code>box !!T</code> dikhta hai, lekin JIT value type ke liye ise constant <code>false</code> bana deta hai. Real allocation nahi hoti.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Boxing aur unboxing kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Phone ko courier ke dabbe mein pack karna (boxing) aur wahan kholna (unboxing). Dabba heap pe, andar copy.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Boxing tab hoti hai jab value type ko <code>object</code> ya kisi interface type mein convert kiya jaata hai. Runtime heap pe ek naya object allocate karta hai aur value ki copy usme daal deta hai. Ye implicit hoti hai. Unboxing uska ulta hai: explicit cast se box ke andar ki value wapas value type mein copy hoti hai. Unboxing mein runtime type check karta hai, aur type exactly match na ho to <code>InvalidCastException</code> aata hai. Jaise <code>object o = 42; int x = (int)o;</code> theek hai, lekin <code>(long)o</code> fail hoga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen keywords zaroor bolo: <b>heap allocation, copy, type check</b>. Ek line ka example bhi do.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Boxing performance ke liye kharab kyun hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har box = naya heap object = GC ka kaam. Lakhon box = lakhon objects.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Har boxing ek heap allocation hai. 64-bit pe ek 4 byte ka int box hoke lagbhag 24 bytes ka object ban jaata hai. Agar ye loop ya hot path mein ho, to lakhon short-lived objects bante hain, jisse GC pressure badhta hai, Gen0 collections frequent hote hain aur latency mein spikes aate hain. Saath mein data contiguous nahi rehta, to CPU cache ka fayda bhi kam milta hai, aur unboxing pe type check ka cost alag. Isliye <code>ArrayList</code> jaisi non-generic collections <code>List&lt;int&gt;</code> se kaafi slow hoti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Allocation → GC pressure → latency" ki chain bolo. Ye cause-effect thinking dikhata hai, sirf "slow hai" bolna kaafi nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q3. object o = 5; long l = (long)o; kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dabbe pe label "Int32" hai. Tum "Int64" bolke khologe to mana ho jayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Runtime pe <code>InvalidCastException</code> aayega. Unboxing sirf usi exact type mein ho sakti hai jo box ke andar hai, ya uske <code>Nullable</code> mein. Yahan box mein <code>Int32</code> hai, to <code>long</code> mein seedha unbox nahi hoga, chahe normally int se long implicit conversion hota ho. Fix ke liye pehle <code>(int)o</code> karo phir long mein widen karo, yaani <code>(long)(int)o</code>, ya <code>Convert.ToInt64(o)</code> use karo, ya safe tarike se <code>o is int v</code> pattern match karo."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Sirf "exception aayega" mat bolo. <b>Kyun</b> (exact type rule) aur <b>fix</b> (double cast / Convert / pattern) teeno bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Generics boxing kaise avoid karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Generic = har size ka alag dabba pehle se bana hua. Phone ke liye phone ka dabba, packing ki zaroorat hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Non-generic collections jaise <code>ArrayList</code> sab kuch <code>object</code> ke roop mein store karti hain, isliye value types ko box karna padta hai. Generics mein type parameter compile time pe pata hota hai, aur JIT har value type ke liye alag specialized native code generate karta hai. To <code>List&lt;int&gt;</code> andar ek <code>int[]</code> rakhti hai, koi box nahi. Reference types ke liye JIT ek shared implementation use karta hai. Generic constraints jaise <code>where T : IComparable&lt;T&gt;</code> se struct pe interface method bhi bina boxing ke call hota hai, kyunki compiler constrained call use karta hai. Bonus: type safety bhi milti hai, galat type compile time pe pakda jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"JIT specialization for value types" phrase senior signal hai. Saath mein type safety ka benefit bhi jodo.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Code mein hidden boxing kaise pakdoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Andaaze se nahi, tools se. Profiler, benchmark, IL, analyzers.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle measure karta hoon. Production-like load pe <code>dotnet-counters</code> se allocation rate aur GC count dekhta hoon, aur <code>dotnet-trace</code> ya Visual Studio ke .NET Object Allocation profiler se dekhta hoon ki <code>System.Int32</code> jaise boxed types kahan se aa rahe hain. Micro-level pe BenchmarkDotNet ke <code>[MemoryDiagnoser]</code> se allocated bytes compare karta hoon. IL mein <code>box</code> instruction dikhti hai, jo ILSpy ya SharpLab mein check ho sakti hai. Rider/ReSharper ka Heap Allocations Viewer bhi editor mein hi boxing highlight karta hai. Common culprits: <code>object</code> params, non-generic collections, struct-to-interface, aur bina <code>IEquatable</code> wale struct keys."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehle measure, phir optimize" se shuru karo. Ye maturity dikhata hai, aur 2-3 tool names bol do.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Struct ko interface variable mein assign kiya, phir method se mutate kiya. Kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interface variable reference type hai, to struct box hoke uski copy usme gayi. Mutation copy pe hoga.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface ek reference type hai, to struct ko interface variable mein assign karte hi boxing hoti hai aur struct ki copy heap pe chali jaati hai. Interface ke through jo bhi mutation karenge, wo box wali copy pe hoga, original struct variable waisa ka waisa rahega. Ye ek subtle bug ka source hai. Isliye structs ko immutable rakhna best practice hai, aur agar struct ko interface ke through use karna hai to generic method with constraint, jaise <code>void Use&lt;T&gt;(ref T x) where T : ICounter</code>, likhte hain taaki boxing na ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye question "boxing + value semantics" dono ka combo hai. Jawab ke end mein "isliye structs immutable rakho" bolna best closing line hai.</div>
+    </details>
+
+          <details class="step"><summary>Q7. IL mein box, unbox aur unbox.any ka farq kya hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>box</code> = naya dabba banao. <code>unbox</code> = dabbe ke andar ki cheez ka <b>pata</b> batao. <code>unbox.any</code> = pata bhi lo aur cheez ki <b>copy</b> bhi nikaalo.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>box</code> opcode eval stack se value type uthata hai, heap pe object allocate karta hai jisme header aur MethodTable pointer hote hain, value copy karta hai aur reference push karta hai. <code>unbox</code> type check karke boxed value ka managed pointer deta hai, copy nahi karta. <code>unbox.any</code> value types ke liye unbox plus ldobj hai, yaani value copy bhi, aur reference types ke liye castclass ki tarah behave karta hai. C# compiler cast ke liye normally <code>unbox.any</code> emit karta hai. Hidden boxing dhundhni ho to main SharpLab ya ILSpy mein <code>box</code> opcode search karta hoon, phir JIT output ya profiler se confirm karta hoon kyunki JIT kuch generic boxes hata deta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Managed pointer vs copy" wala farq bolna senior signal hai. End mein "IL hint deta hai, measurement proof deta hai" bolo.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Struct pe interface method call karna boxing karta hai? Generic constraint se kya badalta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interface variable = "koi bhi object chalega" wala dabba, to struct ko pack karna padta hai. Generic <code>T</code> = "mujhe pata hai exactly kaunsa type aa raha hai", to pack karne ki zaroorat nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar struct ko interface type ke variable ya parameter mein pass karte hain, jaise <code>IComparable&lt;Money&gt; c = money</code>, to boxing hoti hai kyunki interface reference type hai. Lekin agar method generic hai, jaise <code>Max&lt;T&gt;(T a, T b) where T : IComparable&lt;T&gt;</code>, to compiler <code>constrained.</code> prefix ke saath callvirt emit karta hai, aur JIT har value type ke liye specialized code banata hai, jisme interface method seedha struct pe call hota hai, bina boxing ke. Isliye BCL ki <code>List&lt;T&gt;</code>, <code>Dictionary</code>, <code>EqualityComparer&lt;T&gt;.Default</code> value types pe allocation-free hain. Generic math, <code>where T : INumber&lt;T&gt;</code>, bhi isi pe based hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do keywords zaroor: <b>constrained call</b> aur <b>JIT specialization for value types</b>. Ek line ka <code>where T : IComparable&lt;T&gt;</code> example do.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Nullable&lt;T&gt; ki boxing kaise kaam karti hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Khaali tiffin (<code>null</code>) ke liye courier dabba hi nahi banata. Bhara tiffin ho to sirf khaana (<code>int</code>) dabbe mein jaata hai, tiffin (<code>Nullable</code> wrapper) nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CLR <code>Nullable&lt;T&gt;</code> ko specially box karta hai. Agar <code>HasValue</code> false hai to box allocate hi nahi hota, result null reference hota hai. Agar value hai to boxed <code>T</code> banta hai, <code>Nullable&lt;T&gt;</code> nahi, isliye <code>((object)(int?)5).GetType()</code> <code>System.Int32</code> deta hai. Unboxing mein boxed <code>T</code> ko <code>T</code> ya <code>T?</code> dono mein nikaal sakte hain, aur null ko <code>T?</code> mein unbox karna null deta hai jabki <code>T</code> mein NullReferenceException. Isi wajah se null <code>int?</code> pe <code>GetType()</code> bhi NRE deta hai, kyunki GetType ke liye box hota hai aur wo null hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Rule ko teen line mein bolo: null → null ref, value → boxed T, unbox → T ya T?. Phir GetType wala gotcha bolke impress karo.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Custom struct ko Dictionary key banaya aur lookup slow hai. Kyun, aur fix?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har lookup pe Dictionary key ko dabbe mein pack karke compare kar rahi hai, kyunki struct ne "mujhe typed tarike se compare karo" (<code>IEquatable&lt;T&gt;</code>) bola hi nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dictionary <code>EqualityComparer&lt;TKey&gt;.Default</code> use karti hai. Agar struct <code>IEquatable&lt;T&gt;</code> implement nahi karta, to default comparer <code>Equals(object)</code> aur <code>GetHashCode()</code> pe fall back karta hai. Agar wo override nahi hain to <code>ValueType</code> ki implementation chalti hai, jo struct ko box karti hai aur kabhi reflection se fields compare karti hai, aur hash bhi weak ho sakta hai jisse collisions badhte hain. Fix: struct ko <code>readonly</code> banao, <code>IEquatable&lt;T&gt;</code> implement karo, <code>GetHashCode</code> ko <code>HashCode.Combine</code> se override karo, ya seedha <code>readonly record struct</code> use karo jo ye sab generate karta hai. Ya custom <code>IEqualityComparer&lt;T&gt;</code> pass karo. Fix ke baad BenchmarkDotNet mein Allocated zero aana chahiye."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Problem ke do hisse bolo: <b>boxing</b> aur <b>slow/weak ValueType equality + hash</b>. Fix mein <code>record struct</code> ka naam lena modern C# knowledge dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q11. Logging aur string formatting mein boxing kaise avoid karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>params object[]</code> = sab saamaan ek bade bore mein, har cheez alag packet mein. Typed APIs = har cheez ke liye pehle se bana khaana.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ILogger.LogInformation(template, params object?[] args)</code> har value type argument ko box karta hai aur array bhi allocate karta hai, aur level disabled ho tab bhi arguments ban jaate hain. Hot path mein main <code>[LoggerMessage]</code> source generator use karta hoon, jo strongly typed method generate karta hai, <code>IsEnabled</code> check karta hai aur boxing nahi karta. String banane ke liye C# 10 ka interpolation <code>$"..."</code> use karta hoon, jo <code>DefaultInterpolatedStringHandler.AppendFormatted&lt;T&gt;</code> se value types ko bina boxing ke format karta hai. Runtime format strings ke liye .NET 8 ka <code>CompositeFormat</code> aur generic <code>string.Format</code> overloads. <code>string.Format(&quot;{0}&quot;, x)</code> jaise <code>object</code> APIs hot path se hata deta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Real story jodo: "profiler mein Int32/Decimal allocations logging se aa rahi thi, LoggerMessage pe shift kiya, allocation rate gira."</div>
+          </details>
+
+          <details class="step"><summary>Q12. Kya boxing hamesha avoid karni chahiye? Kab acceptable hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar mein ek baar parcel bhejna theek hai. Factory mein har second hazaar parcel ho to packing machine chahiye.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi. Ek boxing ka cost nanoseconds mein hai, problem tab hoti hai jab ye hot path mein lakhon baar ho. Startup, configuration, admin endpoints, exception paths ya framework boundaries jaise <code>DataRow</code>, reflection, <code>HttpContext.Items</code> mein boxing chalne deta hoon, kyunki wahan readability zyada important hai. Tight loops, high-RPS middleware, logging, aur bade dictionaries ke struct keys mein avoid karta hoon. Decision measurement se leta hoon: <code>dotnet-counters</code> mein allocation rate, <code>dotnet-trace</code> mein boxed types ka call stack, aur fix ke baad BenchmarkDotNet MemoryDiagnoser se proof. .NET 9+ ka JIT kuch non-escaping boxes ko stack pe bhi daal deta hai, lekin main uspe rely nahi karta."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye question maturity test hai. "Measure first, cold vs hot path" bolo, dogmatic "boxing bura hai" mat bolo.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">📦 <b>Boxing</b> = value type → <code>object</code>/interface: heap allocation + copy, implicit. IL: <code>box</code>.</li>
+            <li class="step">📤 <b>Unboxing</b> = explicit cast, exact type (ya <code>T?</code>) only, type check + copy, no allocation. IL: <code>unbox.any</code> (<code>unbox</code> = sirf address).</li>
+            <li class="step">🧱 Box layout (64-bit): header 8 + MethodTable ptr 8 + value + padding → min <b>24 bytes</b>.</li>
+            <li class="step">💥 <code>(long)(object)5</code> → InvalidCastException; <code>(int)null</code> → NRE; <code>(int?)null</code> → null.</li>
+            <li class="step">🟰 <code>object a=5,b=5</code>: <code>a==b</code> False (reference), <code>a.Equals(b)</code> True.</li>
+            <li class="step">❓ <code>int?</code>: null → null reference (no box), value → boxed <code>T</code>. Null <code>int?</code> pe <code>GetType()</code> → NRE.</li>
+            <li class="step">🧩 Struct → interface variable = box (copy); mutation copy pe hoga. Structs <code>readonly</code> rakho.</li>
+            <li class="step">🚀 Generics + <code>where T : IComparable&lt;T&gt;</code> → <code>constrained.</code> call + JIT specialization = no boxing.</li>
+            <li class="step">🔑 Struct keys: <code>IEquatable&lt;T&gt;</code> + <code>GetHashCode</code> override, ya <code>readonly record struct</code>. <code>GetType()</code> struct pe hamesha box.</li>
+            <li class="step">🕵️ Hidden: <code>ArrayList</code>, <code>params object[]</code>, <code>string.Format</code>, ILogger args, <code>dynamic</code>, <code>Cast&lt;object&gt;</code>, enum in object APIs, struct enumerator via <code>IEnumerable&lt;T&gt;</code>.</li>
+            <li class="step">✅ Fixes: <code>$"..."</code> handler, <code>[LoggerMessage]</code>, typed overloads, <code>Span&lt;T&gt;</code>, <code>is int i</code> pattern (<code>as int</code> compile error).</li>
+            <li class="step">📏 Detect: SharpLab IL, Rider Heap Allocation Viewer, BenchmarkDotNet <code>[MemoryDiagnoser]</code>, dotnet-counters/trace. Cold path pe boxing OK, <b>pehle measure</b>.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../04-Value-vs-Reference-Types/index.html">◀ Pichla: 04 Value vs Reference</a>
+    <a href="../06-Generics-Collections/index.html">Agla: 06 Generics &amp; Collections ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Boxing / unboxing stage ---------- */
+  let bxT = [];
+  function bxFlash(el, cls) { el.classList.remove('chg', 'err', 'pop'); void el.offsetWidth; el.classList.add(cls); }
+  function bxHL(i) { document.querySelectorAll('#bxCode .ln').forEach((el, j) => el.classList.toggle('hl', j === i)); }
+  function bxSlot(id, val, cls) { const s = $(id); s.classList.remove('off'); $(id + 'v').textContent = val; bxFlash(s, cls || 'chg'); }
+  function bxCenter(el) {
+    const st = $('bst').getBoundingClientRect(), r = el.getBoundingClientRect(), f = $('fly');
+    return { x: r.left - st.left + r.width / 2 - f.offsetWidth / 2, y: r.top - st.top + r.height / 2 - f.offsetHeight / 2 };
+  }
+  function bxFly(fromEl, toEl, txt) {
+    const f = $('fly');
+    f.textContent = txt; f.classList.remove('go');
+    const a = bxCenter(fromEl);
+    f.style.left = a.x + 'px'; f.style.top = a.y + 'px'; f.style.opacity = 1;
+    void f.offsetWidth;
+    f.classList.add('go');
+    const b = bxCenter(toEl);
+    f.style.left = b.x + 'px'; f.style.top = b.y + 'px';
+  }
+  function bxHideFly() { const f = $('fly'); f.classList.remove('go'); f.style.opacity = 0; }
+  function bxArrow() {
+    const st = $('bst').getBoundingClientRect(), a = $('sov').getBoundingClientRect(), b = $('crate').getBoundingClientRect();
+    if (!st.width) return;
+    const x1 = a.right - st.left, y1 = a.top + a.height / 2 - st.top, x2 = b.left - st.left - 2, y2 = b.top + b.height / 2 - st.top;
+    const dx = Math.max(18, (x2 - x1) / 2);
+    $('bsvg').innerHTML = '<defs><marker id="bah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#facc15"/></marker></defs>' +
+      '<path class="arr" d="M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2 + '" marker-end="url(#bah)"/>';
+  }
+  function bxLog(t) { $('bxLog').textContent = t; }
+  function playBoxing() {
+    bxT.forEach(clearTimeout); bxT = [];
+    ['sx', 'so', 'sy', 'sz'].forEach(id => { $(id).className = 'bslot off'; });
+    $('sxv').textContent = '–'; $('sov').textContent = 'null'; $('syv').textContent = '–'; $('szv').textContent = '–';
+    $('crate').className = 'crate'; $('crv').textContent = ''; $('bsvg').innerHTML = ''; bxHideFly(); bxHL(-1);
+    bxLog('// Animation chal rahi hai...');
+    const seq = [
+      [300, () => { bxHL(0); bxSlot('sx', '42', 'pop'); bxLog('🔵 int x = 42 → value stack pe (4 bytes).'); }],
+      [1500, () => { bxHL(1); $('crate').classList.add('on'); $('so').classList.remove('off'); bxLog('📦 object o = x → BOXING shuru: runtime heap pe naya dabba allocate karta hai...'); }],
+      [700, () => bxFly($('sxv'), $('crv'), '42')],
+      [1000, () => { $('crv').textContent = '42'; bxHideFly(); $('crate').classList.add('closed'); bxSlot('so', '●'); bxArrow(); bxLog('📦 42 ki COPY dabbe mein band. o ke paas ab sirf dabbe ka reference.\n→ Heap allocation hui (~24 bytes on 64-bit).'); }],
+      [2200, () => { bxHL(2); bxSlot('sx', '99'); bxFlash($('crate'), 'chg'); bxLog('✏️ x = 99 → sirf stack wala x badla. Dabbe mein abhi bhi 42! Box aur original alag copies hain.'); }],
+      [2200, () => { bxHL(3); $('crate').classList.remove('closed'); bxLog('📤 int y = (int)o → UNBOXING: runtime check karta hai "dabbe mein Int32 hai?" ✅ Haan.'); }],
+      [700, () => bxFly($('crv'), $('syv'), '42')],
+      [1000, () => { bxHideFly(); bxSlot('sy', '42'); bxLog('📤 Value ki copy wapas stack pe: y = 42. (Unboxing mein allocation nahi, sirf type check + copy.)'); }],
+      [2000, () => { bxHL(4); bxLog('🤔 long z = (long)o → dabbe mein Int32 hai, Int64 nahi...'); bxFly($('crv'), $('szv'), '42'); }],
+      [1000, () => { bxHideFly(); $('sz').classList.remove('off'); bxFlash($('sz'), 'err'); $('szv').textContent = '💥'; bxLog('💥 System.InvalidCastException: Unable to cast object of type \'System.Int32\' to type \'System.Int64\'.\n✅ Fix: long z = (int)o;  ya  Convert.ToInt64(o);  ya  if (o is int v) ...'); }]
+    ];
+    let t = 0;
+    seq.forEach(([d, fn]) => { t += d; bxT.push(setTimeout(fn, t)); });
+  }
+  window.addEventListener('resize', () => { if ($('bsvg').innerHTML) bxArrow(); });
+
+  /* ---------- Spot the box ---------- */
+  const SPOT = [
+    ['ArrayList list = new(); list.Add(5);', 1, 'ArrayList.Add(object) → int box hua'],
+    ['List&lt;int&gt; nums = []; nums.Add(5);', 0, 'Generic: andar int[] hai, box nahi'],
+    ['object o = 10;', 1, 'Value type → object = classic boxing'],
+    ['IComparable c = 5;', 1, 'Struct → interface variable = boxing'],
+    ['Console.WriteLine("{0}", 7);', 1, 'WriteLine(string, object) overload → 7 box hua'],
+    ['Console.WriteLine(7);', 0, 'WriteLine(int) overload maujood hai'],
+    ['string s = $"Total: {count}";', 0, 'C# 10+ interpolated string handler → AppendFormatted&lt;T&gt;, box nahi'],
+    ['string s = string.Format("{0}", count);', 1, 'params object?[] → boxing'],
+    ['flags.HasFlag(Perm.Read);', 0, '.NET Core 2.1+ JIT optimize karta hai (.NET Framework mein box hota tha)'],
+    ['dict["age"] = 30;  // Dictionary&lt;string, object&gt;', 1, 'Value object hai → 30 box hua'],
+    ['Print&lt;int&gt;(5);  // void Print&lt;T&gt;(T v)', 0, 'Generic method, T = int ke liye specialized code'],
+    ['point.GetType();  // point ek struct', 1, 'GetType() object ka non-virtual method hai → struct box hota hai']
+  ];
+  $('spotList').innerHTML = SPOT.map(s => '<div class="spot"><code>' + s[0] + '</code><span class="verdict ' + (s[1] ? 'box">📦 Boxing' : 'ok">✅ Safe') + '</span><span class="why">' + s[2] + '</span></div>').join('');
+  let spotT = [];
+  function playSpot() {
+    spotT.forEach(clearTimeout); spotT = [];
+    const rows = document.querySelectorAll('#spotList .spot');
+    rows.forEach(r => r.classList.remove('on'));
+    rows.forEach((r, i) => spotT.push(setTimeout(() => r.classList.add('on'), 300 + i * 650)));
+  }
+
+  /* ---------- Race ---------- */
+  let raceRaf = 0;
+  const fmt = n => Math.round(n).toLocaleString('en-IN');
+  function playRace() {
+    cancelAnimationFrame(raceRaf);
+    const N = 1000000, durA = 6000, durB = 1300, start = performance.now();
+    $('stripA').innerHTML = ''; $('doneA').textContent = ''; $('doneB').textContent = '';
+    $('raceLog').textContent = '🏁 Dono 10 lakh ints add kar rahe hain...';
+    let boxesShown = 0, bDone = false;
+    function frame(now) {
+      const t = now - start, pa = Math.min(1, t / durA), pb = Math.min(1, t / durB);
+      $('barA').style.width = (pa * 100) + '%'; $('barB').style.width = (pb * 100) + '%';
+      $('itA').textContent = fmt(pa * N); $('itB').textContent = fmt(pb * N);
+      $('obA').textContent = fmt(pa * N + 1); $('obB').textContent = pb > 0 ? '1' : '0';
+      $('mbA').textContent = (8 + pa * 24).toFixed(1) + ' MB'; $('mbB').textContent = '4.0 MB';
+      $('gcA').textContent = Math.floor(pa * 14); $('gcB').textContent = '0';
+      $('arrB').style.width = (pb * 100) + '%';
+      const want = Math.floor(pa * 40);
+      while (boxesShown < want) { $('stripA').insertAdjacentHTML('beforeend', '<span>📦</span>'); boxesShown++; }
+      if (pb >= 1 && !bDone) { bDone = true; $('doneB').innerHTML = '<span class="winner">🏆 Done!</span>'; $('raceLog').textContent = '🚀 List<int> khatam! ek int[], 4 MB, koi box nahi.\n🐢 ArrayList abhi bhi har item ke liye heap pe box bana raha hai...'; }
+      if (pa < 1) raceRaf = requestAnimationFrame(frame);
+      else { $('doneA').textContent = '⌛ Done (~4-5x slow)'; $('raceLog').textContent = '📊 Result (illustrative):\n  List<int>  → ~4 MB, 1 heap object, ~0 Gen0 GC\n  ArrayList  → ~32 MB, ~10 lakh boxes, kai Gen0 GC, kaafi slow\n→ Boxing = allocation = GC pressure = latency.'; }
+    }
+    $('mbA').textContent = '8.0 MB';
+    raceRaf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- Deep dive: IL stepper ---------- */
+  const IL_STEPS = [
+    ['ldc.i4.s   42', '', { ev: ['42'], loc: [], heap: [] }, '🔹 ldc.i4.s 42 → constant 42 eval stack pe push.'],
+    ['stloc.0', '', { ev: [], loc: ['x = 42'], heap: [] }, '🔹 stloc.0 → stack se pop karke local x mein store.'],
+    ['ldloc.0', '', { ev: ['42'], loc: ['x = 42'], heap: [] }, '🔹 ldloc.0 → x ki VALUE (copy) stack pe.'],
+    ['box        System.Int32', 'boxop', { ev: ['ref#1'], loc: ['x = 42'], heap: ['📦 Int32: 42'] }, '📦 box → heap pe naya object (header + MT ptr + 42). Stack pe ab value nahi, REFERENCE hai. Allocation yahin hui!'],
+    ['stloc.1', '', { ev: [], loc: ['x = 42', 'o = ref#1'], heap: ['📦 Int32: 42'] }, '🔹 stloc.1 → reference local o mein.'],
+    ['ldloc.1', '', { ev: ['ref#1'], loc: ['x = 42', 'o = ref#1'], heap: ['📦 Int32: 42'] }, '🔹 ldloc.1 → o ka reference stack pe.'],
+    ['unbox.any  System.Int32', 'unop', { ev: ['42'], loc: ['x = 42', 'o = ref#1'], heap: ['📦 Int32: 42'] }, '📤 unbox.any → MethodTable check: Int32? ✅. Value 42 ki copy stack pe. Koi allocation nahi.'],
+    ['stloc.2', '', { ev: [], loc: ['x = 42', 'o = ref#1', 'y = 42'], heap: ['📦 Int32: 42'] }, '✅ stloc.2 → y = 42. Box heap pe pada rahega jab tak GC usse collect na kare.']
+  ];
+  $('ilList').innerHTML = IL_STEPS.map((s, i) => '<span class="iln ' + s[1] + '">IL_' + String(i).padStart(2, '0') + ': ' + s[0] + '</span>').join('');
+  let ilT = [];
+  function ilRender(items, cls) { return items.map(t => '<div class="ilitem ' + (t.indexOf('ref') >= 0 && cls !== 'hbox' ? 'ref' : cls) + '">' + t + '</div>').join(''); }
+  function playILStep() {
+    ilT.forEach(clearTimeout); ilT = [];
+    const lines = document.querySelectorAll('#ilList .iln');
+    lines.forEach(l => l.classList.remove('hl'));
+    $('ilEval').innerHTML = ''; $('ilLocals').innerHTML = ''; $('ilHeap').innerHTML = '';
+    $('ilLog').textContent = '// IL ek-ek instruction chal raha hai...';
+    IL_STEPS.forEach((s, i) => ilT.push(setTimeout(() => {
+      lines.forEach((l, j) => l.classList.toggle('hl', j === i));
+      $('ilEval').innerHTML = ilRender(s[2].ev.slice().reverse(), '');
+      $('ilLocals').innerHTML = ilRender(s[2].loc, '');
+      $('ilHeap').innerHTML = ilRender(s[2].heap, 'hbox');
+      $('ilLog').textContent = s[3];
+    }, 400 + i * 1500)));
+  }
+
+  /* ---------- Deep dive: memory layout ---------- */
+  let mlT = [];
+  function playMemLayout() {
+    mlT.forEach(clearTimeout); mlT = [];
+    const ids = ['mlRaw', 'mlHdr', 'mlMt', 'mlVal', 'mlPad'];
+    ids.forEach(id => $(id).classList.remove('on'));
+    $('mlPtr').classList.remove('on'); $('mlTotal').textContent = '';
+    const msgs = ['Raw int: sirf 4 bytes.', '+ 8 bytes object header', '+ 8 bytes MethodTable pointer', '+ 4 bytes value (copy)', '+ 4 bytes padding (8-byte alignment)'];
+    let total = [4, 8, 16, 20, 24];
+    ids.forEach((id, i) => mlT.push(setTimeout(() => {
+      $(id).classList.add('on');
+      $('mlTotal').textContent = i === 0 ? '📏 ' + msgs[0] : '📏 Box: ' + msgs.slice(1, i + 1).join(' ') + ' = ' + total[i] + ' bytes';
+    }, 300 + i * 1000)));
+    mlT.push(setTimeout(() => { $('mlPtr').classList.add('on'); }, 300 + ids.length * 1000));
+    mlT.push(setTimeout(() => { $('mlTotal').textContent = '📏 Total: 24 bytes heap pe (raw int ka 6x) + reference ke 8 bytes jahan o rakha hai. Aur GC ko ek aur object track karna padega.'; }, 300 + (ids.length + 1) * 1000));
+  }
+
+  /* ---------- Deep dive: constrained call race ---------- */
+  let ccT = [];
+  function playConstrainedRace() {
+    ccT.forEach(clearTimeout); ccT = [];
+    $('ccTrailA').innerHTML = ''; $('ccTrailB').innerHTML = '';
+    $('ccA').textContent = '0 B'; $('ccB').textContent = '0 B';
+    $('ccLog').textContent = '// Dono methods 8 baar call ho rahe hain...';
+    const CALLS = 8, BOX = 32;
+    for (let i = 1; i <= CALLS; i++) {
+      ccT.push(setTimeout(() => {
+        $('ccTrailA').insertAdjacentHTML('beforeend', '<span title="Money box">📦</span>');
+        $('ccTrailB').insertAdjacentHTML('beforeend', '<span title="direct call">✅</span>');
+        $('ccA').textContent = (i * BOX) + ' B';
+        $('ccLog').textContent = 'Call ' + i + ': interface param → Money (decimal, 16 bytes) box hua = ' + BOX + ' B heap pe.\n          generic T → constrained. call, struct pe seedha CompareTo, 0 B.';
+      }, 300 + i * 600));
+    }
+    ccT.push(setTimeout(() => {
+      $('ccLog').textContent = '📊 8 calls: interface version = ' + (CALLS * BOX) + ' B (8 boxes), generic version = 0 B.\nLoop mein 10 lakh calls = ~32 MB garbage vs zero. Fix: where T : IComparable<T>.';
+    }, 300 + (CALLS + 1) * 600));
+  }
+
+  renderQuiz('quiz', [
+    { q: "object o = 42; is line pe kya hota hai?", o: ["Kuch nahi, sirf reference copy", "Boxing: heap pe naya object aur 42 ki copy", "Unboxing", "Compile error"], a: 1, why: "Value type → object = implicit boxing, heap allocation + copy." },
+    { q: "object o = 5; long l = (long)o; kya hoga?", o: ["l = 5", "Compile error", "InvalidCastException", "l = 0"], a: 2, why: "Unboxing exact type mein hi hoti hai. (long)(int)o ya Convert.ToInt64(o) use karo." },
+    { q: "object a = 5, b = 5; Console.WriteLine(a == b); kya print hoga?", o: ["True", "False", "5", "Exception"], a: 1, why: "Do alag boxes hain aur object ka == reference compare karta hai. a.Equals(b) True dega." },
+    { q: "Inme se kisme boxing NAHI hoti?", o: ["ArrayList.Add(5)", "string.Format(\"{0}\", 5)", "List<int>.Add(5)", "IComparable c = 5;"], a: 2, why: "List&lt;int&gt; generic hai, andar int[] use karta hai." },
+    { q: "Struct ko ICounter interface variable mein daal ke Inc() call kiya. Original struct ka Value?", o: ["Badal jayega", "Waisa hi rahega, kyunki box mein copy gayi thi", "Compile error", "NullReferenceException"], a: 1, why: "Interface = reference type → boxing → copy.     Mutation box pe hua, original pe nahi." },
+        { q: "int? n = null; object o = n; ab o kya hai?", o: ["Boxed Nullable<int> jiska HasValue false hai", "null reference, koi box allocate nahi hua", "Boxed Int32 with value 0", "InvalidCastException"], a: 1, why: "Null Nullable&lt;T&gt; box hone pe null reference banta hai. Value ho to boxed T banta hai, Nullable&lt;T&gt; kabhi nahi." },
+        { q: "object o = 5; int x = o as int; kya hoga?", o: ["x = 5", "x = 0", "Compile error CS0077", "Runtime InvalidCastException"], a: 2, why: "as fail pe null deta hai, int null nahi ho sakta. o as int? ya o is int i use karo." },
+        { q: "static T Max&lt;T&gt;(T a, T b) where T : IComparable&lt;T&gt; ko struct ke saath call kiya. CompareTo pe boxing?", o: ["Haan, interface method hai to hamesha box", "Nahi: constrained. call + JIT specialization, struct pe direct call", "Sirf Release build mein box", "Sirf pehli call pe box"], a: 1, why: "Generic constraint ke through interface call constrained prefix use karta hai, value type ke liye JIT specialized code banata hai, box nahi hota." }
+  ]);
+</script>
+</body>
+</html>

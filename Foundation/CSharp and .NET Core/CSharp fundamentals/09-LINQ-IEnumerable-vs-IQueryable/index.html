@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔍 LINQ: IEnumerable vs IQueryable | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  .chip { font-family: Consolas, monospace; font-size: clamp(.75rem, 2.4vw, .9rem); padding: 6px 10px; border-radius: 8px; background: #0b1120; border: 1px solid #334155; opacity: .25; transform: scale(.85); transition: opacity .4s, transform .4s, background .4s, color .4s; }
+  .chip.on { opacity: 1; transform: scale(1); background: var(--orange); color: #0f172a; font-weight: 700; }
+  .chip.res.on { background: var(--green); }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .lane { background: #0b1120; border-radius: 10px; padding: 12px; border: 2px solid #334155; opacity: .3; transition: opacity .5s, border-color .5s; }
+  .lane.on { opacity: 1; }
+  .lane.mem.on { border-color: var(--blue); }
+  .lane.db.on { border-color: var(--purple); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔍 LINQ aur IEnumerable vs IQueryable</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 09</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-linq-basics.html">🧮 LINQ Basics</a>
+    <a href="02-ienumerable-vs-iqueryable.html">⚖️ IEnumerable vs IQueryable</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Is topic ke 2 pages hain. Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 LINQ hai kya?</h2>
+    <p class="step"><b>LINQ (Language Integrated Query)</b> C# ka built-in feature hai jisse hum kisi bhi data source (List, array, database, XML) pe <b>ek hi style</b> mein query likh sakte hain.</p>
+    <p class="step">Loops aur if-else ki lambi kahani ki jagah ek chhoti si line: <code>orders.Where(o =&gt; o.Total &gt; 500).Select(o =&gt; o.Id)</code>.</p>
+    <p class="step">Ye operators (<code>Where</code>, <code>Select</code>, <code>OrderBy</code>...) asal mein <b>extension methods</b> hain jo <code>System.Linq</code> namespace mein rehte hain.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Factory ki conveyor belt</b>Saman belt pe chalta hai. Pehla station kharab maal hatata hai (<b>Where</b>), doosra station packing badalta hai (<b>Select</b>), teesra sirf pehle 10 dabbe aage bhejta hai (<b>Take</b>). LINQ query bhi aisi hi pipeline hai.</div>
+    <div class="demo step" data-onshow="lightChips">
+      <span class="tag">ANIMATION</span>
+      <div class="chips">
+        <span class="chip" id="c1">orders</span><span>→</span>
+        <span class="chip" id="c2">.Where(Total &gt; 500)</span><span>→</span>
+        <span class="chip" id="c3">.OrderBy(Date)</span><span>→</span>
+        <span class="chip" id="c4">.Select(Id)</span><span>→</span>
+        <span class="chip" id="c5">.Take(10)</span><span>→</span>
+        <span class="chip res" id="c6">✅ Result</span>
+      </div>
+      <div class="center"><button onclick="lightChips()">▶ Pipeline phir se chalao</button></div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>⚖️ IEnumerable vs IQueryable: ek line mein</h2>
+    <p class="step">Same LINQ code do alag jagah chal sakta hai: <b>app ki memory mein</b> (<code>IEnumerable&lt;T&gt;</code>) ya <b>database ke andar</b> SQL ban ke (<code>IQueryable&lt;T&gt;</code>).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Kirana store</b><b>IEnumerable</b> = poori dukaan ka saaman ghar mangwa lo, phir ghar pe chhaanto ki kya chahiye. <b>IQueryable</b> = dukaandaar ko list bhejo ("sirf 2 kg aata, 1 litre doodh"), wo wahin chhaant ke sirf zaroori saaman bhejega.</div>
+    <div class="demo step" data-onshow="showLanes">
+      <span class="tag">ANIMATION</span>
+      <div class="lanes">
+        <div class="lane mem" id="l1"><b>🧠 IEnumerable&lt;T&gt;</b><br><small>Enumerable class · Func delegate · filtering C# memory mein</small><br>📦📦📦📦📦📦 → 🧠 → 📦📦</div>
+        <div class="lane db" id="l2"><b>🗄️ IQueryable&lt;T&gt;</b><br><small>Queryable class · Expression tree · provider SQL banata hai</small><br>📜 SQL WHERE → 🗄️ → 📦📦</div>
+      </div>
+      <div class="center"><button onclick="showLanes()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Kyun zaroori hai?</b>Galat type choose kiya to 10 lakh rows database se app mein aa jaayengi aur filter baad mein hoga. App slow, memory full, DB pe load. Interview mein ye sawal <b>pakka</b> aata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab detail mein padho</h2>
+    <div class="grid">
+      <a class="tcard" href="01-linq-basics.html"><span class="big">🧮</span><b>1. LINQ Basics</b><br>Query vs method syntax, saare core operators, deferred execution, First vs Single</a>
+      <a class="tcard" href="02-ienumerable-vs-iqueryable.html"><span class="big">⚖️</span><b>2. IEnumerable vs IQueryable</b><br>Expression trees, EF Core SQL, ToList trap, N+1, AsNoTracking</a>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Interview ka golden formula: D-E-E</b><b>D</b>efinition (1 line) → <b>E</b>xample (real project se, jaise EF Core query) → <b>E</b>dge/Benefit (performance, memory, SQL). 45 se 90 second mein jawab do, phir interviewer ko follow-up poochne do.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General Interview Q&amp;A (topic overview)</h2>
+    <p class="step">Ye "warm-up" sawal hain jo LINQ round ki shuruaat mein aate hain. Detail ke liye dono pages padho.</p>
+
+    <details class="step"><summary>Q1. LINQ to Objects, LINQ to Entities aur LINQ to XML mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi bhasha (LINQ), teen alag "translators": memory ke liye C# khud, DB ke liye EF Core (SQL), XML ke liye XDocument API.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Syntax sab mein same hai, fark provider ka hai. LINQ to Objects <code>IEnumerable&lt;T&gt;</code> pe <code>Enumerable</code> ke methods se memory mein chalta hai. LINQ to Entities, yaani EF Core, <code>IQueryable&lt;T&gt;</code> pe expression trees banata hai jinhe provider SQL mein translate karta hai, isliye wahan sirf translatable code chalta hai. LINQ to XML <code>XDocument</code>/<code>XElement</code> ke upar in-memory LINQ to Objects hi hai, bas XML-friendly APIs ke saath. Isi design ki wajah se ek developer ek hi skill se alag-alag data sources query kar sakta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Same syntax, different provider" line se shuru karo, aur LINQ to Entities ki "translatable only" limitation zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Deferred execution IEnumerable aur IQueryable dono mein hai, phir bhi risk alag kaise hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dono "recipe" hain. In-memory recipe dobara banana sasta hai; DB wali recipe har baar dukaan tak trip hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono mein query enumerate hone pe chalti hai aur har enumeration pe dobara chalti hai. <code>IEnumerable</code> mein iska cost CPU hai aur side-effect wale lambdas baar-baar chalenge. <code>IQueryable</code> mein har enumeration ek naya database round-trip hai, aur agar DbContext dispose ho chuka ho to exception. Isliye main rule follow karta hoon: query ko IQueryable pe compose karo, ek baar materialize karo, aur service boundary ke bahar sirf materialized results do."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Similarity pehle, difference baad mein (cost + lifetime). Ye comparison wala structure interviewers ko pasand hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Aapne production mein LINQ se related koi performance issue fix kiya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Behavioural + technical sawal. STAR format: Situation, Task, Action, Result, numbers ke saath.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, ek orders listing API slow thi, around 3 second. Logging on karke dekha to repository <code>IEnumerable&lt;Order&gt;</code> return kar rahi thi, to controller ka <code>Where</code> aur paging memory mein ho raha tha aur poori table load ho rahi thi, upar se har order ka customer lazy load ho raha tha, yaani N+1. Maine return type ko service ke andar IQueryable rakha, filter aur <code>Skip/Take</code> SQL mein shift kiye, <code>Select</code> se DTO projection kiya aur <code>AsNoTracking</code> lagaya. Query count 101 se 2 hua aur response time 3 second se lagbhag 150 ms aa gaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Apna real example use karo, lekin structure yahi rakho: symptom → kaise detect kiya (logs/ToQueryString) → root cause → fix → measurable result.</div>
+    </details>
+
+    <details class="step"><summary>Q4. LINQ kab use nahi karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>LINQ readability ka tool hai, har jagah ka hathoda nahi. Senior answer = trade-offs pata hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teen cases mein main soch ke use karta hoon. Pehla, bahut hot paths jaise tight loops ya high-frequency game/trading code, jahan delegate calls aur allocations matter karte hain; wahan benchmark karke simple <code>for</code> loop ya <code>Span&lt;T&gt;</code> better ho sakta hai. Doosra, jab lambda ke andar side effects hon, kyunki deferred execution unhe unpredictable bana deta hai; wahan explicit <code>foreach</code> clear hai. Teesra, bahut complex reporting queries jo EF ke liye efficient SQL nahi ban paati; wahan raw SQL, view ya stored procedure, ya Dapper behtar hai. Baaki 90% code mein LINQ readability aur correctness ke liye best hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kab nahi" wale sawal pe balanced raho: pehle 2-3 concrete cases, phir "baaki jagah LINQ hi default hai".</div>
+    </details>
+  </div>
+
+  <div class="pager step">
+    <a href="../08-Exception-Handling/index.html">◀ Pichla topic: Exception Handling</a>
+    <a href="01-linq-basics.html">Shuru karo: 🧮 LINQ Basics ▶</a>
+  </div>
+
+</main>
+<footer>Next topic → 10: Extension Methods</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let chipRun = 0;
+  function lightChips() {
+    const run = ++chipRun;
+    const ids = ['c1','c2','c3','c4','c5','c6'];
+    ids.forEach(id => document.getElementById(id).classList.remove('on'));
+    ids.forEach((id, i) => setTimeout(() => { if (run === chipRun) document.getElementById(id).classList.add('on'); }, 200 + i * 400));
+  }
+  let laneRun = 0;
+  function showLanes() {
+    const run = ++laneRun;
+    ['l1','l2'].forEach(id => document.getElementById(id).classList.remove('on'));
+    ['l1','l2'].forEach((id, i) => setTimeout(() => { if (run === laneRun) document.getElementById(id).classList.add('on'); }, 200 + i * 700));
+  }
+</script>
+</body>
+</html>

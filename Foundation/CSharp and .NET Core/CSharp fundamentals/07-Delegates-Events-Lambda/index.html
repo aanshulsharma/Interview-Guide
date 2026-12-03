@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📡 Delegates, Events &amp; Lambda | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--yellow); }
+  .chain { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+  .node { padding: 12px; border-radius: 12px; width: min(200px, 100%); text-align: center; background: #0b1120; border: 2px solid #334155; opacity: .25; transform: scale(.9); transition: opacity .45s, transform .45s, border-color .45s, box-shadow .45s; }
+  .node .big { font-size: 2rem; display: block; }
+  .node small { color: var(--muted); display: block; }
+  .node.on { opacity: 1; transform: scale(1); border-color: var(--yellow); box-shadow: 0 0 18px #facc1555; }
+  .arw { font-size: 1.6rem; opacity: .15; transition: opacity .4s, transform .4s; }
+  .arw.on { opacity: 1; transform: translateX(4px); }
+  .codeline { font-family: Consolas, monospace; background: #0b1120; padding: 8px 10px; border-radius: 8px; margin: 6px 0; opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .4s; word-break: break-word; font-size: .85rem; }
+  .codeline.on { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📡 Delegates, Events &amp; Lambda</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 07</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-delegates.html">🎯 Delegates</a>
+    <a href="02-events.html">📢 Events</a>
+    <a href="03-lambda.html">➡️ Lambda</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Teen concept pages hain: Delegates, Events, Lambda. Isi order mein padho, kyunki har ek pichle wale pe khada hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 Ye teeno hain kya?</h2>
+    <p class="step">Normally hum <b>data</b> (int, string, object) ko variable mein rakhte hain aur method ko pass karte hain.</p>
+    <p class="step">Lekin kai baar hume <b>"kaam" (behaviour)</b> ko hi pass karna hota hai: "jab order place ho, ye method chala dena", "list ko is rule se filter karo".</p>
+    <p class="step"><b>🎯 Delegate</b> = ek <b>type</b> jo method ka reference rakhta hai. Yaani method ko variable mein rakh sakte ho, pass kar sakte ho, baad mein call kar sakte ho.</p>
+    <p class="step"><b>📢 Event</b> = delegate ke upar ek <b>suraksha kavach</b>. Bahar wale sirf subscribe (<code>+=</code>) / unsubscribe (<code>-=</code>) kar sakte hain, fire sirf owner class karti hai.</p>
+    <p class="step"><b>➡️ Lambda</b> = delegate ko value dene ka <b>sabse chhota tarika</b>: <code>x =&gt; x * 2</code>. Alag se named method likhne ki zaroorat nahi.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ka caterer</b><b>Delegate</b> = caterer ka phone number jo aapne diary mein likh liya (method ka reference). <b>Event</b> = "Khana ready" announcement, jisme mehmaan sirf naam likhwa sakte hain, announcement sirf caterer karega. <b>Lambda</b> = diary mein poora address likhne ki jagah ek chhota sticky note: "Sharma ji ko bula lo".</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 Teeno aapas mein kaise jude hain?</h2>
+    <p class="step">Neeche animation dekho: delegate neev hai, event uske upar bana hai, aur lambda dono ko likhne ka shortcut hai.</p>
+    <div class="demo step" data-onshow="chainDemo">
+      <span class="tag">ANIMATION</span>
+      <div class="chain">
+        <div class="node" id="n1"><span class="big">🎯</span><b>Delegate</b><small>Method ka type-safe reference</small></div>
+        <div class="arw" id="a1">➡️</div>
+        <div class="node" id="n2"><span class="big">📢</span><b>Event</b><small>Delegate + sirf +=/-= ki permission</small></div>
+        <div class="arw" id="a2">➡️</div>
+        <div class="node" id="n3"><span class="big">➡️</span><b>Lambda</b><small>Inline method jo delegate ban jaata hai</small></div>
+      </div>
+      <div class="codeline" id="c1"><span class="kw">public delegate void</span> <span class="ty">OrderHandler</span>(<span class="ty">Order</span> o);   <span class="cm">// 1. type banaya</span></div>
+      <div class="codeline" id="c2"><span class="kw">public event</span> <span class="ty">OrderHandler</span>? OrderPlaced;   <span class="cm">// 2. us type ka event</span></div>
+      <div class="codeline" id="c3">service.OrderPlaced += o =&gt; Console.WriteLine(<span class="st">$"Mail bhejo: {o.Id}"</span>);   <span class="cm">// 3. lambda se subscribe</span></div>
+      <div class="center"><button onclick="chainDemo()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Concept</th><th>Ek line mein</th><th>Keyword / syntax</th><th>Real use</th></tr>
+        <tr><td>🎯 Delegate</td><td>Method ko variable mein rakho</td><td><code>delegate</code>, <code>Func&lt;&gt;</code>, <code>Action&lt;&gt;</code></td><td>Callbacks, strategy, middleware</td></tr>
+        <tr><td>📢 Event</td><td>Publisher-subscriber notification</td><td><code>event</code>, <code>EventHandler&lt;T&gt;</code></td><td>OrderPlaced → Email, Inventory</td></tr>
+        <tr><td>➡️ Lambda</td><td>Inline anonymous function</td><td><code>(x) =&gt; ...</code></td><td>LINQ, Minimal APIs, EF Core queries</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek concept detail mein padho</h2>
+    <div class="grid step">
+      <a class="tcard" href="01-delegates.html"><span class="big">🎯</span><b>1. Delegates</b><br>TV remote, multicast, Func / Action / Predicate, callbacks</a>
+      <a class="tcard" href="02-events.html"><span class="big">📢</span><b>2. Events</b><br>Publisher-subscriber, EventHandler&lt;T&gt;, memory leaks</a>
+      <a class="tcard" href="03-lambda.html"><span class="big">➡️</span><b>3. Lambda</b><br>=&gt; ka safar, closures, Expression&lt;Func&gt;, C# 12 features</a>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Interview ka golden formula: D-E-E</b><b>D</b>efinition (1 line) → <b>E</b>xample (real life ya project se) → <b>E</b>dge/Benefit (kyun zaroori hai, kya trade-off hai). Is topic mein interviewer aksar teeno ko ek saath poochta hai: "delegate aur event mein fark?", "lambda andar se kya hai?". Rishta (delegate → event → lambda) clear hoga to jawab apne aap flow karega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Big-picture Interview Q&amp;A (teeno ko jodne wale sawal)</h2>
+    <p class="step">Ye sawal interviewer tab poochta hai jab dekhna ho ki aapko teeno concepts ka <b>rishta</b> aur <b>design choice</b> clear hai ya nahi.</p>
+
+    <details class="step"><summary>Q1. Delegate, event, lambda aur interface callback mein kya fark hai? Kab kya choose karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Delegate = type (method ka reference). Event = delegate pe access control. Lambda = delegate ki value likhne ka syntax. Interface = poora contract (kai methods, state, DI).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye chaaron alag levels pe hain. Delegate ek type hai jo method ka type-safe reference rakhta hai. Lambda us delegate ko value dene ka inline syntax hai, to lambda aur delegate competitors nahi, saathi hain. Event ek class member hai jo delegate ke upar encapsulation lagata hai, taaki bahar wale sirf subscribe/unsubscribe kar sakein aur raise sirf owner kare. Interface callback, jaise <code>IComparer&lt;T&gt;</code> ya <code>IOrderObserver</code>, tab better hai jab callback mein kai related methods hon, state ho, ya DI se register aur mock karna ho. Meri choice: ek-method behaviour pass karna hai to <code>Func</code>/<code>Action</code> with lambda, 'kuch hua' notify karna hai to event, aur rich contract ya testable dependency chahiye to interface."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehle "levels" clear karo (type vs member vs syntax vs contract), phir decision rule. Isse jawab confused list nahi, structured lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Observer pattern kya hai aur C# mein kitne tarah se implement hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek subject, kai observers; subject ko observers ka pata nahi. C# mein: events, <code>IObservable&lt;T&gt;</code>/<code>IObserver&lt;T&gt;</code>, interface list, mediator, message bus.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Observer pattern mein ek subject hota hai jo apni state change hone pe registered observers ko notify karta hai, bina unki concrete classes jaane, isse loose coupling aur Open/Closed principle milta hai. C# mein iska built-in roop events hain. .NET mein <code>IObservable&lt;T&gt;</code> aur <code>IObserver&lt;T&gt;</code> interfaces bhi hain, jinke saath <code>OnNext</code>, <code>OnError</code>, <code>OnCompleted</code> milte hain aur <code>Subscribe</code> ek <code>IDisposable</code> return karta hai, jo Rx library ka base hai. Classic GoF tarika observer interface ki list rakhna hai. App level pe mediator ke notifications aur distributed level pe Service Bus topics bhi isi pattern ke versions hain. Main scope ke hisaab se choose karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pattern → C# built-in (event) → .NET interface (IObservable) → architecture level (bus). Ye "zoom out" karna senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Teeno se memory leak ya performance problem kaise aa sakti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Delegate <code>Target</code> pakadta hai, event list delegates pakadti hai, lambda closure variables pakadta hai. Sab "pakadna" = GC nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teeno ka common thread reference holding hai. Delegate apne <code>Target</code> object ko zinda rakhta hai. Event ki invocation list subscribers ke delegates rakhti hai, to long-lived ya static publisher short-lived subscriber ko leak kar deta hai agar <code>-=</code> na ho. Lambda captured variables ko display class mein heap pe le jaata hai aur unki lifetime delegate jitni kar deta hai, aur ek scope ke captures ek hi class share karte hain. Performance side pe capturing lambdas har baar closure aur delegate allocate karte hain, jo hot paths mein GC pressure badhata hai. Solutions: Dispose mein unsubscribe, static events avoid, <code>static</code> lambdas ya cached delegates, aur profiler se verify."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek "common root cause" (references) se teeno ko jodna dikhata hai ki aap concepts ko system ki tarah dekhte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Modern ASP.NET Core app mein ye teeno kahan dikhte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Delegates: middleware (<code>RequestDelegate</code>), Options. Lambdas: Minimal APIs, LINQ/EF Core, DI factories. Events: kam; unki jagah <code>IOptionsMonitor.OnChange</code>, <code>IHostApplicationLifetime</code>, mediator.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core ka request pipeline hi delegates ki chain hai: har middleware <code>RequestDelegate</code> ko wrap karta hai. Configuration mein <code>Configure&lt;T&gt;(o =&gt; ...)</code> aur <code>AddDbContext(o =&gt; ...)</code> jaise <code>Action&lt;T&gt;</code> callbacks hain. Lambdas har jagah hain: Minimal API handlers, endpoint filters, EF Core ki queries jo expression trees banke SQL banti hain, aur DI factory registrations. Plain C# events web apps mein kam use hote hain kyunki scoped lifetimes ke saath leak ka risk hai; framework unki jagah callback registration APIs deta hai jo <code>IDisposable</code> return karti hain, jaise <code>IOptionsMonitor.OnChange</code> aur <code>CancellationToken.Register</code>, aur business events ke liye hum mediator ya message broker use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har concept ka ek concrete framework API naam lo. Naam lena (RequestDelegate, OnChange) theory ko experience mein badal deta hai.</div>
+    </details>
+  </div>
+
+  <div class="pager step">
+    <a href="../06-Generics-Collections/02-collections.html">◀ Pichla: Collections</a>
+    <a href="01-delegates.html">Agla: 🎯 Delegates ▶</a>
+  </div>
+
+</main>
+<footer>Next topic → 08: Exception Handling</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let chainTimers = [];
+  function chainDemo() {
+    chainTimers.forEach(clearTimeout); chainTimers = [];
+    const ids = ['n1', 'a1', 'c1', 'n2', 'a2', 'c2', 'n3', 'c3'];
+    ids.forEach(id => document.getElementById(id).classList.remove('on'));
+    ids.forEach((id, i) => chainTimers.push(setTimeout(() => document.getElementById(id).classList.add('on'), 200 + i * 450)));
+  }
+</script>
+</body>
+</html>

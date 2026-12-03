@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚀 Advanced C# | Interview Prep</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  header { background: linear-gradient(135deg, #7c2d12, #6d28d9); }
+  .tcard small { color: var(--muted); display: block; margin-top: 6px; }
+  .num { float: right; color: var(--muted); font-family: Consolas, monospace; }
+</style>
+</head>
+<body class="done">
+
+<header>
+  <h1>🚀 Advanced C#</h1>
+  <p>Foundation › C# and .NET Core › Advanced C#</p>
+  <p>Async, threading, memory aur performance: senior interviews ka asli maidan</p>
+</header>
+
+<main>
+  <div class="card">
+    <h2>👋 Kaise padhna hai?</h2>
+    <ul>
+      <li>Kisi bhi topic pe click karo. Page pe <b>kahin bhi click/tap</b> (ya <b>→ / Space</b>) karoge to agli line aayegi.</li>
+      <li><b>← / Backspace</b> se peeche jao. Jaldi revise karna hai? <b>"Sab dikhao"</b> dabao.</li>
+      <li>Har topic mein: concept → analogy → animation → code → deep dive → output puzzles → cross-questions → interview Q&amp;A → 60-second revision → quiz.</li>
+      <li>Pehle <a href="../CSharp%20fundamentals/index.html" style="color:var(--blue)">C# Fundamentals</a> poora kar lo. Ye section usi pe khada hai.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>🗺️ Saare Topics</h2>
+    <div class="grid">
+      <a class="tcard" href="01-Async-Await/index.html"><span class="num">01</span><span class="big">⏳</span><b>Async and Await</b><small>State machine, SynchronizationContext, ConfigureAwait, deadlocks</small></a>
+      <a class="tcard" href="02-Task-vs-Thread/index.html"><span class="num">02</span><span class="big">🧵</span><b>Task vs Thread</b><small>ThreadPool, Task.Run, LongRunning, cost of threads</small></a>
+      <a class="tcard" href="03-Task-WhenAll/index.html"><span class="num">03</span><span class="big">🤝</span><b>Task.WhenAll()</b><small>WhenAll vs WhenAny vs WaitAll, exceptions, throttling</small></a>
+      <a class="tcard" href="04-Parallel-Programming/index.html"><span class="num">04</span><span class="big">⚡</span><b>Parallel Programming</b><small>Parallel.For/ForEach(Async), PLINQ, TPL Dataflow</small></a>
+      <a class="tcard" href="05-Multithreading-Concurrency/index.html"><span class="num">05</span><span class="big">🚦</span><b>Multithreading &amp; Concurrency</b><small>Concurrency vs parallelism, race conditions, Channels</small></a>
+      <a class="tcard" href="06-Thread-Safety-Locking/index.html"><span class="num">06</span><span class="big">🔒</span><b>Thread Safety &amp; Locking</b><small>lock, Monitor, SemaphoreSlim, Interlocked, deadlocks</small></a>
+      <a class="tcard" href="07-Garbage-Collection/index.html"><span class="num">07</span><span class="big">♻️</span><b>Garbage Collection</b><small>Generations, LOH, mark-sweep-compact, GC modes</small></a>
+      <a class="tcard" href="08-IDisposable-IAsyncDisposable/index.html"><span class="num">08</span><span class="big">🧹</span><b>IDisposable &amp; IAsyncDisposable</b><small>Dispose pattern, using, finalizers, SafeHandle</small></a>
+      <a class="tcard" href="09-Memory-Management/index.html"><span class="num">09</span><span class="big">🧠</span><b>Memory Management</b><small>Span, Memory, ArrayPool, memory leaks, profiling</small></a>
+      <a class="tcard" href="10-Performance-Optimization/index.html"><span class="num">10</span><span class="big">🏎️</span><b>Performance Optimization</b><small>BenchmarkDotNet, allocations, caching, async perf</small></a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎯 Senior interview mein kya dekha jaata hai?</h2>
+    <ul>
+      <li><b>"Kyun"</b> pata hona chahiye, sirf "kya" nahi. Jaise <code>async</code> thread kyun nahi banata.</li>
+      <li><b>Trade-offs</b> bolo: "isme ye fayda hai, lekin ye cost hai".</li>
+      <li><b>Production story</b> ready rakho: deadlock, memory leak, high CPU, thread pool starvation, kaise pakda aur kaise fix kiya.</li>
+      <li>Jawab ka formula wahi: <b>D-E-E</b> (Definition → Example → Edge/Benefit).</li>
+    </ul>
+  </div>
+</main>
+<footer><a href="../CSharp%20fundamentals/index.html" style="color:var(--muted)">◀ C# Fundamentals</a> · Next section → ASP.NET Core Web API</footer>
+</body>
+</html>

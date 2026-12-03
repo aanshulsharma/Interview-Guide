@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📢 Events | C# Delegates, Events &amp; Lambda</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .pub { width: min(200px, 100%); padding: 14px; border-radius: 14px; text-align: center; background: #2a1a3f; border: 3px solid var(--purple); }
+  .pub .big, .sub .big { font-size: 2rem; display: block; }
+  .pub.raise { animation: raise .6s; }
+  @keyframes raise { 0% { box-shadow: 0 0 0 0 #c084fcaa; } 100% { box-shadow: 0 0 0 26px #c084fc00; } }
+  .subs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .sub { width: min(130px, 42vw); padding: 10px; border-radius: 12px; text-align: center; background: #0b1120; border: 2px solid #334155; transition: opacity .3s, border-color .3s, box-shadow .3s, transform .3s; }
+  .sub.off { opacity: .35; border-style: dashed; }
+  .sub.lit { border-color: var(--green); box-shadow: 0 0 22px var(--green); transform: scale(1.08); }
+  .sub button { font-size: .75rem; padding: 4px 8px; }
+  .wave { font-size: 1.6rem; opacity: .2; }
+  .wave.go { animation: wave .8s; }
+  @keyframes wave { 0% { opacity: .2; transform: translateX(-12px); } 50% { opacity: 1; } 100% { opacity: .2; transform: translateX(12px); } }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .col { background: #0b1120; border-radius: 10px; padding: 12px; border: 2px solid #334155; transition: border-color .3s, box-shadow .3s; }
+  .col h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .85rem; color: var(--yellow); word-break: break-word; }
+  .col.bad { border-color: var(--red); box-shadow: 0 0 18px var(--red); }
+  .col.safe { border-color: var(--green); box-shadow: 0 0 18px var(--green); }
+  .col.shake { animation: shake .5s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25%,75% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
+  .hl { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; }
+  .chip { padding: 4px 10px; border-radius: 16px; background: #2a1a3f; border: 1px solid var(--purple); font-size: .8rem; font-family: Consolas, monospace; transition: opacity .4s, transform .4s; }
+  .chip.gone { opacity: 0; transform: scale(0); }
+  .mini { font-family: Consolas, monospace; font-size: .8rem; margin-top: 8px; min-height: 2.6em; white-space: pre-wrap; word-break: break-word; }
+  .heap { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 60px; padding: 8px; border: 2px dashed #475569; border-radius: 10px; }
+  .w { padding: 6px 10px; border-radius: 10px; background: #0c2a3e; border: 2px solid var(--blue); font-size: .8rem; text-align: center; transition: opacity .5s, transform .5s, background .3s, border-color .3s; }
+  .w.zombie { background: #3f1717; border-color: var(--red); opacity: .8; }
+  .w.freed { opacity: 0; transform: scale(0); }
+  .membar { height: 14px; border-radius: 8px; background: #0b1120; margin-top: 10px; overflow: hidden; }
+  .membar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--green), var(--yellow), var(--red)); transition: width .4s; }
+  .ae-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+  .ae-lane { background: #0b1120; border-radius: 10px; padding: 10px; border: 2px solid #334155; transition: border-color .3s, box-shadow .3s; }
+  .ae-lane h4 { margin: 0 0 8px; font-family: Consolas, monospace; font-size: .8rem; color: var(--yellow); word-break: break-word; }
+  .ae-lane.crash { border-color: var(--red); box-shadow: 0 0 18px var(--red); animation: shake .5s; }
+  .ae-lane.safe { border-color: var(--green); box-shadow: 0 0 18px var(--green); }
+  .ae-track { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+  .ae-name { flex: 0 0 92px; font-size: .72rem; font-family: Consolas, monospace; color: var(--muted); }
+  .ae-rail { flex: 1; height: 14px; background: #1e293b; border-radius: 7px; overflow: hidden; }
+  .ae-bar { height: 100%; width: 0; background: var(--blue); transition-property: width; transition-timing-function: linear; }
+  .ae-bar.pub { background: var(--purple); }
+  .ae-bar.done { background: var(--green); }
+  .ae-bar.warn { background: var(--yellow); }
+  .ae-bar.err { background: var(--red); }
+  .ae-msg { font-family: Consolas, monospace; font-size: .75rem; min-height: 2.6em; white-space: pre-wrap; margin-top: 6px; word-break: break-word; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📢 Events</h1>
+  <p>Topic 07 · Part 2 · "Announcement main karunga, tum bas naam likhwao"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-delegates.html">🎯 Delegates</a>
+    <a href="02-events.html" class="active">📢 Events</a>
+    <a href="03-lambda.html">➡️ Lambda</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Event kya hai?</h2>
+    <p class="step"><b>Event</b> ek aisa member hai jisse ek class (<b>publisher</b>) doosri classes (<b>subscribers</b>) ko bata sakti hai ki "kuch hua hai", jaise order place hua, button click hua, file download hui.</p>
+    <p class="step">Andar se event ek <b>multicast delegate</b> hi hai, lekin <code>event</code> keyword uspe <b>restriction</b> laga deta hai: bahar wale sirf <code>+=</code> (subscribe) aur <code>-=</code> (unsubscribe) kar sakte hain.</p>
+    <p class="step">Event ko <b>raise (fire) sirf wahi class kar sakti hai</b> jisne use declare kiya. Bahar se na koi use invoke kar sakta hai, na <code>=</code> se poori list overwrite kar sakta hai.</p>
+    <p class="step">Ye <b>Publisher-Subscriber (Observer) pattern</b> ka C# built-in version hai. Publisher ko pata hi nahi hota ki kaun-kaun sun raha hai, isse <b>loose coupling</b> milti hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: YouTube channel ki bell 🔔</b>Channel (publisher) video upload karta hai. Jinhone bell dabayi (<code>+=</code>), un sabko notification jaata hai. Aap unsubscribe (<code>-=</code>) kar sakte ho. Lekin aap <b>channel ki taraf se video upload nahi kar sakte</b> (invoke nahi), aur na hi baaki sab subscribers ko hata sakte ho (<code>=</code> nahi).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway station announcement</b>Station master (publisher) mic pe bolta hai "Train platform 3 pe aa gayi". Jo log us train ka wait kar rahe hain (subscribers) wo react karte hain. Passenger khud mic pakad ke announcement nahi kar sakta. <b>Mic sirf station master ke paas = event sirf owner class raise karti hai.</b></div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: Publisher-Subscriber</h2>
+    <p class="step"><code>OrderService</code> publisher hai aur uska event <code>OrderPlaced</code> hai. Neeche services ko subscribe/unsubscribe karo, phir order place karo.</p>
+    <div class="demo step" data-onshow="pubsubDemo">
+      <span class="tag">ANIMATION · buttons dabao</span>
+      <div class="row">
+        <div class="pub" id="pub"><span class="big">🛒</span><b>OrderService</b><br><small>event OrderPlaced</small><br><button class="ok" onclick="raiseOrder()">PlaceOrder()</button></div>
+        <div class="wave" id="wave">📨📨</div>
+        <div class="subs">
+          <div class="sub off" id="s-email"><span class="big">📧</span>EmailService<br><button onclick="toggleSub('email')">+= subscribe</button></div>
+          <div class="sub off" id="s-inv"><span class="big">📦</span>InventoryService<br><button onclick="toggleSub('inv')">+= subscribe</button></div>
+          <div class="sub off" id="s-ana"><span class="big">📊</span>AnalyticsService<br><button onclick="toggleSub('ana')">+= subscribe</button></div>
+        </div>
+      </div>
+      <div class="center"><button class="alt" onclick="pubsubDemo()">↺ Auto replay</button></div>
+      <div class="log" id="plog">// Subscribe karo, phir PlaceOrder() dabao</div>
+    </div>
+    <p class="step">Note karo: <b>OrderService ka code ek baar bhi nahi badla</b>, chahe naya subscriber aaye ya jaaye. Naya feature (jaise SMS) chahiye? Bas ek naya subscriber jodo. Yahi <b>Open/Closed principle</b> hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Standard tarika: EventHandler aur EventHandler&lt;TEventArgs&gt;</h2>
+    <p class="step">.NET ka convention: event ka delegate <code>(object? sender, TEventArgs e)</code> signature ka hona chahiye. Iske liye built-in types hain:</p>
+    <ul>
+      <li class="step"><code>EventHandler</code>: jab koi extra data nahi bhejna, sirf <code>EventArgs.Empty</code>.</li>
+      <li class="step"><code>EventHandler&lt;TEventArgs&gt;</code>: jab data bhejna hai (order id, amount...). <code>TEventArgs</code> class conventionally <code>EventArgs</code> se derive hoti hai (.NET 4.5 se ye constraint zaroori nahi, lekin convention follow karo).</li>
+      <li class="step">Raise karne wala method <code>protected virtual void OnXxx(...)</code> naam se banao, taaki child class bhi raise/override kar sake.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// 1. Event ka data (EventArgs)</span>
+<span class="kw">public class</span> <span class="ty">OrderPlacedEventArgs</span> : <span class="ty">EventArgs</span>
+{
+    <span class="kw">public required int</span> OrderId { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public required decimal</span> Total { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public required string</span> CustomerEmail { <span class="kw">get</span>; <span class="kw">init</span>; }
+}
+
+<span class="cm">// 2. Publisher</span>
+<span class="kw">public class</span> <span class="ty">OrderService</span>
+{
+    <span class="kw">public event</span> <span class="ty">EventHandler</span>&lt;<span class="ty">OrderPlacedEventArgs</span>&gt;? OrderPlaced;   <span class="cm">// event declare</span>
+
+    <span class="kw">public void</span> PlaceOrder(<span class="kw">int</span> id, <span class="kw">decimal</span> total, <span class="kw">string</span> email)
+    {
+        <span class="cm">// ... order DB mein save karo</span>
+        OnOrderPlaced(<span class="kw">new</span> <span class="ty">OrderPlacedEventArgs</span> { OrderId = id, Total = total, CustomerEmail = email });
+    }
+
+    <span class="kw">protected virtual void</span> OnOrderPlaced(<span class="ty">OrderPlacedEventArgs</span> e)
+        =&gt; OrderPlaced?.Invoke(<span class="kw">this</span>, e);   <span class="cm">// safe raise: koi subscriber nahi to kuch nahi hoga</span>
+}
+
+<span class="cm">// 3. Subscribers</span>
+<span class="kw">var</span> orders = <span class="kw">new</span> <span class="ty">OrderService</span>();
+orders.OrderPlaced += (sender, e) =&gt; Console.WriteLine(<span class="st">$"📧 Mail bheja: {e.CustomerEmail}"</span>);
+orders.OrderPlaced += (sender, e) =&gt; Console.WriteLine(<span class="st">$"📦 Stock kam kiya: order {e.OrderId}"</span>);
+
+orders.PlaceOrder(42, 1999m, <span class="st">"asha@mail.com"</span>);   <span class="cm">// dono handlers chalenge</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Safely raise karna: <code>?.Invoke</code></h2>
+    <p class="step">Agar kisi ne subscribe nahi kiya to event <code>null</code> hota hai. Seedha <code>OrderPlaced(this, e)</code> call kiya to <code>NullReferenceException</code>.</p>
+    <p class="step">Ek aur khatra: <b>multi-threading</b>. Null check aur call ke beech koi doosra thread last subscriber hata de to bhi crash.</p>
+<pre class="step"><code><span class="cm">// ❌ Race condition: check ke baad, call se pehle event null ho sakta hai</span>
+<span class="kw">if</span> (OrderPlaced != <span class="kw">null</span>)
+    OrderPlaced(<span class="kw">this</span>, e);
+
+<span class="cm">// ✅ Purana safe tarika (C# 5 tak): pehle local copy lo</span>
+<span class="kw">var</span> handler = OrderPlaced;
+<span class="kw">if</span> (handler != <span class="kw">null</span>) handler(<span class="kw">this</span>, e);
+
+<span class="cm">// ✅ Modern tarika (C# 6+): ek hi baar read karta hai, isliye thread-safe</span>
+OrderPlaced?.Invoke(<span class="kw">this</span>, e);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Ye safe kyun hai?</b>Delegates <b>immutable</b> hain. <code>?.</code> field ko <b>ek baar</b> padh ke temp variable mein rakhta hai. Doosra thread <code>-=</code> kare to ek <b>naya</b> delegate banta hai, tumhari copy wahi purani rehti hai. Isliye crash nahi hota.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Event vs public delegate field: fark kya hai?</h2>
+    <p class="step">Sawaal: jab event andar se delegate hi hai, to seedha <code>public Action OnPlaced;</code> kyun nahi? Neeche dekho bahar wala "shararati" code kya kar sakta hai.</p>
+    <div class="demo step" data-onshow="guardDemo">
+      <span class="tag">ANIMATION · bahar ka code attack karta hai</span>
+      <div class="cols">
+        <div class="col" id="colF">
+          <h4>public Action? OnPlaced;  (field)</h4>
+          <div class="hl" id="hlF"></div>
+          <div class="mini" id="mF">Subscribers: Email, Inventory</div>
+        </div>
+        <div class="col" id="colE">
+          <h4>public event Action? OnPlaced;</h4>
+          <div class="hl" id="hlE"></div>
+          <div class="mini" id="mE">Subscribers: Email, Inventory</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="attack('overwrite')">😈 x.OnPlaced = MyHandler;</button>
+        <button class="danger" onclick="attack('null')">😈 x.OnPlaced = null;</button>
+        <button class="danger" onclick="attack('invoke')">😈 x.OnPlaced();  (bahar se fire)</button>
+        <button class="ok" onclick="attack('add')">✅ x.OnPlaced += Sms;</button>
+        <button class="alt" onclick="guardDemo()">↺ Auto replay</button>
+      </div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Shop</span>
+{
+    <span class="kw">public</span> <span class="ty">Action</span>? OnPlacedField;          <span class="cm">// ❌ sirf delegate field</span>
+    <span class="kw">public event</span> <span class="ty">Action</span>? OnPlacedEvent;    <span class="cm">// ✅ event</span>
+}
+
+<span class="kw">var</span> shop = <span class="kw">new</span> <span class="ty">Shop</span>();
+shop.OnPlacedField = <span class="kw">null</span>;       <span class="cm">// 😱 compile ho gaya! sabke subscriptions mit gaye</span>
+shop.OnPlacedField();             <span class="cm">// 😱 bahar wala fake notification bhej sakta hai</span>
+
+shop.OnPlacedEvent += SendSms;    <span class="cm">// ✅ allowed</span>
+shop.OnPlacedEvent -= SendSms;    <span class="cm">// ✅ allowed</span>
+shop.OnPlacedEvent = <span class="kw">null</span>;       <span class="cm">// ❌ CS0070: event sirf += ya -= ke left side aa sakta hai</span>
+shop.OnPlacedEvent();             <span class="cm">// ❌ CS0070: type ke bahar se invoke nahi</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Operation (class ke bahar se)</th><th>Public delegate field</th><th>Event</th></tr>
+        <tr><td><code>+=</code> / <code>-=</code></td><td>✅</td><td>✅</td></tr>
+        <tr><td><code>=</code> (overwrite / null)</td><td>✅ (khatarnak)</td><td>❌ compile error</td></tr>
+        <tr><td>Invoke / raise</td><td>✅ (khatarnak)</td><td>❌ compile error</td></tr>
+        <tr><td><code>GetInvocationList()</code> padhna</td><td>✅</td><td>❌</td></tr>
+        <tr><td>Interface mein declare</td><td>❌ (fields allowed nahi)</td><td>✅</td></tr>
+      </table>
+    </div>
+    <p class="step">Andar se compiler event ke liye ek <b>private delegate field</b> + <code>add</code>/<code>remove</code> accessors banata hai (property ke get/set jaisa). Chaaho to custom accessors bhi likh sakte ho:</p>
+<pre class="step"><code><span class="kw">private</span> <span class="ty">EventHandler</span>? _changed;
+<span class="kw">public event</span> <span class="ty">EventHandler</span>? Changed
+{
+    <span class="kw">add</span>    { Console.WriteLine(<span class="st">"Koi subscribe hua"</span>);  _changed += <span class="kw">value</span>; }
+    <span class="kw">remove</span> { Console.WriteLine(<span class="st">"Koi unsubscribe hua"</span>); _changed -= <span class="kw">value</span>; }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Unsubscribe karo, warna memory leak 🧟</h2>
+    <p class="step">Jab subscriber <code>publisher.Evt += this.Handler</code> karta hai, to publisher ki invocation list mein <b>subscriber object ka reference</b> (delegate ka <code>Target</code>) chala jaata hai.</p>
+    <p class="step">Agar publisher <b>lambi umar</b> ka hai (singleton, static event, main window) aur subscriber chhoti umar ka (ek screen, ek request), to subscriber "band" hone ke baad bhi <b>GC usko collect nahi kar sakta</b>. Ye hai event memory leak.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Hotel ka newspaper</b>Aapne hotel chhod diya lekin reception ko "newspaper band karo" nahi bola. Hotel aapke kamre ke liye roz paper rakhta rahega, aur wo kamra kisi aur ko de hi nahi sakte. <b>Checkout pe <code>-=</code> karna mat bhoolo!</b></div>
+    <div class="demo step" data-onshow="leakDemo">
+      <span class="tag">ANIMATION · heap mein subscribers</span>
+      <div class="center"><b>🏢 Singleton publisher</b>: <code>static event EventHandler? PriceChanged;</code></div>
+      <div class="heap" id="heap"></div>
+      <div class="membar"><div id="mem"></div></div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="openWidget()">➕ Naya widget kholo (+=)</button>
+        <button class="danger" onclick="closeWidget(false)">❌ Close bina -=</button>
+        <button class="ok" onclick="closeWidget(true)">✅ Close with Dispose (-=)</button>
+        <button class="alt" onclick="runGC()">🧹 GC.Collect()</button>
+        <button class="ghost" onclick="leakDemo()">↺ Auto replay</button>
+      </div>
+      <div class="log" id="llog">// Widgets kholo aur band karo, phir GC chalao</div>
+    </div>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">PriceWidget</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">PriceFeed</span> _feed;     <span class="cm">// long-lived publisher</span>
+
+    <span class="kw">public</span> PriceWidget(<span class="ty">PriceFeed</span> feed)
+    {
+        _feed = feed;
+        _feed.PriceChanged += OnPriceChanged;  <span class="cm">// subscribe: ab feed ke paas mera reference hai</span>
+    }
+
+    <span class="kw">private void</span> OnPriceChanged(<span class="kw">object</span>? sender, <span class="ty">PriceEventArgs</span> e) =&gt; Render(e.Price);
+
+    <span class="kw">public void</span> Dispose() =&gt; _feed.PriceChanged -= OnPriceChanged;  <span class="cm">// ✅ unsubscribe = leak band</span>
+}
+
+<span class="cm">// ⚠️ Lambda se subscribe kiya to -= ke liye wahi reference chahiye</span>
+<span class="ty">EventHandler</span>&lt;<span class="ty">PriceEventArgs</span>&gt; h = (s, e) =&gt; Render(e.Price);
+feed.PriceChanged += h;
+feed.PriceChanged -= h;                                      <span class="cm">// ✅ kaam karega</span>
+feed.PriceChanged -= (s, e) =&gt; Render(e.Price);               <span class="cm">// ❌ naya lambda = naya delegate, kuch remove nahi hoga</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real example: OrderPlaced → Email, Inventory</h2>
+    <p class="step">Ek console / desktop / background-worker style app mein plain C# events bilkul theek hain:</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">EmailService</span>
+{
+    <span class="kw">public void</span> OnOrderPlaced(<span class="kw">object</span>? sender, <span class="ty">OrderPlacedEventArgs</span> e)
+        =&gt; Console.WriteLine(<span class="st">$"📧 {e.CustomerEmail} ko confirmation mail, total ₹{e.Total}"</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">InventoryService</span>
+{
+    <span class="kw">public void</span> OnOrderPlaced(<span class="kw">object</span>? sender, <span class="ty">OrderPlacedEventArgs</span> e)
+        =&gt; Console.WriteLine(<span class="st">$"📦 Order {e.OrderId} ke items stock se ghataye"</span>);
+}
+
+<span class="kw">var</span> orders    = <span class="kw">new</span> <span class="ty">OrderService</span>();
+<span class="kw">var</span> email     = <span class="kw">new</span> <span class="ty">EmailService</span>();
+<span class="kw">var</span> inventory = <span class="kw">new</span> <span class="ty">InventoryService</span>();
+
+orders.OrderPlaced += email.OnOrderPlaced;        <span class="cm">// method group se subscribe</span>
+orders.OrderPlaced += inventory.OnOrderPlaced;
+
+orders.PlaceOrder(101, 2499m, <span class="st">"ravi@mail.com"</span>);
+<span class="cm">// 📧 ravi@mail.com ko confirmation mail, total ₹2499</span>
+<span class="cm">// 📦 Order 101 ke items stock se ghataye</span></code></pre>
+    <p class="step"><b>ASP.NET Core mein dhyan do:</b> web app mein services DI se aati hain aur zyadatar <b>scoped</b> (per request) hoti hain. Singleton publisher pe scoped service ka <code>+=</code> = memory leak + disposed object pe call. Isliye web apps mein plain C# events kam use hote hain.</p>
+    <p class="step">ASP.NET Core mein event jaisa "subscribe" pattern framework khud deta hai, aur ye <code>IDisposable</code> return karke unsubscribe aasaan banata hai:</p>
+<pre class="step"><code><span class="cm">// Config file badli to callback chalega. Return hua IDisposable = unsubscribe ka handle</span>
+<span class="kw">public sealed class</span> <span class="ty">FeatureFlagWatcher</span>(<span class="ty">IOptionsMonitor</span>&lt;<span class="ty">FeatureFlags</span>&gt; monitor) : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">IDisposable</span>? _sub = monitor.OnChange(f =&gt; Console.WriteLine(<span class="st">$"Flags badle: {f.NewCheckout}"</span>));
+    <span class="kw">public void</span> Dispose() =&gt; _sub?.Dispose();
+}
+
+<span class="cm">// App band hote waqt kuch karna hai</span>
+app.Lifetime.ApplicationStopping.Register(() =&gt; Console.WriteLine(<span class="st">"App band ho rahi hai, cleanup..."</span>));</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Bonus: Domain events aur MediatR (short mein)</h2>
+    <p class="step">Bade projects (DDD / Clean Architecture) mein "OrderPlaced" jaise business events ko <b>domain events</b> kehte hain. Inko C# <code>event</code> keyword se nahi, balki ek <b>in-process mediator</b> se publish karte hain.</p>
+    <p class="step">Fayda: handlers <b>DI se resolve</b> hote hain (scoped services safe), <b>async</b> hote hain, aur publisher ka handlers ke saath koi direct reference nahi hota.</p>
+<pre class="step"><code><span class="cm">// MediatR style: notification + handlers</span>
+<span class="kw">public record</span> <span class="ty">OrderPlaced</span>(<span class="kw">int</span> OrderId, <span class="kw">string</span> Email) : <span class="ty">INotification</span>;
+
+<span class="kw">public class</span> <span class="ty">SendConfirmationEmail</span>(<span class="ty">IEmailSender</span> mail) : <span class="ty">INotificationHandler</span>&lt;<span class="ty">OrderPlaced</span>&gt;
+{
+    <span class="kw">public</span> <span class="ty">Task</span> Handle(<span class="ty">OrderPlaced</span> n, <span class="ty">CancellationToken</span> ct)
+        =&gt; mail.SendAsync(n.Email, <span class="st">"Order confirm ho gaya"</span>, ct);
+}
+
+<span class="kw">public class</span> <span class="ty">ReserveStock</span>(<span class="ty">AppDbContext</span> db) : <span class="ty">INotificationHandler</span>&lt;<span class="ty">OrderPlaced</span>&gt;
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> Handle(<span class="ty">OrderPlaced</span> n, <span class="ty">CancellationToken</span> ct) { <span class="cm">/* stock update */</span> <span class="kw">await</span> db.SaveChangesAsync(ct); }
+}
+
+<span class="cm">// Publisher (controller / service) ko handlers ka pata hi nahi</span>
+<span class="kw">await</span> publisher.Publish(<span class="kw">new</span> <span class="ty">OrderPlaced</span>(order.Id, order.Email), ct);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview ke liye ek line</b>"C# events in-memory, same-object notification ke liye hain. App ke andar loosely coupled business events ke liye mediator (MediatR ya apna simple dispatcher), aur services ke beech events ke liye message broker (Azure Service Bus, RabbitMQ)." Note: MediatR ke naye versions (2025 se) commercial license ke saath aate hain, isliye kai teams apna chhota dispatcher bhi likhti hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ Event ki jagah <code>public Action</code> field expose karna. Koi bhi <code>=</code> se sab mita dega ya bahar se fire kar dega.</li>
+      <li class="step">❌ <code>OrderPlaced(this, e)</code> bina null check ke. Koi subscriber nahi to crash. <code>?.Invoke</code> use karo.</li>
+      <li class="step">❌ Short-lived object ka long-lived publisher pe <code>+=</code> karke <code>-=</code> bhool jaana (memory leak). Static events sabse khatarnak hain.</li>
+      <li class="step">❌ Naye lambda se <code>-=</code> karna. Wo alag delegate hai, kuch remove nahi hoga. Reference variable mein rakho.</li>
+      <li class="step">❌ Ek hi handler ko do baar <code>+=</code> kar dena (jaise constructor do baar chala). Handler do baar chalega.</li>
+      <li class="step">❌ <code>async void</code> event handler mein exception ko ignore karna. Handler ke andar try/catch lagao, warna process crash ho sakta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Field-like event andar se kya hai? Custom add/remove</h2>
+    <p class="step"><code>public event EventHandler? X;</code> ko <b>field-like event</b> kehte hain. Compiler isse <b>teen cheezein</b> banata hai: ek <b>private delegate field</b>, ek <code>add_X</code> method aur ek <code>remove_X</code> method.</p>
+<pre class="step"><code><span class="cm">// Aap likhte ho:</span>
+<span class="kw">public event</span> <span class="ty">EventHandler</span>&lt;<span class="ty">OrderPlacedEventArgs</span>&gt;? OrderPlaced;
+
+<span class="cm">// Compiler (simplified) ye banata hai:</span>
+<span class="kw">private</span> <span class="ty">EventHandler</span>&lt;<span class="ty">OrderPlacedEventArgs</span>&gt;? OrderPlaced;        <span class="cm">// private backing field</span>
+<span class="kw">public event</span> <span class="ty">EventHandler</span>&lt;<span class="ty">OrderPlacedEventArgs</span>&gt;? OrderPlaced
+{
+    <span class="kw">add</span>    { <span class="cm">/* Interlocked.CompareExchange loop */</span> field = <span class="ty">Delegate</span>.Combine(field, <span class="kw">value</span>); }
+    <span class="kw">remove</span> { <span class="cm">/* Interlocked.CompareExchange loop */</span> field = <span class="ty">Delegate</span>.Remove(field, <span class="kw">value</span>); }
+}
+<span class="cm">// x.OrderPlaced += h;  →  x.add_OrderPlaced(h);</span>
+<span class="cm">// x.OrderPlaced -= h;  →  x.remove_OrderPlaced(h);</span></code></pre>
+    <ul>
+      <li class="step"><b>Class ke andar</b> <code>OrderPlaced</code> naam <b>field</b> ko refer karta hai, isliye invoke aur <code>=</code> allowed hain. <b>Bahar</b> wahi naam <b>event</b> (sirf add/remove) ko refer karta hai, isliye CS0070.</li>
+      <li class="step">add/remove mein <b>lock-free thread-safe</b> code hota hai (C# 4 se <code>Interlocked.CompareExchange</code>), isliye kai threads se <code>+=</code> safe hai.</li>
+      <li class="step">Ek baar <b>custom accessors</b> likh diye to compiler backing field nahi banata. Ab event ka naam invoke nahi kar sakte (CS0079), apna field invoke karna padega.</li>
+    </ul>
+    <h3 class="step">🛠️ Custom accessors ke real uses</h3>
+<pre class="step"><code><span class="cm">// Use 1: Duplicate subscription rokna + validation</span>
+<span class="kw">private</span> <span class="ty">EventHandler</span>? _tick;
+<span class="kw">private readonly object</span> _gate = <span class="kw">new</span>();
+<span class="kw">public event</span> <span class="ty">EventHandler</span>? Tick
+{
+    <span class="kw">add</span>
+    {
+        <span class="ty">ArgumentNullException</span>.ThrowIfNull(<span class="kw">value</span>);
+        <span class="kw">lock</span> (_gate)
+            <span class="kw">if</span> (_tick?.GetInvocationList().Contains(<span class="kw">value</span>) != <span class="kw">true</span>) _tick += <span class="kw">value</span>;   <span class="cm">// do baar nahi judega</span>
+    }
+    <span class="kw">remove</span> { <span class="kw">lock</span> (_gate) _tick -= <span class="kw">value</span>; }
+}
+<span class="kw">protected virtual void</span> OnTick() =&gt; _tick?.Invoke(<span class="kw">this</span>, <span class="ty">EventArgs</span>.Empty);   <span class="cm">// field invoke, event naam nahi</span>
+
+<span class="cm">// Use 2: EventHandlerList (WinForms style): 50 events, lekin memory sirf un events ki jinke subscribers hain</span>
+<span class="kw">private readonly</span> <span class="ty">EventHandlerList</span> _events = <span class="kw">new</span>();        <span class="cm">// System.ComponentModel</span>
+<span class="kw">private static readonly object</span> SavedKey = <span class="kw">new</span>();
+<span class="kw">public event</span> <span class="ty">EventHandler</span>? Saved
+{
+    <span class="kw">add</span>    =&gt; _events.AddHandler(SavedKey, <span class="kw">value</span>);
+    <span class="kw">remove</span> =&gt; _events.RemoveHandler(SavedKey, <span class="kw">value</span>);
+}
+<span class="kw">protected virtual void</span> OnSaved() =&gt; (_events[SavedKey] <span class="kw">as</span> <span class="ty">EventHandler</span>)?.Invoke(<span class="kw">this</span>, <span class="ty">EventArgs</span>.Empty);
+
+<span class="cm">// Use 3: Forwarding: andar ke object ka event bahar expose karo</span>
+<span class="kw">public event</span> <span class="ty">EventHandler</span>? Connected
+{
+    <span class="kw">add</span>    =&gt; _innerSocket.Connected += <span class="kw">value</span>;
+    <span class="kw">remove</span> =&gt; _innerSocket.Connected -= <span class="kw">value</span>;
+}</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Society ka gatekeeper</b>Field-like event = default gatekeeper jo sabka naam register mein likh leta hai. Custom add/remove = aapka khud ka gatekeeper jo ID check karta hai (validation), duplicate entry rokta hai, ya visitors ko doosre gate pe bhej deta hai (forwarding).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: EventArgs design, static events aur INotifyPropertyChanged</h2>
+    <p class="step">Ek event ke saare handlers ko <b>same EventArgs object</b> milta hai. Agar wo mutable hai to ek handler data badal ke agle handler ko galat data de sakta hai. Isliye EventArgs ko <b>immutable</b> rakho (get-only / <code>init</code>).</p>
+<pre class="step"><code><span class="cm">// ✅ Immutable EventArgs (primary constructor, C# 12)</span>
+<span class="kw">public sealed class</span> <span class="ty">PriceChangedEventArgs</span>(<span class="kw">decimal</span> oldPrice, <span class="kw">decimal</span> newPrice) : <span class="ty">EventArgs</span>
+{
+    <span class="kw">public decimal</span> OldPrice { <span class="kw">get</span>; } = oldPrice;
+    <span class="kw">public decimal</span> NewPrice { <span class="kw">get</span>; } = newPrice;
+}
+
+<span class="cm">// Data nahi bhejna? Naya object mat banao, cached singleton use karo</span>
+Ready?.Invoke(<span class="kw">this</span>, <span class="ty">EventArgs</span>.Empty);
+
+<span class="cm">// Exception: jab handler se FEEDBACK chahiye, tab jaan-boojh ke mutable property</span>
+<span class="kw">public event</span> <span class="ty">EventHandler</span>&lt;<span class="ty">CancelEventArgs</span>&gt;? Closing;
+<span class="kw">var</span> args = <span class="kw">new</span> <span class="ty">CancelEventArgs</span>();
+Closing?.Invoke(<span class="kw">this</span>, args);
+<span class="kw">if</span> (args.Cancel) <span class="kw">return</span>;                 <span class="cm">// kisi bhi handler ne cancel bola to ruk jao</span>
+
+<span class="cm">// Static event: koi instance nahi, isliye sender = null (convention)</span>
+<span class="kw">public static event</span> <span class="ty">EventHandler</span>? ConfigReloaded;
+ConfigReloaded?.Invoke(<span class="kw">null</span>, <span class="ty">EventArgs</span>.Empty);</code></pre>
+    <h3 class="step">🧩 Events in interfaces: INotifyPropertyChanged</h3>
+    <p class="step">Event ek member hai (property jaisa), isliye interface mein aa sakta hai. Sabse famous example <code>INotifyPropertyChanged</code> hai, jis pe WPF, MAUI aur Blazor-style data binding chalti hai.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">CartViewModel</span> : <span class="ty">INotifyPropertyChanged</span>
+{
+    <span class="kw">public event</span> <span class="ty">PropertyChangedEventHandler</span>? PropertyChanged;   <span class="cm">// interface ka event</span>
+
+    <span class="kw">private int</span> _qty;
+    <span class="kw">public int</span> Qty
+    {
+        <span class="kw">get</span> =&gt; _qty;
+        <span class="kw">set</span>
+        {
+            <span class="kw">if</span> (_qty == <span class="kw">value</span>) <span class="kw">return</span>;          <span class="cm">// same value pe event mat bhejo</span>
+            _qty = <span class="kw">value</span>;
+            OnPropertyChanged();                  <span class="cm">// "Qty" (CallerMemberName se)</span>
+            OnPropertyChanged(<span class="kw">nameof</span>(Total));     <span class="cm">// dependent property bhi badli</span>
+        }
+    }
+    <span class="kw">public decimal</span> Total =&gt; _qty * 499m;
+
+    <span class="kw">protected void</span> OnPropertyChanged([<span class="ty">CallerMemberName</span>] <span class="kw">string</span>? name = <span class="kw">null</span>)
+        =&gt; PropertyChanged?.Invoke(<span class="kw">this</span>, <span class="kw">new</span> <span class="ty">PropertyChangedEventArgs</span>(name));
+}
+
+<span class="cm">// Explicit interface implementation mein event ho to add/remove likhna ZAROORI (warna CS0071)</span>
+<span class="kw">event</span> <span class="ty">PropertyChangedEventHandler</span>? <span class="ty">INotifyPropertyChanged</span>.PropertyChanged
+{
+    <span class="kw">add</span> =&gt; _pc += <span class="kw">value</span>; <span class="kw">remove</span> =&gt; _pc -= <span class="kw">value</span>;
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Real tip</b>Modern MVVM mein ye boilerplate <b>CommunityToolkit.Mvvm</b> ke source generators (<code>[ObservableProperty]</code>) se khud ban jaata hai. Lekin interview mein andar ka pattern poochte hain, wo yahi hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Static events, Dispose aur weak event pattern</h2>
+    <p class="step"><b>Static event sabse khatarnak</b> kyunki static field ek <b>GC root</b> hai, app ke poore lifetime tak. Jo bhi instance uspe subscribe karega, wo <b>kabhi collect nahi hoga</b> jab tak <code>-=</code> na kare.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ThemeAwarePanel</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private bool</span> _disposed;
+    <span class="kw">public</span> ThemeAwarePanel() =&gt; <span class="ty">Theme</span>.Changed += OnThemeChanged;   <span class="cm">// static event: ab Theme mujhe zinda rakhega</span>
+
+    <span class="kw">private void</span> OnThemeChanged(<span class="kw">object</span>? s, <span class="ty">EventArgs</span> e) { <span class="kw">if</span> (!_disposed) Repaint(); }
+
+    <span class="kw">public void</span> Dispose()
+    {
+        <span class="kw">if</span> (_disposed) <span class="kw">return</span>;
+        _disposed = <span class="kw">true</span>;
+        <span class="ty">Theme</span>.Changed -= OnThemeChanged;     <span class="cm">// ✅ root se link toota, ab GC kar sakta hai</span>
+    }
+}
+<span class="kw">using var</span> panel = <span class="kw">new</span> <span class="ty">ThemeAwarePanel</span>();       <span class="cm">// using = scope khatam pe Dispose guaranteed</span></code></pre>
+    <p class="step"><b>Weak event pattern</b>: publisher subscriber ka <b>strong</b> reference nahi, <code>WeakReference</code> rakhta hai. Subscriber ko koi aur use nahi kar raha to GC usko collect kar leta hai, chahe usne <code>-=</code> na kiya ho.</p>
+<pre class="step"><code><span class="cm">// Simplified weak event (concept samjhne ke liye; production mein tested library use karo)</span>
+<span class="kw">public sealed class</span> <span class="ty">WeakEvent</span>&lt;TArgs&gt; <span class="kw">where</span> TArgs : <span class="ty">EventArgs</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;(<span class="ty">WeakReference</span> Target, <span class="ty">MethodInfo</span> Method)&gt; _subs = <span class="kw">new</span>();
+
+    <span class="kw">public void</span> Subscribe(<span class="ty">EventHandler</span>&lt;TArgs&gt; h)
+    {
+        <span class="kw">if</span> (h.Target <span class="kw">is null</span>) <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"Static handler ko weak ki zaroorat nahi"</span>);
+        <span class="kw">lock</span> (_subs) _subs.Add((<span class="kw">new</span> <span class="ty">WeakReference</span>(h.Target), h.Method));   <span class="cm">// delegate nahi, sirf weak Target</span>
+    }
+
+    <span class="kw">public void</span> Raise(<span class="kw">object</span>? sender, TArgs e)
+    {
+        <span class="kw">var</span> alive = <span class="kw">new</span> <span class="ty">List</span>&lt;(<span class="kw">object</span> Obj, <span class="ty">MethodInfo</span> M)&gt;();
+        <span class="kw">lock</span> (_subs)
+        {
+            _subs.RemoveAll(s =&gt; !s.Target.IsAlive);                 <span class="cm">// mare hue subscribers saaf</span>
+            <span class="kw">foreach</span> (<span class="kw">var</span> (t, m) <span class="kw">in</span> _subs)
+                <span class="kw">if</span> (t.Target <span class="kw">is</span> { } obj) alive.Add((obj, m));
+        }
+        <span class="kw">foreach</span> (<span class="kw">var</span> (obj, m) <span class="kw">in</span> alive) m.Invoke(obj, <span class="kw">new</span> <span class="kw">object</span>?[] { sender, e });  <span class="cm">// reflection: slow (demo only)</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Weak event ka gotcha</b>Agar handler ek <b>capturing lambda</b> hai, to uska <code>Target</code> compiler ka closure object hai, jise sirf wahi delegate pakde hue tha. Weak reference milte hi wo <b>turant GC</b> ho jaata hai aur handler "gayab". Weak events ke saath <b>instance methods</b> use karo.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Leak se bachne ka tarika</th><th>Kab</th></tr>
+        <tr><td><code>IDisposable</code> + <code>Dispose()</code> mein <code>-=</code></td><td>Default choice, sabse simple aur predictable</td></tr>
+        <tr><td>Subscribe method <code>IDisposable</code> return kare (<code>IOptionsMonitor.OnChange</code>, Rx)</td><td>API design karte waqt: unsubscribe bhoolna mushkil</td></tr>
+        <tr><td>Weak events (<code>WeakEventManager</code> in WPF, <code>WeakReferenceMessenger</code> in CommunityToolkit.Mvvm)</td><td>UI frameworks, jahan subscriber ki lifetime control mein nahi</td></tr>
+        <tr><td>Static events avoid karo</td><td>Hamesha, jab tak bahut zaroori na ho</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Async event handlers ka sach</h2>
+    <p class="step">Event raise karna <b>synchronous</b> hai: publisher har handler ke return hone ka wait karta hai, raise karne wale thread pe hi. Lekin <code>EventHandler</code> <code>void</code> return karta hai, to <code>async</code> handler = <b><code>async void</code></b>.</p>
+    <ul>
+      <li class="step">❌ Publisher handler ko <b>await nahi kar sakta</b>: raise turant return ho jaata hai, kaam baad mein chalta rehta hai.</li>
+      <li class="step">❌ <code>async void</code> mein exception kisi Task mein capture nahi hota. Wo <code>SynchronizationContext</code> pe (ya ThreadPool pe) rethrow hota hai → ASP.NET Core / console / worker mein <b>process crash</b>.</li>
+      <li class="step">❌ Handlers ka order aur completion ka koi guarantee nahi, aur unit test mein "kab khatam hua" pata nahi.</li>
+    </ul>
+    <div class="demo step" data-onshow="asyncEventDemo">
+      <span class="tag">ANIMATION · async void vs awaited handlers</span>
+      <div class="ae-lanes">
+        <div class="ae-lane" id="aeL1">
+          <h4>❌ event EventHandler + async void handlers</h4>
+          <div class="ae-track"><span class="ae-name">Publisher</span><div class="ae-rail"><div class="ae-bar pub" id="ae1p"></div></div></div>
+          <div class="ae-track"><span class="ae-name">EmailHandler</span><div class="ae-rail"><div class="ae-bar" id="ae1a"></div></div></div>
+          <div class="ae-track"><span class="ae-name">StockHandler</span><div class="ae-rail"><div class="ae-bar" id="ae1b"></div></div></div>
+          <div class="ae-msg" id="ae1m"></div>
+        </div>
+        <div class="ae-lane" id="aeL2">
+          <h4>✅ Func&lt;Args, Task&gt; handlers + await Task.WhenAll</h4>
+          <div class="ae-track"><span class="ae-name">Publisher</span><div class="ae-rail"><div class="ae-bar pub" id="ae2p"></div></div></div>
+          <div class="ae-track"><span class="ae-name">EmailHandler</span><div class="ae-rail"><div class="ae-bar" id="ae2a"></div></div></div>
+          <div class="ae-track"><span class="ae-name">StockHandler</span><div class="ae-rail"><div class="ae-bar" id="ae2b"></div></div></div>
+          <div class="ae-msg" id="ae2m"></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:8px"><button class="alt" onclick="asyncEventDemo()">↺ Replay</button></div>
+      <div class="log" id="aelog">// Dono taraf StockHandler fail hoga. Dekho kaun bachta hai</div>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Ye lambda EventHandler mein gaya = async void</span>
+orders.OrderPlaced += <span class="kw">async</span> (s, e) =&gt;
+{
+    <span class="kw">await</span> mail.SendAsync(e.CustomerEmail);   <span class="cm">// yahan exception = unhandled = crash</span>
+};
+
+<span class="cm">// 🩹 Majboori mein async void (UI event handler): poora body try/catch mein</span>
+orders.OrderPlaced += <span class="kw">async</span> (s, e) =&gt;
+{
+    <span class="kw">try</span>   { <span class="kw">await</span> mail.SendAsync(e.CustomerEmail); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { logger.LogError(ex, <span class="st">"Mail fail"</span>); }
+};
+
+<span class="cm">// ✅ Behtar: Task-returning handlers aur sabka await</span>
+<span class="kw">public event</span> <span class="ty">Func</span>&lt;<span class="ty">OrderPlacedEventArgs</span>, <span class="ty">Task</span>&gt;? OrderPlacedAsync;
+
+<span class="kw">protected virtual async</span> <span class="ty">Task</span> OnOrderPlacedAsync(<span class="ty">OrderPlacedEventArgs</span> e)
+{
+    <span class="kw">if</span> (OrderPlacedAsync <span class="kw">is not</span> { } handlers) <span class="kw">return</span>;            <span class="cm">// local copy (thread-safe)</span>
+    <span class="kw">var</span> tasks = handlers.GetInvocationList()
+                        .Cast&lt;<span class="ty">Func</span>&lt;<span class="ty">OrderPlacedEventArgs</span>, <span class="ty">Task</span>&gt;&gt;()
+                        .Select(h =&gt; h(e));
+    <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);                                    <span class="cm">// sabka wait, exception yahan pakdi ja sakti hai</span>
+}
+
+<span class="cm">// ⚠️ TRAP: await OrderPlacedAsync?.Invoke(e)  → sirf LAST handler ka Task milta hai!</span>
+<span class="cm">//          baaki handlers ka await hi nahi hoga, unki exceptions bhi kho jaayengi</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Web apps mein</b>Async business events ke liye MediatR <code>INotificationHandler&lt;T&gt;</code> (handlers <code>Task</code> return karte hain, DI scoped), ya background processing ke liye <code>Channel&lt;T&gt;</code> + <code>BackgroundService</code>, ya cross-service ke liye Azure Service Bus. Plain <code>async void</code> event handlers nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Ordering contract aur alternatives (IObservable, Channels, bus)</h2>
+    <p class="step"><b>Order pe bharosa mat karo.</b> Field-like event practically subscription order mein handlers chalata hai, lekin ye publisher ka <b>implementation detail</b> hai, contract nahi. Custom accessors (jaise priority list, <code>HashSet</code>) order badal sakte hain, aur kal ka refactor bhi.</p>
+    <p class="step">Agar order zaroori hai (pehle stock reserve, phir payment), to wo <b>ek workflow</b> hai, event nahi. Seedha method calls ya explicit pipeline likho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Mechanism</th><th>Scope</th><th>Style</th><th>Async / backpressure</th><th>Kab use karo</th></tr>
+        <tr><td>C# <code>event</code></td><td>Same process, same object</td><td>Push, sync</td><td>❌ / ❌</td><td>UI, library notifications, simple in-memory</td></tr>
+        <tr><td><code>IObservable&lt;T&gt;</code> + Rx</td><td>Same process</td><td>Push stream, composable operators</td><td>Schedulers / ❌ (mostly)</td><td>Streams of values: price ticks, sensor data, debounce/throttle</td></tr>
+        <tr><td><code>Channel&lt;T&gt;</code></td><td>Same process</td><td>Producer → consumer (queue)</td><td>✅ / ✅ (bounded)</td><td>Background processing, <code>BackgroundService</code> worker</td></tr>
+        <tr><td>Mediator (MediatR)</td><td>Same process</td><td>Publish → DI handlers</td><td>✅ / ❌</td><td>Domain events, Clean Architecture</td></tr>
+        <tr><td>Message bus (Service Bus, RabbitMQ, Kafka)</td><td>Cross-process / services</td><td>Durable pub/sub</td><td>✅ / ✅ + retry, DLQ</td><td>Microservices, reliability, scale-out</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// IObservable: unsubscribe = Dispose, operators LINQ jaise (System.Reactive package)</span>
+<span class="kw">using</span> <span class="ty">IDisposable</span> sub = priceFeed                     <span class="cm">// IObservable&lt;decimal&gt;</span>
+    .Where(p =&gt; p &gt; 100)
+    .Throttle(<span class="ty">TimeSpan</span>.FromSeconds(1))                 <span class="cm">// event ke saath ye khud likhna padta</span>
+    .Subscribe(p =&gt; Console.WriteLine(<span class="st">$"Price: {p}"</span>));
+
+<span class="cm">// Channel: async producer-consumer, bounded = backpressure (producer ruk jaata hai)</span>
+<span class="kw">var</span> ch = <span class="ty">Channel</span>.CreateBounded&lt;<span class="ty">Order</span>&gt;(capacity: 100);
+<span class="kw">await</span> ch.Writer.WriteAsync(order, ct);                  <span class="cm">// producer (API endpoint)</span>
+<span class="kw">await foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> ch.Reader.ReadAllAsync(ct))     <span class="cm">// consumer (BackgroundService)</span>
+    <span class="kw">await</span> ProcessAsync(o, ct);</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>C# event = <b>ghar ki ghanti</b> (jo ghar mein hai wahi sunega). Rx = <b>live cricket commentary</b> (lagataar stream, filter kar sakte ho). Channel = <b>restaurant ka order counter</b> (queue, kitchen apni speed se uthata hai). Message bus = <b>India Post</b> (doosre shehar tak, guaranteed delivery).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Maan lo: <code>class Pub { public event EventHandler? E; public void Raise() =&gt; E?.Invoke(this, EventArgs.Empty); }</code> aur <code>var pub = new Pub();</code></p>
+    <div class="step"><pre><code><span class="ty">EventHandler</span> h = (s, e) =&gt; Console.Write(<span class="st">"H "</span>);
+pub.E += h;
+pub.E += h;
+pub.Raise();
+pub.E -= h;
+pub.Raise();</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>H H H</b>. Same handler do baar add hua to do baar chala. <code>-=</code> ne sirf <b>ek</b> (last) occurrence hataya, to doosri raise mein ek baar chala.</div></details></div>
+    <div class="step"><pre><code>pub.E += (s, e) =&gt; Console.Write(<span class="st">"1 "</span>);
+pub.E += (s, e) =&gt; <span class="kw">throw new</span> <span class="ty">Exception</span>(<span class="st">"x"</span>);
+pub.E += (s, e) =&gt; Console.Write(<span class="st">"3 "</span>);
+<span class="kw">try</span> { pub.Raise(); } <span class="kw">catch</span> { Console.Write(<span class="st">"caught "</span>); }
+Console.Write(<span class="st">"end"</span>);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1 caught end</b>. Exception publisher ke <code>Raise()</code> tak propagate hua (handlers synchronously chalte hain), aur teesra handler skip ho gaya. Publisher ko apne subscribers ki galti jhelni padi.</div></details></div>
+    <div class="step"><pre><code><span class="ty">EventHandler</span>? h2 = <span class="kw">null</span>;
+<span class="ty">EventHandler</span> h1 = (s, e) =&gt; { Console.Write(<span class="st">"1 "</span>); pub.E -= h2; };
+h2 = (s, e) =&gt; Console.Write(<span class="st">"2 "</span>);
+pub.E += h1;
+pub.E += h2;
+pub.Raise();
+pub.Raise();</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1 2 1</b>. Pehli raise mein h1 ne h2 ko hata diya, lekin jo delegate <b>invoke ho raha tha</b> wo immutable snapshot hai, to h2 phir bhi chala. Doosri raise mein naya delegate (sirf h1) chala.</div></details></div>
+    <div class="step"><pre><code><span class="kw">class</span> <span class="ty">QtyArgs</span> : <span class="ty">EventArgs</span> { <span class="kw">public int</span> Qty { <span class="kw">get</span>; <span class="kw">set</span>; } }
+<span class="kw">event</span> <span class="ty">EventHandler</span>&lt;<span class="ty">QtyArgs</span>&gt;? Added;   <span class="cm">// kisi class ke andar</span>
+
+Added += (s, e) =&gt; e.Qty *= 2;
+Added += (s, e) =&gt; Console.Write(e.Qty);
+Added?.Invoke(<span class="kw">this</span>, <span class="kw">new</span> <span class="ty">QtyArgs</span> { Qty = 5 });</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>10</b>. Saare handlers ko <b>same EventArgs object</b> milta hai. Pehle handler ne usko badal diya, doosre ne badla hua data dekha. Isi liye EventArgs immutable rakho (feedback wale cases jaise <code>CancelEventArgs</code> chhod ke).</div></details></div>
+    <div class="step"><pre><code><span class="kw">public event</span> <span class="ty">Func</span>&lt;<span class="ty">Task</span>&gt;? Saved;   <span class="cm">// class ke andar</span>
+
+Saved += <span class="kw">async</span> () =&gt; { <span class="kw">await</span> <span class="ty">Task</span>.Delay(100); Console.Write(<span class="st">"A "</span>); };
+Saved += () =&gt; { Console.Write(<span class="st">"B "</span>); <span class="kw">return</span> <span class="ty">Task</span>.CompletedTask; };
+<span class="kw">await</span> Saved!.Invoke();
+Console.Write(<span class="st">"Done "</span>);
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(500);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>B Done A</b>. Multicast <code>Invoke</code> ne dono handlers start kiye, lekin <b>sirf last handler ka Task</b> (B ka, jo already complete hai) return kiya. Isliye <code>await</code> turant khatam, "Done" pehle aaya, A baad mein. Fix: <code>GetInvocationList()</code> + <code>Task.WhenAll</code>.</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Class ke bahar se <code>if (pub.E == null)</code> check kar sakte ho?</b><br>→ Nahi, CS0070. Bahar se event sirf <code>+=</code>/<code>-=</code> ke left side aa sakta hai.</li>
+      <li class="step"><b>Derived class base class ka event raise kar sakti hai?</b><br>→ Seedha nahi (CS0070, backing field private hai). Isi liye base mein <code>protected virtual void OnXxx(e)</code> banate hain.</li>
+      <li class="step"><b>Event handlers kis thread pe chalte hain?</b><br>→ Jis thread ne raise kiya usi pe, ek ke baad ek, synchronously. UI update ke liye Dispatcher / <code>SynchronizationContext</code> pe marshal karo.</li>
+      <li class="step"><b>Event ka type <code>EventHandler</code> hi hona zaroori hai?</b><br>→ Nahi, koi bhi delegate type chalega (<code>Action</code>, <code>Func&lt;Task&gt;</code>). <code>EventHandler&lt;T&gt;</code> sirf convention hai, compiler enforce nahi karta.</li>
+      <li class="step"><b>Event virtual ya abstract ho sakta hai?</b><br>→ Haan, lekin virtual field-like event override karna confusing hai (do backing fields). Guidelines kehti hain: event non-virtual, <code>OnXxx</code> virtual.</li>
+      <li class="step"><b>Static event mein sender kya bhejoge?</b><br>→ <code>null</code>, kyunki koi instance nahi. Handler ko sender pe depend nahi karna chahiye.</li>
+      <li class="step"><b>Same handler do baar subscribe ho gaya to?</b><br>→ Do baar chalega. Custom <code>add</code> mein duplicate check karo, ya subscribe se pehle <code>-=</code> karo (no-op agar tha hi nahi).</li>
+      <li class="step"><b>Explicit interface event implementation mein kya extra lagta hai?</b><br>→ <code>add</code>/<code>remove</code> accessors likhna zaroori hai (CS0071), field-like syntax allowed nahi.</li>
+      <li class="step"><b>Raise karte waqt handler ne khud ko <code>-=</code> kiya to current raise pe asar?</b><br>→ Nahi. Invoke ho raha delegate immutable snapshot hai; badlaav agli raise se lagega.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Event kya hai aur delegate se kaise alag hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Event = delegate + restriction. Bahar se sirf += / -=. Invoke aur = sirf owner class ke andar. YouTube bell analogy yaad rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Event ek wrapper hai multicast delegate ke upar, jo publisher-subscriber pattern implement karta hai. Delegate ek type hai, jabki event ek class member hai jo us delegate type ko use karta hai. Fark encapsulation ka hai: agar main public delegate field expose karoon, to bahar ka koi bhi code <code>=</code> se saare subscribers hata sakta hai ya khud invoke karke fake notification bhej sakta hai. <code>event</code> keyword lagane se bahar wale sirf <code>+=</code> aur <code>-=</code> kar sakte hain, aur raise sirf declaring class kar sakti hai. Compiler andar se private field aur add/remove accessors banata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Event delegate ke liye wahi hai jo property field ke liye hai" — ye ek line bolo, interviewer turant samajh jaata hai ki aapko encapsulation angle clear hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Event raise karne ka safe tarika kya hai? ?.Invoke kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Null check aur call ke beech race condition. <code>?.</code> ek baar read karta hai + delegates immutable = safe.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar koi subscriber nahi hai to event null hota hai, isliye direct invoke se NullReferenceException aa sakta hai. Sirf <code>if (Evt != null) Evt(...)</code> likhna bhi multi-threaded scenario mein unsafe hai, kyunki check aur call ke beech koi thread unsubscribe kar sakta hai. C# 6 se <code>Evt?.Invoke(this, e)</code> recommended hai, kyunki ye field ko ek hi baar temp mein read karta hai, aur delegates immutable hain, to wo copy change nahi hogi. Convention ye hai ki ye call ek <code>protected virtual OnXxx</code> method mein rakho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen layers mein bolo: null problem → race condition → <code>?.Invoke</code> + immutability. Ye structured thinking dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Events se memory leak kaise hota hai? Kaise bachoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Publisher → delegate → Target (subscriber). Publisher zinda = subscriber zinda. Hotel newspaper analogy.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab subscriber kisi event pe instance method se subscribe karta hai, to publisher ki invocation list subscriber ka strong reference hold karti hai. Agar publisher long-lived hai, jaise singleton ya static event, to subscriber kabhi garbage collect nahi hoga, chahe hum usse use karna band kar dein. Isse bachne ke liye subscriber ko <code>IDisposable</code> banake <code>Dispose</code> mein <code>-=</code> karta hoon, static events avoid karta hoon, aur zaroorat pade to weak event pattern use karta hoon. Lambda se subscribe kiya ho to uska reference variable mein rakhna padta hai, warna <code>-=</code> kaam nahi karega."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Diagnosis bhi bolo: "memory profiler ya dotnet-gcdump mein dekha ki objects ka root ek static event tha." Real debugging experience lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. EventHandler&lt;TEventArgs&gt; pattern kya hai? sender kyun bhejte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Standard signature <code>(object? sender, TEventArgs e)</code>. Sender = kisne bheja, e = kya data hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>".NET mein events ka standard pattern ye hai ki delegate <code>EventHandler</code> ya <code>EventHandler&lt;TEventArgs&gt;</code> ho, jiska signature <code>(object? sender, TEventArgs e)</code> hota hai. <code>sender</code> batata hai ki event kis object ne raise kiya, jo useful hai jab ek handler kai publishers ko sun raha ho. <code>TEventArgs</code> mein event ka data hota hai, jaise OrderId, aur wo conventionally <code>EventArgs</code> se derive hota hai. Data nahi hai to <code>EventArgs.Empty</code> bhejte hain. Is consistency se har developer turant samajh jaata hai ki handler kaise likhna hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Convention over custom" pe zor do. Custom delegate types ke bajaye standard pattern follow karna team ke liye readable hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. ASP.NET Core project mein events use karoge? Alternatives kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Web app = DI + scoped lifetimes. Plain events wahan risky. Mediator (in-process) aur message broker (cross-service).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core mein zyadatar services scoped hoti hain, to agar kisi singleton ke C# event pe scoped service subscribe kare, to leak bhi hoga aur disposed objects pe call bhi ho sakti hai. Isliye app ke andar business events ke liye main domain events aur mediator pattern use karta hoon, jaise MediatR ka <code>INotification</code> aur <code>INotificationHandler</code>, jahan handlers DI se resolve hote hain aur async hote hain. Agar event doosri service tak jaana hai, to Azure Service Bus jaisa broker. Plain C# events main UI, background workers ya library ke andar ke in-memory notifications ke liye rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye architecture-level sawaal hai. "Scope" ke hisaab se teen levels bolo: object-level (C# event) → app-level (mediator) → system-level (broker).</div>
+    </details>
+
+    <details class="step"><summary>Q6. Kya interface mein event declare kar sakte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Haan! Event member hai (property jaisa), field nahi. Isliye interface mein allowed.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, interface mein event declare kar sakte hain, jaise <code>INotifyPropertyChanged</code> mein <code>PropertyChanged</code> event hai, jo WPF aur MAUI data binding ki neev hai. Ye possible hai kyunki event ek member hai jiske add/remove accessors hote hain, bilkul property ki tarah. Public delegate field interface mein nahi rakh sakte, kyunki interfaces instance fields allow nahi karte. Ye bhi ek reason hai ki events ko delegate fields pe prefer kiya jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek famous framework example (<code>INotifyPropertyChanged</code>) dena aapke answer ko concrete bana deta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Field-like event ko compiler kya banata hai? Custom add/remove kab likhoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Private delegate field + add_X/remove_X methods (lock-free Interlocked). Custom = apna gatekeeper.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Field-like event ke liye compiler ek private backing field banata hai jo delegate type ka hota hai, aur do accessor methods, <code>add_X</code> aur <code>remove_X</code>, jo <code>Delegate.Combine</code> aur <code>Remove</code> ko <code>Interlocked.CompareExchange</code> loop mein call karte hain, isliye subscription thread-safe hoti hai. Class ke andar event naam field ko refer karta hai, isliye wahan invoke kar sakte hain. Custom add/remove main tab likhta hoon jab validation ya duplicate subscription rokni ho, jab event ko kisi inner object pe forward karna ho, ya jab bahut saare sparse events hon aur memory bachani ho, jaise <code>EventHandlerList</code> pattern. Explicit interface implementation mein bhi accessors zaroori hain. Custom accessors ke baad mujhe apna backing field khud invoke karna padta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Event delegate ke liye wahi hai jo property field ke liye" ko yahan extend karo: "add/remove = get/set". Teen use-cases gino.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Async event handler likhoge to kya problem hogi? Solution kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>EventHandler</code> void → async handler = async void → await nahi, exception crash. Fix: <code>Func&lt;T, Task&gt;</code> + <code>Task.WhenAll</code>, ya mediator.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Standard <code>EventHandler</code> void return karta hai, to async lambda subscribe karne pe wo async void ban jaata hai. Teen problems hain: publisher handler ko await nahi kar sakta, to raise turant return ho jaata hai aur kaam background mein chalta hai; exception kisi Task mein nahi aata, balki SynchronizationContext ya thread pool pe rethrow hota hai, jo console ya ASP.NET Core mein process crash kar deta hai; aur testing mushkil ho jaati hai. Agar UI event handler mein async void majboori hai, to poora body try/catch mein rakhta hoon. Behtar design ye hai ki event type <code>Func&lt;TArgs, Task&gt;</code> ho aur raise karte waqt <code>GetInvocationList()</code> se saare Tasks lekar <code>Task.WhenAll</code> karoon. Dhyan rahe, sirf <code>?.Invoke</code> await kiya to sirf last handler ka Task milega. Web apps mein main MediatR notifications ya <code>Channel&lt;T&gt;</code> prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Last handler ka Task" wala trap bolna 95% candidates nahi bolte. Ye senior-level signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Weak event pattern kya hai? Kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Publisher subscriber ko "kamzor" pakadta hai (WeakReference). Koi aur use nahi kar raha to GC le jaata hai, bina -= ke bhi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Normal event mein publisher ki invocation list subscriber ka strong reference rakhti hai, to long-lived publisher short-lived subscriber ko leak kar deta hai. Weak event pattern mein publisher ya ek intermediate manager subscriber ka <code>WeakReference</code> rakhta hai, to agar subscriber ka koi aur reference nahi bacha to GC usko collect kar leta hai aur dead entries raise ke waqt saaf ho jaati hain. WPF mein <code>WeakEventManager</code> aur CommunityToolkit.Mvvm mein <code>WeakReferenceMessenger</code> isi ke examples hain. Ek gotcha hai: capturing lambda handler ka target closure object hota hai jo turant collect ho sakta hai, to handler gayab ho jaata hai. Mera default phir bhi <code>IDisposable</code> mein explicit unsubscribe hai, weak events tab jab subscriber ki lifetime mere control mein nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehle problem (strong reference leak), phir solution, phir trade-off (reflection cost, lambda gotcha). Ye 3-step answer complete lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. C# events, IObservable/Rx, Channels aur message bus mein kab kya choose karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghanti (event) → commentary stream (Rx) → order counter queue (Channel) → India Post (bus).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye scope aur requirements pe depend karta hai. C# event simple, synchronous, in-memory notification ke liye hai, jaise UI ya library ke andar. Agar values ka continuous stream hai aur mujhe filter, throttle, combine jaise operators chahiye, to <code>IObservable&lt;T&gt;</code> with Rx, jahan unsubscribe <code>Dispose</code> se hota hai. Agar producer aur consumer alag speed pe chalte hain aur mujhe async processing aur backpressure chahiye, to <code>Channel&lt;T&gt;</code> with <code>BackgroundService</code>. App ke andar domain events ke liye mediator. Aur jab event doosri service tak jaana hai ya durability, retry, dead-letter chahiye, to Azure Service Bus ya Kafka jaisa message broker."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek comparison axis choose karo (scope: object → app → system) aur us pe chalo. Table-style jawab structured lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. OnXxx pattern kya hai? EventArgs immutable kyun rakhte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>protected virtual OnXxx</code> = derived class ka darwaza. Same EventArgs sab handlers ko → mutable = data corruption.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Event ka backing field private hota hai, to derived class base ka event seedha raise nahi kar sakti. Isliye .NET guideline hai ki raise karne ka code <code>protected virtual void OnXxx(TEventArgs e)</code> mein ho. Derived class isse call karke raise kar sakti hai, ya override karke raise se pehle-baad custom logic daal sakti hai, base call karna yaad rakhte hue. EventArgs immutable isliye rakhte hain kyunki saare handlers ko same instance milta hai, aur agar ek handler data badal de to agle handler ko galat data milega. Exception tab hai jab feedback intentionally chahiye, jaise <code>CancelEventArgs.Cancel</code>. Data nahi hai to <code>EventArgs.Empty</code> bhejte hain taaki allocation na ho, aur static event mein sender <code>null</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Framework guidelines ka reference ("Framework Design Guidelines kehti hain...") dena aapko disciplined developer dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Kya handlers ke order pe depend kar sakte ho? Event raise sync hai ya async?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Practically subscription order, lekin contract nahi. Raise synchronous, same thread. Order chahiye = workflow likho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Field-like events practically subscription order mein handlers chalate hain kyunki multicast delegate list order mein invoke karta hai, lekin ye publisher ka implementation detail hai, koi documented contract nahi. Custom accessors ya future refactor order badal sakte hain, aur subscribers ek doosre ke baare mein jaante bhi nahi. Isliye agar business logic ko order chahiye, jaise pehle stock reserve phir payment, to main usko explicit workflow ya pipeline banata hoon, event nahi. Raise synchronous hai: handlers raise karne wale thread pe ek ke baad ek chalte hain aur publisher sabka wait karta hai, to ek slow handler poore publisher ko slow kar deta hai aur ek exception baaki handlers ko rok deta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Events = notification, workflow nahi" — is ek line se architecture maturity dikhti hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Field-like event = private delegate field + <code>add_X</code>/<code>remove_X</code> (lock-free <code>Interlocked.CompareExchange</code>, thread-safe subscribe).</li>
+      <li class="step">Andar naam = field (invoke OK), bahar = event (CS0070). Custom accessors ke baad apna field invoke karo (CS0079).</li>
+      <li class="step">Custom add/remove: validation, duplicate rokna, forwarding, <code>EventHandlerList</code>; explicit interface event mein zaroori (CS0071).</li>
+      <li class="step">Safe raise: <code>E?.Invoke(this, e)</code> ek baar read + immutable snapshot. Raise ke beech <code>-=</code> current raise ko affect nahi karta.</li>
+      <li class="step">EventArgs immutable; data nahi to <code>EventArgs.Empty</code>; feedback ke liye <code>CancelEventArgs</code>; static event mein sender <code>null</code>.</li>
+      <li class="step">Raise <b>synchronous</b>, same thread; ek exception = baaki handlers skip + publisher tak propagate.</li>
+      <li class="step">Async handler = <code>async void</code>: await nahi, exception = crash. Fix: <code>Func&lt;T, Task&gt;</code> + <code>GetInvocationList()</code> + <code>Task.WhenAll</code> (<code>?.Invoke</code> sirf last Task deta hai).</li>
+      <li class="step">Leak: static event = GC root. <code>Dispose()</code> mein <code>-=</code>, ya <code>IDisposable</code> subscription API, ya weak events (lambda gotcha!).</li>
+      <li class="step">Order guaranteed contract nahi. Order chahiye = workflow.</li>
+      <li class="step">Choose: event (in-memory simple) · Rx (streams) · <code>Channel&lt;T&gt;</code> (async queue, backpressure) · MediatR (domain events) · Service Bus (cross-service).</li>
+      <li class="step"><code>INotifyPropertyChanged</code> = interface event ka real example (<code>[CallerMemberName]</code>, same value pe raise mat karo).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-delegates.html">◀ Pichla: 🎯 Delegates</a>
+    <a href="03-lambda.html">Agla: ➡️ Lambda ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Publisher-Subscriber demo ----------
+  const subInfo = {
+    email: { name: 'EmailService', msg: '📧 EmailService: "Order #{id} confirm" mail bheja' },
+    inv:   { name: 'InventoryService', msg: '📦 InventoryService: order #{id} ka stock ghataya' },
+    ana:   { name: 'AnalyticsService', msg: '📊 AnalyticsService: sales dashboard update kiya' }
+  };
+  const subOn = { email: false, inv: false, ana: false };
+  let orderNo = 100, psTimers = [];
+  function plog(t) { document.getElementById('plog').textContent = t; }
+  function setSub(k, on) {
+    subOn[k] = on;
+    const el = document.getElementById('s-' + k);
+    el.classList.toggle('off', !on);
+    el.querySelector('button').textContent = on ? '-= unsubscribe' : '+= subscribe';
+  }
+  function toggleSub(k) {
+    setSub(k, !subOn[k]);
+    plog('orderService.OrderPlaced ' + (subOn[k] ? '+=' : '-=') + ' ' + subInfo[k].name.charAt(0).toLowerCase() + subInfo[k].name.slice(1) + '.Handle;');
+  }
+  function raiseOrder() {
+    psTimers.forEach(clearTimeout); psTimers = [];
+    const id = ++orderNo, pub = document.getElementById('pub'), wave = document.getElementById('wave');
+    pub.classList.remove('raise'); wave.classList.remove('go'); void pub.offsetWidth; pub.classList.add('raise'); wave.classList.add('go');
+    Object.keys(subOn).forEach(k => document.getElementById('s-' + k).classList.remove('lit'));
+    const active = Object.keys(subOn).filter(k => subOn[k]);
+    let out = '🛒 PlaceOrder() → OrderPlaced?.Invoke(this, e)  [order #' + id + ']\n';
+    if (!active.length) { plog(out + '⚪ Koi subscriber nahi, event null tha → ?.Invoke ne kuch nahi kiya (crash bhi nahi)'); return; }
+    plog(out);
+    active.forEach((k, i) => psTimers.push(setTimeout(() => {
+      document.getElementById('s-' + k).classList.add('lit');
+      out += '  ' + (i + 1) + '. ' + subInfo[k].msg.replace('{id}', id) + '\n';
+      plog(out);
+    }, 500 + i * 550)));
+    psTimers.push(setTimeout(() => Object.keys(subOn).forEach(k => document.getElementById('s-' + k).classList.remove('lit')), 1400 + active.length * 550));
+  }
+  function pubsubDemo() {
+    psTimers.forEach(clearTimeout); psTimers = [];
+    Object.keys(subOn).forEach(k => setSub(k, false));
+    plog('// Abhi koi subscriber nahi');
+    psTimers.push(setTimeout(() => { setSub('email', true); plog('orderService.OrderPlaced += emailService.Handle;'); }, 400));
+    psTimers.push(setTimeout(() => { setSub('inv', true); plog('orderService.OrderPlaced += inventoryService.Handle;'); }, 1100));
+    psTimers.push(setTimeout(raiseOrder, 1900));
+  }
+
+  // ---------- Event vs field demo ----------
+  let gTimers = [];
+  const startSubs = ['Email', 'Inventory'];
+  let fSubs = [], eSubs = [];
+  function renderSubs(id, arr) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    if (!arr.length) { box.innerHTML = '<span style="color:var(--muted);font-size:.8rem">null (sab gaye!)</span>'; return; }
+    arr.forEach(n => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = n; box.appendChild(c); });
+  }
+  function flashCol(id, cls) {
+    const c = document.getElementById(id);
+    c.classList.remove('bad', 'safe', 'shake'); void c.offsetWidth;
+    c.classList.add(cls); if (cls === 'safe') c.classList.add('shake');
+  }
+  function attack(kind) {
+    const mF = document.getElementById('mF'), mE = document.getElementById('mE');
+    const err = '🛡️ CS0070: event sirf += / -= ke left side aa sakta hai (type ke bahar se)';
+    if (kind === 'add') {
+      fSubs.push('Sms'); eSubs.push('Sms'); renderSubs('hlF', fSubs); renderSubs('hlE', eSubs);
+      mF.textContent = '✅ += allowed'; mE.textContent = '✅ += allowed (yahi kaam bahar walon ka hai)';
+      ['colF', 'colE'].forEach(id => document.getElementById(id).classList.remove('bad', 'safe', 'shake'));
+      return;
+    }
+    if (kind === 'invoke') {
+      mF.textContent = '😱 Compile ho gaya! Bahar wale ne fake "order placed" fire kar diya → [' + fSubs.join(', ') + '] sab chal gaye';
+    } else {
+      document.querySelectorAll('#hlF .chip').forEach(c => c.classList.add('gone'));
+      fSubs = kind === 'null' ? [] : ['MyHandler'];
+      setTimeout(() => renderSubs('hlF', fSubs), 400);
+      mF.textContent = kind === 'null' ? '😱 Compile ho gaya! Saare subscribers mit gaye' : '😱 Compile ho gaya! Baaki sab hate, sirf MyHandler bacha';
+    }
+    flashCol('colF', 'bad');
+    flashCol('colE', 'safe');
+    mE.textContent = err + '\n→ Subscribers safe: [' + eSubs.join(', ') + ']';
+  }
+  function guardDemo() {
+    gTimers.forEach(clearTimeout); gTimers = [];
+    fSubs = startSubs.slice(); eSubs = startSubs.slice();
+    renderSubs('hlF', fSubs); renderSubs('hlE', eSubs);
+    document.getElementById('mF').textContent = 'Subscribers: Email, Inventory';
+    document.getElementById('mE').textContent = 'Subscribers: Email, Inventory';
+    ['colF', 'colE'].forEach(id => document.getElementById(id).classList.remove('bad', 'safe', 'shake'));
+    gTimers.push(setTimeout(() => attack('invoke'), 700));
+    gTimers.push(setTimeout(() => attack('null'), 2600));
+  }
+
+  // ---------- Memory leak demo ----------
+  let widgets = [], wNo = 0, lTimers = [];
+  function llog(t) { document.getElementById('llog').textContent = t; }
+  function renderHeap() {
+    const heap = document.getElementById('heap'); heap.innerHTML = '';
+    if (!widgets.length) heap.innerHTML = '<span style="color:var(--muted);font-size:.85rem">Heap khaali</span>';
+    widgets.forEach(w => {
+      const d = document.createElement('div');
+      d.className = 'w' + (w.state === 'zombie' ? ' zombie' : '');
+      d.id = 'w' + w.id;
+      d.innerHTML = (w.state === 'zombie' ? '🧟' : '🪟') + ' Widget ' + w.id + '<br><small>' + (w.state === 'zombie' ? 'band, par 🔗 referenced' : 'open, subscribed') + '</small>';
+      heap.appendChild(d);
+    });
+    document.getElementById('mem').style.width = Math.min(100, widgets.length * 14) + '%';
+  }
+  function openWidget() {
+    widgets.push({ id: ++wNo, state: 'open' }); renderHeap();
+    llog('🪟 Widget ' + wNo + ' khula → feed.PriceChanged += widget.OnPriceChanged;');
+  }
+  function closeWidget(dispose) {
+    const w = widgets.find(x => x.state === 'open');
+    if (!w) { llog('⚪ Koi open widget nahi. Pehle ek kholo.'); return; }
+    if (dispose) {
+      widgets = widgets.filter(x => x !== w);
+      const el = document.getElementById('w' + w.id); if (el) el.classList.add('freed');
+      setTimeout(renderHeap, 500);
+      llog('✅ Widget ' + w.id + '.Dispose() → feed.PriceChanged -= OnPriceChanged;\n→ Koi reference nahi bacha, GC ne memory free kar di 🧹');
+    } else {
+      w.state = 'zombie'; renderHeap();
+      llog('❌ Widget ' + w.id + ' screen se band, lekin -= nahi kiya!\n→ Publisher ki invocation list abhi bhi isko pakde hue hai (delegate.Target)');
+    }
+  }
+  function runGC() {
+    const z = widgets.filter(x => x.state === 'zombie').length;
+    llog('🧹 GC.Collect() chala...\n' + (z ? '🧟 ' + z + ' zombie widget(s) collect NAHI hue: static event root se reachable hain. Memory leak!' : '✅ Koi leak nahi. Sab clean.'));
+  }
+  function leakDemo() {
+    lTimers.forEach(clearTimeout); lTimers = [];
+    widgets = []; wNo = 0; renderHeap(); llog('// Heap khaali');
+    lTimers.push(setTimeout(openWidget, 300));
+    lTimers.push(setTimeout(openWidget, 900));
+    lTimers.push(setTimeout(openWidget, 1500));
+    lTimers.push(setTimeout(() => closeWidget(false), 2300));
+    lTimers.push(setTimeout(() => closeWidget(true), 3500));
+    lTimers.push(setTimeout(runGC, 4700));
+  }
+  renderHeap(); renderSubs('hlF', startSubs); renderSubs('hlE', startSubs);
+
+  // ---------- Async event handlers demo ----------
+  let aeTimers = [];
+  function aeSet(id, w, cls, dur) {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.style.transitionDuration = (dur || 0) + 'ms';
+    b.style.width = w + '%';
+    b.classList.remove('err', 'done', 'warn');
+    if (cls) b.classList.add(cls);
+  }
+  function asyncEventDemo() {
+    aeTimers.forEach(clearTimeout); aeTimers = [];
+    ['ae1p', 'ae1a', 'ae1b', 'ae2p', 'ae2a', 'ae2b'].forEach(id => aeSet(id, 0, null, 0));
+    ['aeL1', 'aeL2'].forEach(id => document.getElementById(id).classList.remove('crash', 'safe'));
+    const m1 = document.getElementById('ae1m'), m2 = document.getElementById('ae2m'), log = document.getElementById('aelog');
+    m1.textContent = ''; m2.textContent = '';
+    log.textContent = '▶ Dono taraf: PlaceOrder() → event raise, 2 async handlers (StockHandler fail hoga)';
+    const at = (ms, fn) => aeTimers.push(setTimeout(fn, ms));
+    at(300, () => { aeSet('ae1a', 100, null, 2000); aeSet('ae1b', 55, null, 1100); aeSet('ae1p', 18, null, 300); });
+    at(700, () => { aeSet('ae1p', 18, 'done', 0); m1.textContent = 'Raise() turant return ✔\n(handlers abhi chal hi rahe hain!)'; });
+    at(1450, () => { aeSet('ae1b', 55, 'err', 0); m1.textContent = '💥 StockHandler: exception\nasync void → koi await karne wala nahi'; });
+    at(2000, () => { aeSet('ae1a', 85, 'err', 0); document.getElementById('aeL1').classList.add('crash'); m1.textContent = '☠️ Unhandled exception → PROCESS CRASH\n(EmailHandler beech mein hi mar gaya)'; });
+    at(2700, () => { aeSet('ae2a', 100, null, 2000); aeSet('ae2b', 55, null, 1100); aeSet('ae2p', 100, null, 2000); m2.textContent = 'await Task.WhenAll(...)\n→ publisher sabka WAIT kar raha hai'; });
+    at(3850, () => { aeSet('ae2b', 55, 'err', 0); m2.textContent = '💥 StockHandler fail,\nlekin exception Task mein capture hui'; });
+    at(4750, () => { aeSet('ae2a', 100, 'done', 0); aeSet('ae2p', 100, 'warn', 0); });
+    at(4900, () => {
+      document.getElementById('aeL2').classList.add('safe');
+      m2.textContent = '✅ try/catch ne exception pakdi, log kiya\nApp zinda, EmailHandler poora hua';
+      log.textContent += '\n✅ Seekh: async kaam ke liye Func<T, Task> handlers + await Task.WhenAll, async void nahi';
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "Class ke bahar se event ke saath kya kar sakte ho?", o: ["Invoke kar sakte ho", "= null kar sakte ho", "Sirf += aur -=", "Kuch bhi nahi"], a: 2, why: "Raise aur assignment sirf declaring class ke andar. Bahar se try kiya to CS0070." },
+    { q: "Event raise karne ka recommended modern tarika?", o: ["OrderPlaced(this, e);", "if (OrderPlaced != null) OrderPlaced(this, e);", "OrderPlaced?.Invoke(this, e);", "OrderPlaced.Invoke(this, e);"], a: 2, why: "?. field ko ek baar read karta hai; delegates immutable hain, isliye thread-safe aur null-safe." },
+    { q: "feed.PriceChanged -= (s, e) =&gt; Render(e.Price); kya karega (agar same lambda pehle += kiya tha)?", o: ["Handler hat jaayega", "Kuch remove nahi hoga, naya lambda alag delegate hai", "Compile error", "Saare handlers hat jaayenge"], a: 1, why: "Har lambda expression naya delegate instance banata hai. Reference variable mein rakho aur wahi -= karo." },
+    { q: "Static event pe subscribe karke unsubscribe na karna kya problem deta hai?", o: ["Compile error", "Memory leak: subscriber GC nahi hoga", "Event do baar chalega", "Koi problem nahi"], a: 1, why: "Static event root hai, wo delegate.Target ke through subscriber ko zinda rakhta hai." },
+    { q: "Web app mein loosely coupled 'OrderPlaced' business event ke liye accha option?", o: ["Static C# event", "Public Action field", "Mediator (jaise INotification handlers) ya message broker", "Thread.Sleep"], a: 2, why: "Handlers DI se resolve hote hain, async hote hain, aur lifetime issues nahi aate." },
+    { q: "EventHandler event pe async lambda subscribe kiya aur usme exception aaya. Console/ASP.NET Core app mein kya hoga?", o: ["Publisher ke try/catch mein pakda jaayega", "Exception ignore ho jaayega", "async void hai, unhandled exception process crash kar sakta hai", "Compile error"], a: 2, why: "async void ka exception kisi Task mein nahi jaata; SynchronizationContext/ThreadPool pe rethrow hota hai. Handler ke andar try/catch ya Func&lt;T, Task&gt; design use karo." },
+    { q: "event Func&lt;Task&gt;? Saved; mein 3 async handlers hain. await Saved?.Invoke(); kya karega?", o: ["Teeno ka wait karega", "Sirf last handler ke Task ka wait karega", "Pehle handler ka wait karega", "Compile error"], a: 1, why: "Multicast delegate sirf last return value deta hai. Sabka wait: GetInvocationList() + Task.WhenAll." },
+    { q: "Custom add/remove accessors likhne ke baad class ke andar event ko kaise raise karoge?", o: ["Event naam se hi: Changed?.Invoke(...)", "Apne backing delegate field ko invoke karke", "Raise ho hi nahi sakta", "base.Changed()"], a: 1, why: "Custom accessors ke saath compiler field nahi banata; event naam invoke karna CS0079 deta hai. Apna private field invoke karo." }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OOP Pillars | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .blueprint { border: 2px dashed var(--blue); padding: 14px; border-radius: 10px; width: 170px; text-align: center; background: #0c2a3e; }
+  .obj { width: 120px; padding: 10px; border-radius: 10px; text-align: center; background: var(--green); color: #052e16; font-weight: 600; transform: scale(0); transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+  .obj.show { transform: scale(1); }
+  .pie { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .pie span { font-size: clamp(1.6rem, 6vw, 2.6rem); font-weight: 800; width: clamp(56px, 14vw, 80px); height: clamp(56px, 14vw, 80px); display: flex; align-items: center; justify-content: center; border-radius: 50%; transform: scale(0); transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+  .pie span.on { transform: scale(1); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧱 OOP ke 4 Pillars, C# mein</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 01</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-encapsulation.html">💊 Encapsulation</a>
+    <a href="02-abstraction.html">🎭 Abstraction</a>
+    <a href="03-inheritance.html">🌳 Inheritance</a>
+    <a href="04-polymorphism.html">🦎 Polymorphism</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Har pillar ka alag page hai. Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 OOP hai kya?</h2>
+    <p class="step"><b>OOP (Object-Oriented Programming)</b> ek tarika hai code likhne ka, jisme hum software ko <b>objects</b> ke roop mein sochte hain.</p>
+    <p class="step">Har object ke paas do cheezein hoti hain: <b>data</b> (fields/properties), matlab "uske paas kya hai", aur <b>behaviour</b> (methods), matlab "wo kya kar sakta hai".</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Ek <b>Student</b> socho. Uske paas Name, RollNo, Marks hain (data). Wo Padhai(), ExamDo() kar sakta hai (behaviour). Bas, yahi object hai!</div>
+  </div>
+
+  <div class="card step">
+    <h2>🏗️ Class vs Object</h2>
+    <p class="step"><b>Class</b> ek <b>naksha (blueprint)</b> hai. Wo batati hai ki object mein kya-kya hoga.</p>
+    <p class="step"><b>Object</b> us naksha se bana <b>asli item</b> hai, jo memory (heap) mein banta hai, <code>new</code> keyword se.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Ghar ka <b>map</b> = Class. Us map se bane <b>10 ghar</b> = 10 Objects. Sabka structure same, lekin har ghar ka colour aur maalik alag.</div>
+    <div class="demo step" data-onshow="makeObjects">
+      <span class="tag">ANIMATION</span>
+      <div class="row">
+        <div class="blueprint"><b>class Car</b><br><small>Brand, Color<br>Drive()</small></div>
+        <div style="font-size:2rem">➡️</div>
+        <div class="obj" id="o1">🚗 car1<br><small>BMW, Laal</small></div>
+        <div class="obj" id="o2">🚙 car2<br><small>Tata, Neela</small></div>
+        <div class="obj" id="o3">🚕 car3<br><small>Honda, Peela</small></div>
+      </div>
+      <div class="center"><button onclick="makeObjects()">▶ Phir se <code>new</code> karke objects banao</button></div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Car</span>              <span class="cm">// Class = naksha</span>
+{
+    <span class="kw">public string</span> Brand { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public string</span> Color { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public void</span> Drive() => Console.WriteLine(<span class="st">$"{Brand} chal rahi hai"</span>);
+}
+
+<span class="kw">var</span> car1 = <span class="kw">new</span> <span class="ty">Car</span> { Brand = <span class="st">"BMW"</span>,  Color = <span class="st">"Laal"</span> };   <span class="cm">// Object = asli gaadi</span>
+<span class="kw">var</span> car2 = <span class="kw">new</span> <span class="ty">Car</span> { Brand = <span class="st">"Tata"</span>, Color = <span class="st">"Neela"</span> };</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🥧 4 Pillars yaad rakhne ki trick: "A PIE"</h2>
+    <div class="demo step" data-onshow="pie">
+      <div class="pie">
+        <span id="p1" style="background:var(--blue);color:#0f172a">A</span>
+        <span id="p2" style="background:var(--orange);color:#0f172a">P</span>
+        <span id="p3" style="background:var(--purple);color:#0f172a">I</span>
+        <span id="p4" style="background:var(--green);color:#0f172a">E</span>
+      </div>
+      <p class="center">Abstraction · Polymorphism · Inheritance · Encapsulation</p>
+    </div>
+    <ul>
+      <li class="step"><b>💊 Encapsulation</b>: data ko chhupao aur protect karo.</li>
+      <li class="step"><b>🎭 Abstraction</b>: "kya karta hai" dikhao, "kaise karta hai" chhupao.</li>
+      <li class="step"><b>🌳 Inheritance</b>: parent ki cheezein child ko mil jaati hain ("is-a" rishta).</li>
+      <li class="step"><b>🦎 Polymorphism</b>: ek hi method call, alag-alag roop.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">🔗 Charon aapas mein kaise jude hain?</b><b>Abstraction</b> contract banata hai → <b>Inheritance</b>/interface se alag-alag types bante hain → <b>Polymorphism</b> se sabko ek jaisa treat karte ho → <b>Encapsulation</b> har object ka andar ka data safe rakhta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek pillar detail mein padho</h2>
+    <div class="grid">
+      <a class="tcard" href="01-encapsulation.html"><span class="big">💊</span><b>1. Encapsulation</b><br>Bank account ka balance, private fields, access modifiers</a>
+      <a class="tcard" href="02-abstraction.html"><span class="big">🎭</span><b>2. Abstraction</b><br>Car ka dashboard, interface, abstract class</a>
+      <a class="tcard" href="03-inheritance.html"><span class="big">🌳</span><b>3. Inheritance</b><br>Parent-child, base keyword, constructor order</a>
+      <a class="tcard" href="04-polymorphism.html"><span class="big">🦎</span><b>4. Polymorphism</b><br>Overloading, overriding, virtual vs new</a>
+    </div>
+    <div class="box frame"><b class="lbl">🎯 Interview ka golden formula: D-E-E</b><b>D</b>efinition (1 line) → <b>E</b>xample (real life ya project se) → <b>E</b>dge/Benefit (kyun zaroori hai, kya trade-off hai). 45 se 90 second mein jawab do, phir ruk jao aur interviewer ko follow-up poochne do.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General OOP Interview Q&amp;A</h2>
+    <p class="step">Ye sawal kisi ek pillar ke nahi, poore OOP ke hain. Interview mein shuruaat aksar inhi se hoti hai.</p>
+
+    <details class="step"><summary>Q1. OOP aur procedural programming mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Procedural = recipe ki list (step 1, step 2...), saamaan alag rakha hai. OOP = har chef apna saamaan aur apni recipe saath rakhta hai, aur chefs aapas mein baat karte hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Procedural programming mein program functions ki sequence hai aur data alag structures mein hota hai jo functions ke beech pass hota hai, jaise C. OOP mein data aur us pe kaam karne wala behaviour ek object mein bundle hota hai, aur system objects ke interaction se banta hai. Procedural chhote, linear, performance-critical scripts ke liye simple hai. OOP bade, badalte systems mein better hai kyunki encapsulation se changes local rehte hain, abstraction se coupling kam hoti hai, aur polymorphism se naye types bina purana code chhede add hote hain. C# multi-paradigm hai: OOP ke saath functional (LINQ, lambdas, records) bhi support karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Ek better, doosra bekaar" mat bolo. "Problem ke size aur change frequency pe depend" bolo, aur C# multi-paradigm hai ye add karo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. OOP ke advantages aur disadvantages kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>LEGO blocks: kuch bhi bana lo, block badal lo (fayda). Par chhoti si cheez ke liye bhi blocks jodne padte hain aur zyada blocks = zyada weight (nuksaan).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Advantages: modularity, code reuse, real-world modeling, maintainability kyunki changes encapsulated rehte hain, extensibility polymorphism se, aur testability abstractions ki wajah se. Disadvantages: over-engineering ka risk, jaise unnecessary interfaces aur deep hierarchies; thoda performance overhead, jaise heap allocations, virtual calls, GC pressure; shared mutable state concurrency mein mushkil; aur inheritance galat use ho to tight coupling aur fragile base class problem. Isliye main OOP ko composition, immutability aur kuch functional ideas ke saath balance karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Disadvantages honestly bolna confidence dikhata hai. 3 fayde + 3 nuksaan + "main kaise balance karta hoon" = perfect structure.</div>
+    </details>
+
+    <details class="step"><summary>Q3. .NET mein ek object ka lifecycle kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Hotel room: check-in (new), stay (use), check-out ka koi waqt fix nahi; housekeeping (GC) tab saaf karti hai jab dekhti hai koi use nahi kar raha. Locker ki chaabi (unmanaged resource) aapko khud lautani padti hai (Dispose).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>new</code> pe CLR managed heap pe memory allocate karta hai, fields default values se zero hote hain, phir field initializers aur constructor chain (base se derived) chalti hai. Object tab tak zinda hai jab tak koi root, jaise stack variable, static field, ya GC handle, usse reach kar sake. Unreachable hone ke baad GC kabhi bhi memory reclaim karta hai; heap generational hai: Gen0, Gen1, Gen2, aur 85KB se bade objects LOH pe. Agar finalizer hai to object pehle finalization queue mein jaata hai, jo collection ko slow karta hai. Unmanaged resources jaise file handles ke liye hum <code>IDisposable</code> implement karke <code>using</code> se deterministic cleanup karte hain, kyunki GC ka timing non-deterministic hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Flow bolo: <b>allocate → construct → use → unreachable → GC/finalize</b>, aur end mein "Dispose deterministic hai, GC nahi" line. Ye sabse common follow-up ka jawab pehle hi de deta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. (Design) Parking lot ya library system OOP se kaise design karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle "naam" (nouns = classes), phir "kaam" (verbs = methods), phir "kya badlega" (abstractions), phir "rules kahan" (encapsulation).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main pehle requirements clarify karunga: kitne floors, vehicle types, pricing. Phir nouns se classes: <code>ParkingLot</code>, <code>Floor</code>, <code>ParkingSpot</code>, <code>Vehicle</code>, <code>Ticket</code>, <code>Payment</code>. <code>Vehicle</code> abstract hoga with <code>Bike</code>, <code>Car</code>, <code>Truck</code>, aur <code>ParkingSpot</code> ke paas size hoga; <code>CanFit(Vehicle)</code> spot khud decide karega, yaani Tell-Don't-Ask. Spot ka <code>IsFree</code> private set hoga aur sirf <code>Park()</code>/<code>Vacate()</code> se badlega: encapsulation. Pricing badalti rehti hai, to <code>IPricingStrategy</code> (hourly, flat, weekend) inject karunga: polymorphism + OCP. Spot allocation ke liye <code>ISpotAllocator</code> (nearest first). <code>ParkingLot</code> facade hoga jo <code>Enter(vehicle)</code> pe ticket aur <code>Exit(ticket)</code> pe fee deta hai. Concurrency ke liye spot allocation atomic rakhunga. Library system mein bhi same approach: <code>Book</code>, <code>BookCopy</code>, <code>Member</code>, <code>Loan</code>, aur <code>IFinePolicy</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Order follow karo: <b>clarify → entities → relationships (is-a / has-a) → behaviours → jo badlega uska interface → concurrency/extensibility</b>. Code se pehle whiteboard pe class diagram banao.</div>
+    </details>
+
+    <details class="step"><summary>Q5. OOP aur SOLID principles ka kya rishta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>4 pillars = auzaar (hathoda, aari). SOLID = un auzaaron se achha furniture banane ke niyam. Auzaar galat use ho to furniture tootega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pillars language features hain, SOLID unhe sahi use karne ke design guidelines hain. Single Responsibility encapsulation ko focus deta hai: ek class, ek reason to change. Open/Closed polymorphism aur abstraction se aata hai: naya behaviour nayi class se, purana code untouched. Liskov inheritance ko discipline deta hai: derived type base ki jagah bina surprise ke chalna chahiye. Interface Segregation abstraction ko chhota aur focused rakhta hai. Dependency Inversion kehta hai high-level aur low-level dono abstraction pe depend karein, jo ASP.NET Core ki DI ka base hai. Matlab OOP 'kya' deta hai, SOLID 'kaise achha' batata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har letter ko ek pillar se map karke bolo. Ye answer dikhata hai ki aap concepts ko jod ke sochte ho, alag-alag ratte nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q6. C# aur Java ke OOP mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do bhai jinki shakal milti hai (single inheritance, interfaces, GC), par aadatein alag hain (virtual default, properties, structs).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono mein single class inheritance, multiple interfaces aur garbage collection hai. Main differences: Java mein methods by default virtual hote hain, C# mein non-virtual, aur override ke liye explicit <code>virtual</code>/<code>override</code> chahiye; C# mein <code>new</code> se hiding bhi hai. C# mein first-class properties, events, delegates, operator overloading, indexers aur extension methods hain jo Java mein nahi. C# mein user-defined value types, yaani structs aur records, hain; Java mein records hain, par user-defined value types abhi mainstream nahi (Project Valhalla pe kaam chal raha hai). Generics: C# reified hain, runtime pe type info rehti hai; Java mein type erasure hai. Access modifiers mein C# ka <code>internal</code> assembly-level hai, Java ka default package-private. Dono mein default interface methods hain, aur C# mein static abstract interface members bhi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Top 3 bolo: <b>virtual by default nahi, reified generics, structs/value types</b>. Baaki interviewer pooche to add karo.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions (general OOP)</h2>
+    <ul>
+      <li class="step"><b>Kya C# pure OOP language hai?</b> Nahi. Static methods, primitive value types aur functional features hain; ye multi-paradigm hai (lekin sab kuch <code>object</code> se derive hota hai).</li>
+      <li class="step"><b>Class aur object mein memory kahan?</b> Class ki metadata/MethodTable type load pe ek baar; object instance heap pe har <code>new</code> ke saath. Reference variable stack pe ho sakta hai.</li>
+      <li class="step"><b>Bina class ke object ban sakta hai?</b> Anonymous types (<code>new { Name = "A" }</code>) se, lekin compiler andar ek class bana deta hai.</li>
+      <li class="step"><b>Coupling aur cohesion kya hain?</b> Cohesion = class ke andar ki cheezein kitni related (high achha). Coupling = classes ek doosre pe kitna depend (low achha).</li>
+      <li class="step"><b>Association, aggregation, composition?</b> Association = koi bhi rishta. Aggregation = has-a, part alag zinda reh sakta hai (Team-Player). Composition = has-a, part owner ke saath marta hai (Order-OrderLine).</li>
+      <li class="step"><b>Object ko copy kaise karte ho?</b> Shallow: <code>MemberwiseClone</code> ya record <code>with</code>. Deep: manual copy constructor ya serialization. <code>ICloneable</code> avoid (shallow/deep clear nahi).</li>
+      <li class="step"><b>Static class OOP ke against hai?</b> Stateless utility ke liye theek. Global mutable state ya hidden dependencies ke liye kharab, testing mushkil hoti hai.</li>
+      <li class="step"><b>Kya OOP functional programming ka dushman hai?</b> Nahi. Modern C# mein dono saath: immutable records, pure methods, LINQ, aur objects ke boundaries.</li>
+    </ul>
+  </div>
+
+</main>
+<footer>Next topic → 02: Classes, Objects, Structs and Interfaces</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function makeObjects() {
+    ['o1','o2','o3'].forEach(id => document.getElementById(id).classList.remove('show'));
+    ['o1','o2','o3'].forEach((id, i) => setTimeout(() => document.getElementById(id).classList.add('show'), 300 + i * 400));
+  }
+  function pie() {
+    ['p1','p2','p3','p4'].forEach(id => document.getElementById(id).classList.remove('on'));
+    ['p1','p2','p3','p4'].forEach((id, i) => setTimeout(() => document.getElementById(id).classList.add('on'), i * 300));
+  }
+</script>
+</body>
+</html>

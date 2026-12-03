@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌳 Inheritance | OOP in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .tree { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .node { padding: 10px 14px; border-radius: 10px; background: var(--purple); color: #2e1065; font-weight: 700; text-align: center; min-width: 140px; transition: all .5s; }
+  .node small { display: block; font-weight: 400; font-size: .78rem; }
+  .children { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .child { opacity: 0; transform: translateY(-40px); background: var(--orange); color: #431407; }
+  .child.grow { opacity: 1; transform: none; }
+  .gene { display: inline-block; background: #fde68a; color: #422006; padding: 0 6px; border-radius: 4px; margin: 2px; font-size: .75rem; opacity: 0; transition: opacity .5s; }
+  .gene.show { opacity: 1; }
+  .types { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .type { background: #0b1120; border-radius: 10px; padding: 12px; text-align: center; font-family: Consolas, monospace; font-size: .85rem; }
+  .type h4 { margin: 0 0 8px; color: var(--yellow); font-family: "Segoe UI", sans-serif; }
+  .type.no { border: 2px solid var(--red); }
+  .build { display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; min-height: 150px; }
+  .floor { width: min(260px, 90%); padding: 10px; border-radius: 8px; text-align: center; font-weight: 700; color: #0f172a; transform: translateY(-60px); opacity: 0; transition: all .5s cubic-bezier(.34,1.56,.64,1); }
+  .floor.on { transform: none; opacity: 1; }
+  .diamond { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; text-align: center; }
+  .diamond div { padding: 8px; border-radius: 8px; font-weight: 700; }
+  .q { animation: wobble 1s infinite; display: inline-block; }
+  @keyframes wobble { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg)} }
+  .castWrap { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; }
+  .heapObj { background: var(--orange); color: #431407; border-radius: 12px; padding: 12px 16px; text-align: center; font-size: 1.6rem; flex: 0 1 160px; }
+  .heapObj b { display: block; font-size: 1rem; } .heapObj small { display: block; font-size: .75rem; }
+  .castList { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; max-width: 420px; }
+  .castRow { display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #0b1120; border: 2px solid #334155; border-radius: 8px; padding: 6px 10px; transition: border-color .3s, transform .3s; }
+  .castRow code { font-size: .8rem; overflow-wrap: anywhere; }
+  .castRow.run { border-color: var(--yellow); transform: translateX(6px); }
+  .castRow.ok { border-color: var(--green); } .castRow.bad { border-color: var(--red); } .castRow.nul { border-color: var(--blue); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌳 Inheritance</h1>
+  <p>OOP Pillar 3 · "Papa ki cheezein bachche ko virasat mein"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-encapsulation.html">💊 Encapsulation</a>
+    <a href="02-abstraction.html">🎭 Abstraction</a>
+    <a href="03-inheritance.html" class="active">🌳 Inheritance</a>
+    <a href="04-polymorphism.html">🦎 Polymorphism</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Inheritance kya hai?</h2>
+    <p class="step">Inheritance mein ek class (<b>child / derived</b>) doosri class (<b>parent / base</b>) ke members (properties, methods) <b>apne aap le leti hai</b>.</p>
+    <p class="step">Isse <b>code reuse</b> hota hai. Common cheezein ek baar parent mein likho, sab children ko mil jaayengi.</p>
+    <p class="step">Inheritance ek <b>"IS-A"</b> rishta batata hai: <code>Dog</code> <b>is an</b> <code>Animal</code>, <code>Manager</code> <b>is an</b> <code>Employee</code>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Bachche ko papa se <b>surname, aankhon ka rang, ghar</b> virasat mein milta hai. Upar se wo apni khud ki skill bhi seekhta hai, jaise guitar bajana. Waise hi <code>Dog</code> ko <code>Animal</code> se <code>Name</code>, <code>Eat()</code>, <code>Sleep()</code> free mein mile, aur usne apna <code>Fetch()</code> jod liya.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: Virasat ka ped</h2>
+    <div class="demo step" data-onshow="growTree">
+      <span class="tag">ANIMATION</span>
+      <div class="tree">
+        <div class="node" id="parent">🐾 Animal<small>Name · Eat() · Sleep()</small></div>
+        <div class="children">
+          <div class="node child" id="c1">🐶 Dog : Animal<br><span class="gene">Name</span><span class="gene">Eat()</span><span class="gene">Sleep()</span><small>+ Fetch() (apna)</small></div>
+          <div class="node child" id="c2">🐱 Cat : Animal<br><span class="gene">Name</span><span class="gene">Eat()</span><span class="gene">Sleep()</span><small>+ ClimbTree() (apna)</small></div>
+          <div class="node child" id="c3">🐦 Bird : Animal<br><span class="gene">Name</span><span class="gene">Eat()</span><span class="gene">Sleep()</span><small>+ Fly() (apna)</small></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:14px"><button onclick="growTree()">▶ Phir se inherit karo</button></div>
+    </div>
+    <p class="step">Peele tags (<b>Name, Eat, Sleep</b>) parent se aaye. Har bachche ne apna ek naya method bhi joda.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Code</h2>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Animal</span>                         <span class="cm">// Parent / Base</span>
+{
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; }
+    <span class="kw">public</span> Animal(<span class="kw">string</span> name) => Name = name;
+    <span class="kw">public void</span> Eat()   => Console.WriteLine(<span class="st">$"{Name} kha raha hai"</span>);
+    <span class="kw">public void</span> Sleep() => Console.WriteLine(<span class="st">$"{Name} so raha hai"</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span>                    <span class="cm">// Child / Derived</span>
+{
+    <span class="kw">public</span> Dog(<span class="kw">string</span> name) : <span class="kw">base</span>(name) { }  <span class="cm">// parent ka constructor call</span>
+    <span class="kw">public void</span> Fetch() => Console.WriteLine(<span class="st">$"{Name} ball la raha hai"</span>);
+}
+
+<span class="kw">var</span> tommy = <span class="kw">new</span> <span class="ty">Dog</span>(<span class="st">"Tommy"</span>);
+tommy.Eat();     <span class="cm">// ✅ parent se mila</span>
+tommy.Fetch();   <span class="cm">// ✅ apna method</span></code></pre>
+    <ul>
+      <li class="step"><code>: Animal</code> ka matlab hai "Dog, Animal se inherit karta hai".</li>
+      <li class="step"><code>base(name)</code> se parent ka constructor call hota hai.</li>
+      <li class="step"><code>private</code> members inherit to hote hain (object mein memory hoti hai), lekin child unhe <b>seedha access nahi</b> kar sakta. <code>protected</code> chahiye.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Inheritance ke types (C# mein)</h2>
+    <div class="types step">
+      <div class="type"><h4>✅ Single</h4>A<br>⬇<br>B</div>
+      <div class="type"><h4>✅ Multilevel</h4>A<br>⬇<br>B<br>⬇<br>C</div>
+      <div class="type"><h4>✅ Hierarchical</h4>A<br>⬇ ⬇ ⬇<br>B &nbsp; C &nbsp; D</div>
+      <div class="type no"><h4>❌ Multiple (classes)</h4>A &nbsp; B<br>⬇ ⬇<br>C<br><small style="color:var(--red)">Class se allowed nahi</small></div>
+      <div class="type"><h4>✅ Multiple (interfaces)</h4>IA &nbsp; IB<br>⬇ ⬇<br>C<br><small style="color:var(--green)">Interfaces se allowed</small></div>
+    </div>
+    <p class="step">C# mein ek class ka <b>sirf ek parent class</b> ho sakta hai, lekin wo <b>kitne bhi interfaces</b> implement kar sakti hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 💎 Diamond Problem: multiple inheritance kyun nahi?</h2>
+    <p class="step">Maan lo <code>B</code> aur <code>C</code> dono <code>A</code> se aaye, aur dono ne <code>Show()</code> ko apne tarike se badla. Ab <code>D</code> dono se inherit kare to...</p>
+    <div class="demo step">
+      <div class="diamond">
+        <div></div><div style="background:var(--purple);color:#2e1065">A<br><small>Show()</small></div><div></div>
+        <div style="background:var(--blue);color:#0f172a">B<br><small>Show() → "B"</small></div><div></div><div style="background:var(--green);color:#052e16">C<br><small>Show() → "C"</small></div>
+        <div></div><div style="background:var(--orange);color:#431407">D<br><small>d.Show() → <span class="q">❓</span></small></div><div></div>
+      </div>
+    </div>
+    <p class="step"><code>d.Show()</code> "B" print kare ya "C"? <b>Confusion!</b> Isi ko <b>Diamond Problem</b> kehte hain. C# ne isse bachne ke liye classes ka multiple inheritance band rakha.</p>
+    <div class="box tip step"><b class="lbl">💡 C# 8+ default interface methods</b>Interfaces mein bhi default body ho sakti hai. Agar do interfaces mein same method ki default body ho aur conflict ho, to C# <b>compile time pe hi</b> class se explicitly decide karwata hai. Runtime pe confusion nahi hota.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ 🎬 Constructor kis order mein chalta hai?</h2>
+    <p class="step">Rule: <b>pehle parent, phir child</b>. Jaise building mein pehle neev (foundation), phir upar ki manzil.</p>
+    <div class="demo step" data-onshow="buildFloors">
+      <span class="tag">ANIMATION</span>
+      <div class="build">
+        <div class="floor" id="f1" style="background:var(--purple)">1️⃣ Animal() constructor</div>
+        <div class="floor" id="f2" style="background:var(--blue)">2️⃣ Dog() constructor</div>
+        <div class="floor" id="f3" style="background:var(--green)">3️⃣ Puppy() constructor</div>
+      </div>
+      <div class="center"><button onclick="buildFloors()">▶ new Puppy() chalao</button></div>
+      <div class="log" id="ctorLog">// output yahan aayega</div>
+    </div>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Animal</span> { <span class="kw">public</span> Animal() => Console.WriteLine(<span class="st">"1. Animal"</span>); }
+<span class="kw">class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span> { <span class="kw">public</span> Dog() => Console.WriteLine(<span class="st">"2. Dog"</span>); }
+<span class="kw">class</span> <span class="ty">Puppy</span> : <span class="ty">Dog</span> { <span class="kw">public</span> Puppy() => Console.WriteLine(<span class="st">"3. Puppy"</span>); }
+
+<span class="kw">new</span> <span class="ty">Puppy</span>();   <span class="cm">// Output: 1. Animal → 2. Dog → 3. Puppy</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Dhyan do</b>Agar parent mein <b>parameterless constructor nahi hai</b>, to child ko <code>: base(...)</code> se khud call karna padega, warna compile error aayega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Important keywords</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Keyword</th><th>Kya karta hai?</th></tr>
+        <tr><td><code>base</code></td><td>Parent ka constructor ya method call karna: <code>base.Show()</code></td></tr>
+        <tr><td><code>protected</code></td><td>Member sirf class aur uske bachchon ko dikhe</td></tr>
+        <tr><td><code>virtual</code></td><td>"Child chahe to is method ko badal sakta hai"</td></tr>
+        <tr><td><code>override</code></td><td>Child ne parent ka virtual method badal diya</td></tr>
+        <tr><td><code>sealed</code></td><td>Class pe: aage koi inherit nahi kar sakta. Method pe: aage koi override nahi kar sakta.</td></tr>
+        <tr><td><code>abstract</code></td><td>Class ka object nahi banega, aur abstract method child ko banana hi padega</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Fun fact</b>C# mein har class chupchaap <code>System.Object</code> se inherit karti hai. Isliye har object pe <code>ToString()</code>, <code>Equals()</code>, <code>GetHashCode()</code> milte hain. <code>string</code> ek <code>sealed</code> class hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Composition over Inheritance 🧩</h2>
+    <p class="step"><b>Inheritance = "IS-A"</b>: Dog <b>is an</b> Animal. <b>Composition = "HAS-A"</b>: Car <b>has an</b> Engine.</p>
+<pre class="step"><code><span class="cm">// ❌ Galat: Car koi Engine thodi hai!</span>
+<span class="kw">class</span> <span class="ty">Car</span> : <span class="ty">Engine</span> { }
+
+<span class="cm">// ✅ Sahi: Car ke paas Engine hai (composition)</span>
+<span class="kw">class</span> <span class="ty">Car</span>(<span class="ty">IEngine</span> engine)
+{
+    <span class="kw">public void</span> Start() => engine.Start();
+}
+<span class="cm">// Ab PetrolEngine, ElectricEngine kuch bhi laga do 🔌</span></code></pre>
+    <ul>
+      <li class="step">⚠️ <b>Fragile base class problem:</b> parent mein ek change kiya aur saare bachche toot gaye.</li>
+      <li class="step">⚠️ Gehri inheritance (5-6 level) samajhna aur debug karna mushkil hai.</li>
+      <li class="step">✅ Composition mein parts plug-and-play hain, runtime pe badal sakte ho, aur test karna aasaan hai.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Rule of thumb</b>Sachcha "is-a" rishta ho aur common behaviour share ho, tab hi inheritance lo. Baaki sab jagah <b>composition + interface + DI</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Upcasting, downcasting, is / as / pattern matching</h2>
+    <p class="step"><b>Upcasting</b> = child object ko parent type ke reference mein rakhna (<code>Animal a = new Dog()</code>). Ye hamesha safe hai, <b>implicit</b> hota hai. <b>Downcasting</b> = parent reference ko wapas child type mein lena. Ye risky hai, <b>explicit</b> karna padta hai.</p>
+    <p class="step">Yaad rakho: cast <b>object ko nahi badalta</b>. Heap pe object jo tha wahi rehta hai; sirf aapka <b>"chashma" (reference type)</b> badalta hai ki aap uske kaunse members dekh sakte ho.</p>
+    <div class="demo step" data-onshow="castCheckPlay">
+      <span class="tag">ANIMATION · Animal a = new Dog("Tommy");</span>
+      <div class="castWrap">
+        <div class="heapObj">🐶<b>Dog object</b><small>heap pe (asli type: Dog)</small></div>
+        <div class="castList">
+          <div class="castRow" id="cr0"><code>Dog d = (Dog)a;</code><span id="crr0">⏳</span></div>
+          <div class="castRow" id="cr1"><code>Cat c = (Cat)a;</code><span id="crr1">⏳</span></div>
+          <div class="castRow" id="cr2"><code>Cat? c2 = a as Cat;</code><span id="crr2">⏳</span></div>
+          <div class="castRow" id="cr3"><code>if (a is Dog dog) dog.Fetch();</code><span id="crr3">⏳</span></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="castCheckPlay()">▶ Phir se chalao</button></div>
+      <div class="log" id="castLog">// CLR har cast pe object ka asli type check karta hai...</div>
+    </div>
+<pre class="step"><code><span class="ty">Animal</span> a = <span class="kw">new</span> <span class="ty">Dog</span>(<span class="st">"Tommy"</span>);   <span class="cm">// upcast: implicit, safe</span>
+<span class="cm">// a.Fetch();                   ❌ compile error: Animal ke chashme se Fetch nahi dikhta</span>
+
+<span class="ty">Dog</span> d1 = (<span class="ty">Dog</span>)a;                <span class="cm">// downcast: chalega, asli object Dog hai</span>
+<span class="ty">Cat</span> c1 = (<span class="ty">Cat</span>)a;                <span class="cm">// 💥 runtime InvalidCastException</span>
+<span class="ty">Cat</span>? c2 = a <span class="kw">as</span> <span class="ty">Cat</span>;             <span class="cm">// null, exception nahi (sirf reference/nullable types pe)</span>
+
+<span class="cm">// ✅ Modern tarika: type pattern (check + cast ek saath)</span>
+<span class="kw">if</span> (a <span class="kw">is</span> <span class="ty">Dog</span> dog) dog.Fetch();
+
+<span class="cm">// ✅ switch expression + property pattern</span>
+<span class="kw">string</span> sound = a <span class="kw">switch</span>
+{
+    <span class="ty">Dog</span> { Name: <span class="st">"Tommy"</span> } =&gt; <span class="st">"Bhau (Tommy special)"</span>,
+    <span class="ty">Dog</span>                   =&gt; <span class="st">"Bhau"</span>,
+    <span class="ty">Cat</span>                   =&gt; <span class="st">"Meow"</span>,
+    <span class="kw">null</span>                  =&gt; <span class="st">"kuch nahi"</span>,
+    _                     =&gt; <span class="st">"???"</span>
+};</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tarika</th><th>Fail hone pe</th><th>Value types?</th><th>Kab use?</th></tr>
+        <tr><td><code>(T)x</code> cast</td><td><code>InvalidCastException</code></td><td>Haan (unboxing bhi)</td><td>Jab 100% pata ho; galat hua to bug hai, crash theek hai</td></tr>
+        <tr><td><code>x as T</code></td><td><code>null</code></td><td>Sirf nullable (<code>int?</code>)</td><td>Purana style; ab <code>is T t</code> better</td></tr>
+        <tr><td><code>x is T t</code></td><td><code>false</code></td><td>Haan</td><td>Check + cast ek line mein, null-safe</td></tr>
+        <tr><td><code>switch</code> patterns</td><td><code>_</code> branch / <code>SwitchExpressionException</code></td><td>Haan</td><td>Multiple types pe branching</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Unboxing exact type maangta hai</b><code>object o = 42; long l = (long)o;</code> → <b>InvalidCastException</b>! Boxed <code>int</code> ko sirf <code>int</code> mein unbox kar sakte ho: <code>long l = (int)o;</code></div>
+    <div class="box tip step"><b class="lbl">💡 Design smell</b>Code mein bahut saare downcasts / <code>is</code> checks hain? Shayad wo behaviour ek <b>virtual method</b> hona chahiye tha (polymorphism). Downcasting ka zyada use LSP ya design problem ka sign hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Method hiding (<code>new</code>) ko gehraai se</h2>
+    <p class="step"><b>override</b> = parent ki entry <b>replace</b> (runtime pe object ka type decide karta hai). <b>new</b> = parent ka method waisa hi, child ne <b>same naam ka alag naya method</b> bana diya (compile time pe <b>reference ka type</b> decide karta hai).</p>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Parent</span>
+{
+    <span class="kw">public void</span> Greet()          =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Parent.Greet"</span>);
+    <span class="kw">public virtual void</span> Bye()     =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Parent.Bye"</span>);
+}
+<span class="kw">class</span> <span class="ty">Child</span> : <span class="ty">Parent</span>
+{
+    <span class="kw">public new void</span> Greet()      =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Child.Greet"</span>);  <span class="cm">// hiding</span>
+    <span class="kw">public override void</span> Bye()   =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Child.Bye"</span>);    <span class="cm">// overriding</span>
+}
+
+<span class="ty">Parent</span> p = <span class="kw">new</span> <span class="ty">Child</span>();
+p.Greet();   <span class="cm">// Parent.Greet  ← reference type (Parent) dekha gaya</span>
+p.Bye();     <span class="cm">// Child.Bye     ← object type (Child) dekha gaya</span>
+((<span class="ty">Child</span>)p).Greet();  <span class="cm">// Child.Greet</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Reference type → Object type</th><th><code>new</code> wala method</th><th><code>override</code> wala method</th></tr>
+        <tr><td><code>Parent p = new Parent()</code></td><td>Parent</td><td>Parent</td></tr>
+        <tr><td><code>Parent p = new Child()</code></td><td><b>Parent</b> 😮</td><td><b>Child</b></td></tr>
+        <tr><td><code>Child c = new Child()</code></td><td>Child</td><td>Child</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step"><code>new</code> na likho to bhi hiding hi hoti hai, bas compiler <b>warning CS0108</b> deta hai ("use new keyword if hiding was intended"). <code>new</code> sirf batata hai "haan, maine jaan-boojh ke kiya".</li>
+      <li class="step"><code>new</code> virtual method ko bhi hide kar sakta hai, aur fields, properties, nested types ko bhi.</li>
+      <li class="step"><b>Kab legit hai?</b> Jab base class (kisi library) ne baad mein aapke method ke naam ka method add kar diya: versioning conflict. Ya jab return type ko zyada specific dikhana ho (C# 9 se iske liye covariant return better hai).</li>
+      <li class="step">Baaki cases mein hiding <b>confusing bug</b> deta hai: same object, alag reference = alag behaviour. LSP bhi tootta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Constructor gotchas + static members</h2>
+    <h3 class="step">⚠️ Base constructor mein virtual method call karna</h3>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Base</span>
+{
+    <span class="kw">public</span> Base() { Init(); }                     <span class="cm">// ❌ virtual call constructor se</span>
+    <span class="kw">protected virtual void</span> Init() { }
+}
+<span class="kw">class</span> <span class="ty">Derived</span> : <span class="ty">Base</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; _log;
+    <span class="kw">public</span> Derived() { _log = []; }             <span class="cm">// ye BAAD mein chalega</span>
+    <span class="kw">protected override void</span> Init() =&gt; _log.Add(<span class="st">"init"</span>);   <span class="cm">// 💥 NullReferenceException</span>
+}</code></pre>
+    <ul>
+      <li class="step">C# mein object ka type <b>shuru se hi</b> <code>Derived</code> hota hai, isliye base constructor ke andar bhi virtual call <b>child ka override</b> chalata hai. Lekin child ka constructor body abhi chala hi nahi, to uski state adhoori hai.</li>
+      <li class="step">Exact order: <b>(1) Derived ke field initializers → (2) Base ke field initializers → (3) Base constructor body → (4) Derived constructor body</b>. Isliye field initializer wale fields bach jaate hain, constructor body wale nahi.</li>
+      <li class="step">C++ mein base constructor ke andar base version hi chalta hai; C#/Java mein derived. Ye fark interview mein poocha jaata hai. Analyzer rule <b>CA2214</b> isse warn karta hai.</li>
+    </ul>
+    <h3 class="step">🚫 Constructors inherit nahi hote</h3>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Animal</span> { <span class="kw">public</span> Animal(<span class="kw">string</span> name) { } }
+<span class="kw">class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span> { <span class="kw">public</span> Dog(<span class="kw">string</span> name) : <span class="kw">base</span>(name) { } } <span class="cm">// khud declare karna padega</span>
+<span class="cm">// new Dog()  ❌ Dog() exist nahi karta; Animal(string) bhi Dog pe "free" nahi aata</span>
+
+<span class="kw">class</span> <span class="ty">Puppy</span>(<span class="kw">string</span> name) : <span class="ty">Dog</span>(name);  <span class="cm">// C# 12 primary constructor se chhota syntax</span></code></pre>
+    <h3 class="step">🧊 Static members aur inheritance</h3>
+    <ul>
+      <li class="step">Static members <b>type ke saath</b> hote hain, object ke saath nahi. Child class base ke static members ko <b>access</b> kar sakti hai (<code>Child.Count</code> compile hota hai), lekin field <b>ek hi copy</b> hai, alag nahi banti.</li>
+      <li class="step">Static methods <b>virtual/override nahi</b> ho sakte (classes mein). <code>new</code> se hide ho sakte hain. Polymorphism static pe kaam nahi karta (sirf interfaces ke <code>static abstract</code> members generics ke through).</li>
+      <li class="step">Generic base ka static har closed type ke liye alag hota hai: <code>Repo&lt;User&gt;.Count</code> aur <code>Repo&lt;Order&gt;.Count</code> do alag fields.</li>
+      <li class="step">Static constructor bhi inherit nahi hota; har type ka apna, pehli baar use hone pe ek baar chalta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: System.Object ke members aur unhe sahi override karna</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Member</th><th>Default behaviour</th><th>Override kab?</th></tr>
+        <tr><td><code>ToString()</code></td><td>Type ka full naam (<code>MyApp.Point</code>)</td><td>Debugging/logging ke liye readable text</td></tr>
+        <tr><td><code>Equals(object?)</code></td><td>Class: reference equality. Struct: field-by-field (reflection, slow)</td><td>Value objects (Money, Point) ke liye</td></tr>
+        <tr><td><code>GetHashCode()</code></td><td>Class: object identity based. Struct: fields based</td><td><b>Hamesha Equals ke saath</b></td></tr>
+        <tr><td><code>GetType()</code></td><td>Runtime type (non-virtual)</td><td>Override nahi ho sakta</td></tr>
+        <tr><td><code>MemberwiseClone()</code></td><td>Shallow copy (protected)</td><td>Clone banane mein andar use</td></tr>
+        <tr><td><code>Finalize()</code></td><td>Kuch nahi</td><td>Sirf unmanaged resources; <code>~ClassName()</code> syntax. Usually <code>IDisposable</code> + <code>SafeHandle</code> better</td></tr>
+        <tr><td><code>static ReferenceEquals</code>, <code>static Equals(a,b)</code></td><td>Identity / null-safe equals</td><td>Override nahi hote</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Money</span> : <span class="ty">IEquatable</span>&lt;<span class="ty">Money</span>&gt;
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; }
+    <span class="kw">public string</span> Currency { <span class="kw">get</span>; }
+    <span class="kw">public</span> Money(<span class="kw">decimal</span> a, <span class="kw">string</span> c) { Amount = a; Currency = c; }
+
+    <span class="kw">public bool</span> Equals(<span class="ty">Money</span>? other) =&gt;                 <span class="cm">// typed, boxing-free</span>
+        other <span class="kw">is not null</span> &amp;&amp; Amount == other.Amount &amp;&amp; Currency == other.Currency;
+
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? obj) =&gt; Equals(obj <span class="kw">as</span> <span class="ty">Money</span>);
+    <span class="kw">public override int</span> GetHashCode() =&gt; <span class="ty">HashCode</span>.Combine(Amount, Currency);  <span class="cm">// same fields!</span>
+    <span class="kw">public override string</span> ToString() =&gt; <span class="st">$"{Amount} {Currency}"</span>;
+
+    <span class="kw">public static bool operator</span> ==(<span class="ty">Money</span>? l, <span class="ty">Money</span>? r) =&gt; Equals(l, r);
+    <span class="kw">public static bool operator</span> !=(<span class="ty">Money</span>? l, <span class="ty">Money</span>? r) =&gt; !Equals(l, r);
+}
+<span class="cm">// Shortcut: public record Money(decimal Amount, string Currency);  ← ye sab compiler likh deta hai</span></code></pre>
+    <ul>
+      <li class="step"><b>Golden rule:</b> agar <code>a.Equals(b)</code> true hai to <code>a.GetHashCode() == b.GetHashCode()</code> <b>hona hi chahiye</b>. Warna <code>Dictionary</code>/<code>HashSet</code> object dhoondh nahi payenge. Compiler warning <b>CS0659</b> deta hai.</li>
+      <li class="step">Equals ke contract: reflexive, symmetric, transitive, consistent, aur <code>x.Equals(null)</code> false. Hash code mein <b>mutable fields</b> mat lo; object Dictionary mein "kho" jaayega.</li>
+      <li class="step">Class ko <code>sealed</code> rakha, kyunki inheritance ke saath equality symmetric rakhna mushkil hai. Records ye <code>EqualityContract</code> property se handle karte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: protected ka chhupa rule, interface inheritance, record inheritance</h2>
+    <h3 class="step">🔐 protected sirf "apne type" ke reference se</h3>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Animal</span> { <span class="kw">protected int</span> Energy; }
+<span class="kw">class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span>
+{
+    <span class="kw">void</span> Test(<span class="ty">Animal</span> a, <span class="ty">Dog</span> d, <span class="ty">Cat</span> c)
+    {
+        Energy = 10;        <span class="cm">// ✅ apna (this)</span>
+        d.Energy = 10;      <span class="cm">// ✅ Dog reference se</span>
+        a.Energy = 10;      <span class="cm">// ❌ CS1540: Animal reference se nahi (ho sakta hai wo Cat ho!)</span>
+        c.Energy = 10;      <span class="cm">// ❌ Cat ki protected state Dog nahi chhoo sakta</span>
+    }
+}
+<span class="kw">class</span> <span class="ty">Cat</span> : <span class="ty">Animal</span> { }</code></pre>
+    <p class="step">Reason: <code>protected</code> ka matlab "meri family line ke andar". Dog ko Cat ke internals chhoone ka haq nahi, chahe dono Animal hon. Access <b>sirf usi derived type (ya uske neeche)</b> ke reference se milta hai.</p>
+    <h3 class="step">🔗 Interface inheritance</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IReadRepo</span>&lt;<span class="ty">T</span>&gt;  { <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetAsync(<span class="kw">int</span> id); }
+<span class="kw">public interface</span> <span class="ty">IWriteRepo</span>&lt;<span class="ty">T</span>&gt; { <span class="ty">Task</span> AddAsync(<span class="ty">T</span> item); }
+<span class="kw">public interface</span> <span class="ty">IRepo</span>&lt;<span class="ty">T</span>&gt; : <span class="ty">IReadRepo</span>&lt;<span class="ty">T</span>&gt;, <span class="ty">IWriteRepo</span>&lt;<span class="ty">T</span>&gt; { }   <span class="cm">// interface multiple inherit kar sakta hai</span></code></pre>
+    <p class="step">Interface inheritance <b>contract jodta hai</b>, code nahi (DIM ke alawa). <code>IList&lt;T&gt; : ICollection&lt;T&gt; : IEnumerable&lt;T&gt;</code> isi ka example hai. Chhote interfaces jodna = ISP friendly.</p>
+    <h3 class="step">📜 Record inheritance</h3>
+<pre class="step"><code><span class="kw">public abstract record</span> <span class="ty">Shape</span>(<span class="kw">string</span> Color);
+<span class="kw">public record</span> <span class="ty">Circle</span>(<span class="kw">string</span> Color, <span class="kw">double</span> R) : <span class="ty">Shape</span>(Color);
+
+<span class="ty">Shape</span> s1 = <span class="kw">new</span> <span class="ty">Circle</span>(<span class="st">"Red"</span>, 2);
+<span class="ty">Shape</span> s2 = s1 <span class="kw">with</span> { Color = <span class="st">"Blue"</span> };   <span class="cm">// virtual clone: s2 bhi Circle hi hai (R = 2)</span>
+<span class="ty">Console</span>.WriteLine(s2);                     <span class="cm">// Circle { Color = Blue, R = 2 }</span></code></pre>
+    <ul>
+      <li class="step">Record sirf record se inherit kar sakta hai, aur class record se inherit nahi kar sakti.</li>
+      <li class="step">Equality mein <code>EqualityContract</code> (runtime type) bhi compare hota hai: <code>Shape</code> aur <code>Circle</code> same values ke saath bhi equal nahi.</li>
+      <li class="step"><code>with</code> virtual clone method use karta hai, to base reference se bhi derived ka sahi copy banta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Inheritance aur LSP + C++ vs C# multiple inheritance</h2>
+    <p class="step"><b>Liskov Substitution Principle</b>: jahan base type chalta hai, wahan koi bhi derived type <b>bina surprise</b> ke chalna chahiye. Inheritance sirf "is-a" bolne se sahi nahi hota; <b>behaviour</b> bhi substitutable hona chahiye.</p>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Rectangle</span> { <span class="kw">public virtual int</span> W { <span class="kw">get</span>; <span class="kw">set</span>; } <span class="kw">public virtual int</span> H { <span class="kw">get</span>; <span class="kw">set</span>; } }
+<span class="kw">class</span> <span class="ty">Square</span> : <span class="ty">Rectangle</span>                  <span class="cm">// math mein square "is-a" rectangle...</span>
+{
+    <span class="kw">public override int</span> W { <span class="kw">set</span> { <span class="kw">base</span>.W = <span class="kw">base</span>.H = value; } }
+    <span class="kw">public override int</span> H { <span class="kw">set</span> { <span class="kw">base</span>.W = <span class="kw">base</span>.H = value; } }
+}
+
+<span class="kw">void</span> Resize(<span class="ty">Rectangle</span> r) { r.W = 5; r.H = 4; <span class="ty">Console</span>.WriteLine(r.W * r.H); }
+Resize(<span class="kw">new</span> <span class="ty">Rectangle</span>());   <span class="cm">// 20</span>
+Resize(<span class="kw">new</span> <span class="ty">Square</span>());      <span class="cm">// 16 😱 caller ki expectation toot gayi = LSP violation</span></code></pre>
+    <ul>
+      <li class="step">LSP todne ke signs: override mein <code>NotImplementedException</code>/<code>NotSupportedException</code>, base ke rules (preconditions) ko zyada strict karna, ya caller ka <code>if (x is Square)</code> likhna.</li>
+      <li class="step">Fix: common <code>IShape</code> interface (<code>Area()</code>), aur Square/Rectangle alag immutable types.</li>
+    </ul>
+    <h3 class="step">🤔 C++ deta hai, C# kyun nahi?</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>C++</th><th>C# / .NET</th></tr>
+        <tr><td>Multiple class inheritance</td><td>✅ Allowed, diamond ke liye <code>virtual</code> inheritance</td><td>❌ Sirf ek base class</td></tr>
+        <tr><td>Complexity</td><td>Object layout, pointer adjustment, ambiguity rules bahut complex</td><td>Simple single-chain layout; CLR, reflection, GC aur cross-language (VB, F#) sab simple</td></tr>
+        <tr><td>Alternative</td><td>Mixins via templates</td><td>Multiple interfaces + DIM + composition + extension methods</td></tr>
+        <tr><td>Base ctor mein virtual call</td><td>Base version chalta hai</td><td>Derived override chalta hai (gotcha)</td></tr>
+        <tr><td>Object slicing</td><td>Value se pass karne pe hota hai</td><td>Classes reference types hain, slicing nahi</td></tr>
+      </table>
+    </div>
+    <div class="box say step"><b class="lbl">🎤 One-liner</b>"C# designers ne decide kiya ki multiple class inheritance ki complexity (diamond, layout, ambiguity) uske fayde se zyada hai, isliye single class inheritance + multiple interfaces ka model chuna, jo Java jaisa hi hai."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle socho, phir jawab kholo.</p>
+    <div class="step"><h3>Puzzle 1: base constructor + virtual call</h3>
+<pre><code><span class="kw">class</span> <span class="ty">Base</span>
+{
+    <span class="kw">public</span> Base() =&gt; Print();
+    <span class="kw">public virtual void</span> Print() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Base"</span>);
+}
+<span class="kw">class</span> <span class="ty">Derived</span> : <span class="ty">Base</span>
+{
+    <span class="kw">private string</span> _a = <span class="st">"A"</span>;        <span class="cm">// field initializer</span>
+    <span class="kw">private string</span>? _b;
+    <span class="kw">public</span> Derived() =&gt; _b = <span class="st">"B"</span>;   <span class="cm">// constructor body</span>
+    <span class="kw">public override void</span> Print() =&gt; <span class="ty">Console</span>.WriteLine(_a + <span class="st">" "</span> + (_b ?? <span class="st">"null"</span>));
+}
+<span class="kw">new</span> <span class="ty">Derived</span>();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A null</b>. Base constructor ke andar bhi override (<code>Derived.Print</code>) chalta hai. Derived ke <b>field initializers</b> base constructor se <b>pehle</b> chal chuke the, isliye <code>_a = "A"</code>; lekin <b>constructor body</b> abhi nahi chali, isliye <code>_b</code> null.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 2: new vs override</h3>
+<pre><code><span class="kw">class</span> <span class="ty">A</span> { <span class="kw">public void</span> Hi() =&gt; <span class="ty">Console</span>.Write(<span class="st">"A "</span>); <span class="kw">public virtual void</span> V() =&gt; <span class="ty">Console</span>.Write(<span class="st">"A.V "</span>); }
+<span class="kw">class</span> <span class="ty">B</span> : <span class="ty">A</span> { <span class="kw">public new void</span> Hi() =&gt; <span class="ty">Console</span>.Write(<span class="st">"B "</span>); <span class="kw">public override void</span> V() =&gt; <span class="ty">Console</span>.Write(<span class="st">"B.V "</span>); }
+
+<span class="ty">A</span> x = <span class="kw">new</span> <span class="ty">B</span>();
+x.Hi(); x.V(); ((<span class="ty">B</span>)x).Hi();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A B.V B</b>. <code>Hi</code> hidden hai, to reference type <code>A</code> dekh ke <code>A.Hi</code>. <code>V</code> override hai, to object type <code>B</code> ka chala. Cast ke baad reference <code>B</code> hai, to <code>B.Hi</code>.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 3: boxing + cast</h3>
+<pre><code><span class="kw">object</span> o = 42;
+<span class="ty">Console</span>.WriteLine(o <span class="kw">is int</span>);
+<span class="ty">Console</span>.WriteLine(o <span class="kw">is long</span>);
+<span class="kw">long</span> l = (<span class="kw">long</span>)o;
+<span class="ty">Console</span>.WriteLine(l);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True</b>, <b>False</b>, phir <b>InvalidCastException</b>. Boxed value ko sirf uske exact type (<code>int</code>) mein unbox kar sakte ho. Sahi: <code>long l = (int)o;</code> (unbox, phir implicit widening).</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 4: static field aur child class</h3>
+<pre><code><span class="kw">class</span> <span class="ty">P</span> { <span class="kw">public static int</span> Count; <span class="kw">public</span> P() =&gt; Count++; }
+<span class="kw">class</span> <span class="ty">C</span> : <span class="ty">P</span> { }
+
+<span class="kw">new</span> <span class="ty">P</span>(); <span class="kw">new</span> <span class="ty">C</span>(); <span class="kw">new</span> <span class="ty">C</span>();
+<span class="ty">Console</span>.WriteLine(<span class="ty">C</span>.Count + <span class="st">" "</span> + <span class="ty">P</span>.Count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>3 3</b>. Static field ki <b>ek hi copy</b> hai (P pe). <code>C.Count</code> usi field ko point karta hai. Har <code>new C()</code> bhi base constructor <code>P()</code> chalata hai, to teeno baar increment hua.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 5: Equals override, GetHashCode nahi</h3>
+<pre><code><span class="kw">class</span> <span class="ty">Pt</span>
+{
+    <span class="kw">public int</span> X;
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? o) =&gt; o <span class="kw">is</span> <span class="ty">Pt</span> p &amp;&amp; p.X == X;
+}
+<span class="kw">var</span> set = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="ty">Pt</span>&gt; { <span class="kw">new</span>() { X = 1 } };
+<span class="ty">Console</span>.WriteLine(<span class="kw">new</span> <span class="ty">Pt</span> { X = 1 }.Equals(<span class="kw">new</span> <span class="ty">Pt</span> { X = 1 }));
+<span class="ty">Console</span>.WriteLine(set.Contains(<span class="kw">new</span> <span class="ty">Pt</span> { X = 1 }));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True</b> aur (practically hamesha) <b>False</b>, saath mein warning CS0659. HashSet pehle <code>GetHashCode()</code> se bucket dhoondhta hai; default hash object identity pe hai, to naye object ka bucket alag, Equals tak baat hi nahi pahunchti. Fix: <code>GetHashCode() =&gt; X.GetHashCode()</code>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Private members inherit hote hain?</b> Haan, object mein memory hoti hai, lekin child unhe naam se access nahi kar sakta.</li>
+      <li class="step"><b>Constructors inherit hote hain?</b> Nahi. Har class apne constructors declare karti hai aur <code>: base(...)</code> se chain karti hai.</li>
+      <li class="step"><b>Struct inherit kar sakta hai?</b> Nahi, struct implicitly sealed hai aur <code>System.ValueType</code> se aata hai. Interfaces implement kar sakta hai.</li>
+      <li class="step"><b>Static class se inherit?</b> Nahi. Static class sealed hai aur sirf <code>object</code> se derive hoti hai.</li>
+      <li class="step"><b>Override karte waqt access modifier badal sakte ho?</b> Nahi, override ka access base ke barabar hona chahiye (CS0507).</li>
+      <li class="step"><b><code>base.base.Method()</code> possible hai?</b> Nahi. Sirf immediate parent ka <code>base</code> milta hai.</li>
+      <li class="step"><b>Non-virtual method pe <code>sealed</code>?</b> Nahi. <code>sealed</code> method pe sirf <code>sealed override</code> ke roop mein lagta hai.</li>
+      <li class="step"><b>Class record se inherit kar sakti hai?</b> Nahi. Record sirf record se, class sirf class se.</li>
+      <li class="step"><b>C# mein object slicing hota hai?</b> Classes ke saath nahi (reference). Struct ko interface/base mein daalne pe boxing hoti hai, slicing nahi.</li>
+      <li class="step"><b>Inheritance depth kitni theek hai?</b> Koi hard limit nahi, par 2 se 3 level ke baad smell. Analyzer CA1501 deep hierarchy pe warn karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo.</p>
+
+    <details class="step"><summary>Q1. Inheritance kya hai aur iske fayde kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + "is-a" + code reuse + ek real example. Aur end mein ek line "composition bhi consider karta hoon" bol do. Wo senior touch hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Inheritance ek mechanism hai jisme derived class base class ke members reuse karti hai, aur ye 'is-a' relationship represent karta hai. Jaise <code>SavingsAccount</code> aur <code>CurrentAccount</code> dono <code>BankAccount</code> se inherit karte hain aur common logic jaise <code>Deposit()</code> share karte hain. Iske fayde hain code reuse, ek clear hierarchy, aur polymorphism enable hona. Lekin main ise sirf true is-a cases mein use karta hoon. Baaki jagah composition prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line mein trade-off bolna dikhata hai ki aapko sirf feature nahi, <b>uski limitation</b> bhi pata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. C# multiple inheritance support karta hai? Kyun nahi?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Classes se nahi (diamond problem). Interfaces se haan. Bonus: C# 8 default interface methods.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, C# classes ke liye multiple inheritance support nahi karta. Ek class sirf ek base class se derive ho sakti hai. Iska reason diamond problem hai: agar do parents same member ka alag implementation dein, to ambiguity hoti hai. Lekin ek class multiple interfaces implement kar sakti hai. C# 8 se interfaces mein default implementation bhi ho sakti hai, aur conflict hone pe compiler class se explicitly resolve karwata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Diamond ka chhota sa diagram haath se bana ke dikha sakte ho (A → B, C → D). Visual jawab yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Constructor ka execution order kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Upar se neeche: Base → Derived. Neev pehle, manzil baad mein. Finalizer ulta chalta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Constructors hierarchy ke top se neeche chalte hain: pehle base class ka constructor, phir derived class ka. Isse derived class ke paas use karne ke liye base part pehle se initialize ho chuka hota hai. Agar base class mein parameterless constructor nahi hai, to derived class ko <code>: base(...)</code> se explicitly call karna padta hai. Finalizers reverse order mein chalte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Output-prediction sawaal mein <b>zor se sochte hue</b> step-by-step bolo. Interviewer process dekhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. "Composition over inheritance" kyun bolte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>is-a vs has-a. Fragile base class problem. Flexibility aur testing.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Inheritance base aur derived class ke beech tight coupling banata hai. Base mein change sab subclasses ko affect kar sakta hai, jise fragile base class problem kehte hain, aur deep hierarchies samajhna mushkil hota hai. Composition mein hum chhote objects ko interfaces ke through combine karte hain, to parts runtime pe swap ho sakte hain aur alag se test ho sakte hain. Main inheritance sirf genuine is-a relationship ke liye use karta hoon, aur baaki ke liye composition aur DI."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>"Fragile base class problem"</b> ka naam lena depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. sealed class kya hai? Kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>sealed = "ab aage koi bachcha nahi". Example: <code>string</code>. Security, design intent aur thoda performance.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>sealed</code> class ko inherit nahi kiya ja sakta. Main ise tab use karta hoon jab class extension ke liye design nahi hui, jaise security-sensitive classes ya DTOs, taaki koi galat tarike se behaviour override na kare. .NET mein <code>string</code> sealed hai. Ek side benefit ye hai ki JIT sealed types pe virtual calls ko devirtualize kar sakta hai, to thoda performance gain hota hai. Method pe <code>sealed override</code> se aage overriding rok sakte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"JIT devirtualization" ek advanced point hai. Ek line mein bol do, uspe zyada mat ruko.</div>
+    </details>
+
+          <details class="step"><summary>Q6. Upcasting aur downcasting kya hai? is aur as mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dog ko "Animal" bulana hamesha sahi (upcast). "Animal" ko "Dog" bulana tabhi sahi jab wo sach mein Dog ho (downcast). Galat hua to CLR pakad lega.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Upcasting derived object ko base reference mein rakhna hai, jo implicit aur hamesha safe hai. Downcasting base reference ko derived type mein convert karna hai, jo explicit hai aur runtime pe check hota hai; galat type pe <code>InvalidCastException</code> aata hai. <code>as</code> operator fail hone pe exception ki jagah null deta hai, aur sirf reference ya nullable types pe kaam karta hai. Modern C# mein main <code>is</code> type pattern prefer karta hoon, jaise <code>if (a is Dog d)</code>, jo check aur cast ek saath, null-safe karta hai. Cast object ko nahi badalta, sirf reference ka view badalta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein bolo: "bahut downcasting design smell hai, wahan virtual method better hai". Ye senior soch dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q7. Method hiding (new) aur method overriding mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Override = purani photo frame mein nayi photo laga di (har koi nayi dekhega). Hiding = purani photo ke saamne nayi photo rakh di; jo peeche se (base reference) dekhega, use purani hi dikhegi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Overriding mein base method <code>virtual</code> hota hai aur child <code>override</code> karta hai; call runtime pe object ke actual type se resolve hoti hai. Hiding mein child <code>new</code> keyword se same naam ka naya member banata hai jo base se unrelated hai; call compile time pe reference ke type se decide hoti hai. Isliye <code>Parent p = new Child()</code> pe hidden method ka Parent version chalega. <code>new</code> na likho to bhi hiding hoti hai, sirf CS0108 warning aati hai. Hiding mainly versioning conflicts ke liye hai, normal design mein avoid karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Runtime type vs compile-time reference type" ye ek line hi poora jawab hai. Uske baad 3 line ka code example bolo.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Base class constructor mein virtual method call karna kyun dangerous hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar ki neev daalte waqt hi bedroom ka AC chala diya, jabki bedroom abhi bana hi nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# mein object shuru se hi derived type ka hota hai, isliye base constructor ke andar virtual call derived class ka override chalati hai. Lekin us waqt derived constructor body run nahi hui hoti, to jo fields wahan set hote hain wo null/default hote hain, aur NullReferenceException ya galat behaviour aata hai. Order hai: derived field initializers, base field initializers, base constructor body, phir derived constructor body. C++ mein ye alag hai, wahan base version chalta hai. Analyzer CA2214 isko flag karta hai. Main iske liye factory method ya explicit <code>Initialize</code> step use karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Exact initialization order bolna aur C++ se comparison dena, ye dono senior-level signals hain.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Equals override kiya to GetHashCode bhi kyun override karna padta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Library mein kitaab dhoondhne ke liye pehle shelf number (hash code), phir shelf pe naam match (Equals). Shelf number galat hai to kitaab mil hi nahi sakti.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Contract ye hai ki do equal objects ka hash code same hona chahiye. <code>Dictionary</code> aur <code>HashSet</code> pehle hash code se bucket choose karte hain, phir Equals se compare karte hain. Agar sirf Equals override kiya aur GetHashCode default (identity-based) raha, to equal objects alag buckets mein jaayenge aur lookup fail hoga. Main <code>IEquatable&lt;T&gt;</code> implement karta hoon, GetHashCode mein <code>HashCode.Combine</code> se same fields use karta hoon, mutable fields avoid karta hoon, aur <code>==</code>/<code>!=</code> bhi consistent overload karta hoon. Value objects ke liye simply <code>record</code> use karta hoon jo ye sab generate karta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Bucket pehle, Equals baad mein" ye mechanism samjhao. Rule ratne se zyada impress karta hai.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Liskov Substitution Principle aur inheritance ka kya rishta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Agar "battery wali toy duck" ko asli duck ki jagah rakho aur wo bina battery ke tair hi na paaye, to wo substitutable nahi hai, chahe dikhti duck jaisi ho.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LSP kehta hai ki derived class ka object base class ki jagah use ho to program ka behaviour sahi rehna chahiye. Sirf 'is-a' naam se inheritance justify nahi hota, behaviour contract bhi follow hona chahiye. Classic example Square-Rectangle hai: Square ke width set karne pe height bhi badal jaati hai, to Rectangle expect karne wala code toot jaata hai. LSP violation ke signs hain override mein <code>NotSupportedException</code>, stricter preconditions, ya caller mein type checks. Fix usually alag abstraction ya composition hota hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Square-Rectangle example 20 vs 16 numbers ke saath bolo. Concrete numbers yaad rehte hain.</div>
+          </details>
+
+          <details class="step"><summary>Q11. Records mein inheritance aur equality kaise kaam karti hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do log same naam, same umar ke hain par ek doctor hai ek engineer: "type" alag hai to same nahi maane jaayenge.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Record sirf doosre record se inherit kar sakta hai. Compiler value-based Equals, GetHashCode, <code>==</code>, ToString aur clone method generate karta hai. Inheritance mein ek protected virtual <code>EqualityContract</code> property hoti hai jo runtime type return karti hai, aur equality mein wo bhi compare hoti hai, isliye base aur derived record same values ke saath bhi equal nahi hote. <code>with</code> expression virtual clone use karta hai, to base reference se bhi derived type ka copy banta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>EqualityContract</code> ka naam bahut kam log jaante hain. Ek baar bolo, explain karo, aage badho.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Design) Employee payroll: Permanent, Contractor, Intern. Inheritance ya composition?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sab "employee" hain (is-a theek), par salary ka tarika badalta rehta hai aur ek insaan intern se permanent ban sakta hai. Jo badalta hai use plug-in bana do.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main ek <code>Employee</code> entity rakhunga jisme identity, naam, department jaisi common cheezein hongi. Pay calculation ko <code>IPayPolicy</code> interface ke peeche rakhunga: <code>MonthlySalaryPolicy</code>, <code>HourlyPolicy</code>, <code>StipendPolicy</code>. Employee ke paas policy hogi (composition). Isse intern se permanent conversion sirf policy badalna hai, object ka type badalna nahi, jo inheritance mein possible nahi. Tax, bonus rules bhi alag strategies ya decorators ban sakte hain. Agar types ka behaviour stable aur genuinely alag hota, tab shallow inheritance (ek abstract base + sealed children) theek hota."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Runtime pe type badal sakta hai kya?" ye sawal khud se poochho. Haan, to composition. Ye decision rule interviewer ko bata do.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Inheritance = is-a + code reuse. C#: ek base class, multiple interfaces. Har class <code>System.Object</code> se.</li>
+            <li class="step">Upcast implicit/safe; downcast explicit, galat pe <code>InvalidCastException</code>. <code>as</code> → null; <code>is T t</code> best. Unboxing exact type.</li>
+            <li class="step"><code>new</code> hiding = reference type decide karta hai; <code>override</code> = object type. CS0108 warning.</li>
+            <li class="step">Init order: derived field init → base field init → base ctor → derived ctor. Base ctor mein virtual call ❌ (CA2214).</li>
+            <li class="step">Constructors inherit nahi hote. Static field ki ek hi copy; static methods virtual nahi.</li>
+            <li class="step">Equals override = GetHashCode bhi (same fields, <code>HashCode.Combine</code>), <code>IEquatable&lt;T&gt;</code>, ya seedha record.</li>
+            <li class="step"><code>protected</code> sirf apne type ke reference se (CS1540). Interface multiple interfaces inherit kar sakta hai. Record → sirf record.</li>
+            <li class="step">LSP: Square-Rectangle. C++ multiple inheritance deta hai, C# complexity ki wajah se nahi; composition + interfaces.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="02-abstraction.html">◀ Pichla: 🎭 Abstraction</a>
+    <a href="04-polymorphism.html">Agla: 🦎 Polymorphism ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function growTree() {
+    document.querySelectorAll('.child').forEach(c => c.classList.remove('grow'));
+    document.querySelectorAll('.gene').forEach(g => g.classList.remove('show'));
+    const p = document.getElementById('parent'); p.style.transform = 'scale(1.15)'; setTimeout(() => p.style.transform = '', 400);
+    ['c1','c2','c3'].forEach((id, i) => setTimeout(() => {
+      const c = document.getElementById(id); c.classList.add('grow');
+      c.querySelectorAll('.gene').forEach((g, j) => setTimeout(() => g.classList.add('show'), 300 + j * 200));
+    }, 400 + i * 500));
+  }
+  function buildFloors() {
+    const log = document.getElementById('ctorLog'); log.textContent = '';
+    const out = ['1. Animal', '2. Dog', '3. Puppy'];
+    ['f1','f2','f3'].forEach(id => document.getElementById(id).classList.remove('on'));
+    ['f1','f2','f3'].forEach((id, i) => setTimeout(() => { document.getElementById(id).classList.add('on'); log.textContent += out[i] + '\n'; }, 300 + i * 700));
+  }
+
+  let castTimers = [];
+  function castCheckPlay() {
+    castTimers.forEach(clearTimeout); castTimers = [];
+    const log = document.getElementById('castLog');
+    const res = [
+      { cls: 'ok',  icon: '✅', msg: '(Dog)a → CLR check: asli type Dog == Dog ✔ → cast safal' },
+      { cls: 'bad', icon: '💥', msg: '(Cat)a → CLR check: Dog != Cat → InvalidCastException!' },
+      { cls: 'nul', icon: '∅',  msg: 'a as Cat → check fail → exception nahi, bas null mila' },
+      { cls: 'ok',  icon: '🦴', msg: 'a is Dog dog → true, dog variable ready → dog.Fetch() chala' }
+    ];
+    log.textContent = '// CLR har cast pe object ka asli type check karta hai...';
+    res.forEach((r, i) => {
+      const row = document.getElementById('cr' + i), out = document.getElementById('crr' + i);
+      row.classList.remove('run', 'ok', 'bad', 'nul'); out.textContent = '⏳';
+      castTimers.push(setTimeout(() => row.classList.add('run'), 300 + i * 1100));
+      castTimers.push(setTimeout(() => {
+        row.classList.remove('run'); row.classList.add(r.cls); out.textContent = r.icon; log.textContent += '\n' + r.msg;
+      }, 850 + i * 1100));
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "Inheritance kaunsa rishta batata hai?", o: ["HAS-A", "IS-A", "USES-A", "CAN-DO"], a: 1 },
+    { q: "Ek C# class kitni base classes se directly inherit kar sakti hai?", o: ["Unlimited", "Do", "Ek", "Zero"], a: 2, why: "Ek base class, lekin multiple interfaces." },
+    { q: "new Puppy() (Animal → Dog → Puppy) mein pehla constructor kaunsa chalega?", o: ["Puppy", "Dog", "Animal", "Random"], a: 2, why: "Pehle parent, phir child: Animal → Dog → Puppy." },
+    { q: "Car aur Engine ka rishta kaise banana chahiye?", o: ["Car : Engine (inheritance)", "Composition (Car has an Engine)", "Engine : Car", "Dono static"], a: 1 },
+    { q: "Kis keyword se class ko aage inherit hone se rokte hain?",     o: ["static", "abstract", "sealed", "private"], a: 2 },
+        { q: "Parent p = new Child(); p.Greet(); (Greet ko Child ne 'new' se hide kiya hai) kaunsa chalega?", o: ["Child.Greet", "Parent.Greet", "Compile error", "Dono"], a: 1, why: "Hiding mein reference type (Parent) decide karta hai; override mein object type." },
+        { q: "object o = 42; long l = (long)o; ka result?", o: ["l = 42", "Compile error", "InvalidCastException", "l = 0"], a: 2, why: "Unboxing sirf exact type (int) mein hota hai." },
+        { q: "Base constructor se virtual method call kiya; kaunsa version chalega?", o: ["Hamesha base ka", "Derived ka override (state adhoori ho sakti hai)", "Compile error", "Koi nahi"], a: 1, why: "C# mein object shuru se derived type ka hai. Isliye ye gotcha hai (CA2214)." }
+  ]);
+</script>
+</body>
+</html>

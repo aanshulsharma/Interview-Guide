@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏎️ Performance Optimization | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  header { background: linear-gradient(135deg, #7c2d12, #6d28d9); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  /* Latency waterfall */
+  .wf-row { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; font-size: clamp(.68rem, 1.9vw, .8rem); }
+  .wf-name { font-family: Consolas, monospace; overflow-wrap: anywhere; }
+  .wf-name b { color: var(--yellow); }
+  .wf-track { position: relative; height: 22px; background: #0b1120; border-radius: 6px; border: 1px solid #334155; overflow: hidden; }
+  .wf-bar { position: absolute; top: 2px; bottom: 2px; width: 0; border-radius: 4px; transition-property: width; transition-timing-function: linear; }
+  .wf-bar.hot { box-shadow: 0 0 10px #f87171aa; }
+  .wf-axis { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); margin-left: calc(38% + 8px); }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 8px 12px; text-align: center; min-width: min(110px, 40%); border: 1px solid #334155; font-size: .8rem; }
+  .meter b { display: block; font-size: 1.35rem; color: var(--yellow); }
+  .meter.bump b { animation: pop .4s; color: var(--orange); }
+  /* Cache demo */
+  .c-nodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .c-node { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px 4px; text-align: center; font-size: clamp(.7rem, 2vw, .85rem); transition: border-color .3s, box-shadow .3s; min-height: 74px; }
+  .c-node .big { font-size: 1.5rem; display: block; }
+  .c-node.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .c-node.hit { border-color: var(--green); box-shadow: 0 0 14px #4ade8066; }
+  .c-node.fire { border-color: var(--red); box-shadow: 0 0 18px #f87171aa; }
+  .c-reqs { margin-top: 10px; }
+  .c-req { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 8px; align-items: center; margin: 4px 0; font-size: clamp(.68rem, 1.9vw, .8rem); animation: pop .3s; }
+  .c-req .wf-track { height: 16px; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 12px; font-weight: 700; font-size: .72rem; }
+  .chip.hit { background: var(--green); color: #052e16; }
+  .chip.miss { background: var(--red); color: #450a0a; }
+  .chip.wait { background: var(--purple); color: #2e1065; }
+  /* Story table */
+  .story td.v { font-family: Consolas, monospace; transition: background .4s; }
+  .story td.v.fill { background: #0c3b2e; animation: pop .35s; }
+  .story td.v.bad { background: #3f1717; }
+  .sb-row { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); gap: 8px; align-items: center; margin: 5px 0; font-size: clamp(.68rem, 1.9vw, .8rem); }
+  .sb-bar { height: 18px; width: 0; border-radius: 4px; transition: width .9s ease-out; background: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏎️ Performance Optimization</h1>
+  <p>Advanced C# · Topic 10 · "Pehle naapo, phir sudhaaro: andaaze se nahi, data se"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../09-Memory-Management/index.html">◀ 09 Memory</a>
+    <a href="index.html" class="active">🏎️ 10 Performance</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Performance optimization kya hai?</h2>
+    <p class="step"><b>Performance optimization</b> = app ko <b>kam time</b> (latency), <b>zyada kaam per second</b> (throughput) aur <b>kam resources</b> (CPU, memory, DB, paisa) mein chalana, bina correctness tode.</p>
+    <p class="step">Ye "code ko clever banana" nahi hai. Ye ek <b>engineering loop</b> hai: <b>Measure → Find bottleneck → Fix sirf wahi → Measure again</b>.</p>
+    <p class="step">Real web apps mein 80-90% time aksar <b>I/O</b> mein jaata hai (database, external HTTP, disk, network). CPU micro-tuning ka number bahut baad mein aata hai.</p>
+    <p class="step">Isliye senior engineer ka pehla sawal hota hai: <i>"Time <b>kahan</b> ja raha hai? Proof dikhao."</i> Profiler, trace ya metric ke bina optimization = andhere mein teer.</p>
+    <p class="step">Is page pe hum poora toolkit dekhenge: mindset, tools (BenchmarkDotNet, dotnet-counters, dotnet-trace, APM), CPU, async, data access, caching, HTTP, logging, startup, load testing, aur ek real production story.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ka khaana late ho raha hai</b>Halwai bolta hai "main roti tez belunga". Lekin asli dikkat ye hai ki gas cylinder khatam hai aur sabzi wala 40 minute late aaya. Roti 10% tez belne se kuch nahi hoga. Pehle dekho <b>queue kahan atki hai</b>, wahi bottleneck hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway ticket counter</b>Latency = ek passenger ko ticket milne mein kitna time. Throughput = ek ghante mein kitne passengers nipte. Counter badhao to throughput badhega, lekin ek passenger ka time tab hi kam hoga jab clerk ka process tez hoga. Dono alag cheezein hain.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Doctor bina test ke dawai nahi deta</b>Pehle BP, sugar, X-ray (metrics, profiler), phir diagnosis, phir dawai. Bina test ke antibiotic dena = bina profiling ke code "optimize" karna. Side effects zyada, fayda zero.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Performance mindset: measure first</h2>
+    <p class="step">Optimization shuru karne se pehle <b>target</b> define karo. Target ke bina "fast karo" ka koi end nahi hai.</p>
+    <p class="step"><b>SLO (Service Level Objective)</b> = measurable promise. Jaise: <i>"GET /orders ka p95 latency 300 ms se kam, error rate 0.1% se kam, 500 RPS pe."</i> SLI = jo actually measure ho raha hai (latency, error rate).</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Term</th><th>Matlab</th><th>Example</th></tr>
+        <tr><td><b>Latency</b></td><td>Ek request ko shuru se khatam hone mein kitna time</td><td>GET /orders = 120 ms</td></tr>
+        <tr><td><b>Throughput</b></td><td>Per second kitni requests/kaam complete</td><td>1,500 RPS</td></tr>
+        <tr><td><b>p50 (median)</b></td><td>50% requests isse tez</td><td>p50 = 40 ms</td></tr>
+        <tr><td><b>p95</b></td><td>95% requests isse tez, 5% isse slow</td><td>p95 = 250 ms</td></tr>
+        <tr><td><b>p99</b></td><td>Sabse slow 1% ka starting point (tail latency)</td><td>p99 = 900 ms</td></tr>
+        <tr><td><b>Average</b></td><td>Outliers ko chhupa deta hai, misleading</td><td>avg 60 ms, lekin 1% users ko 3 sec!</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Average pe bharosa mat karo</b>100 requests: 99 × 10 ms + 1 × 5,000 ms. Average = 59.9 ms ("sab badhiya!"). Lekin ek user ne 5 second wait kiya. Agar ek page 20 API calls karta hai, to us page ke slow hone ka chance bahut zyada hai. Isliye <b>p95/p99</b> dekho.</div>
+    <p class="step"><b>Latency vs throughput trade-off:</b> batching se throughput badhta hai lekin individual latency badh sakti hai. Parallelism se latency ghatti hai lekin load (DB connections, CPU) badhta hai. Hamesha bolo "kis cheez ke liye optimize kar rahe ho".</p>
+    <div class="box analogy step"><b class="lbl">📜 Knuth ka famous quote (1974), poora padho</b>"We should forget about small efficiencies, say about 97% of the time: <b>premature optimization is the root of all evil</b>. Yet we should not pass up our opportunities in that critical 3%." Log sirf pehla half yaad rakhte hain. Asli matlab: <b>bina data ke micro-tuning mat karo</b>, lekin <b>critical 3% (hot path)</b> ko zaroor optimize karo, aur obvious galtiyan (N+1, O(n²), sync-over-async) to shuru se hi mat karo.</div>
+    <ul>
+      <li class="step"><b>80/20 rule (Pareto):</b> lagbhag 80% time 20% code mein jaata hai. Us 20% ko <b>hot path</b> kehte hain: har request pe chalne wala code, tight loops, serialization, DB calls.</li>
+      <li class="step"><b>Amdahl's law (simple version):</b> agar koi part total time ka sirf 5% hai, to use 10x tez karne se bhi total sirf ~4.5% hi ghatega. Isliye sabse bada tukda pehle.</li>
+      <li class="step"><b>Readability bhi cost hai:</b> cold path (startup config, admin screen) pe unreadable "fast" code mat likho. Optimization ka ROI dekho.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 The loop</b>1) SLO set karo → 2) Production/load test mein measure karo (p95, RPS, CPU, GC) → 3) Profiler/trace se bottleneck pakdo → 4) Ek change karo → 5) Benchmark/load test se prove karo → 6) Regression test ya CI benchmark lagao taaki wapas na bigde.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Request latency waterfall</h2>
+    <p class="step">Ek <code>GET /api/orders/{id}</code> request ka distributed trace (jaise Application Insights / Jaeger mein dikhta hai). Dekho time <b>kahan</b> ja raha hai, phir "After" dabake dekho optimize karne ke baad.</p>
+    <div class="demo step" data-onshow="playWaterfall">
+      <span class="tag">ANIMATION · trace waterfall</span>
+      <div id="wfRows"></div>
+      <div class="wf-axis"><span>0 ms</span><span>410</span><span>820 ms</span></div>
+      <div class="meters">
+        <div class="meter" id="wfM1"><b id="wfTotal">0</b>Total ms</div>
+        <div class="meter" id="wfM2"><b id="wfBig">-</b>Sabse bada tukda</div>
+        <div class="meter" id="wfM3"><b id="wfShare">-</b>I/O ka share</div>
+      </div>
+      <div class="center"><button onclick="playWaterfall()">▶ Before (slow)</button><button class="ok" onclick="wfRun('after')">⚡ After optimize</button></div>
+      <div class="log" id="wfLog">// Trace load ho raha hai...</div>
+    </div>
+    <ul>
+      <li class="step"><b>DB (400 ms) + external API (300 ms) = ~85% time.</b> JSON serialization 50 ms ko 2x tez karne se sirf 25 ms bachta; DB fix karne se 340 ms. Pehle sabse lambi bar pe hamla.</li>
+      <li class="step">"After" mein: DB query projection + index se 60 ms, external pricing API Redis mein cached aur DB ke saath <b>parallel</b> (<code>Task.WhenAll</code>), serialization source generator + chhota DTO se 15 ms.</li>
+      <li class="step">Ye waterfall production mein <b>OpenTelemetry / Application Insights</b> ke "end-to-end transaction" view se milta hai. Bina iske log sirf andaaza lagate hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Profiling tool #1: BenchmarkDotNet (micro-benchmarks)</h2>
+    <p class="step"><b>BenchmarkDotNet</b> .NET ka standard micro-benchmarking library hai (runtime team khud use karti hai). Ye warmup, multiple iterations, statistics, outlier removal, aur memory measurement sab khud karta hai.</p>
+<pre class="step"><code><span class="cm">// dotnet add package BenchmarkDotNet</span>
+<span class="kw">using</span> BenchmarkDotNet.Attributes;
+<span class="kw">using</span> BenchmarkDotNet.Running;
+
+[<span class="ty">MemoryDiagnoser</span>]                  <span class="cm">// Gen0 GCs + Allocated bytes column bhi dikhao</span>
+<span class="kw">public class</span> <span class="ty">StringBench</span>
+{
+    [<span class="ty">Params</span>(10, 1000)]               <span class="cm">// har benchmark N=10 aur N=1000 dono pe chalega</span>
+    <span class="kw">public int</span> N;
+
+    [<span class="ty">Benchmark</span>(Baseline = <span class="kw">true</span>)]     <span class="cm">// Ratio column isi ke relative aayega</span>
+    <span class="kw">public string</span> Concat()
+    {
+        <span class="kw">string</span> s = <span class="st">""</span>;
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; N; i++) s += i;   <span class="cm">// har baar naya string</span>
+        <span class="kw">return</span> s;                              <span class="cm">// return karo, warna JIT dead code hata sakta hai</span>
+    }
+
+    [<span class="ty">Benchmark</span>]
+    <span class="kw">public string</span> Builder()
+    {
+        <span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>();
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; N; i++) sb.Append(i);
+        <span class="kw">return</span> sb.ToString();
+    }
+}
+
+<span class="kw">public class</span> <span class="ty">Program</span>
+{
+    <span class="kw">public static void</span> Main() =&gt; <span class="ty">BenchmarkRunner</span>.Run&lt;<span class="ty">StringBench</span>&gt;();
+}
+<span class="cm">// ▶ Hamesha Release mein:  dotnet run -c Release</span>
+<span class="cm">//   (Debug mein BenchmarkDotNet khud warning/error deta hai)</span></code></pre>
+    <p class="step">Sample output (numbers illustrative hain, machine pe depend karte hain; pattern dekho):</p>
+<pre class="step"><code>| Method  | N    | Mean         | Error     | StdDev    | Ratio | Gen0      | Allocated  | Alloc Ratio |
+|-------- |----- |-------------:|----------:|----------:|------:|----------:|-----------:|------------:|
+| Concat  | 10   |    180.4 ns  |   2.1 ns  |   1.9 ns  |  1.00 |    0.1200 |      752 B |        1.00 |
+| Builder | 10   |     95.7 ns  |   1.3 ns  |   1.2 ns  |  0.53 |    0.0640 |      400 B |        0.53 |
+| Concat  | 1000 |  1,420.0 us  |  21.0 us  |  19.6 us  | 1.000 | 4500.0000 | 14,640 KB  |       1.000 |
+| Builder | 1000 |     11.2 us  |   0.2 us  |   0.2 us  | 0.008 |    5.2000 |     27 KB  |       0.002 |</code></pre>
+    <ul>
+      <li class="step"><b>Mean</b> = average time per call. <b>Error</b> = 99.9% confidence interval ka half. <b>StdDev</b> zyada ho to result noisy hai (background apps band karo).</li>
+      <li class="step"><b>Ratio</b> = baseline ke relative. N=1000 pe Builder ~125x tez: <code>+=</code> ka cost O(n²) hai kyunki har baar poora string copy hota hai.</li>
+      <li class="step"><b>Gen0</b> = per 1000 operations kitne Gen0 GC hue. <b>Allocated</b> = per operation managed heap allocation. Ye column hot path ke liye time jitna hi important hai.</li>
+      <li class="step">N=10 pe farq chhota hai. Isliye <code>[Params]</code> se <b>realistic sizes</b> test karo; chhote input pe jeeta hua "optimization" bade input pe haar sakta hai (aur ulta bhi).</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Stopwatch se micro-benchmark kyun galat hai?</b>(1) Pehli call mein <b>JIT compile</b> time shamil hota hai (Tier0 code, baad mein Tier1 se replace). (2) Debug build mein JIT optimizations off. (3) Ek hi run = noise (GC, CPU frequency, doosre processes). (4) Result use nahi kiya to JIT code hata de (dead code elimination). (5) Nanosecond-level kaam Stopwatch resolution ke paas hota hai. BenchmarkDotNet ye sab handle karta hai: warmup, pilot, many iterations, statistics. <b>Stopwatch theek hai</b> coarse, end-to-end timing ke liye (jaise "ye import job 3 minute leta hai") aur production logging mein.</div>
+    <div class="box tip step"><b class="lbl">💡 Pro tips</b><code>[SimpleJob(RuntimeMoniker.Net80)]</code> + <code>[SimpleJob(RuntimeMoniker.Net90)]</code> se runtime versions compare karo. <code>dotnet run -c Release -- --filter *Builder*</code> se selected benchmarks. <code>[DisassemblyDiagnoser]</code> se JIT ka assembly dekho. CI mein benchmark rakho to regression pakad mein aata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Profiling tools #2: dev machine se production tak</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tool</th><th>Kab use karo</th><th>Kya batata hai</th></tr>
+        <tr><td><b>BenchmarkDotNet</b></td><td>Do implementations compare karni hain</td><td>ns/us level time, allocations, ratio</td></tr>
+        <tr><td><b>dotnet-counters</b></td><td>Live app ka "BP machine": pehla look</td><td>CPU %, GC count, heap size, alloc rate, ThreadPool queue length, exceptions/sec, RPS</td></tr>
+        <tr><td><b>dotnet-trace</b></td><td>CPU kahan ja raha hai, kaunsa method hot hai</td><td>.nettrace file: CPU sampling, events; PerfView / VS / speedscope mein kholo</td></tr>
+        <tr><td><b>dotnet-gcdump / dotnet-dump</b></td><td>Memory leak, kaunse objects heap bhar rahe hain; hang/deadlock</td><td>Heap snapshot, thread stacks (details topic 09 mein)</td></tr>
+        <tr><td><b>Visual Studio Profiler</b></td><td>Local dev, F5 se profile</td><td>CPU Usage, .NET Object Allocation, Database (EF queries), Async/Events tool</td></tr>
+        <tr><td><b>PerfView</b></td><td>Deep, free, Microsoft ka ETW-based tool</td><td>CPU stacks, GC stats (GCStats), allocation ticks, JIT stats</td></tr>
+        <tr><td><b>Application Insights / OpenTelemetry</b></td><td>Production, always-on</td><td>Distributed traces, dependency durations (SQL, HTTP), p95, failures, live metrics</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm"># Ek baar install (global tools)</span>
+dotnet tool install -g dotnet-counters
+dotnet tool install -g dotnet-trace
+
+<span class="cm"># Running process list</span>
+dotnet-counters ps
+
+<span class="cm"># Live counters: runtime + ASP.NET Core hosting</span>
+dotnet-counters monitor -p 12345 --counters System.Runtime,Microsoft.AspNetCore.Hosting
+
+<span class="cm"># 30 sec CPU sampling trace, phir speedscope.app mein kholne layak format</span>
+dotnet-trace collect -p 12345 --profile cpu-sampling --duration 00:00:00:30 --format speedscope</code></pre>
+<pre class="step"><code><span class="cm">// Program.cs: OpenTelemetry tracing + metrics (Azure Monitor exporter ke saath)</span>
+<span class="cm">// dotnet add package Azure.Monitor.OpenTelemetry.AspNetCore</span>
+builder.Services.AddOpenTelemetry().UseAzureMonitor();   <span class="cm">// ASP.NET Core, HttpClient, SQL traces auto</span>
+
+<span class="cm">// Apna custom span: hot business step ko alag se time karo</span>
+<span class="kw">static readonly</span> <span class="ty">ActivitySource</span> Src = <span class="kw">new</span>(<span class="st">"Shop.Orders"</span>);
+<span class="kw">using var</span> act = Src.StartActivity(<span class="st">"PriceCalculation"</span>);
+act?.SetTag(<span class="st">"order.items"</span>, items.Count);</code></pre>
+    <ul>
+      <li class="step"><b>Order yaad rakho:</b> APM/traces (kaunsa endpoint aur kaunsi dependency slow) → dotnet-counters (CPU? GC? thread pool?) → dotnet-trace/profiler (kaunsa method) → BenchmarkDotNet (fix prove karo).</li>
+      <li class="step">Containers/Kubernetes mein bhi ye tools chalte hain: <code>dotnet-monitor</code> sidecar se HTTP API pe traces/dumps collect ho sakte hain.</li>
+      <li class="step">Profiling <b>Release build</b> aur realistic data pe karo. 10 rows wali dev DB pe N+1 kabhi dikhega hi nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ CPU optimizations: pehle algorithm, phir micro</h2>
+    <p class="step">CPU tuning ka order: <b>algorithm/complexity → sahi data structure → repeated kaam hatao → allocations → JIT-level tricks</b>. Upar wala ek step neeche wale das steps pe bhaari hai.</p>
+<pre class="step"><code><span class="cm">// 1️⃣ Complexity: O(n × m) → O(n + m)</span>
+<span class="kw">var</span> result = orders.Where(o =&gt; vipIds.Contains(o.CustomerId));   <span class="cm">// ❌ vipIds List hai: har order pe linear scan</span>
+
+<span class="kw">var</span> vipSet = vipIds.ToHashSet();                                   <span class="cm">// ✅ ek baar O(m)</span>
+<span class="kw">var</span> result2 = orders.Where(o =&gt; vipSet.Contains(o.CustomerId));   <span class="cm">// O(1) lookup → total O(n + m)</span>
+
+<span class="cm">// 2️⃣ Read-heavy, kabhi na badalne wala lookup: FrozenDictionary (.NET 8)</span>
+<span class="kw">static readonly</span> <span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">decimal</span>&gt; TaxRates =
+    <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">decimal</span>&gt; { [<span class="st">"MH"</span>] = 0.18m, [<span class="st">"KA"</span>] = 0.18m }.ToFrozenDictionary();
+<span class="cm">// Banana thoda mehenga, lekin lookup normal Dictionary se tez. Startup pe ek baar banao.</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Need</th><th>Sahi collection</th><th>Lookup cost</th></tr>
+        <tr><td>Key se dhoondhna</td><td><code>Dictionary</code> / <code>FrozenDictionary</code></td><td>O(1)</td></tr>
+        <tr><td>"Hai ya nahi"</td><td><code>HashSet</code> / <code>FrozenSet</code></td><td>O(1)</td></tr>
+        <tr><td>Index se access, append</td><td><code>List&lt;T&gt;</code> / array</td><td>O(1) index, O(n) search</td></tr>
+        <tr><td>Sorted + range</td><td><code>SortedDictionary</code> / <code>SortedSet</code></td><td>O(log n)</td></tr>
+        <tr><td>FIFO / priority</td><td><code>Queue</code> / <code>PriorityQueue</code> (.NET 6)</td><td>O(1) / O(log n)</td></tr>
+        <tr><td>Multi-thread</td><td><code>ConcurrentDictionary</code>, <code>Channel</code></td><td>Lock-free reads</td></tr>
+        <tr><td>Bahut saare chars/values mein search</td><td><code>SearchValues&lt;T&gt;</code> (.NET 8)</td><td>Vectorized</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// 3️⃣ Repeated kaam loop se bahar</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; items.Count; i++)
+{
+    <span class="kw">var</span> rx = <span class="kw">new</span> <span class="ty">Regex</span>(<span class="st">@"^\d{6}$"</span>);          <span class="cm">// ❌ har iteration pe Regex parse + build</span>
+    <span class="kw">var</span> cfg = config.GetSection(<span class="st">"Tax"</span>).Get&lt;<span class="ty">TaxOptions</span>&gt;(); <span class="cm">// ❌ har baar binding</span>
+}
+
+<span class="cm">// ✅ Regex source generator (.NET 7+): compile time pe code ban jaata hai</span>
+<span class="kw">public static partial class</span> <span class="ty">Patterns</span>
+{
+    [<span class="ty">GeneratedRegex</span>(<span class="st">@"^\d{6}$"</span>)]
+    <span class="kw">public static partial</span> <span class="ty">Regex</span> PinCode();
+}
+<span class="kw">bool</span> ok = <span class="ty">Patterns</span>.PinCode().IsMatch(pin);
+
+<span class="cm">// 4️⃣ Expensive pure result cache karo (memoization)</span>
+<span class="kw">private readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">int</span>, <span class="kw">decimal</span>&gt; _slabCache = <span class="kw">new</span>();
+<span class="kw">decimal</span> GetSlab(<span class="kw">int</span> income) =&gt; _slabCache.GetOrAdd(income / 10_000, k =&gt; ComputeSlab(k));
+<span class="cm">// ⚠️ Unbounded cache = memory leak. Size limit ya IMemoryCache use karo.</span></code></pre>
+<pre class="step"><code><span class="cm">// 5️⃣ Loop mein string jodna → StringBuilder (ya string.Join / string.Create)</span>
+<span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>(capacity: rows.Count * 32);   <span class="cm">// capacity guess = kam resize</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> r <span class="kw">in</span> rows) sb.Append(r.Id).Append(<span class="st">','</span>).Append(r.Name).AppendLine();
+<span class="cm">// Chhote fixed jod (2-4 strings, ek line) mein + ya interpolation bilkul theek hai:</span>
+<span class="cm">// compiler string.Concat / DefaultInterpolatedStringHandler use karta hai.</span>
+
+<span class="cm">// 6️⃣ Exceptions control flow ke liye nahi</span>
+<span class="kw">try</span> { qty = <span class="kw">int</span>.Parse(input); } <span class="kw">catch</span> (<span class="ty">FormatException</span>) { qty = 0; }   <span class="cm">// ❌ invalid input pe throw = mehenga</span>
+<span class="kw">if</span> (!<span class="kw">int</span>.TryParse(input, <span class="kw">out</span> qty)) qty = 0;                             <span class="cm">// ✅ koi throw nahi</span>
+<span class="cm">// Same: dict.TryGetValue, Enum.TryParse, Guid.TryParse. Exception = sach mein "exceptional" cheez.</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Exception kitna mehenga?</b>Throw/catch mein stack trace capture aur stack unwinding hoti hai: normal branch se hazaron guna slow. .NET 9 mein exception handling ka naya managed implementation aaya jo 2-4x tez hai, phir bhi "validation failure" jaise common path pe exceptions mat use karo. Result pattern ya <code>TryXxx</code> use karo.</div>
+<pre class="step"><code><span class="cm">// 7️⃣ Hot path mein reflection / Activator mat chalao</span>
+<span class="kw">object</span> h = <span class="ty">Activator</span>.CreateInstance(handlerType)!;        <span class="cm">// ❌ har request pe reflection</span>
+<span class="kw">var</span> v = prop.GetValue(obj);                                   <span class="cm">// ❌ PropertyInfo.GetValue slow + boxing</span>
+
+<span class="cm">// ✅ Ek baar compiled delegate banao, cache karo, phir baar-baar call (normal method jitna tez)</span>
+<span class="kw">static</span> <span class="ty">Func</span>&lt;<span class="kw">object</span>&gt; BuildFactory(<span class="ty">Type</span> t) =&gt;
+    <span class="ty">Expression</span>.Lambda&lt;<span class="ty">Func</span>&lt;<span class="kw">object</span>&gt;&gt;(<span class="ty">Expression</span>.New(t)).Compile();
+<span class="kw">static readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="ty">Type</span>, <span class="ty">Func</span>&lt;<span class="kw">object</span>&gt;&gt; Factories = <span class="kw">new</span>();
+<span class="kw">object</span> h2 = Factories.GetOrAdd(handlerType, BuildFactory)();
+
+<span class="cm">// ✅✅ Best: source generators (compile time code, zero reflection, AOT-friendly)</span>
+<span class="cm">// Examples: System.Text.Json source gen, LoggerMessage, GeneratedRegex, Mapperly (mapping),</span>
+<span class="cm">// ConfigurationBinder source gen (.NET 8: &lt;EnableConfigurationBindingGenerator&gt;)</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: JIT, sealed, Dynamic PGO, ReadyToRun, Native AOT, SIMD</h2>
+<pre class="step"><code><span class="cm">// sealed = JIT ko guarantee ki koi derived class nahi → virtual call devirtualize + inline ho sakti hai</span>
+<span class="kw">public sealed class</span> <span class="ty">GstCalculator</span> : <span class="ty">ITaxCalculator</span> { <span class="cm">/* ... */</span> }
+<span class="cm">// Type checks (is / as / cast) bhi sealed type pe sasti hoti hain (sirf ek method-table compare).</span>
+<span class="cm">// Analyzer CA1852: "internal type jisko koi inherit nahi karta, use sealed karo".</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Feature</th><th>Kya karta hai</th><th>Version / default</th></tr>
+        <tr><td><b>Tiered compilation</b></td><td>Pehle Tier0 (jaldi compile, kam optimized), method garam ho jaaye (~30 calls) to background mein Tier1 (fully optimized)</td><td>.NET Core 3.0+ default on</td></tr>
+        <tr><td><b>OSR (On-Stack Replacement)</b></td><td>Lambe loop wale method ko beech loop mein hi optimized code pe shift</td><td>.NET 7+</td></tr>
+        <tr><td><b>Dynamic PGO</b></td><td>Tier0 instrumented code real usage dekhta hai (kaunsa type aksar aata hai, kaunsi branch), phir Tier1 us data se guarded devirtualization, inlining, hot/cold layout karta hai</td><td>.NET 8 mein <b>default on</b> (avg ~15% speedup reported)</td></tr>
+        <tr><td><b>ReadyToRun (R2R)</b></td><td>Publish time pe pre-compiled native code; startup pe JIT kam. Baad mein hot methods phir bhi Tier1 rejit ho sakte hain</td><td><code>&lt;PublishReadyToRun&gt;true&lt;/PublishReadyToRun&gt;</code></td></tr>
+        <tr><td><b>Native AOT</b></td><td>Poora app native binary, JIT hi nahi. Fast startup, kam memory, chhota image. Limit: reflection-heavy/dynamic code nahi, trimming warnings fix karne padte hain</td><td>.NET 7 console, .NET 8 ASP.NET Core (minimal APIs, gRPC; MVC nahi)</td></tr>
+        <tr><td><b>SIMD</b></td><td>Ek CPU instruction se kai values pe kaam (<code>Vector&lt;T&gt;</code>, <code>Vector128/256/512</code>)</td><td>Vector512 / AVX-512 .NET 8</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// SIMD example: bahut bada int array ka sum (sirf jab profiler bole ye hot hai)</span>
+<span class="kw">static int</span> SumSimd(<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">int</span>&gt; data)
+{
+    <span class="kw">var</span> acc = <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;.Zero;
+    <span class="kw">int</span> i = 0, w = <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;.Count;            <span class="cm">// AVX2 pe 8 ints ek saath</span>
+    <span class="kw">for</span> (; i &lt;= data.Length - w; i += w)
+        acc += <span class="kw">new</span> <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;(data.Slice(i, w));
+    <span class="kw">int</span> sum = <span class="ty">Vector</span>.Sum(acc);
+    <span class="kw">for</span> (; i &lt; data.Length; i++) sum += data[i];      <span class="cm">// bacha hua tail</span>
+    <span class="kw">return</span> sum;
+}
+<span class="cm">// 💡 Pehle check karo: BCL ke span.IndexOf, SequenceEqual, Enumerable.Sum/Min/Max (arrays) jaise</span>
+<span class="cm">//    kaafi methods pehle se vectorized hain. Khud SIMD likhna last resort hai.</span></code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Interview angle</b>"Maine kuch code change kiye bina sirf .NET 6 se 8 upgrade kiya aur ~15-20% CPU gira" ek valid production story hai: Dynamic PGO, better inlining, vectorized BCL. Runtime upgrade sabse sasta optimization hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Allocation reduction: short recap (poora topic 09 mein)</h2>
+    <p class="step">Har allocation = GC ka future kaam. High-RPS service mein allocations kam karna = kam GC pauses = better p99. Detail mein <a href="../09-Memory-Management/index.html" style="color:var(--blue)">🧠 Topic 09: Memory Management</a> padho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Technique</th><th>Kya bachata hai</th><th>One-liner</th></tr>
+        <tr><td><code>Span&lt;T&gt;</code> / <code>ReadOnlySpan&lt;char&gt;</code></td><td>Substring/array copies</td><td><code>line.AsSpan(0, 5)</code>: bina copy slice</td></tr>
+        <tr><td><code>stackalloc</code></td><td>Chhote temp buffers ka heap alloc</td><td><code>Span&lt;byte&gt; buf = stackalloc byte[256];</code></td></tr>
+        <tr><td><code>ArrayPool&lt;T&gt;.Shared</code></td><td>Bade temp arrays (LOH bhi)</td><td>Rent → use → <code>finally</code> mein Return</td></tr>
+        <tr><td><code>struct</code> / <code>readonly struct</code></td><td>Chhote, short-lived value objects</td><td>Boxing se bacho (interface/object pe cast)</td></tr>
+        <tr><td><code>ValueTask&lt;T&gt;</code></td><td>Sync-complete hone wale async path pe Task alloc</td><td>Cache hit ho to bina allocation return</td></tr>
+        <tr><td>Static lambdas / closures avoid</td><td>Closure + delegate allocation</td><td><code>static x =&gt; x.Id</code></td></tr>
+        <tr><td>Collection capacity</td><td>Resize + copy</td><td><code>new List&lt;T&gt;(expectedCount)</code></td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Kab bother karein?</b>Jab <code>dotnet-counters</code> mein <b>Allocation Rate</b> bahut zyada (jaise sau MB/sec), <b>% Time in GC</b> high, ya Gen2 collections baar-baar dikhen. Normal CRUD controller mein Span ka jugaad readability ka nuksaan hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Async performance: scalability ka asli khel</h2>
+    <p class="step">Async request ko "fast" nahi banata. Async <b>thread ko free</b> karta hai jab I/O chal raha ho, taaki same threads zyada requests sambhal saken. Galat async = <b>throughput collapse</b>.</p>
+<pre class="step"><code><span class="cm">// ❌ 1. Sync-over-async: thread block, thread pool starvation ka #1 kaaran</span>
+<span class="kw">var</span> user = _repo.GetUserAsync(id).Result;          <span class="cm">// thread yahan baitha wait karega</span>
+_client.PostAsync(url, body).Wait();
+<span class="kw">var</span> x = GetAsync().GetAwaiter().GetResult();       <span class="cm">// ye bhi block hi hai</span>
+<span class="cm">// ✅ "Async all the way": controller se repo tak await</span>
+<span class="kw">var</span> user2 = <span class="kw">await</span> _repo.GetUserAsync(id);
+
+<span class="cm">// ❌ 2. ASP.NET Core mein Task.Run: thread pool se thread pool pe hop, faida zero, overhead extra</span>
+<span class="kw">var</span> r = <span class="kw">await</span> <span class="ty">Task</span>.Run(() =&gt; _repo.GetUserAsync(id));
+<span class="cm">// Task.Run desktop/UI app mein UI thread free karne ke liye hai. Server pe CPU-heavy kaam ho to</span>
+<span class="cm">// background queue (Channel + BackgroundService) ya alag worker better hai.</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ 3. Independent I/O ko parallel chalao</span>
+<span class="cm">// Sequential: 120 + 200 + 80 = 400 ms</span>
+<span class="kw">var</span> profile = <span class="kw">await</span> _users.GetAsync(id);
+<span class="kw">var</span> orders  = <span class="kw">await</span> _orders.GetRecentAsync(id);
+<span class="kw">var</span> offers  = <span class="kw">await</span> _offers.GetAsync(id);
+
+<span class="cm">// Parallel: max(120, 200, 80) ≈ 200 ms</span>
+<span class="kw">var</span> pTask = _users.GetAsync(id);
+<span class="kw">var</span> oTask = _orders.GetRecentAsync(id);
+<span class="kw">var</span> fTask = _offers.GetAsync(id);
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(pTask, oTask, fTask);
+<span class="kw">var</span> dto = <span class="kw">new</span> <span class="ty">DashboardDto</span>(pTask.Result, oTask.Result, fTask.Result);   <span class="cm">// ab .Result safe: complete ho chuke</span>
+<span class="cm">// ⚠️ Ek hi DbContext pe parallel queries NAHI (thread-safe nahi). Alag context ya IDbContextFactory.</span>
+<span class="cm">// ⚠️ 1000 items ke liye WhenAll = 1000 parallel calls. Throttle: Parallel.ForEachAsync(MaxDegreeOfParallelism) / SemaphoreSlim.</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ 4. ValueTask: jab method aksar synchronously complete hota hai (cache hit)</span>
+<span class="kw">public</span> <span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>?&gt; GetAsync(<span class="kw">int</span> id)
+{
+    <span class="kw">if</span> (_local.TryGetValue(id, <span class="kw">out var</span> p)) <span class="kw">return</span> <span class="ty">ValueTask</span>.FromResult&lt;<span class="ty">Product</span>?&gt;(p); <span class="cm">// zero allocation</span>
+    <span class="kw">return</span> <span class="kw">new</span> <span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>?&gt;(LoadAsync(id));                               <span class="cm">// slow path: normal Task</span>
+}
+<span class="cm">// Rules: ValueTask ko sirf EK baar await karo, store/do-baar await/.Result mat karo.</span>
+<span class="cm">// Default choice Task hi hai; ValueTask sirf measured hot path pe.</span>
+
+<span class="cm">// ✅ 5. Library code mein ConfigureAwait(false)</span>
+<span class="kw">var</span> json = <span class="kw">await</span> stream.ReadToEndAsync().ConfigureAwait(<span class="kw">false</span>);
+<span class="cm">// Library ko caller ke SynchronizationContext (WPF/WinForms/old ASP.NET) pe wapas aane ki zaroorat nahi.</span>
+<span class="cm">// ASP.NET Core mein SynchronizationContext hai hi nahi, to app code mein fark negligible hai.</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant waiter</b>Async waiter order kitchen mein deke doosri table pe jaata hai. Sync-over-async waiter kitchen ke darwaze pe khada rehta hai jab tak khaana na bane. 10 waiters, 10 aise orders = restaurant band, chahe kitchen khaali ho. Yahi <b>thread pool starvation</b> hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Thread pool starvation: symptoms aur fix</h2>
+    <ul>
+      <li class="step"><b>Symptom 1:</b> latency achanak badhi (seconds mein), lekin <b>CPU low</b> (20-30%). DB bhi theek. "Kuch bhi busy nahi, phir bhi slow."</li>
+      <li class="step"><b>Symptom 2:</b> <code>dotnet-counters</code> mein <b>ThreadPool Queue Length</b> lagatar badh raha hai aur <b>ThreadPool Thread Count</b> dheere-dheere badh raha hai (pool hill-climbing se naye threads dheere inject karta hai, ek saath sau nahi).</li>
+      <li class="step"><b>Symptom 3:</b> load ke time health checks timeout, Kestrel requests queue mein, burst traffic ke baad recover hone mein minutes.</li>
+      <li class="step"><b>Confirm:</b> <code>dotnet-dump collect</code> + <code>dotnet-dump analyze</code> → <code>clrstack -all</code> / <code>parallelstacks</code>: bahut saare threads <code>Task.Wait</code> / <code>.Result</code> / <code>Monitor.Wait</code> pe atke milenge.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Fix (asli): blocking calls hatao → async all the way</span>
+<span class="cm">// Temporary band-aid (root cause ka ilaaj nahi):</span>
+<span class="ty">ThreadPool</span>.SetMinThreads(workerThreads: 200, completionPortThreads: 200);
+<span class="cm">// Isse burst pe threads turant milte hain, lekin har blocked thread ~1 MB stack + context switching.</span>
+<span class="cm">// Interview mein bolo: "SetMinThreads sirf bleeding rokne ke liye, fix code mein hai."</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Roslyn analyzers</b><code>Microsoft.VisualStudio.Threading.Analyzers</code> (VSTHRD002: sync wait mat karo) aur CA2007/CA2012 jaise rules CI mein on rakho. Code review mein <code>.Result</code>, <code>.Wait()</code>, <code>async void</code> pe red flag.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Data access performance (sabse bada jeet yahin milta hai)</h2>
+    <p class="step">Typical API mein sabse lambi bar DB ki hoti hai. EF Core convenient hai, lekin galat use karo to chupke se 50 queries chala deta hai.</p>
+<pre class="step"><code><span class="cm">// ❌ N+1 problem: 1 query orders ki + har order ke liye 1 query items ki</span>
+<span class="kw">var</span> orders = <span class="kw">await</span> db.Orders.Where(o =&gt; o.CustomerId == cid).ToListAsync();   <span class="cm">// 1 query</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    total += o.Items.Sum(i =&gt; i.Price);   <span class="cm">// lazy loading on ho to har order pe ek aur query → 1 + N</span>
+<span class="cm">// Lazy loading off ho to Items khaali → galat total (silent bug). Dono buri halat.</span>
+
+<span class="cm">// ✅ Fix A: Include (eager loading) → 1 query with JOIN</span>
+<span class="kw">var</span> orders2 = <span class="kw">await</span> db.Orders.Include(o =&gt; o.Items)
+                     .Where(o =&gt; o.CustomerId == cid).ToListAsync();
+
+<span class="cm">// ✅✅ Fix B: Projection → sirf zaroori columns, SQL mein hi SUM</span>
+<span class="kw">var</span> summary = <span class="kw">await</span> db.Orders
+    .Where(o =&gt; o.CustomerId == cid)
+    .OrderByDescending(o =&gt; o.CreatedAt)
+    .Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderSummaryDto</span>(o.Id, o.CreatedAt, o.Items.Sum(i =&gt; i.Price), o.Items.Count))
+    .Take(20)
+    .ToListAsync();                         <span class="cm">// 1 query, chhota result, tracking bhi nahi (projection DTO track nahi hota)</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ Read-only query: change tracking ka overhead hatao</span>
+<span class="kw">var</span> products = <span class="kw">await</span> db.Products.AsNoTracking().Where(p =&gt; p.IsActive).ToListAsync();
+<span class="cm">// Poore read-only context ke liye: options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)</span>
+
+<span class="cm">// ✅ Pagination: Offset (simple) vs Keyset (bade tables pe fast)</span>
+<span class="kw">var</span> page5 = db.Orders.OrderBy(o =&gt; o.Id).Skip(4 * 50).Take(50);           <span class="cm">// OFFSET: deep page pe slow (skip ki rows bhi scan)</span>
+<span class="kw">var</span> next  = db.Orders.Where(o =&gt; o.Id &gt; lastSeenId).OrderBy(o =&gt; o.Id).Take(50); <span class="cm">// KEYSET: index seek, hamesha fast</span>
+
+<span class="cm">// ✅ Bulk update/delete bina entities load kiye (EF Core 7+)</span>
+<span class="kw">await</span> db.Orders.Where(o =&gt; o.Status == <span class="st">"Pending"</span> &amp;&amp; o.CreatedAt &lt; cutoff)
+              .ExecuteUpdateAsync(s =&gt; s.SetProperty(o =&gt; o.Status, <span class="st">"Expired"</span>));   <span class="cm">// 1 UPDATE statement</span>
+
+<span class="cm">// ✅ Include ke saath multiple collections → cartesian explosion. Split karo:</span>
+<span class="kw">var</span> blogs = <span class="kw">await</span> db.Blogs.Include(b =&gt; b.Posts).Include(b =&gt; b.Tags).AsSplitQuery().ToListAsync();</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Problem</th><th>Kaise pakdoge</th><th>Fix</th></tr>
+        <tr><td>N+1 queries</td><td>EF logs (<code>LogTo</code>), App Insights dependency count, MiniProfiler</td><td>Include / projection</td></tr>
+        <tr><td><code>SELECT *</code> bade rows</td><td>Payload size, network time</td><td><code>Select</code> into DTO</td></tr>
+        <tr><td>Table scan</td><td>Execution plan, Query Store, missing index DMVs</td><td>Sahi <b>index</b> (composite, covering)</td></tr>
+        <tr><td>Client-side evaluation / poora table memory mein</td><td><code>ToList()</code> ke baad <code>Where</code></td><td>Filter IQueryable pe, materialize end mein</td></tr>
+        <tr><td>Bahut saare chhote INSERT</td><td>Round trips count</td><td>SaveChanges batching (auto), <code>ExecuteUpdate</code>, SqlBulkCopy</td></tr>
+        <tr><td>Connection pool exhaustion</td><td>"Timeout expired... obtaining a connection from the pool"</td><td>Connections jaldi close (<code>using</code>), async, pool size tune</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Index bhi free nahi</b>Har index se read tez, lekin INSERT/UPDATE slow aur storage zyada. WHERE + ORDER BY ke pattern dekh ke composite index banao (jaise <code>(CustomerId, CreatedAt DESC)</code>), aur unused indexes hatao.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Compiled queries, DbContext pooling, Dapper, connection pooling</h2>
+<pre class="step"><code><span class="cm">// ✅ Compiled query: LINQ → SQL translation har baar nahi, ek baar (hot, repeated query ke liye)</span>
+<span class="kw">private static readonly</span> <span class="ty">Func</span>&lt;<span class="ty">AppDbContext</span>, <span class="kw">int</span>, <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt;&gt; GetById =
+    <span class="ty">EF</span>.CompileAsyncQuery((<span class="ty">AppDbContext</span> db, <span class="kw">int</span> id) =&gt;
+        db.Products.AsNoTracking().FirstOrDefault(p =&gt; p.Id == id));
+
+<span class="kw">var</span> p = <span class="kw">await</span> GetById(db, 42);
+<span class="cm">// EF Core khud bhi query cache karta hai; compiled query sirf cache lookup ka overhead bhi hata deti hai.</span>
+
+<span class="cm">// ✅ DbContext pooling: har request pe naya context banane ka setup cost bachao</span>
+builder.Services.AddDbContextPool&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(cs), poolSize: 1024);
+<span class="cm">// ⚠️ Context mein per-request state (custom fields) mat rakho, reuse hota hai.</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ Dapper: hot read path pe micro-ORM, hand-written SQL, minimal overhead</span>
+<span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);     <span class="cm">// pool se connection milta hai (naya TCP nahi)</span>
+<span class="kw">var</span> rows = <span class="kw">await</span> conn.QueryAsync&lt;<span class="ty">OrderRow</span>&gt;(
+    <span class="st">"SELECT Id, Total, CreatedAt FROM Orders WHERE CustomerId = @cid ORDER BY CreatedAt DESC"</span>,
+    <span class="kw">new</span> { cid });                                   <span class="cm">// parameterized = SQL injection safe + plan reuse</span>
+<span class="cm">// Pattern: writes + complex domain → EF Core; dashboard/report hot reads → Dapper. Dono ek app mein chal sakte hain.</span>
+
+<span class="cm">// Connection pooling (ADO.NET built-in): same connection string = same pool</span>
+<span class="cm">// "Server=...;Database=Shop;Max Pool Size=200;Min Pool Size=10;"   (default Max 100)</span>
+<span class="cm">// Rule: open late, close early. Dispose = connection pool mein wapas, band nahi.</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Benchmark ka sach</b>EF Core 8/9 aur Dapper ka gap ab chhota hai (especially AsNoTracking + projection ke saath). Dapper pe shift karne se pehle check karo: kahin asli problem missing index ya N+1 to nahi? Wo dono ORMs mein same slow rahega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Caching strategy</h2>
+    <p class="step">Sabse tez query wo hai jo chalani hi na pade. Lekin cache = <b>stale data ka risk</b> + <b>invalidation ki complexity</b>. Isliye sochke lagao.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cache</th><th>Kahan rehta hai</th><th>Kab use karo</th><th>Dhyan rakho</th></tr>
+        <tr><td><code>IMemoryCache</code></td><td>Usi process ki RAM</td><td>Single instance, ya per-instance chhota data (config, lookups)</td><td>Multi-instance pe har server ka alag copy, inconsistent; size limit lagao</td></tr>
+        <tr><td><code>IDistributedCache</code> (Redis)</td><td>Bahar shared server</td><td>Multiple instances, sessions, shared data</td><td>Network hop (~1 ms), serialization cost, Redis down ho to fallback</td></tr>
+        <tr><td><code>HybridCache</code></td><td>L1 memory + L2 distributed</td><td>.NET 9 ke saath aaya (package <code>Microsoft.Extensions.Caching.Hybrid</code>), stampede protection + tags</td><td>Naya API: team ko samjhao</td></tr>
+        <tr><td>Output caching</td><td>Server pe poora HTTP response</td><td>.NET 7+, same response bahut users ko</td><td>Per-user data cache mat karo; tags se evict</td></tr>
+        <tr><td>Response caching</td><td>Client / proxy / CDN (HTTP headers)</td><td><code>Cache-Control</code> headers se browser/CDN cache</td><td>Server control kam; authorized requests usually cache nahi hote</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// IMemoryCache: cache-aside pattern</span>
+builder.Services.AddMemoryCache(o =&gt; o.SizeLimit = 10_000);   <span class="cm">// SizeLimit set kiya to har entry pe Size dena zaroori</span>
+
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt; GetProduct(<span class="kw">int</span> id) =&gt;
+    <span class="kw">await</span> _cache.GetOrCreateAsync(<span class="st">$"product:{id}"</span>, <span class="kw">async</span> entry =&gt;
+    {
+        entry.AbsoluteExpirationRelativeToNow = <span class="ty">TimeSpan</span>.FromMinutes(5);
+        entry.SlidingExpiration = <span class="ty">TimeSpan</span>.FromMinutes(1);
+        entry.Size = 1;
+        <span class="kw">return await</span> _db.Products.AsNoTracking().FirstOrDefaultAsync(p =&gt; p.Id == id);
+    });
+<span class="cm">// ⚠️ GetOrCreateAsync stampede se NAHI bachata: 100 parallel miss = 100 DB calls.</span>
+
+<span class="cm">// IDistributedCache + Redis</span>
+builder.Services.AddStackExchangeRedisCache(o =&gt; o.Configuration = cfg[<span class="st">"Redis"</span>]);
+<span class="kw">var</span> json = <span class="kw">await</span> _dist.GetStringAsync(key);
+<span class="kw">if</span> (json <span class="kw">is null</span>)
+{
+    <span class="kw">var</span> data = <span class="kw">await</span> LoadFromDb();
+    <span class="kw">await</span> _dist.SetStringAsync(key, <span class="ty">JsonSerializer</span>.Serialize(data),
+        <span class="kw">new</span> <span class="ty">DistributedCacheEntryOptions</span> { AbsoluteExpirationRelativeToNow = <span class="ty">TimeSpan</span>.FromMinutes(10) });
+}</code></pre>
+    <p class="step">Ab animation mein dekho cache <b>hit vs miss</b> ka latency farq, aur expiry ke waqt <b>cache stampede</b> kaise DB ko gira deta hai.</p>
+    <div class="demo step" data-onshow="playCache">
+      <span class="tag">ANIMATION · cache hit / miss / stampede</span>
+      <div class="c-nodes">
+        <div class="c-node" id="cClient"><span class="big">🧑‍💻</span>Requests</div>
+        <div class="c-node" id="cCache"><span class="big">⚡</span>Cache<br><small id="cCacheState">khaali</small></div>
+        <div class="c-node" id="cDb"><span class="big">🗄️</span>Database<br><small id="cDbState">idle</small></div>
+      </div>
+      <div class="meters">
+        <div class="meter" id="cmHit"><b id="cHits">0</b>Hits</div>
+        <div class="meter" id="cmMiss"><b id="cMiss">0</b>Misses</div>
+        <div class="meter" id="cmDb"><b id="cDbCalls">0</b>DB calls</div>
+        <div class="meter" id="cmAvg"><b id="cAvg">-</b>Avg ms</div>
+      </div>
+      <div class="c-reqs" id="cReqs"></div>
+      <div class="center">
+        <button onclick="playCache()">▶ Normal: hit vs miss</button>
+        <button class="danger" onclick="cacheRun('stampede')">💥 Stampede (no protection)</button>
+        <button class="ok" onclick="cacheRun('hybrid')">🛡️ HybridCache (1 call)</button>
+      </div>
+      <div class="log" id="cLog">// Cache demo shuru hone wala hai...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Hit = ~1 ms</b> (memory) ya ~1-2 ms (Redis). <b>Miss = cache check + DB (~120 ms) + cache set</b>. Isliye <b>hit ratio</b> sabse important cache metric hai.</li>
+      <li class="step"><b>Stampede (thundering herd):</b> popular key expire hui, usi pal 500 requests aayin, sab miss, sab DB pe. DB CPU 100%, sab slow, aur ho sakta hai cache kabhi bhar hi na paaye.</li>
+      <li class="step">HybridCache ek key ke liye ek hi factory chalata hai, baaki callers <b>usi result ka wait</b> karte hain (request coalescing).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: HybridCache, output caching, invalidation, stampede</h2>
+<pre class="step"><code><span class="cm">// HybridCache (.NET 9 era): L1 in-memory + L2 IDistributedCache (agar registered ho)</span>
+<span class="cm">// dotnet add package Microsoft.Extensions.Caching.Hybrid</span>
+builder.Services.AddHybridCache(o =&gt;
+{
+    o.DefaultEntryOptions = <span class="kw">new</span> <span class="ty">HybridCacheEntryOptions</span>
+    {
+        Expiration = <span class="ty">TimeSpan</span>.FromMinutes(10),          <span class="cm">// L2 (Redis) expiry</span>
+        LocalCacheExpiration = <span class="ty">TimeSpan</span>.FromMinutes(1)  <span class="cm">// L1 (memory) expiry</span>
+    };
+});
+
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ProductDto</span>&gt; Get(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct) =&gt;
+    <span class="kw">await</span> _hybrid.GetOrCreateAsync(
+        <span class="st">$"product:{id}"</span>,
+        <span class="kw">async</span> token =&gt; <span class="kw">await</span> _repo.LoadAsync(id, token),   <span class="cm">// parallel callers ke liye sirf EK baar chalega</span>
+        tags: [<span class="st">"products"</span>],
+        cancellationToken: ct);
+
+<span class="kw">await</span> _hybrid.RemoveAsync(<span class="st">$"product:{id}"</span>);    <span class="cm">// product update hua → key hatao</span>
+<span class="kw">await</span> _hybrid.RemoveByTagAsync(<span class="st">"products"</span>);    <span class="cm">// bulk invalidation (tag)</span></code></pre>
+<pre class="step"><code><span class="cm">// Output caching (.NET 7+): poora response server pe cache</span>
+builder.Services.AddOutputCache(o =&gt;
+    o.AddPolicy(<span class="st">"Catalog"</span>, p =&gt; p.Expire(<span class="ty">TimeSpan</span>.FromSeconds(60)).SetVaryByQuery(<span class="st">"page"</span>).Tag(<span class="st">"catalog"</span>)));
+app.UseOutputCache();
+app.MapGet(<span class="st">"/api/catalog"</span>, GetCatalog).CacheOutput(<span class="st">"Catalog"</span>);
+
+<span class="cm">// Product admin ne update kiya → tag se evict</span>
+app.MapPut(<span class="st">"/api/products/{id}"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">IOutputCacheStore</span> store, <span class="ty">CancellationToken</span> ct) =&gt;
+{
+    <span class="cm">/* update DB */</span>
+    <span class="kw">await</span> store.EvictByTagAsync(<span class="st">"catalog"</span>, ct);
+});
+
+<span class="cm">// Response caching: HTTP headers (browser / CDN / proxy cache karega)</span>
+[<span class="ty">ResponseCache</span>(Duration = 300, Location = <span class="ty">ResponseCacheLocation</span>.Any)]   <span class="cm">// Cache-Control: public,max-age=300</span>
+<span class="kw">public</span> <span class="ty">IActionResult</span> Countries() =&gt; Ok(_countries);</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Invalidation strategy</th><th>Kaise</th><th>Trade-off</th></tr>
+        <tr><td>TTL (time-based)</td><td>5 min baad expire</td><td>Simple, lekin TTL tak stale data</td></tr>
+        <tr><td>Explicit evict on write</td><td>Update ke baad <code>Remove(key)</code></td><td>Fresh, lekin har write path ko yaad rakhna padta hai</td></tr>
+        <tr><td>Tags</td><td><code>RemoveByTagAsync("products")</code></td><td>Group invalidation easy</td></tr>
+        <tr><td>Versioned keys</td><td><code>catalog:v42</code>, version badlo</td><td>Purani keys TTL se mar jaati hain</td></tr>
+        <tr><td>Pub/sub (Redis) for L1</td><td>Ek instance ne update kiya, sabko message</td><td>Multi-instance L1 consistent</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Stampede ke ilaaj</b>(1) Request coalescing: HybridCache, ya per-key <code>SemaphoreSlim</code>/<code>Lazy&lt;Task&gt;</code>. (2) TTL mein <b>jitter</b> (random ±10%) taaki saari keys ek saath expire na hon. (3) <b>Stale-while-revalidate</b> / background refresh: purana data do, peeche se refresh. (4) Hot keys ko pre-warm karo deploy ke baad.</div>
+    <div class="box warn step"><b class="lbl">⚠️ "There are only two hard things..."</b>Cache invalidation genuinely mushkil hai. Interview mein hamesha bolo: "kitna stale chalega?" (business se poochha), "write path pe kaun invalidate karega?", "cache down ho to fallback kya?"</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ HTTP / API performance</h2>
+<pre class="step"><code><span class="cm">// ❌ new HttpClient() har call pe → socket exhaustion (TIME_WAIT), DNS change nahi pakadta</span>
+<span class="kw">using var</span> client = <span class="kw">new</span> <span class="ty">HttpClient</span>();
+
+<span class="cm">// ✅ IHttpClientFactory: handlers pooled + rotate (DNS refresh), Polly/resilience integrate</span>
+builder.Services.AddHttpClient&lt;<span class="ty">PricingClient</span>&gt;(c =&gt;
+{
+    c.BaseAddress = <span class="kw">new</span> <span class="ty">Uri</span>(<span class="st">"https://pricing.internal/"</span>);
+    c.Timeout = <span class="ty">TimeSpan</span>.FromSeconds(3);                <span class="cm">// slow dependency ko apna thread pool mat khane do</span>
+}).AddStandardResilienceHandler();                      <span class="cm">// .NET 8: Microsoft.Extensions.Http.Resilience (retry, circuit breaker, timeout)</span>
+
+<span class="cm">// ✅ Response compression (Brotli/Gzip): bade JSON pe network time kam</span>
+builder.Services.AddResponseCompression(o =&gt;
+{
+    o.EnableForHttps = <span class="kw">true</span>;                            <span class="cm">// ⚠️ HTTPS pe secrets + user input mix ho to BREACH risk samjho</span>
+    o.Providers.Add&lt;<span class="ty">BrotliCompressionProvider</span>&gt;();
+    o.Providers.Add&lt;<span class="ty">GzipCompressionProvider</span>&gt;();
+});
+app.UseResponseCompression();
+<span class="cm">// Production mein aksar compression reverse proxy / CDN / App Gateway pe hi karwa dete hain.</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ System.Text.Json source generator: runtime reflection nahi, fast startup, AOT ready</span>
+[<span class="ty">JsonSerializable</span>(<span class="kw">typeof</span>(<span class="ty">ProductDto</span>))]
+[<span class="ty">JsonSerializable</span>(<span class="kw">typeof</span>(<span class="ty">List</span>&lt;<span class="ty">ProductDto</span>&gt;))]
+[<span class="ty">JsonSourceGenerationOptions</span>(PropertyNamingPolicy = <span class="ty">JsonKnownNamingPolicy</span>.CamelCase)]
+<span class="kw">internal partial class</span> <span class="ty">AppJsonContext</span> : <span class="ty">JsonSerializerContext</span> { }
+
+builder.Services.ConfigureHttpJsonOptions(o =&gt;
+    o.SerializerOptions.TypeInfoResolverChain.Insert(0, <span class="ty">AppJsonContext</span>.Default));
+
+<span class="cm">// ✅ Minimal APIs: MVC filters/model binding pipeline se halka, zyada RPS, AOT support</span>
+app.MapGet(<span class="st">"/api/products/{id:int}"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">ProductService</span> svc, <span class="ty">CancellationToken</span> ct) =&gt;
+    <span class="kw">await</span> svc.Get(id, ct) <span class="kw">is</span> { } p ? <span class="ty">Results</span>.Ok(p) : <span class="ty">Results</span>.NotFound());
+
+<span class="cm">// ✅ Rate limiting (.NET 7+): server ko overload se bachao, fair usage</span>
+builder.Services.AddRateLimiter(o =&gt;
+{
+    o.RejectionStatusCode = 429;
+    o.AddFixedWindowLimiter(<span class="st">"api"</span>, l =&gt; { l.PermitLimit = 100; l.Window = <span class="ty">TimeSpan</span>.FromSeconds(1); });
+});
+app.UseRateLimiter();
+app.MapGroup(<span class="st">"/api"</span>).RequireRateLimiting(<span class="st">"api"</span>);</code></pre>
+    <ul>
+      <li class="step"><b>Pagination hamesha:</b> list endpoint pe max page size cap (jaise 100). "Saare 2 lakh orders ek JSON mein" = memory spike + slow client.</li>
+      <li class="step"><b>HTTP/2</b>: ek connection pe multiplexing, header compression (gRPC isi pe chalta hai). <b>HTTP/3</b> (QUIC/UDP): head-of-line blocking nahi, mobile/lossy network pe faida. Kestrel mein .NET 7+ supported (OS pe msquic chahiye).</li>
+      <li class="step"><b>Payload chhota rakho:</b> DTO mein sirf zaroori fields, nulls skip (<code>JsonIgnoreCondition.WhenWritingNull</code>), images ke liye CDN.</li>
+      <li class="step"><b>CancellationToken</b> pass karo: client chala gaya to DB query bhi cancel, faltu kaam bach jaata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Logging overhead</h2>
+    <p class="step">Logging "free" lagti hai, lekin har request pe 20 log lines × string formatting × boxing = high RPS pe noticeable CPU aur allocation.</p>
+<pre class="step"><code><span class="cm">// ❌ String interpolation: string PEHLE banti hai, phir level check hota hai</span>
+_logger.LogDebug(<span class="st">$"Order {order.Id} total {order.Total}"</span>);   <span class="cm">// Debug off ho tab bhi string alloc!</span>
+<span class="cm">// Aur structured logging bhi toota: "OrderId" naam ka field nahi bana, sirf ek flat string.</span>
+
+<span class="cm">// 🙂 Message template: formatting tabhi jab level enabled</span>
+_logger.LogDebug(<span class="st">"Order {OrderId} total {Total}"</span>, order.Id, order.Total);
+<span class="cm">// Lekin: params object[] array + value types ki boxing abhi bhi hoti hai (level off ho tab bhi).</span>
+
+<span class="cm">// ✅ LoggerMessage source generator (.NET 6+): zero-alloc jab disabled, IsEnabled check built-in</span>
+<span class="kw">public static partial class</span> <span class="ty">Log</span>
+{
+    [<span class="ty">LoggerMessage</span>(EventId = 1001, Level = <span class="ty">LogLevel</span>.Information,
+                   Message = <span class="st">"Order {OrderId} placed in {ElapsedMs} ms"</span>)]
+    <span class="kw">public static partial void</span> OrderPlaced(<span class="kw">this</span> <span class="ty">ILogger</span> logger, <span class="kw">int</span> orderId, <span class="kw">long</span> elapsedMs);
+}
+_logger.OrderPlaced(order.Id, sw.ElapsedMilliseconds);   <span class="cm">// strongly typed, fast, structured</span>
+
+<span class="cm">// ✅ Mehenga argument compute karna ho to guard</span>
+<span class="kw">if</span> (_logger.IsEnabled(<span class="ty">LogLevel</span>.Debug))
+    _logger.LogDebug(<span class="st">"Cart dump {Cart}"</span>, <span class="ty">JsonSerializer</span>.Serialize(cart));</code></pre>
+    <ul>
+      <li class="step"><b>Log levels:</b> production mein default <code>Information</code> ya <code>Warning</code>; <code>Microsoft.AspNetCore</code> / <code>Microsoft.EntityFrameworkCore</code> categories ko <code>Warning</code>. Debug/Trace sirf troubleshooting ke waqt.</li>
+      <li class="step"><b>Sink matter karta hai:</b> console logging synchronous aur slow hai (especially containers mein). Production mein batched/async exporters (OpenTelemetry, Serilog async sink) use karo.</li>
+      <li class="step"><b>Sampling:</b> Application Insights / OTel mein adaptive sampling se telemetry volume aur cost dono control.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Startup performance aur GC configuration</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Startup lever</th><th>Fayda</th><th>Cost</th></tr>
+        <tr><td>ReadyToRun</td><td>JIT kam, faster cold start</td><td>Bada binary</td></tr>
+        <tr><td>Native AOT (+ <code>WebApplication.CreateSlimBuilder</code>)</td><td>Milliseconds mein start, kam memory (serverless, scale-to-zero)</td><td>Reflection/dynamic code limits, sab libraries compatible nahi</td></tr>
+        <tr><td>Trimming</td><td>Chhota deploy size</td><td>Reflection wale code pe warnings</td></tr>
+        <tr><td>Lazy init / heavy kaam startup se hatao</td><td>Program.cs mein cache warm-up, migrations, remote calls mat karo blocking</td><td>Pehli request thodi slow (warm-up endpoint / readiness probe se handle)</td></tr>
+        <tr><td>Source generators (JSON, config binding, DI-friendly)</td><td>Reflection scanning kam</td><td>Thoda setup</td></tr>
+      </table>
+    </div>
+<pre class="step"><code>&lt;!-- .csproj: GC aur startup knobs --&gt;
+&lt;PropertyGroup&gt;
+  &lt;ServerGarbageCollector&gt;true&lt;/ServerGarbageCollector&gt;          &lt;!-- ASP.NET Core mein default already true --&gt;
+  &lt;ConcurrentGarbageCollection&gt;true&lt;/ConcurrentGarbageCollection&gt; &lt;!-- background Gen2 --&gt;
+  &lt;TieredPGO&gt;true&lt;/TieredPGO&gt;                                    &lt;!-- .NET 8+ default on --&gt;
+  &lt;PublishReadyToRun&gt;true&lt;/PublishReadyToRun&gt;
+  &lt;InvariantGlobalization&gt;true&lt;/InvariantGlobalization&gt;          &lt;!-- ICU load nahi; sirf jab culture data nahi chahiye --&gt;
+&lt;/PropertyGroup&gt;</code></pre>
+    <ul>
+      <li class="step"><b>Server GC</b> = har core ka alag heap, zyada throughput, zyada memory. <b>Workstation GC</b> = kam memory, chhote containers/desktop ke liye. .NET 9 mein <b>DATAS</b> (Dynamic Adaptation To Application Sizes) Server GC ke saath default on: heap count load ke hisaab se adapt hota hai, container memory kam.</li>
+      <li class="step">Container mein memory limit: <code>DOTNET_GCHeapHardLimit</code> / <code>GCHeapHardLimitPercent</code>. .NET container limits khud detect karta hai, lekin bahut chhote pods mein tune karna pad sakta hai.</li>
+      <li class="step">GC tuning <b>last step</b> hai: pehle allocations kam karo. Generations, LOH, modes ki poori kahani <a href="../07-Garbage-Collection/index.html" style="color:var(--blue)">♻️ Topic 07: Garbage Collection</a> mein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ Load testing: production se pehle sach dekho</h2>
+    <p class="step">Unit test correctness batata hai, load test batata hai <b>kitne users pe system tootega</b>. Benchmark ek method ka, load test poore system ka.</p>
+<pre class="step"><code><span class="cm">// k6 script (JavaScript): ramp up, hold, ramp down + SLO thresholds</span>
+<span class="kw">import</span> http <span class="kw">from</span> <span class="st">'k6/http'</span>;
+<span class="kw">import</span> { check, sleep } <span class="kw">from</span> <span class="st">'k6'</span>;
+
+<span class="kw">export const</span> options = {
+  stages: [
+    { duration: <span class="st">'2m'</span>, target: 200 },    <span class="cm">// 2 min mein 200 virtual users tak</span>
+    { duration: <span class="st">'5m'</span>, target: 200 },    <span class="cm">// steady load</span>
+    { duration: <span class="st">'1m'</span>, target: 0 },
+  ],
+  thresholds: {
+    http_req_duration: [<span class="st">'p(95)&lt;300'</span>, <span class="st">'p(99)&lt;800'</span>],   <span class="cm">// SLO fail = test fail (CI mein gate)</span>
+    http_req_failed:   [<span class="st">'rate&lt;0.01'</span>],
+  },
+};
+
+<span class="kw">export default function</span> () {
+  <span class="kw">const</span> res = http.get(<span class="st">'https://staging.shop.com/api/orders/summary?customerId=42'</span>);
+  check(res, { <span class="st">'status 200'</span>: (r) =&gt; r.status === 200 });
+  sleep(1);                                  <span class="cm">// think time: real user jaisa</span>
+}
+<span class="cm">// run: k6 run orders.js</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tool</th><th>Khaasiyat</th></tr>
+        <tr><td><b>k6</b></td><td>JS scripts, CLI, CI-friendly, thresholds = pass/fail</td></tr>
+        <tr><td><b>Azure Load Testing</b></td><td>Managed service, JMeter/Locust scripts ya simple URL test, bade scale, App Insights metrics ke saath side-by-side, CI/CD integration</td></tr>
+        <tr><td><b>JMeter</b></td><td>Purana, GUI + plugins, protocols bahut, thoda heavy</td></tr>
+        <tr><td><b>NBomber</b></td><td>C# mein load test likho (.NET teams ke liye)</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step"><b>Results kaise padhein:</b> RPS badhao aur p95 dekho. Ek point pe p95 achanak upar jaata hai aur RPS flat ho jaata hai = <b>saturation knee</b>. Wahi tumhari capacity hai.</li>
+      <li class="step">Saath mein server side dekho: CPU, DB DTU/CPU, thread pool queue, GC %, connection pool. <b>Pehla resource jo 100% hua wahi bottleneck</b>.</li>
+      <li class="step">Error rate zero hona chahiye; "fast lekin 5% 500 errors" = fail. Errors fast hote hain, latency ko jhootha achha dikhate hain.</li>
+      <li class="step">Staging production jaisa ho (data volume, instance size, cache cold/warm). Test load generator khud bottleneck na bane (uska CPU bhi dekho).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ 🏭 Real production story: p95 2.5 s → 180 ms</h2>
+    <p class="step"><b>Context:</b> E-commerce customer dashboard ka <code>GET /api/customers/{id}/orders/summary</code>. Sale ke din p95 2.5 second, DB CPU 85%, alerts baj rahe the.</p>
+    <p class="step"><b>Diagnosis:</b> App Insights end-to-end trace mein ek request ke neeche <b>51 SQL dependency calls</b> dikhi (1 orders + 50 items, lazy loading). Entities poori load ho rahi thi (20+ columns, tracking on), aur har dashboard refresh pe yahi repeat.</p>
+<pre class="step"><code><span class="cm">// ❌ BEFORE</span>
+<span class="kw">var</span> orders = <span class="kw">await</span> _db.Orders.Where(o =&gt; o.CustomerId == id).ToListAsync();   <span class="cm">// tracked, all columns</span>
+<span class="kw">return</span> orders.Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderSummaryDto</span>(o.Id, o.CreatedAt,
+           o.Items.Sum(i =&gt; i.Price * i.Qty), o.Items.Count)).ToList();   <span class="cm">// lazy load: +50 queries</span>
+
+<span class="cm">// ✅ AFTER: projection (N+1 khatam) + AsNoTracking + index + HybridCache/Redis</span>
+<span class="cm">// Index: CREATE INDEX IX_Orders_Customer_Created ON Orders(CustomerId, CreatedAt DESC)</span>
+<span class="kw">return await</span> _cache.GetOrCreateAsync(<span class="st">$"orders-summary:{id}"</span>, <span class="kw">async</span> ct =&gt;
+    <span class="kw">await</span> _db.Orders.AsNoTracking()
+        .Where(o =&gt; o.CustomerId == id)
+        .OrderByDescending(o =&gt; o.CreatedAt)
+        .Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderSummaryDto</span>(o.Id, o.CreatedAt, o.Items.Sum(i =&gt; i.Price * i.Qty), o.Items.Count))
+        .Take(50)
+        .ToListAsync(ct),
+    <span class="kw">new</span> <span class="ty">HybridCacheEntryOptions</span> { Expiration = <span class="ty">TimeSpan</span>.FromMinutes(2) },
+    tags: [<span class="st">$"customer:{id}"</span>]);
+<span class="cm">// Order place/cancel hone pe: await _cache.RemoveByTagAsync($"customer:{id}");</span></code></pre>
+    <div class="demo step" data-onshow="playStory">
+      <span class="tag">ANIMATION · before / after</span>
+      <div class="tbl">
+        <table class="story">
+          <tr><th>Metric</th><th>Before</th><th>① N+1 fix</th><th>② Projection + NoTracking + index</th><th>③ + Redis cache</th></tr>
+          <tr><td>p95 latency</td><td class="v" id="st0-0"></td><td class="v" id="st0-1"></td><td class="v" id="st0-2"></td><td class="v" id="st0-3"></td></tr>
+          <tr><td>p50 latency</td><td class="v" id="st1-0"></td><td class="v" id="st1-1"></td><td class="v" id="st1-2"></td><td class="v" id="st1-3"></td></tr>
+          <tr><td>SQL queries / request</td><td class="v" id="st2-0"></td><td class="v" id="st2-1"></td><td class="v" id="st2-2"></td><td class="v" id="st2-3"></td></tr>
+          <tr><td>Allocated / request</td><td class="v" id="st3-0"></td><td class="v" id="st3-1"></td><td class="v" id="st3-2"></td><td class="v" id="st3-3"></td></tr>
+          <tr><td>DB CPU (peak)</td><td class="v" id="st4-0"></td><td class="v" id="st4-1"></td><td class="v" id="st4-2"></td><td class="v" id="st4-3"></td></tr>
+          <tr><td>Max RPS (same infra)</td><td class="v" id="st5-0"></td><td class="v" id="st5-1"></td><td class="v" id="st5-2"></td><td class="v" id="st5-3"></td></tr>
+        </table>
+      </div>
+      <div id="sbBars"></div>
+      <div class="center"><button onclick="playStory()">▶ Story replay</button></div>
+      <div class="log" id="stLog">// Incident timeline load ho rahi hai...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Notice karo:</b> cache ke baad p50 6 ms ho gaya, lekin p95 180 ms hai. Kyun? Hit ratio ~85% tha, to slowest 5% requests <b>cache miss</b> hain. Isliye miss path (projection + index) ko fast karna zaroori tha; sirf cache lagate to p95 ~1.8 s hi rehta.</li>
+      <li class="step"><b>Guardrails:</b> k6 test CI mein (<code>p(95)&lt;300</code>), EF query count ka integration test, App Insights alert "SQL calls per request &gt; 5".</li>
+    </ul>
+    <div class="box frame step"><b class="lbl">🎯 Interview mein ye story aise sunao (STAR)</b><b>S:</b> sale day, p95 2.5 s. <b>T:</b> SLO 300 ms. <b>A:</b> trace se N+1 pakda, projection + AsNoTracking + composite index, phir HybridCache with tag invalidation; har step load test se measure. <b>R:</b> p95 180 ms, DB CPU 85% → 20%, same infra pe ~10x RPS. Numbers bolna hi story ko believable banata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ Bina measure kiye "optimize" karna, ya Debug build / Stopwatch ek-run se conclusion nikaalna.</li>
+      <li class="step">❌ Average latency report karna, p95/p99 ignore karna.</li>
+      <li class="step">❌ Micro-optimization (for vs foreach) jab endpoint mein 50 SQL queries chal rahi hain.</li>
+      <li class="step">❌ <code>.Result</code> / <code>.Wait()</code> in ASP.NET Core, aur server pe bina wajah <code>Task.Run</code>.</li>
+      <li class="step">❌ <code>new HttpClient()</code> per request; <code>ToList()</code> beech mein ya loop ke andar; <code>Count() &gt; 0</code> on lazy sequence.</li>
+      <li class="step">❌ Cache bina expiry/size limit (memory leak), bina invalidation plan (stale data bug), bina stampede protection.</li>
+      <li class="step">❌ Har cheez cache karna: per-user personalized response ko output cache mein daal dena = doosre user ka data leak (security bug!).</li>
+      <li class="step">❌ Logging mein <code>$"..."</code> interpolation aur production mein Debug level on.</li>
+      <li class="step">❌ Ek optimization ke baad re-measure na karna, aur regression guard (CI benchmark / load test) na lagana.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Ye sab performance interviews ke classic traps hain.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: Debug build, Stopwatch, ek run</span>
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+<span class="kw">var</span> a = SumWithFor(data);          <span class="cm">// pehle ye</span>
+Console.WriteLine(<span class="st">$"for: {sw.ElapsedTicks}"</span>);
+sw.Restart();
+<span class="kw">var</span> b = SumWithLinq(data);         <span class="cm">// phir ye</span>
+Console.WriteLine(<span class="st">$"linq: {sw.ElapsedTicks}"</span>);
+<span class="cm">// Output (Debug, F5): for: 48210   linq: 3105</span>
+<span class="cm">// Conclusion: "LINQ for loop se 15x fast hai!" Sahi?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Galat conclusion.</b> Pehle call mein <code>SumWithFor</code> ka <b>JIT compile</b> + shared code (Stopwatch, Console, data access paths) ka first-time cost shamil hai, aur Debug mein JIT optimizations off hain. Ek hi run, koi warmup nahi, koi statistics nahi. Order ulta karo to result bhi ulta ho sakta hai. Sahi tareeka: Release + BenchmarkDotNet (<code>[MemoryDiagnoser]</code>, baseline). Wahan aam taur pe simple <code>for</code> loop LINQ jitna ya usse tez aata hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: Any() vs Count() &gt; 0 on lazy IEnumerable</span>
+<span class="kw">int</span> pulled = 0;
+<span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; Nums()
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1_000_000; i++) { pulled++; <span class="kw">yield return</span> i; }
+}
+<span class="kw">bool</span> x = Nums().Any();
+Console.WriteLine(pulled);
+pulled = 0;
+<span class="kw">bool</span> y = Nums().Count() &gt; 0;
+Console.WriteLine(pulled);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1</b> aur phir <b>1000000</b>. <code>Any()</code> pehla element milte hi ruk jaata hai. <code>Count()</code> lazy sequence pe poora enumerate karta hai (sirf <code>ICollection&lt;T&gt;</code> jaise List/array pe O(1) shortcut lagta hai). Agar ye <code>IQueryable</code> hota to <code>Any()</code> = <code>EXISTS</code>, <code>Count()</code> = <code>COUNT(*)</code> poore table pe. "Kuch hai ya nahi" ke liye hamesha <code>Any()</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: string concat in loop</span>
+<span class="kw">string</span> s = <span class="st">""</span>;
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 20_000; i++)
+    s += <span class="st">"x"</span>;
+Console.WriteLine(s.Length);
+<span class="cm">// Kitne string objects bane? Roughly kitne chars copy hue?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Output <b>20000</b>. Lekin strings immutable hain, to har <code>+=</code> ek <b>naya string</b> banata hai aur purana poora copy karta hai: ~20,000 string objects, aur copy hue chars ≈ 1 + 2 + ... + 20,000 ≈ <b>20 crore (200 million)</b> chars = O(n²). Saath mein dher saare Gen0 GCs (aur N ~42,500+ chars pe har string 85 KB cross karke LOH mein jaane lagti). <code>StringBuilder</code> (ya <code>new string('x', 20_000)</code> / <code>string.Join</code>) se O(n) aur ek-do allocations.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: exception-based parsing in loop (input ka 50% invalid)</span>
+<span class="kw">int</span> ok1 = 0, ok2 = 0;
+<span class="kw">foreach</span> (<span class="kw">var</span> s <span class="kw">in</span> inputs)               <span class="cm">// 1,00,000 strings, aadhe "abc" jaise</span>
+{
+    <span class="kw">try</span> { <span class="kw">int</span>.Parse(s); ok1++; } <span class="kw">catch</span> (<span class="ty">FormatException</span>) { }
+}
+<span class="kw">foreach</span> (<span class="kw">var</span> s <span class="kw">in</span> inputs)
+    <span class="kw">if</span> (<span class="kw">int</span>.TryParse(s, <span class="kw">out</span> _)) ok2++;
+Console.WriteLine(ok1 == ok2);
+<span class="cm">// Output kya? Aur dono loops ke time mein kitna farq?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True</b> (dono 50,000 ginte hain). Lekin pehla loop <b>50,000 exceptions</b> throw karta hai: har throw mein exception object, stack trace capture, unwinding. Typically TryParse wala loop <b>sau guna (100x+) tez</b> hota hai, aur exceptions/sec counter aasmaan chhoota hai (APM mein bhi noise). .NET 9 ne exceptions 2-4x tez kiye, phir bhi gap bahut bada hai. Rule: expected failure = <code>TryXxx</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: ToList() loop ke andar</span>
+<span class="kw">int</span> checks = 0;
+<span class="kw">var</span> active = users.Where(u =&gt; { checks++; <span class="kw">return</span> u.IsActive; });   <span class="cm">// users: 1,000</span>
+<span class="kw">int</span> matched = 0;
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)                                       <span class="cm">// orders: 5,000</span>
+    <span class="kw">if</span> (active.ToList().Any(u =&gt; u.Id == o.UserId)) matched++;
+Console.WriteLine(checks);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>5000000</b> (50 lakh). Har order pe <code>ToList()</code> deferred query ko <b>dobara</b> chalata hai (1,000 predicate calls) aur ek naya List allocate karta hai: 5,000 × 1,000. Upar se <code>Any</code> linear search. Fix: loop ke bahar ek baar <code>var activeIds = users.Where(u =&gt; u.IsActive).Select(u =&gt; u.Id).ToHashSet();</code> phir <code>activeIds.Contains(o.UserId)</code>. checks = 1,000, lookup O(1).</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: logging level Information hai (Debug OFF)</span>
+<span class="kw">string</span> Expensive() { Console.WriteLine(<span class="st">"computed!"</span>); <span class="kw">return</span> <span class="st">"big-json"</span>; }
+
+_logger.LogDebug(<span class="st">$"Cart: {Expensive()}"</span>);              <span class="cm">// A</span>
+_logger.LogDebug(<span class="st">"Cart: {Cart}"</span>, Expensive());         <span class="cm">// B</span>
+<span class="kw">if</span> (_logger.IsEnabled(<span class="ty">LogLevel</span>.Debug))
+    _logger.LogDebug(<span class="st">"Cart: {Cart}"</span>, Expensive());     <span class="cm">// C</span>
+<span class="cm">// "computed!" kitni baar print hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>2 baar</b> (A aur B). A mein interpolated string call se pehle hi ban jaati hai: <code>Expensive()</code> chala + string allocate, phir logger ne discard kiya. B mein template formatting skip hoti hai, lekin C# arguments call se <b>pehle evaluate</b> karta hai, to <code>Expensive()</code> phir bhi chala (plus <code>object[]</code> allocation). Sirf C bacha, kyunki <code>IsEnabled</code> guard. LoggerMessage source generator bhi formatting/boxing bachata hai, lekin argument expression tab bhi evaluate hota hai: mehenga argument ho to guard lagao.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: p99 kyun matter karta hai jab 99% users khush hain?</b> → Ek page kai calls karta hai, aur heavy users (zyada data = bade customers) hi tail mein hote hain. Tail latency = revenue wale users ka experience.</li>
+      <li class="step"><b>Q: Throughput badhao to latency kyun badhti hai?</b> → Utilization 100% ke paas queueing delay exponentially badhta hai (queueing theory). Isliye ~70% utilization pe headroom rakho.</li>
+      <li class="step"><b>Q: for vs foreach vs LINQ: kaunsa tez?</b> → Array/List pe for/foreach almost same (JIT optimize karta hai); LINQ mein delegate + enumerator overhead. Normal code mein farq negligible, hot loop mein benchmark karo.</li>
+      <li class="step"><b>Q: struct hamesha class se fast hai?</b> → Nahi. Bada struct copy mehenga, boxing pe ulta allocation. Chhota (≈16 bytes tak), immutable, short-lived data ke liye.</li>
+      <li class="step"><b>Q: ConfigureAwait(false) ASP.NET Core app mein zaroori hai?</b> → Nahi, SynchronizationContext nahi hai. Library code mein lagao kyunki wo kahin bhi use ho sakti hai.</li>
+      <li class="step"><b>Q: IMemoryCache multi-instance pe problem?</b> → Har instance ka alag cache, invalidation ek pe hui to baaki stale. Redis/HybridCache + pub-sub ya chhota TTL.</li>
+      <li class="step"><b>Q: AsNoTracking kab nahi lagana?</b> → Jab wahi entity update karke <code>SaveChanges</code> karna hai. Aur identity resolution chahiye to <code>AsNoTrackingWithIdentityResolution</code>.</li>
+      <li class="step"><b>Q: Native AOT hamesha use kyun nahi?</b> → Reflection/dynamic loading limits, kuch libraries (MVC, purane serializers) unsupported, build slow; long-running server pe JIT + PGO ka peak throughput aksar barabar ya behtar.</li>
+      <li class="step"><b>Q: Output cache vs Response cache?</b> → Output cache server pe store (server control, tag evict). Response cache sirf HTTP headers set karta hai, client/proxy/CDN decide karte hain.</li>
+      <li class="step"><b>Q: Benchmark mein Allocated column kyun dekhte ho, jab time same hai?</b> → Benchmark mein GC cost dikhta nahi poora; production mein high RPS pe allocations = GC pauses = p99 kharab. Kam alloc = stable tail.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Aap kisi slow application ko optimize karna kaise approach karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interviewer tool ka naam nahi, <b>process</b> sunna chahta hai: target → measure → bottleneck → fix → verify.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main pehle ek measurable target set karta hoon, jaise p95 300 ms at 500 RPS, kyunki bina target ke optimization ka end nahi hota. Phir production telemetry, yaani Application Insights ya OpenTelemetry traces se dekhta hoon kaunsa endpoint aur kaunsi dependency time kha rahi hai. Agar CPU ya GC suspect ho to dotnet-counters aur dotnet-trace se method level tak jaata hoon. Fir sabse bade tukde ko pehle fix karta hoon, ek change ek baar, aur load test ya BenchmarkDotNet se prove karta hoon. Aakhir mein regression guard lagata hoon, jaise CI mein k6 threshold. Mera rule hai: measure first, guess never."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Measure → bottleneck → fix → verify → guard" ek line mein bolo, phir ek real example chipkao. Process + story = senior signal.</div>
+    </details>
+
+    <details class="step"><summary>Q2. p50, p95, p99 kya hote hain? Average kyun kaafi nahi?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>100 log line mein: p95 = 95th insaan ka wait time. Average mein ek 5 sec wala chhup jaata hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Percentile batata hai ki kitne percent requests ek value se tez hain. p50 median hai, p95 matlab 95% requests isse tez aur 5% slow, p99 tail latency dikhata hai. Average outliers ko chhupa deta hai: 99 requests 10 ms aur ek 5 second ki ho to average 60 ms dikhega jo bilkul misleading hai. Real users tail mein hi dukhi hote hain, aur ek page agar 20 calls karta hai to tail hit hone ka chance bahut badh jaata hai. Isliye main SLO hamesha p95 ya p99 pe define karta hoon, average pe nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek chhota numeric example (99 × 10 ms + 1 × 5 s) bolo. Numbers se jawab yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Latency aur throughput mein kya fark hai? Kabhi conflict hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek passenger ka time vs ek ghante mein kitne passengers. Bus (batching) zyada log le jaati hai, lekin har passenger ko bus bharne ka wait.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Latency ek request ka end-to-end time hai, throughput per second kitni requests complete hoti hain. Aksar saath chalte hain, lekin conflict bhi hota hai: batching aur buffering throughput badhate hain par individual latency badha sakte hain. Parallel calls latency ghatate hain par downstream load badhate hain. Aur jab system 100% utilization ke paas jaata hai to queueing ki wajah se latency tezi se badhti hai, chahe throughput flat ho. Isliye main capacity plan karte waqt saturation point load test se nikaalta hoon aur headroom rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Saturation knee" aur "headroom" shabd bolo: capacity planning ki samajh dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. BenchmarkDotNet kyun? Stopwatch se kya problem hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek baar daud ke stopwatch se "main Usain Bolt se tez" kehna vs proper race with warmup, multiple heats, average.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Micro-benchmark mein Stopwatch se bahut traps hain: pehli call mein JIT time aa jaata hai, Debug build unoptimized hota hai, ek run noisy hota hai, aur unused result ko JIT hata bhi sakta hai. BenchmarkDotNet warmup karta hai, bahut iterations chalata hai, statistics deta hai jaise Mean, Error, StdDev, aur MemoryDiagnoser se allocations aur Gen0 GCs bhi dikhata hai. Main Baseline set karta hoon taaki Ratio mile, Params se realistic input sizes test karta hoon, aur hamesha Release mein chalata hoon. Stopwatch main sirf coarse end-to-end timing ya production logging ke liye use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen attributes ka naam lo: <code>[MemoryDiagnoser]</code>, <code>[Params]</code>, <code>Baseline = true</code>. Hands-on experience lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. (Production) Sale ke din API achanak slow ho gayi, CPU sirf 25% hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Slow + CPU low = kuch <b>wait</b> kar raha hai: DB, external API, lock, ya thread pool starvation. Triage ka order batao.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CPU low aur latency high ka matlab hai ki threads kaam nahi kar rahe, wait kar rahe hain. Pehle App Insights mein dependency durations dekhunga: kya SQL ya koi external API slow hai, ya connection pool timeouts aa rahe hain. Agar dependencies theek hain to dotnet-counters se ThreadPool Queue Length aur thread count dekhunga; queue badh rahi ho to thread pool starvation hai, jiska common kaaran sync-over-async jaise .Result ya .Wait() hai. Confirm karne ke liye dotnet-dump leke parallel stacks dekhunga ki threads kahan block hain. Turant relief ke liye scale out ya SetMinThreads, lekin permanent fix blocking code ko async banana hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Mitigate pehle, root cause baad mein" bolo. Production mindset dikhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. N+1 query problem kya hai aur kaise fix karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kirane wale se 50 cheezein mangwani hain aur aap 50 baar alag-alag dukaan jaate ho, ek list deke ek baar nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"N+1 tab hota hai jab ek query parent records laati hai aur phir har parent ke liye ek alag query child data ke liye chalti hai, aksar EF lazy loading ya loop ke andar query ki wajah se. 50 orders matlab 51 round trips, aur dev pe 5 rows ke saath ye dikhta bhi nahi. Main ise EF Core logging, App Insights dependency count ya MiniProfiler se pakadta hoon. Fix ke liye Include se eager loading, ya better, Select projection se DTO banake sirf zaroori columns aur aggregates SQL mein hi nikalta hoon. Multiple collections Include karni hon to AsSplitQuery se cartesian explosion bachata hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kaise pakda" zaroor bolo (logs/APM). Fix sab jaante hain, detection senior batata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Caching strategy kaise design karoge? Stampede kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chai stall pe ready chai ka thermos. Thermos khaali hua aur 50 log ek saath aaye: sab ke liye alag-alag chai banane lage to gas khatam. Ek banao, sab wait karein = coalescing.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle decide karta hoon kya cache karna hai: read-heavy, kam badalne wala, aur kitna stale business ko chalega. Single instance pe IMemoryCache, multiple instances pe Redis ke saath IDistributedCache, aur .NET 9 mein HybridCache jo L1 memory aur L2 Redis dono deta hai. Pura HTTP response same sabke liye ho to output caching. Invalidation ke liye TTL ke saath write path pe explicit remove ya tags use karta hoon. Stampede tab hota hai jab popular key expire hoti hai aur saari parallel requests miss karke DB pe toot padti hain; iske liye HybridCache ka request coalescing, TTL jitter aur stale-while-revalidate use karta hoon. Hit ratio aur miss latency dono monitor karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen sawal khud uthao: "kya cache, kitni der, kaun invalidate". Phir stampede. Structured lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. ValueTask kab use karte ho, aur risk kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Task = hamesha naya receipt chhapna. ValueTask = item shelf pe ho to seedha haath mein de do, receipt sirf jab godown se mangwana pade.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ValueTask ek struct hai jo ya to seedha result hold karta hai ya ek Task ya IValueTaskSource. Faida tab hai jab method zyada tar synchronously complete hota hai, jaise cache hit, kyunki tab Task allocation bach jaata hai. High-frequency hot paths jaise streams, channels ya cache layers mein ye matter karta hai. Risk ye hai ki ValueTask ko sirf ek hi baar await karna chahiye; do baar await, store karke baad mein await, ya .Result karna undefined behavior de sakta hai. Isliye mera default Task hai, aur ValueTask sirf measured hot path pe."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Default Task, ValueTask after measurement" bolo. Over-engineering se bachne wala candidate lagte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q9. EF Core queries fast kaise karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Checklist answer: kam round trips, kam data, kam tracking, sahi index, repeated query compiled.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Sabse pehle generated SQL aur execution plan dekhta hoon. Phir checklist: N+1 hatao, Select projection se sirf zaroori columns lao, read-only queries pe AsNoTracking, filter aur paging IQueryable pe hi ho taaki DB mein chale. WHERE aur ORDER BY pattern ke hisaab se composite index banata hoon, bade tables pe keyset pagination. Bulk changes ke liye ExecuteUpdate/ExecuteDelete, multiple Includes pe AsSplitQuery. Bahut hot repeated query ke liye compiled query aur AddDbContextPool, aur ekdum hot read path pe Dapper bhi use kar leta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehle SQL aur plan dekhta hoon" se shuru karo. ORM ke peeche kya chal raha hai, ye samajh dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Logging performance ko kaise affect karti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har request pe diary mein essay likhna, chahe koi padhne wala na ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Logging ka cost teen jagah hai: message formatting, arguments ki boxing aur array allocation, aur sink ka I/O. String interpolation se message call se pehle ban jaata hai, chahe level disabled ho, aur structured fields bhi kho jaate hain, isliye main message templates use karta hoon. Hot paths pe LoggerMessage source generator, jo IsEnabled check aur strongly-typed, allocation-free logging deta hai. Mehenge arguments ke liye IsEnabled guard. Production mein level Information ya Warning, framework categories Warning pe, async/batched exporters aur sampling."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Interpolation breaks structured logging bhi" bolna extra point hai: performance + observability dono.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Container / serverless mein cold start slow hai. Kya karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dukaan subah kholte hi customer aaya, aur aap abhi shutter utha rahe ho, lights jala rahe ho. Pehle se tayyari (R2R/AOT) ya kaam baad mein (lazy).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle measure karta hoon startup mein time kahan ja raha hai: JIT, DI container build, config, ya startup pe remote calls. Program.cs se blocking kaam jaise migrations, cache warm-up ya remote config fetch hata ke background ya deploy pipeline mein daalta hoon. ReadyToRun se JIT time kam hota hai, aur agar app compatible ho to Native AOT ke saath CreateSlimBuilder se startup milliseconds mein aa jaata hai aur memory bhi kam. JSON aur config binding ke source generators reflection hatate hain. Aur readiness probe se ensure karta hoon ki warm hone se pehle traffic na aaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>AOT ke limits bhi bolo (reflection, MVC). Sirf fayde ginana junior lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Koi real performance improvement story sunao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>STAR format + numbers. Bina numbers ki story = kahani, numbers ke saath = evidence.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ek e-commerce project mein sale ke din customer orders summary API ka p95 2.5 second tha aur DB CPU 85%. App Insights trace mein ek request ke neeche 51 SQL calls dikhin, yaani lazy loading se N+1. Maine projection se ek query banayi, AsNoTracking lagaya aur CustomerId-CreatedAt pe composite index add kiya, jisse p95 420 ms aaya. Phir HybridCache with Redis lagaya, tag-based invalidation ke saath jab order place ya cancel ho. Final p95 180 ms, p50 6 ms, DB CPU 20% ke aas-paas, aur same infra pe throughput lagbhag 10 guna. Har step k6 load test se verify kiya aur CI mein p95 threshold laga diya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye bhi bolo "cache ke baad p95 miss path se decide hota tha, isliye miss path optimize karna zaroori tha". Ye insight interviewer ko yaad rehti hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Loop: SLO → measure → bottleneck → ek fix → verify → regression guard. Knuth: 97% micro-tuning chhodo, critical 3% mat chhodo.</li>
+      <li class="step">p95/p99 dekho, average nahi. Latency ≠ throughput; 100% utilization ke paas queueing latency udati hai.</li>
+      <li class="step">Tools: BenchmarkDotNet (Release, <code>[MemoryDiagnoser]</code>, <code>[Params]</code>, Baseline) · dotnet-counters · dotnet-trace · VS Profiler · PerfView · App Insights/OTel.</li>
+      <li class="step">CPU: algorithm &gt; collection (HashSet/Frozen) &gt; repeated kaam hatao &gt; StringBuilder &gt; TryParse not exceptions &gt; reflection → compiled delegate / source gen &gt; sealed &gt; SIMD.</li>
+      <li class="step">JIT: tiered + OSR, Dynamic PGO default .NET 8, R2R/Native AOT startup ke liye.</li>
+      <li class="step">Async: no <code>.Result/.Wait()</code>, no <code>Task.Run</code> in ASP.NET, WhenAll for independent I/O, ValueTask only hot sync paths, ConfigureAwait(false) in libraries. Starvation = CPU low + queue length up.</li>
+      <li class="step">DB: N+1 → Include/projection, AsNoTracking, index, keyset paging, ExecuteUpdate, AsSplitQuery, compiled query, DbContextPool, Dapper hot reads, pool: open late close early.</li>
+      <li class="step">Cache: Memory / Redis / HybridCache (.NET 9) / output cache / response cache. Invalidation: TTL, evict, tags. Stampede: coalescing, jitter, stale-while-revalidate.</li>
+      <li class="step">HTTP: IHttpClientFactory, compression, STJ source gen, minimal APIs, pagination, rate limiting, HTTP/2/3. Logging: templates, LoggerMessage, IsEnabled guard.</li>
+      <li class="step">GC: Server GC + DATAS (.NET 9), allocations pehle kam karo (topic 07/09). Load test: k6 / Azure Load Testing / JMeter, saturation knee + error rate.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../09-Memory-Management/index.html">◀ Pichla topic: 🧠 Memory Management</a>
+    <a href="../index.html">🚀 Advanced C# Home pe wapas</a>
+  </div>
+
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  /* ---------- 🎬 1: Latency waterfall ---------- */
+  const WF_SCALE = 820, WF_SPEED = 4;
+  const wfData = {
+    before: [
+      { n: '🔐 Auth + middleware', s: 0, d: 20, c: '#94a3b8', io: false },
+      { n: '🗄️ SQL: orders + items (N+1)', s: 20, d: 400, c: '#f87171', io: true },
+      { n: '🌐 HTTP: pricing API', s: 420, d: 300, c: '#fb923c', io: true },
+      { n: '🧩 Mapping / business', s: 720, d: 30, c: '#c084fc', io: false },
+      { n: '📦 JSON serialize', s: 750, d: 50, c: '#facc15', io: false },
+      { n: '📝 Logging ($"...")', s: 800, d: 20, c: '#38bdf8', io: false }
+    ],
+    after: [
+      { n: '🔐 Auth + middleware', s: 0, d: 20, c: '#94a3b8', io: false },
+      { n: '🗄️ SQL: 1 projected query', s: 20, d: 60, c: '#4ade80', io: true },
+      { n: '⚡ Redis: cached pricing (parallel)', s: 20, d: 5, c: '#4ade80', io: true },
+      { n: '🧩 Mapping / business', s: 80, d: 10, c: '#c084fc', io: false },
+      { n: '📦 JSON (source gen, chhota DTO)', s: 90, d: 15, c: '#facc15', io: false },
+      { n: '📝 Logging (LoggerMessage)', s: 105, d: 2, c: '#38bdf8', io: false }
+    ]
+  };
+  const wfTimers = [];
+  function wfRun(mode) {
+    wfTimers.forEach(clearTimeout); wfTimers.length = 0;
+    const $ = id => document.getElementById(id);
+    const rowsEl = $('wfRows'), log = $('wfLog');
+    if (!rowsEl || !log) return;
+    const later = (fn, ms) => wfTimers.push(setTimeout(fn, ms));
+    const data = wfData[mode] || wfData.before;
+    rowsEl.innerHTML = data.map((r, i) =>
+      '<div class="wf-row"><div class="wf-name">' + r.n + ' <b id="wfMs' + i + '"></b></div>' +
+      '<div class="wf-track"><div class="wf-bar" id="wfBar' + i + '" style="left:' + (r.s / WF_SCALE * 100) + '%;background:' + r.c + '"></div></div></div>').join('');
+    $('wfTotal').textContent = '0'; $('wfBig').textContent = '-'; $('wfShare').textContent = '-';
+    const bump = id => { const m = $(id); if (!m) return; m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); };
+    log.textContent = mode === 'after' ? '// ⚡ Optimized version: GET /api/orders/42' : '// 🐢 Request aayi: GET /api/orders/42';
+    let running = 0;
+    const total = Math.max.apply(null, data.map(r => r.s + r.d));
+    data.forEach((r, i) => {
+      later(() => {
+        const bar = $('wfBar' + i); if (!bar) return;
+        bar.style.transitionDuration = Math.max(r.d * WF_SPEED, 150) + 'ms';
+        bar.style.width = Math.max(r.d / WF_SCALE * 100, 0.6) + '%';
+        log.textContent += '\n▶ ' + r.n + ' shuru @ ' + r.s + ' ms';
+      }, 300 + r.s * WF_SPEED);
+      later(() => {
+        const ms = $('wfMs' + i); if (ms) ms.textContent = r.d + ' ms';
+        running = Math.max(running, r.s + r.d);
+        $('wfTotal').textContent = running; bump('wfM1');
+      }, 300 + Math.max((r.s + r.d) * WF_SPEED, r.s * WF_SPEED + 150));
+    });
+    later(() => {
+      const big = data.reduce((a, b) => (b.d > a.d ? b : a));
+      const ioMs = data.filter(r => r.io).reduce((a, r) => a + r.d, 0);
+      const bi = data.indexOf(big);
+      const bar = $('wfBar' + bi); if (bar) bar.classList.add('hot');
+      $('wfBig').textContent = big.d + ' ms'; bump('wfM2');
+      $('wfShare').textContent = Math.round(ioMs / total * 100) + '%'; bump('wfM3');
+      if (mode === 'after') {
+        log.textContent += '\n🏁 Total ' + total + ' ms (pehle 820 ms → ~' + (820 / total).toFixed(1) + 'x tez).' +
+          '\n   SQL aur Redis Task.WhenAll se parallel: wall time = max(60, 5), sum nahi.' +
+          '\n   Ab bhi sabse bada tukda SQL hai, lekin SLO (300 ms) se kaafi neeche. Yahin ruk jao: aage ka effort ROI nahi dega.';
+      } else {
+        log.textContent += '\n🏁 Total ' + total + ' ms. SQL 400 (49%) + pricing API 300 (37%) = ~85% I/O.' +
+          '\n   JSON ko 2x tez karke sirf 25 ms bachte. SQL ko fix karke 340 ms! 👉 Sabse lambi bar pe pehle hamla.';
+      }
+    }, 300 + total * WF_SPEED + 500);
+  }
+  function playWaterfall() { wfRun('before'); }
+
+  /* ---------- 🎬 2: Cache hit / miss / stampede ---------- */
+  const cTimers = [];
+  function cacheRun(mode) {
+    cTimers.forEach(clearTimeout); cTimers.length = 0;
+    const $ = id => document.getElementById(id);
+    const log = $('cLog'), reqs = $('cReqs');
+    if (!log || !reqs) return;
+    const later = (fn, ms) => cTimers.push(setTimeout(fn, ms));
+    let hits = 0, miss = 0, db = 0, totalMs = 0, n = 0;
+    reqs.innerHTML = '';
+    ['cHits', 'cMiss', 'cDbCalls'].forEach(id => { $(id).textContent = '0'; });
+    $('cAvg').textContent = '-';
+    const nodes = ['cClient', 'cCache', 'cDb'];
+    const clearNodes = () => nodes.forEach(x => $(x).classList.remove('busy', 'hit', 'fire'));
+    const setNode = (id, cls) => { clearNodes(); if (id) $(id).classList.add(cls); };
+    clearNodes();
+    const bump = id => { const m = $(id); if (!m) return; m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); };
+    const count = kind => {
+      if (kind === 'miss') { miss++; $('cMiss').textContent = miss; bump('cmMiss'); }
+      else { hits++; $('cHits').textContent = hits; bump('cmHit'); }
+    };
+    const dbCall = () => { db++; $('cDbCalls').textContent = db; bump('cmDb'); };
+    const addReq = (label, kind, ms) => {
+      n++; totalMs += ms;
+      $('cAvg').textContent = Math.round(totalMs / n); bump('cmAvg');
+      const col = kind === 'hit' ? 'var(--green)' : kind === 'wait' ? 'var(--purple)' : 'var(--red)';
+      const txt = kind === 'hit' ? 'HIT' : kind === 'wait' ? 'WAIT' : 'MISS';
+      const row = document.createElement('div');
+      row.className = 'c-req';
+      row.innerHTML = '<div>' + label + ' <span class="chip ' + kind + '">' + txt + '</span> ' + ms + ' ms</div>' +
+        '<div class="wf-track"><div class="wf-bar" style="left:0;background:' + col + ';transition-duration:500ms"></div></div>';
+      reqs.appendChild(row);
+      const bar = row.querySelector('.wf-bar');
+      later(() => { bar.style.width = Math.max(Math.min(ms / 400 * 100, 100), 1.5) + '%'; }, 40);
+    };
+    const ev = [];
+    if (mode === 'stampede' || mode === 'hybrid') {
+      $('cCacheState').textContent = '⏰ product:42 abhi expire hui';
+      $('cDbState').textContent = 'idle';
+      log.textContent = mode === 'stampede'
+        ? '// Flash sale! product:42 ki key expire hui, usi pal 6 requests ek saath aayin. Koi protection nahi (IMemoryCache.GetOrCreateAsync)...'
+        : '// Same situation, lekin HybridCache.GetOrCreateAsync: ek key = ek factory call';
+      ev.push(() => { setNode('cClient', 'busy'); log.textContent += '\n🧑‍💻 R1..R6 parallel aayin'; });
+      ev.push(() => { setNode('cCache', 'busy'); log.textContent += '\n⚡ Cache check: sabko MISS dikha'; });
+      if (mode === 'stampede') {
+        const lat = [130, 165, 210, 265, 330, 410];
+        lat.forEach((ms, i) => ev.push(() => {
+          setNode('cDb', 'fire'); dbCall(); count('miss');
+          $('cDbState').textContent = '🔥 ' + db + ' same queries!';
+          addReq('R' + (i + 1), 'miss', ms);
+          log.textContent += '\n🗄️ R' + (i + 1) + ' ne bhi DB maara (DB contention se ' + ms + ' ms)';
+        }));
+        ev.push(() => {
+          setNode('cDb', 'fire');
+          $('cCacheState').textContent = '6 baar overwrite hui 🙃';
+          log.textContent += '\n💥 6 identical DB queries! 500 requests hoti to DB CPU 100%, sab timeout. Ye hai cache stampede (thundering herd).';
+        });
+      } else {
+        ev.push(() => {
+          setNode('cDb', 'busy'); dbCall(); count('miss');
+          $('cDbState').textContent = '1 query chal rahi';
+          addReq('R1', 'miss', 122);
+          log.textContent += '\n🗄️ Sirf R1 ka factory DB pe gaya (122 ms)';
+        });
+        [124, 123, 125, 122, 124].forEach((ms, i) => ev.push(() => {
+          setNode('cCache', 'busy'); count('hit');
+          addReq('R' + (i + 2), 'wait', ms);
+          log.textContent += '\n⏳ R' + (i + 2) + ' ne usi in-flight result ka wait kiya (DB nahi gaya)';
+        }));
+        ev.push(() => {
+          setNode('cCache', 'hit');
+          $('cCacheState').textContent = '✅ product:42 (L1 + L2)';
+          $('cDbState').textContent = 'idle 😌';
+          addReq('R7', 'hit', 1); count('hit');
+          log.textContent += '\n🛡️ DB calls = 1. R7 baad mein aayi → seedha HIT 1 ms. Ye request coalescing hai. TTL mein jitter bhi do taaki saari keys saath expire na hon.';
+        });
+      }
+    } else {
+      $('cCacheState').textContent = 'khaali';
+      $('cDbState').textContent = 'idle';
+      log.textContent = '// Cache-aside: pehle cache dekho, miss pe DB, phir cache mein daalo';
+      const flow = [
+        { r: 'R1', k: 'miss', ms: 122 }, { r: 'R2', k: 'hit', ms: 1 }, { r: 'R3', k: 'hit', ms: 1 },
+        { r: 'R4', k: 'hit', ms: 2 }, { r: 'ttl' }, { r: 'R5', k: 'miss', ms: 118 }, { r: 'R6', k: 'hit', ms: 1 }
+      ];
+      flow.forEach(f => {
+        if (f.r === 'ttl') {
+          ev.push(() => { clearNodes(); $('cCacheState').textContent = '⏰ TTL expire (5 min baad)'; log.textContent += '\n⏰ 5 minute guzre: entry expire.'; });
+          return;
+        }
+        ev.push(() => { setNode('cClient', 'busy'); log.textContent += '\n🧑‍💻 ' + f.r + ': GET product:42'; });
+        if (f.k === 'hit') {
+          ev.push(() => {
+            setNode('cCache', 'hit'); count('hit'); addReq(f.r, 'hit', f.ms);
+            log.textContent += '  → ⚡ HIT, ' + f.ms + ' ms. DB ko pata bhi nahi chala.';
+          });
+        } else {
+          ev.push(() => { setNode('cCache', 'busy'); count('miss'); log.textContent += '  → ❌ MISS'; });
+          ev.push(() => {
+            setNode('cDb', 'busy'); dbCall(); $('cDbState').textContent = 'query: ' + f.ms + ' ms';
+            addReq(f.r, 'miss', f.ms);
+            log.textContent += '  → 🗄️ DB ' + f.ms + ' ms → cache.Set (TTL 5 min)';
+          });
+          ev.push(() => { setNode('cCache', 'hit'); $('cCacheState').textContent = '✅ product:42'; $('cDbState').textContent = 'idle'; });
+        }
+      });
+      ev.push(() => {
+        clearNodes();
+        log.textContent += '\n🏁 6 requests: 2 miss, 4 hit → hit ratio 67%, DB calls sirf 2. Hit ~1 ms vs miss ~120 ms: 100x farq. Hit ratio badhao, avg girega.';
+      });
+    }
+    ev.forEach((fn, k) => later(fn, 300 + k * 650));
+  }
+  function playCache() { cacheRun('flow'); }
+
+  /* ---------- 🎬 3: Production story before/after ---------- */
+  const stData = [
+    ['2.5 s', '950 ms', '420 ms', '180 ms'],
+    ['1.1 s', '380 ms', '160 ms', '6 ms'],
+    ['51', '1', '1', '0.15 avg'],
+    ['6.8 MB', '2.9 MB', '0.9 MB', '0.3 MB'],
+    ['85%', '60%', '35%', '20%'],
+    ['140', '380', '820', '1,450']
+  ];
+  const stP95 = [2500, 950, 420, 180];
+  const stLabels = ['Before', '① N+1 fix', '② Projection + index', '③ + Redis cache'];
+  const stNotes = [
+    '🐢 Before: lazy loading se 51 queries/request, poori tracked entities. Sale traffic pe DB CPU 85%.',
+    '① Include/projection se N+1 khatam: 51 → 1 query. p95 950 ms. Abhi bhi bhaari rows aa rahi.',
+    '② Select DTO + AsNoTracking + (CustomerId, CreatedAt) index: p95 420 ms, allocation 7x kam.',
+    '③ HybridCache/Redis (hit ratio ~85%) + tag invalidation: p50 6 ms, p95 180 ms (ab p95 = miss path). RPS ~10x same infra pe! 🎉'
+  ];
+  const stTimers = [];
+  function playStory() {
+    stTimers.forEach(clearTimeout); stTimers.length = 0;
+    const $ = id => document.getElementById(id);
+    const log = $('stLog'), bars = $('sbBars');
+    if (!log || !bars) return;
+    const later = (fn, ms) => stTimers.push(setTimeout(fn, ms));
+    for (let r = 0; r < stData.length; r++) for (let c = 0; c < 4; c++) {
+      const cell = $('st' + r + '-' + c); if (cell) { cell.textContent = ''; cell.classList.remove('fill', 'bad'); }
+    }
+    bars.innerHTML = '<p style="margin:10px 0 4px;color:var(--muted);font-size:.8rem">p95 latency (lambi bar = slow)</p>' +
+      stLabels.map((l, c) => '<div class="sb-row"><div>' + l + ' <b id="sbv' + c + '"></b></div><div class="wf-track"><div class="sb-bar" id="sb' + c + '"></div></div></div>').join('');
+    log.textContent = '// 🚨 Sale day, 11:02 AM: alert "p95 > 2 s on /orders/summary"';
+    for (let c = 0; c < 4; c++) {
+      later(() => {
+        for (let r = 0; r < stData.length; r++) {
+          const cell = $('st' + r + '-' + c);
+          if (cell) { cell.textContent = stData[r][c]; cell.classList.add(c === 0 ? 'bad' : 'fill'); }
+        }
+        const b = $('sb' + c);
+        if (b) {
+          b.style.background = c === 0 ? 'var(--red)' : c === 3 ? 'var(--green)' : 'var(--orange)';
+          b.style.width = Math.max(stP95[c] / 2500 * 100, 2) + '%';
+        }
+        const v = $('sbv' + c); if (v) v.textContent = stData[0][c];
+        log.textContent += '\n' + stNotes[c];
+      }, 400 + c * 1500);
+    }
+    later(() => { log.textContent += '\n🏁 Lesson: measure → sabse bada tukda → fix → re-measure. Cache aakhri step tha, pehla nahi.'; }, 400 + 4 * 1500);
+  }
+
+  renderQuiz('quiz', [
+    { q: "Ek endpoint ka trace: SQL 400 ms, external API 300 ms, JSON 50 ms. Sabse pehle kya optimize karoge?", o: ["JSON serializer badlo", "SQL query (sabse bada tukda)", "Logging band karo", "for ko foreach banao"], a: 1, why: "Amdahl: sabse bada tukda pehle. JSON 2x tez = 25 ms, SQL fix = sau ms." },
+    { q: "Micro-benchmark ke liye sahi setup kya hai?", o: ["Debug build + Stopwatch", "Release + BenchmarkDotNet with [MemoryDiagnoser]", "Production mein Console.WriteLine timing", "Ek baar chalake average"], a: 1, why: "BenchmarkDotNet warmup, iterations, statistics aur allocations deta hai. Debug mein JIT optimizations off." },
+    { q: "API slow hai, CPU 20%, dotnet-counters mein ThreadPool Queue Length badh raha hai. Sabse likely kaaran?", o: ["GC pressure", "Sync-over-async (.Result/.Wait) se thread pool starvation", "JSON serialization", "Bahut zyada CPU kaam"], a: 1, why: "Threads block hain, kaam queue mein. CPU low + queue up = starvation ka classic signature." },
+    { q: "Multiple app instances, product data har jagah consistent aur fast chahiye, stampede protection bhi. Best fit?", o: ["static Dictionary", "IMemoryCache sirf", "HybridCache (L1 memory + L2 Redis)", "Response caching headers"], a: 2, why: "HybridCache: L1 + L2, request coalescing (ek key = ek factory call), tag invalidation." },
+    { q: "logger.LogDebug($\"User {id}\") jab Debug level OFF hai: kya hota hai?", o: ["Kuch nahi, zero cost", "String phir bhi ban jaati hai (allocation) aur discard hoti hai", "Exception aata hai", "Compile error"], a: 1, why: "Interpolated string call se pehle evaluate hoti hai. Template ya LoggerMessage source generator use karo." },
+    { q: "Read-only list endpoint (EF Core) ke liye sabse achha combo?", o: ["Include sab kuch + ToList", "AsNoTracking + Select projection to DTO + pagination", "Lazy loading on", "ToList() phir Where"], a: 1, why: "Kam columns, no tracking, DB pe filter/page. ToList ke baad Where = poora table memory mein." },
+    { q: "Avg latency 60 ms hai lekin users complain kar rahe hain. Kya dekhoge?", o: ["Sirf average", "p95/p99 (tail latency)", "Min latency", "Code coverage"], a: 1, why: "Average outliers chhupata hai. Tail latency hi slow users ka experience hai." },
+    { q: "ValueTask&lt;T&gt; kab sahi choice hai?", o: ["Har async method mein default", "Hot path jo aksar synchronously complete hota hai (jaise cache hit)", "Jab result ko 3 baar await karna ho", "Sirf void methods mein"], a: 1, why: "Sync completion pe Task allocation bachta hai. Ek hi baar await karo; default Task hi rakho." }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🤝 Task.WhenAll() | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  header { background: linear-gradient(135deg, #065f46, #6d28d9); }
+  /* Timeline */
+  .tl-group { margin: 10px 0 14px; }
+  .tl-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-family: Consolas, monospace; font-size: .82rem; }
+  .tl-head b { color: var(--yellow); }
+  .lane { position: relative; height: 28px; background: #0b1120; border: 1px solid #334155; border-radius: 6px; margin: 4px 0; overflow: hidden; }
+  .bar { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 4px; font-size: .7rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; padding-left: 4px; white-space: nowrap; overflow: hidden; }
+  .bar.a { background: var(--blue); } .bar.b { background: var(--purple); } .bar.c { background: var(--orange); }
+  .scale { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); font-family: Consolas, monospace; }
+  .clock { display: inline-block; min-width: 64px; text-align: center; background: #0b1120; border-radius: 8px; padding: 2px 8px; color: var(--green); }
+  /* Task chips */
+  .tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px; }
+  .tchip { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; text-align: center; font-size: .85rem; transition: border-color .3s, box-shadow .3s; }
+  .tchip h4 { margin: 0 0 4px; font-family: Consolas, monospace; font-size: .8rem; color: var(--blue); }
+  .tchip.run { border-color: var(--yellow); box-shadow: 0 0 12px #facc1555; }
+  .tchip.ok { border-color: var(--green); box-shadow: 0 0 12px #4ade8055; }
+  .tchip.bad { border-color: var(--red); box-shadow: 0 0 12px #f8717155; animation: shake .4s; }
+  .tchip.wait { opacity: .45; }
+  @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .pbar { height: 6px; background: #334155; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .pbar i { display: block; height: 100%; width: 0; background: var(--yellow); transition: width .2s linear; }
+  /* Order columns */
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
+  .col { background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 8px; min-height: 90px; }
+  .col h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .8rem; color: var(--yellow); }
+  .chip { display: inline-block; margin: 3px; padding: 3px 9px; border-radius: 14px; font-size: .78rem; background: #273449; border: 1px solid #475569; animation: pop .35s; }
+  .chip.g { background: var(--green); color: #052e16; font-weight: 700; }
+  .chip.r { background: var(--red); color: #450a0a; font-weight: 700; }
+  .chip.y { background: var(--yellow); color: #0f172a; font-weight: 700; }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  /* Semaphore */
+  .tokens { font-size: 1.3rem; letter-spacing: 4px; text-align: center; min-height: 34px; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 100px; border: 1px solid #334155; font-size: .8rem; }
+  .meter b { display: block; font-size: 1.4rem; color: var(--yellow); }
+  .meter.hot b { color: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🤝 Task.WhenAll()</h1>
+  <p>Advanced C# · Topic 03 · "Teeno kaam ek saath shuru karo, sabka intezaar ek baar karo"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../02-Task-vs-Thread/index.html">◀ 02 Task vs Thread</a>
+    <a href="index.html" class="active">🤝 03 Task.WhenAll</a>
+    <a href="../04-Parallel-Programming/index.html">04 Parallel ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Task.WhenAll kya hai?</h2>
+    <p class="step"><b><code>Task.WhenAll(tasks)</code></b> ek naya <b>Task</b> return karta hai jo tab complete hota hai jab <b>saare</b> diye gaye tasks complete ho jaate hain (success, fail ya cancel, kuch bhi).</p>
+    <p class="step">Ye <b>non-blocking</b> hai: koi thread baith ke wait nahi karta. Aap <code>await Task.WhenAll(...)</code> karte ho aur thread free ho jaata hai doosre requests ke liye.</p>
+    <p class="step">Important: WhenAll <b>tasks ko start nahi karta</b>. Tasks pehle se chal rahe hote hain (jab aapne <code>GetAsync()</code> call kiya tabhi shuru ho gaye). WhenAll sirf "sabke khatam hone ka" ek combined Task deta hai.</p>
+    <p class="step">Asli fayda: <b>independent I/O kaam</b> (3 API calls, 2 DB queries alag connections pe, 5 files) ko <b>concurrently</b> chala ke total time = <b>sabse lamba kaam</b>, sum nahi.</p>
+    <p class="step"><code>Task&lt;T&gt;</code> wale overload pe result <code>T[]</code> milta hai, <b>usi order mein jisme tasks diye the</b>, chahe kaun pehle complete hua ho.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant kitchen</b>Order aaya: dal, roti, paneer. <b>Bewakoof chef</b>: pehle dal banayi (10 min), phir roti (10 min), phir paneer (10 min) = 30 min. <b>Samajhdar chef</b>: teeno chulhe ek saath jala diye, aur waiter ko bola "jab teeno ready hon tab thali lagana" = 10 min. Waiter ka "teeno ready hon tab" = <code>Task.WhenAll</code>.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ka invitation</b>Aapne 3 rishtedaaron ko ek saath WhatsApp kiya "aa rahe ho?". Ek-ek ka jawab aane ka wait karke agle ko message nahi kiya. Sabko bhej diya, phir sabke reply ka wait. Message bhejna = task start, reply ka wait = await.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: WhenAny = railway tatkal</b>Teen dost teen alag counter pe line mein lage. <b>Jiska pehle number aaya</b>, wahi ticket le lega (<code>WhenAny</code>). Baaki dost? Unhe <b>khud bolna padega</b> "ghar chalo" (cancellation), warna wo line mein khade hi rahenge.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: SemaphoreSlim = parking lot</b>Parking mein sirf 3 jagah hain. 10 gaadiyaan aayi, to 3 andar, 7 gate pe wait. Ek nikli, ek andar. 10,000 HTTP calls ko bhi aise hi "parking" chahiye, warna server aur sockets dono ka jaam.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Sequential await vs concurrent start + WhenAll</h2>
+    <p class="step">Maan lo teen APIs hain, har ek <b>2 second</b> leti hai aur teeno ek doosre pe depend nahi karti.</p>
+<pre class="step"><code><span class="cm">// ❌ Sequential: ek ke baad ek. Total ≈ 2 + 2 + 2 = 6 sec</span>
+<span class="kw">var</span> user    = <span class="kw">await</span> GetUserAsync(id);      <span class="cm">// 2s, yahan ruk gaye</span>
+<span class="kw">var</span> orders  = <span class="kw">await</span> GetOrdersAsync(id);    <span class="cm">// phir 2s</span>
+<span class="kw">var</span> wallet  = <span class="kw">await</span> GetWalletAsync(id);    <span class="cm">// phir 2s</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ Concurrent: pehle teeno START, phir ek saath wait. Total ≈ max(2,2,2) = 2 sec</span>
+<span class="ty">Task</span>&lt;<span class="ty">User</span>&gt;          userTask   = GetUserAsync(id);    <span class="cm">// chal pada</span>
+<span class="ty">Task</span>&lt;<span class="ty">List</span>&lt;<span class="ty">Order</span>&gt;&gt;   ordersTask = GetOrdersAsync(id);  <span class="cm">// ye bhi chal pada</span>
+<span class="ty">Task</span>&lt;<span class="ty">Wallet</span>&gt;        walletTask = GetWalletAsync(id);  <span class="cm">// ye bhi</span>
+
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(userTask, ordersTask, walletTask);
+
+<span class="cm">// Ab .Result safe hai (sab complete), lekin await zyada clean hai</span>
+<span class="kw">var</span> user   = <span class="kw">await</span> userTask;    <span class="cm">// turant milta hai, already done</span>
+<span class="kw">var</span> orders = <span class="kw">await</span> ordersTask;
+<span class="kw">var</span> wallet = <span class="kw">await</span> walletTask;</code></pre>
+    <ul>
+      <li class="step">Magic <code>WhenAll</code> mein nahi, magic <b>"pehle start, baad mein await"</b> mein hai. WhenAll bas clean tareeka hai sabka wait karne ka aur saari exceptions ek jagah lene ka.</li>
+      <li class="step">Already completed task pe <code>await</code> karna almost free hai: koi suspension nahi, value seedha mil jaati hai.</li>
+      <li class="step">Ye sirf tab karo jab kaam <b>independent</b> ho. Agar orders ko user ka <code>TenantId</code> chahiye, to wo sequential hi rahega.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: 3 API calls, 6s vs 2s</h2>
+    <p class="step">Upar wala code timeline pe dekho. Har bar ek API call hai (2 sec). Sequential mein bars ek ke baad ek, WhenAll mein teeno saath.</p>
+    <div class="demo step" data-onshow="playTimeline">
+      <span class="tag">ANIMATION · sequential vs concurrent</span>
+      <div class="tl-group">
+        <div class="tl-head"><span>❌ <b>Sequential await</b></span><span class="clock" id="tlSeqClock">0.0s</span></div>
+        <div class="lane"><div class="bar a" id="tlS0">User</div></div>
+        <div class="lane"><div class="bar b" id="tlS1">Orders</div></div>
+        <div class="lane"><div class="bar c" id="tlS2">Wallet</div></div>
+      </div>
+      <div class="tl-group">
+        <div class="tl-head"><span>✅ <b>Start all + WhenAll</b></span><span class="clock" id="tlParClock">0.0s</span></div>
+        <div class="lane"><div class="bar a" id="tlP0">User</div></div>
+        <div class="lane"><div class="bar b" id="tlP1">Orders</div></div>
+        <div class="lane"><div class="bar c" id="tlP2">Wallet</div></div>
+      </div>
+      <div class="scale"><span>0s</span><span>1s</span><span>2s</span><span>3s</span><span>4s</span><span>5s</span><span>6s</span></div>
+      <div class="center"><button onclick="playTimeline()">▶ Phir se chalao</button></div>
+      <div class="log" id="tlLog">// Timeline start hone wali hai...</div>
+    </div>
+    <ul>
+      <li class="step">Sequential: total = <b>sum</b> (6s). Concurrent: total = <b>max</b> (2s). 3 calls pe 3x, 10 calls pe 10x fark.</li>
+      <li class="step">Concurrent wale case mein bhi <b>koi extra thread nahi</b> laga. Teeno network calls OS ke I/O pe pending hain; thread pool ka thread free hai.</li>
+      <li class="step">ASP.NET Core mein ye seedha <b>p95 latency</b> pe dikhta hai. Dashboard/BFF (backend-for-frontend) endpoints is pattern ke bina slow hote hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ WhenAll ke overloads</h2>
+    <p class="step"><code>System.Threading.Tasks.Task</code> class pe ye static methods hain:</p>
+<pre class="step"><code><span class="cm">// Non-generic: sirf "sab khatam" ka signal, koi result nahi</span>
+<span class="kw">public static</span> <span class="ty">Task</span> WhenAll(<span class="kw">params</span> <span class="ty">Task</span>[] tasks);
+<span class="kw">public static</span> <span class="ty">Task</span> WhenAll(<span class="ty">IEnumerable</span>&lt;<span class="ty">Task</span>&gt; tasks);
+
+<span class="cm">// Generic: results ka array, INPUT ORDER mein</span>
+<span class="kw">public static</span> <span class="ty">Task</span>&lt;TResult[]&gt; WhenAll&lt;TResult&gt;(<span class="kw">params</span> <span class="ty">Task</span>&lt;TResult&gt;[] tasks);
+<span class="kw">public static</span> <span class="ty">Task</span>&lt;TResult[]&gt; WhenAll&lt;TResult&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">Task</span>&lt;TResult&gt;&gt; tasks);
+
+<span class="cm">// .NET 9 + C# 13 params collections: span overloads (kam allocation)</span>
+<span class="kw">public static</span> <span class="ty">Task</span> WhenAll(<span class="kw">params</span> <span class="ty">ReadOnlySpan</span>&lt;<span class="ty">Task</span>&gt; tasks);
+<span class="kw">public static</span> <span class="ty">Task</span>&lt;TResult[]&gt; WhenAll&lt;TResult&gt;(<span class="kw">params</span> <span class="ty">ReadOnlySpan</span>&lt;<span class="ty">Task</span>&lt;TResult&gt;&gt; tasks);</code></pre>
+<pre class="step"><code><span class="kw">int</span>[] ids = [101, 102, 103];
+<span class="ty">Task</span>&lt;<span class="ty">Product</span>&gt;[] tasks = ids.Select(id =&gt; repo.GetProductAsync(id)).ToArray();
+
+<span class="ty">Product</span>[] products = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);
+<span class="cm">// products[0] hamesha id 101 ka hoga, chahe 103 sabse pehle complete hua ho ✅</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Overload</th><th>Return</th><th>Kab use karo</th></tr>
+        <tr><td><code>WhenAll(params Task[])</code></td><td><code>Task</code></td><td>Alag-alag result types (User, Orders, Wallet). Baad mein har task ko individually await karo.</td></tr>
+        <tr><td><code>WhenAll(IEnumerable&lt;Task&gt;)</code></td><td><code>Task</code></td><td>Dynamic list of fire-and-wait kaam (emails bhejna, cache warm karna)</td></tr>
+        <tr><td><code>WhenAll&lt;T&gt;(params Task&lt;T&gt;[])</code></td><td><code>Task&lt;T[]&gt;</code></td><td>Same type ke results, order chahiye</td></tr>
+        <tr><td><code>WhenAll&lt;T&gt;(IEnumerable&lt;Task&lt;T&gt;&gt;)</code></td><td><code>Task&lt;T[]&gt;</code></td><td>LINQ <code>Select</code> se bane tasks (lekin pehle <code>ToList()</code>! neeche dekho)</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">IEnumerable wale overload andar se sequence ko <b>ek baar copy</b> kar lete hain (array mein). Isliye WhenAll khud do baar enumerate nahi karta, lekin <b>aap</b> baad mein kar sakte ho.</li>
+      <li class="step">Koi element <code>null</code> ho to <code>ArgumentException</code>. Collection hi null ho to <code>ArgumentNullException</code>.</li>
+      <li class="step">Alag types ke results ke liye koi built-in tuple overload nahi hai. Ya to har task alag await karo, ya chhota helper likho jo <code>(T1, T2)</code> tuple return kare.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ "await in loop" wali galti: pehle start karo, phir await</h2>
+    <p class="step">Sabse common interview code smell. Loop ke andar <code>await</code> = har iteration pichhle ke khatam hone ka wait karti hai = sequential.</p>
+<pre class="step"><code><span class="cm">// ❌ 50 orders × 200ms = 10 sec. "async" likha hai, lekin concurrency zero</span>
+<span class="kw">var</span> results = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Invoice</span>&gt;();
+<span class="kw">foreach</span> (<span class="kw">var</span> id <span class="kw">in</span> orderIds)
+{
+    results.Add(<span class="kw">await</span> invoiceClient.GetAsync(id));   <span class="cm">// har baar ruko</span>
+}</code></pre>
+<pre class="step"><code><span class="cm">// ✅ Pehle saare START (loop mein await NAHI), phir ek WhenAll. ≈ 200ms (+ overhead)</span>
+<span class="kw">var</span> tasks = orderIds.Select(id =&gt; invoiceClient.GetAsync(id)).ToList();  <span class="cm">// ToList = abhi start!</span>
+<span class="ty">Invoice</span>[] results = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);</code></pre>
+<pre class="step"><code><span class="cm">// ⚠️ Same galti, chhupi hui: Select lazy hai, ToList bhool gaye</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">Invoice</span>&gt;&gt; tasks = orderIds.Select(id =&gt; invoiceClient.GetAsync(id));
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);              <span class="cm">// enumeration #1: 50 calls</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> t <span class="kw">in</span> tasks)                    <span class="cm">// enumeration #2: 50 NAYE calls! 😱</span>
+    Console.WriteLine((<span class="kw">await</span> t).Total);       <span class="cm">// aur ye naye calls sequential await ho rahe</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Deferred execution ka jaal</b><code>Select</code> sirf "recipe" hai (LINQ topic yaad karo). Har baar enumerate karoge, <code>GetAsync</code> dobara call hoga = <b>double HTTP calls, double DB inserts, double emails</b>. Tasks wali query ko <b>hamesha</b> <code>ToList()</code>/<code>ToArray()</code> karo, ya WhenAll ka <code>T[]</code> result use karo.</div>
+    <ul>
+      <li class="step">Sequential loop kab sahi hai? Jab order matter kare (step 2 ko step 1 ka output chahiye), ya jab downstream service pe <b>load control</b> chahiye aur throttling ka setup nahi hai.</li>
+      <li class="step">Code review tip: <code>foreach</code> + <code>await</code> dikhe to poochho: "kya ye iterations independent hain?" Haan to WhenAll (ya throttled version).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Exceptions: kaunsi milti hai, saari kahan hain?</h2>
+    <p class="step">WhenAll ka rule: wo <b>saare tasks ke khatam hone tak</b> wait karta hai, chahe pehla hi fail ho gaya ho. Phir:</p>
+    <ul>
+      <li class="step">Agar koi bhi task <b>Faulted</b> hai → WhenAll task <b>Faulted</b>, aur uska <code>Exception</code> (AggregateException) mein <b>saare faulted tasks ki exceptions</b> hoti hain.</li>
+      <li class="step">Koi faulted nahi, lekin koi <b>Canceled</b> → WhenAll task <b>Canceled</b> (await pe <code>TaskCanceledException</code>).</li>
+      <li class="step"><code>await</code> AggregateException ko unwrap karke sirf <b>pehli</b> inner exception throw karta hai. "Pehli" = <b>tasks array order</b> mein pehla faulted task, time mein pehla nahi.</li>
+    </ul>
+    <div class="demo step" data-onshow="playExceptions">
+      <span class="tag">ANIMATION · WhenAll(A, B, C) exceptions</span>
+      <div class="tasks">
+        <div class="tchip" id="exA"><h4>A: GetUser (2s)</h4><div id="exAs">⏳</div><div class="pbar"><i id="exAp"></i></div></div>
+        <div class="tchip" id="exB"><h4>B: GetOrders (1.4s)</h4><div id="exBs">⏳</div><div class="pbar"><i id="exBp"></i></div></div>
+        <div class="tchip" id="exC"><h4>C: GetWallet (0.7s)</h4><div id="exCs">⏳</div><div class="pbar"><i id="exCp"></i></div></div>
+      </div>
+      <div class="cols">
+        <div class="col"><h4>catch (Exception ex) after await</h4><div id="exCatch"></div></div>
+        <div class="col"><h4>whenAll.Exception.InnerExceptions</h4><div id="exAll"></div></div>
+      </div>
+      <div class="center"><button onclick="playExceptions()">▶ Phir se chalao</button></div>
+      <div class="log" id="exLog">// await Task.WhenAll(A, B, C) ...</div>
+    </div>
+<pre class="step"><code><span class="cm">// ✅ Pattern: saari errors collect karo (logging / partial response ke liye)</span>
+<span class="ty">Task</span> all = <span class="ty">Task</span>.WhenAll(userTask, ordersTask, walletTask);
+<span class="kw">try</span>
+{
+    <span class="kw">await</span> all;
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span>) <span class="kw">when</span> (all.Exception <span class="kw">is not null</span>)
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> ex <span class="kw">in</span> all.Exception.InnerExceptions)    <span class="cm">// saari exceptions yahan</span>
+        logger.LogError(ex, <span class="st">"Downstream call failed"</span>);
+    <span class="kw">throw</span>;   <span class="cm">// ya partial result return karo (neeche dekho)</span>
+}</code></pre>
+<pre class="step"><code><span class="cm">// Alternative: har task ka status khud dekho (koi exception throw hi mat hone do)</span>
+<span class="kw">try</span> { <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks); } <span class="kw">catch</span> { <span class="cm">/* yahan ignore, neeche inspect */</span> }
+<span class="kw">var</span> failed = tasks.Where(t =&gt; t.IsFaulted).Select(t =&gt; t.Exception!.InnerException);
+<span class="kw">var</span> ok     = tasks.Where(t =&gt; t.IsCompletedSuccessfully).Select(t =&gt; t.Result);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 .NET 8+ shortcut</b><code>await all.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);</code> se await throw nahi karta (sirf non-generic <code>Task</code> pe allowed). Phir <code>all.IsFaulted</code> / <code>all.Exception</code> aaram se check karo. Empty <code>catch</code> se zyada clean aur intent clear.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Cancellation: WhenAll baaki tasks ko cancel NAHI karta</h2>
+    <p class="step">Ek task fail ho gaya, to bhi WhenAll baaki tasks ko rokta nahi. Wo chalte rahenge (network, DB, CPU kha ke) aur WhenAll unka wait karega. "Fail fast" chahiye to <b>khud</b> cancel karna padega.</p>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Report</span>&gt; BuildReportAsync(<span class="ty">CancellationToken</span> ct)
+{
+    <span class="cm">// Request ka token + apna "fail fast" switch, dono ek linked source mein</span>
+    <span class="kw">using var</span> cts = <span class="ty">CancellationTokenSource</span>.CreateLinkedTokenSource(ct);
+
+    <span class="kw">async</span> <span class="ty">Task</span>&lt;T&gt; FailFast&lt;T&gt;(<span class="ty">Func</span>&lt;<span class="ty">CancellationToken</span>, <span class="ty">Task</span>&lt;T&gt;&gt; work)
+    {
+        <span class="kw">try</span> { <span class="kw">return await</span> work(cts.Token); }
+        <span class="kw">catch</span> { cts.Cancel(); <span class="kw">throw</span>; }      <span class="cm">// ek gira → baaki sabko signal</span>
+    }
+
+    <span class="kw">var</span> sales  = FailFast(t =&gt; salesApi.GetAsync(t));
+    <span class="kw">var</span> stock  = FailFast(t =&gt; stockApi.GetAsync(t));
+    <span class="kw">var</span> prices = FailFast(t =&gt; priceApi.GetAsync(t));
+
+    <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(sales, stock, prices);   <span class="cm">// asli exception hi surface hogi (Faulted &gt; Canceled)</span>
+    <span class="kw">return new</span> <span class="ty">Report</span>(<span class="kw">await</span> sales, <span class="kw">await</span> stock, <span class="kw">await</span> prices);
+}</code></pre>
+    <ul>
+      <li class="step"><b>Linked</b> source isliye: client ne request abort ki (<code>ct</code>) to bhi sab cancel ho, aur humara internal failure bhi sab cancel kare.</li>
+      <li class="step">Cancellation <b>cooperative</b> hai: token tabhi kaam karta hai jab andar wale methods (<code>HttpClient</code>, EF Core, <code>Task.Delay</code>) ko pass kiya ho. Token pass nahi kiya = cancel ka koi asar nahi.</li>
+      <li class="step">Cancel hone wale tasks <code>Canceled</code> state mein jaate hain. WhenAll ke status mein <b>Faulted, Canceled se upar</b> hai, isliye asli root-cause exception hi await pe milegi, <code>OperationCanceledException</code> nahi.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Parallel.ForEachAsync ye khud karta hai</b>Uske andar ek item fail hua to wo naye items schedule karna band kar deta hai aur jo token body ko milta hai use cancel kar deta hai. Plain WhenAll mein ye "free" nahi milta.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ WhenAny: jo pehle aaye wo jeete</h2>
+    <p class="step"><code>Task.WhenAny(tasks)</code> tab complete hota hai jab <b>koi ek</b> task complete ho (success, fault ya cancel). Return type <code>Task&lt;Task&gt;</code> hai: await karne pe <b>winner task</b> milta hai, uska result nahi.</p>
+<pre class="step"><code><span class="cm">// Hedging: primary aur replica dono se maango, jo pehle de</span>
+<span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; primary = GetFromPrimaryAsync(cts.Token);
+<span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; replica = GetFromReplicaAsync(cts.Token);
+
+<span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; winner = <span class="kw">await</span> <span class="ty">Task</span>.WhenAny(primary, replica);   <span class="cm">// Task&lt;Task&lt;string&gt;&gt; ko await kiya</span>
+cts.Cancel();                                     <span class="cm">// haarne wale ko rok do</span>
+<span class="kw">string</span> data = <span class="kw">await</span> winner;                       <span class="cm">// result YA exception yahan aata hai</span></code></pre>
+<pre class="step"><code><span class="cm">// Timeout pattern (purana, .NET 6 se pehle)</span>
+<span class="kw">using var</span> cts = <span class="ty">CancellationTokenSource</span>.CreateLinkedTokenSource(ct);
+<span class="ty">Task</span>&lt;<span class="ty">Quote</span>&gt; work  = pricing.GetQuoteAsync(cts.Token);
+<span class="ty">Task</span>        delay = <span class="ty">Task</span>.Delay(<span class="ty">TimeSpan</span>.FromSeconds(3), cts.Token);
+
+<span class="kw">if</span> (<span class="kw">await</span> <span class="ty">Task</span>.WhenAny(work, delay) == delay)
+{
+    cts.Cancel();                                 <span class="cm">// asli kaam bhi band karo</span>
+    <span class="kw">throw new</span> <span class="ty">TimeoutException</span>(<span class="st">"Pricing 3s mein nahi aaya"</span>);
+}
+cts.Cancel();                                     <span class="cm">// delay ka timer saaf karo</span>
+<span class="kw">return await</span> work;
+
+<span class="cm">// ✅ Modern (.NET 6+): ek line</span>
+<span class="ty">Quote</span> q = <span class="kw">await</span> pricing.GetQuoteAsync(ct).WaitAsync(<span class="ty">TimeSpan</span>.FromSeconds(3), ct);</code></pre>
+<pre class="step"><code><span class="cm">// Completion order mein process karo (purana tareeka: WhenAny loop, O(n²))</span>
+<span class="kw">var</span> pending = urls.Select(u =&gt; http.GetStringAsync(u, ct)).ToList();
+<span class="kw">while</span> (pending.Count &gt; 0)
+{
+    <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; done = <span class="kw">await</span> <span class="ty">Task</span>.WhenAny(pending);
+    pending.Remove(done);                         <span class="cm">// har baar poori list pe naye continuations</span>
+    Show(<span class="kw">await</span> done);
+}
+
+<span class="cm">// ✅ .NET 9: Task.WhenEach → IAsyncEnumerable, jaise-jaise complete ho</span>
+<span class="kw">await foreach</span> (<span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; t <span class="kw">in</span> <span class="ty">Task</span>.WhenEach(tasks))
+{
+    Show(<span class="kw">await</span> t);                                <span class="cm">// t already complete hai; fault ho to yahan throw</span>
+}</code></pre>
+    <div class="demo step" data-onshow="playOrder">
+      <span class="tag">ANIMATION · WhenAll vs WhenAny vs WhenEach</span>
+      <div class="tasks">
+        <div class="tchip" id="or0"><h4>T0 (3s)</h4><div class="pbar"><i id="orp0"></i></div></div>
+        <div class="tchip" id="or1"><h4>T1 (1s)</h4><div class="pbar"><i id="orp1"></i></div></div>
+        <div class="tchip" id="or2"><h4>T2 (2s)</h4><div class="pbar"><i id="orp2"></i></div></div>
+        <div class="tchip" id="or3"><h4>T3 (0.5s)</h4><div class="pbar"><i id="orp3"></i></div></div>
+      </div>
+      <div class="cols">
+        <div class="col"><h4>await WhenAny → winner</h4><div id="orAny"></div></div>
+        <div class="col"><h4>await foreach WhenEach</h4><div id="orEach"></div></div>
+        <div class="col"><h4>await WhenAll → T[]</h4><div id="orAll"></div></div>
+      </div>
+      <div class="center"><button onclick="playOrder()">▶ Phir se chalao</button></div>
+      <div class="log" id="orLog">// 4 tasks start...</div>
+    </div>
+    <ul>
+      <li class="step">WhenAny <b>khud kabhi throw nahi karta</b>, winner faulted ho tab bhi. Exception tab aati hai jab aap <code>await winner</code> karte ho.</li>
+      <li class="step">Haarne wale tasks <b>chalte rehte hain</b>. Unhe cancel karo, aur agar wo baad mein fail hue to unki exception unobserved reh jaati hai (crash nahi karti, lekin <code>TaskScheduler.UnobservedTaskException</code> event fire ho sakta hai).</li>
+      <li class="step">Empty collection pe <code>WhenAny</code> → <code>ArgumentException</code>. Null element pe bhi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ WaitAll / WaitAny: blocking cousins (async code mein avoid)</h2>
+<pre class="step"><code><span class="ty">Task</span>.WaitAll(t1, t2, t3);              <span class="cm">// calling thread BLOCK jab tak sab khatam</span>
+<span class="kw">int</span> idx = <span class="ty">Task</span>.WaitAny(t1, t2, t3);      <span class="cm">// block jab tak koi ek; index return</span>
+<span class="kw">bool</span> ok = <span class="ty">Task</span>.WaitAll(tasks, 2000);      <span class="cm">// timeout ke saath: false = time khatam</span></code></pre>
+    <ul>
+      <li class="step"><b>Blocking</b>: thread pool ka thread sirf baith ke intezaar karta hai. ASP.NET Core mein load aaya to <b>thread pool starvation</b>: requests queue, latency aasmaan pe.</li>
+      <li class="step">UI apps (WinForms/WPF) ya purane ASP.NET mein SynchronizationContext ki wajah se <b>deadlock</b> (Topic 01 yaad karo: sync-over-async).</li>
+      <li class="step"><code>WaitAll</code> fail hone pe <b>AggregateException</b> throw karta hai (saari inner exceptions ke saath), unwrap nahi karta. <code>WaitAny</code> faulted winner ke liye bhi throw nahi karta, sirf index deta hai.</li>
+      <li class="step">Kab theek hai? Purane sync code ke boundary pe jahan async possible hi nahi. C# 7.1 se <code>async Task Main</code> hai, to console apps mein bhi zaroorat nahi.</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Production smell</b><code>Task.WaitAll(...)</code>, <code>.Result</code>, <code>.Wait()</code> async controller ke andar = code review mein red flag. Replace with <code>await Task.WhenAll(...)</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Empty collection pe kya hota hai?</h2>
+    <p class="step">Dynamic lists (DB se aaye ids) kabhi-kabhi khaali hoti hain. Har API ka behaviour alag hai:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Call (empty input)</th><th>Result</th></tr>
+        <tr><td><code>await Task.WhenAll(Array.Empty&lt;Task&gt;())</code></td><td>Turant complete (<code>RanToCompletion</code>), koi error nahi</td></tr>
+        <tr><td><code>await Task.WhenAll(new List&lt;Task&lt;int&gt;&gt;())</code></td><td>Turant, result = <b>empty <code>int[]</code></b> (null nahi)</td></tr>
+        <tr><td><code>await Task.WhenAny(Array.Empty&lt;Task&gt;())</code></td><td>💥 <code>ArgumentException</code> (koi winner ho hi nahi sakta)</td></tr>
+        <tr><td><code>Task.WaitAll(Array.Empty&lt;Task&gt;())</code></td><td>Turant return</td></tr>
+        <tr><td><code>await foreach (... Task.WhenEach(empty))</code></td><td>Zero iterations, loop khatam</td></tr>
+        <tr><td><code>Parallel.ForEachAsync(empty, ...)</code></td><td>Turant complete</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Matlab WhenAll pe "if (list.Count &gt; 0)" guard ki zaroorat nahi, lekin WhenAny pe <b>zaroori</b> hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ Throttling: concurrency ko limit karo</h2>
+    <p class="step">WhenAll ke paas koi "max N ek saath" setting nahi. 10 items theek, 10,000 items pe sab ek saath fire ho jaayenge. Teen standard tareeke:</p>
+<pre class="step"><code><span class="cm">// 🅰️ SemaphoreSlim: WhenAll ke saath "parking lot"</span>
+<span class="kw">using var</span> gate = <span class="kw">new</span> <span class="ty">SemaphoreSlim</span>(10);       <span class="cm">// max 10 ek saath</span>
+
+<span class="kw">var</span> tasks = urls.Select(<span class="kw">async</span> url =&gt;
+{
+    <span class="kw">await</span> gate.WaitAsync(ct);                    <span class="cm">// token lo (async wait, thread block nahi)</span>
+    <span class="kw">try</span>     { <span class="kw">return await</span> http.GetStringAsync(url, ct); }
+    <span class="kw">finally</span> { gate.Release(); }                  <span class="cm">// token wapas, exception pe bhi</span>
+}).ToList();
+
+<span class="kw">string</span>[] pages = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);      <span class="cm">// order + saare results</span></code></pre>
+    <div class="demo step" data-onshow="playThrottle">
+      <span class="tag">ANIMATION · SemaphoreSlim(3), 10 jobs</span>
+      <div class="tokens" id="thTokens">🎟️🎟️🎟️</div>
+      <div class="meters">
+        <div class="meter" id="thMRun"><b id="thRun">0</b>Running</div>
+        <div class="meter"><b id="thMax">0</b>Max ek saath</div>
+        <div class="meter"><b id="thDone">0</b>Done</div>
+      </div>
+      <div class="cols">
+        <div class="col"><h4>⏳ Gate pe wait</h4><div id="thQ"></div></div>
+        <div class="col"><h4>🚗 Andar (running)</h4><div id="thR"></div></div>
+        <div class="col"><h4>✅ Done</h4><div id="thD"></div></div>
+      </div>
+      <div class="center"><button onclick="playThrottle(3)">▶ SemaphoreSlim(3)</button><button class="danger" onclick="playThrottle(10)">🔥 Bina throttle</button></div>
+      <div class="log" id="thLog">// 10 jobs aaye...</div>
+    </div>
+<pre class="step"><code><span class="cm">// 🅱️ .NET 6+: Parallel.ForEachAsync (built-in throttling, async-friendly)</span>
+<span class="kw">var</span> results = <span class="kw">new</span> <span class="ty">ConcurrentBag</span>&lt;<span class="ty">Page</span>&gt;();
+<span class="kw">await</span> <span class="ty">Parallel</span>.ForEachAsync(urls,
+    <span class="kw">new</span> <span class="ty">ParallelOptions</span> { MaxDegreeOfParallelism = 10, CancellationToken = ct },
+    <span class="kw">async</span> (url, token) =&gt;
+    {
+        <span class="kw">var</span> html = <span class="kw">await</span> http.GetStringAsync(url, token);
+        results.Add(<span class="kw">new</span> <span class="ty">Page</span>(url, html));         <span class="cm">// return value nahi hota, thread-safe collection mein daalo</span>
+    });</code></pre>
+<pre class="step"><code><span class="cm">// 🅲 Chunking: 50-50 ke batch (simple, lekin har batch slowest ka wait karta hai)</span>
+<span class="kw">foreach</span> (<span class="kw">string</span>[] batch <span class="kw">in</span> urls.Chunk(50))        <span class="cm">// Enumerable.Chunk: .NET 6+</span>
+{
+    <span class="kw">string</span>[] pages = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(batch.Select(u =&gt; http.GetStringAsync(u, ct)));
+    <span class="kw">await</span> SaveAsync(pages, ct);
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tareeka</th><th>Plus</th><th>Minus</th></tr>
+        <tr><td>SemaphoreSlim + WhenAll</td><td>Results ordered array mein, har .NET version, fine control</td><td>Saare N tasks (state machines) upfront bante hain; fail-fast khud likhna</td></tr>
+        <tr><td>Parallel.ForEachAsync</td><td>Built-in limit, fail pe naye items band, token cancel</td><td>Return value nahi; default DOP = <code>Environment.ProcessorCount</code> (I/O ke liye khud set karo)</td></tr>
+        <tr><td>Chunk + WhenAll</td><td>Samajhne mein sabse aasaan</td><td>Har batch slowest item ka wait karta hai (pipeline khaali baithti hai)</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">N kaise chunein? Downstream ki capacity se: API ka rate limit, DB connection pool size, partner ka SLA. CPU cores se nahi (I/O kaam hai).</li>
+      <li class="step">Rate (per second) limit chahiye to .NET 7 ka <code>System.Threading.RateLimiting</code> (<code>TokenBucketRateLimiter</code>) ya Polly v8 rate limiter use karo. Semaphore sirf "ek saath kitne" limit karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ 10,000 HTTP calls ek saath kyun nahi?</h2>
+    <ul>
+      <li class="step">🔌 <b>Socket / port exhaustion</b>: har concurrent connection ek local ephemeral port leta hai. .NET Core ke <code>SocketsHttpHandler</code> mein <code>MaxConnectionsPerServer</code> default <b>unlimited</b> hai, to 10k calls = ~10k connections. Band connections <code>TIME_WAIT</code> mein minutes tak port pakde rehte hain.</li>
+      <li class="step">🚦 <b>Rate limits</b>: downstream <code>429 Too Many Requests</code> ya <code>503</code> dega. Upar se retries chalu = <b>retry storm</b>, aapne apni hi dependency ko DDoS kar diya.</li>
+      <li class="step">🧵 <b>Thread pool + CPU</b>: I/O wait thread nahi pakadta, lekin 10k responses ka JSON parsing, continuations aur logging CPU aur thread pool pe ek saath girte hain. Beech mein koi sync-over-async ho to starvation pakki.</li>
+      <li class="step">🧠 <b>Memory</b>: 10k response buffers + 10k state machines ek saath heap pe. Bade responses LOH mein, GC pressure badhta hai.</li>
+      <li class="step">⏱️ <b>Timeouts cascade</b>: connections ki queue lambi hui to requests <code>HttpClient.Timeout</code> (default 100s) tak lataki rehti hain. DB ho to SqlClient pool (default Max Pool Size = 100) pe "timeout obtaining a connection".</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Rule of thumb</b>"Concurrency limit = downstream ki capacity." <code>IHttpClientFactory</code> (connection reuse) + throttle (SemaphoreSlim/ForEachAsync) + resilience handler (.NET 8: <code>Microsoft.Extensions.Http.Resilience</code>, <code>AddStandardResilienceHandler()</code>).</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ EF Core DbContext + WhenAll = 💥</h2>
+    <p class="step"><code>DbContext</code> <b>thread-safe nahi hai</b> aur ek waqt pe ek hi operation support karta hai. Same context pe do queries concurrently chalaoge to EF khud rok dega.</p>
+<pre class="step"><code><span class="cm">// ❌ Same scoped _db pe parallel queries</span>
+<span class="kw">var</span> usersTask  = _db.Users.CountAsync(ct);
+<span class="kw">var</span> ordersTask = _db.Orders.CountAsync(ct);
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(usersTask, ordersTask);
+<span class="cm">// 💥 InvalidOperationException: A second operation was started on this context instance
+//    before a previous operation completed...</span></code></pre>
+<pre class="step"><code><span class="cm">// ✅ Har concurrent kaam ka apna context: IDbContextFactory (EF Core 5+)</span>
+<span class="cm">// Program.cs: builder.Services.AddDbContextFactory&lt;AppDbContext&gt;(o =&gt; o.UseSqlServer(cs));</span>
+<span class="kw">public class</span> <span class="ty">StatsService</span>(<span class="ty">IDbContextFactory</span>&lt;<span class="ty">AppDbContext</span>&gt; factory)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Stats</span>&gt; GetAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CountUsers()
+        {
+            <span class="kw">await using var</span> db = <span class="kw">await</span> factory.CreateDbContextAsync(ct);
+            <span class="kw">return await</span> db.Users.CountAsync(ct);
+        }
+        <span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CountOrders()
+        {
+            <span class="kw">await using var</span> db = <span class="kw">await</span> factory.CreateDbContextAsync(ct);
+            <span class="kw">return await</span> db.Orders.CountAsync(ct);
+        }
+        <span class="kw">var</span> u = CountUsers(); <span class="kw">var</span> o = CountOrders();
+        <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(u, o);
+        <span class="kw">return new</span> <span class="ty">Stats</span>(<span class="kw">await</span> u, <span class="kw">await</span> o);
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Har context = alag DB connection (pool se). 2 queries theek, 50 parallel contexts = connection pool khaali. Yahan bhi throttle socho.</li>
+      <li class="step">Aksar better option: <b>ek hi query</b> mein projection (<code>Select new { Users = ..., Orders = ... }</code>) ya EF Core 8/9 ke saath ek round-trip. Parallel queries ka DB pe load bhi double hota hai.</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ MARS se ye solve nahi hota</b>SQL Server ka MultipleActiveResultSets connection-level feature hai; DbContext tab bhi thread-safe nahi banta. Fix = alag context instances, period.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣4️⃣ 🏭 Real ASP.NET Core example: Dashboard endpoint (3 microservices)</h2>
+    <p class="step">Mobile app ka home screen: <b>Profile</b> (critical), <b>Orders</b> aur <b>Offers</b> (nice-to-have). Teeno parallel, total budget 3 sec, aur jo fail ho uske bina bhi response do.</p>
+<pre class="step"><code>app.MapGet(<span class="st">"/api/dashboard/{userId:int}"</span>, <span class="kw">async</span> (<span class="kw">int</span> userId, <span class="ty">IHttpClientFactory</span> f,
+                                             <span class="ty">ILogger</span>&lt;<span class="ty">Program</span>&gt; log, <span class="ty">CancellationToken</span> ct) =&gt;
+{
+    <span class="cm">// ct = HttpContext.RequestAborted (client gaya to sab cancel)</span>
+    <span class="kw">using var</span> cts = <span class="ty">CancellationTokenSource</span>.CreateLinkedTokenSource(ct);
+    cts.CancelAfter(<span class="ty">TimeSpan</span>.FromSeconds(3));            <span class="cm">// poore dashboard ka time budget</span>
+
+    <span class="kw">var</span> profileTask = f.CreateClient(<span class="st">"profile"</span>).GetFromJsonAsync&lt;<span class="ty">Profile</span>&gt;(<span class="st">$"users/{userId}"</span>, cts.Token);
+    <span class="kw">var</span> ordersTask  = f.CreateClient(<span class="st">"orders"</span>).GetFromJsonAsync&lt;<span class="ty">Order</span>[]&gt;(<span class="st">$"orders?user={userId}"</span>, cts.Token);
+    <span class="kw">var</span> offersTask  = f.CreateClient(<span class="st">"offers"</span>).GetFromJsonAsync&lt;<span class="ty">Offer</span>[]&gt;(<span class="st">$"offers/{userId}"</span>, cts.Token);
+
+    <span class="kw">try</span>   { <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(profileTask, ordersTask, offersTask); }
+    <span class="kw">catch</span> { <span class="cm">/* partial failure: neeche har task individually dekhenge */</span> }
+
+    <span class="kw">if</span> (!profileTask.IsCompletedSuccessfully || profileTask.Result <span class="kw">is null</span>)
+        <span class="kw">return</span> <span class="ty">Results</span>.Problem(<span class="st">"Profile service unavailable"</span>, statusCode: 503);
+
+    <span class="kw">var</span> warnings = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt;();
+    T[] OrEmpty&lt;T&gt;(<span class="ty">Task</span>&lt;T[]?&gt; t, <span class="kw">string</span> name)
+    {
+        <span class="kw">if</span> (t.IsCompletedSuccessfully) <span class="kw">return</span> t.Result ?? [];
+        log.LogWarning(t.Exception?.GetBaseException(), <span class="st">"{Service} failed or timed out"</span>, name);
+        warnings.Add(name);
+        <span class="kw">return</span> [];                                       <span class="cm">// jo mila wahi bhejo</span>
+    }
+
+    <span class="kw">return</span> <span class="ty">Results</span>.Ok(<span class="kw">new</span> <span class="ty">Dashboard</span>(profileTask.Result,
+        OrEmpty(ordersTask, <span class="st">"orders"</span>), OrEmpty(offersTask, <span class="st">"offers"</span>), warnings));
+});</code></pre>
+<pre class="step"><code><span class="cm">// Per-service chhota budget: .NET 6+ Task.WaitAsync</span>
+<span class="ty">Offer</span>[]? offers = <span class="kw">await</span> offersTask.WaitAsync(<span class="ty">TimeSpan</span>.FromMilliseconds(800), ct);
+<span class="cm">// ⚠️ WaitAsync sirf HUMARA INTEZAAR band karta hai (TimeoutException).
+//    Neeche wali HTTP call chalti rehti hai jab tak uska apna token cancel na ho.</span></code></pre>
+    <ul>
+      <li class="step"><b>Overall budget</b> (<code>CancelAfter</code>) asli calls ko cancel karta hai. <b>WaitAsync</b> sirf wait chhodta hai. Dono ka fark interview mein zaroor bolo.</li>
+      <li class="step"><b>Partial failure</b>: critical (profile) fail = 503; optional (orders/offers) fail = khaali list + <code>warnings</code>, taaki UI "Offers abhi load nahi hue" dikha sake. Isko graceful degradation kehte hain.</li>
+      <li class="step"><code>IHttpClientFactory</code> named clients (BaseAddress, handler pooling) se socket exhaustion aur DNS issues dono bachte hain. Retry/circuit breaker: <code>AddStandardResilienceHandler()</code> (.NET 8).</li>
+      <li class="step">Latency ab ≈ <b>sabse slow service</b> (max 3s cap), sum nahi. Observability: har call ka duration log/trace karo (OpenTelemetry), taaki pata chale kaun slow hai.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Faulted vs Canceled check</b><code>IsCompletedSuccessfully</code> dono ko cover karta hai. Timeout wale task pe <code>t.Exception</code> <b>null</b> hota hai (wo Canceled hai, Faulted nahi), isliye <code>?.</code> lagaya.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣5️⃣ Comparison table: kab kya?</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>API</th><th>Blocking?</th><th>Return</th><th>Exceptions</th><th>Use case</th><th>Since</th></tr>
+        <tr><td><code>Task.WhenAll</code></td><td>Nahi</td><td><code>Task</code> / <code>Task&lt;T[]&gt;</code></td><td>await → pehli (array order); <code>.Exception</code> → saari</td><td>Independent kaam concurrently, sabka result</td><td>.NET 4.5</td></tr>
+        <tr><td><code>Task.WhenAny</code></td><td>Nahi</td><td><code>Task&lt;Task&gt;</code> / <code>Task&lt;Task&lt;T&gt;&gt;</code></td><td>Khud kabhi nahi; <code>await winner</code> pe</td><td>First wins, timeout, hedging</td><td>.NET 4.5</td></tr>
+        <tr><td><code>Task.WaitAll</code></td><td>✅ Haan</td><td><code>void</code> (timeout ke saath <code>bool</code>)</td><td><code>AggregateException</code> (saari)</td><td>Sirf legacy sync boundary</td><td>.NET 4.0</td></tr>
+        <tr><td><code>Task.WaitAny</code></td><td>✅ Haan</td><td><code>int</code> index</td><td>Throw nahi karta (faulted winner pe bhi)</td><td>Legacy sync code</td><td>.NET 4.0</td></tr>
+        <tr><td><code>Parallel.ForEachAsync</code></td><td>Nahi</td><td><code>Task</code></td><td>Fail pe naye items band, await pe throw</td><td>Bahut saare items, limited concurrency</td><td>.NET 6</td></tr>
+        <tr><td><code>Task.WhenEach</code></td><td>Nahi</td><td><code>IAsyncEnumerable&lt;Task&lt;T&gt;&gt;</code></td><td>Har task ko await karte waqt</td><td>Jaise-jaise complete, process karo</td><td>.NET 9</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Ek line mein</b>WhenAll = "sab aao". WhenAny = "koi ek aao". WhenEach = "jo aata jaaye, andar aata jaaye". ForEachAsync = "line mein, N ek saath". WaitAll/WaitAny = "same, lekin main darwaze pe khada rahunga (thread block)".</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: WhenAll andar se kaise kaam karta hai?</h2>
+    <p class="step">WhenAll ek <b>"promise-style" Task</b> banata hai: iske paas koi delegate nahi, koi thread nahi. Ye sirf har input task pe ek continuation register karta hai aur ek counter rakhta hai.</p>
+<pre class="step"><code><span class="cm">// Simplified mental model (asli code runtime mein zyada optimized hai)</span>
+<span class="kw">int</span> remaining = tasks.Length;
+<span class="kw">foreach</span> (<span class="kw">var</span> t <span class="kw">in</span> tasks)
+    t.ContinueWith(_ =&gt;                          <span class="cm">// continuation register (koi thread wait nahi karta)</span>
+    {
+        <span class="kw">if</span> (<span class="ty">Interlocked</span>.Decrement(<span class="kw">ref</span> remaining) == 0)   <span class="cm">// aakhri wala aaya</span>
+        {
+            <span class="cm">// 1) koi Faulted?  → promise Faulted (saari exceptions, array order mein)</span>
+            <span class="cm">// 2) warna koi Canceled? → promise Canceled</span>
+            <span class="cm">// 3) warna → RanToCompletion (+ results T[] index ke hisaab se bhar do)</span>
+        }
+    }, <span class="ty">TaskContinuationOptions</span>.ExecuteSynchronously);</code></pre>
+    <ul>
+      <li class="step">Isiliye WhenAll <b>short-circuit nahi karta</b>: counter zero hone tak kuch decide hi nahi hota. Pehle fail pe turant wapas chahiye to fail-fast wrapper ya <code>WhenEach</code> loop likho.</li>
+      <li class="step">Status priority: <b>Faulted &gt; Canceled &gt; RanToCompletion</b>. Exceptions ka order = input array order, isiliye <code>await</code> wali "pehli" exception deterministic hai.</li>
+      <li class="step">WhenAll khud SynchronizationContext capture nahi karta. Aapke <code>await Task.WhenAll(...)</code> ka continuation normal rules follow karta hai, to library code mein <code>.ConfigureAwait(false)</code> wahi lagao.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: AggregateException, stack traces aur unobserved exceptions</h2>
+    <ul>
+      <li class="step"><code>await</code> internally <code>ExceptionDispatchInfo</code> use karta hai: original exception ka <b>stack trace preserve</b> hota hai, aur AggregateException ka wrapper hat jaata hai. <code>.Wait()</code>/<code>.Result</code> wrapper ke saath throw karte hain.</li>
+      <li class="step">Nested tasks (task ke andar task) mein AggregateException ke andar AggregateException ho sakti hai. <code>ae.Flatten()</code> sabko ek level pe le aata hai; <code>ae.Handle(ex =&gt; ...)</code> se selective handling.</li>
+      <li class="step">Faulted task jiski exception kisi ne observe nahi ki (await/Result/Exception nahi padha) → GC pe <code>TaskScheduler.UnobservedTaskException</code> event. .NET 4.5 se ye process crash <b>nahi</b> karta (sirf event). WhenAny ke haare hue tasks aur fire-and-forget isi category mein aate hain.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Helper: await pe POORA AggregateException chahiye (sirf pehli nahi)</span>
+<span class="kw">public static async</span> <span class="ty">Task</span> WhenAllOrAggregate(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">Task</span>&gt; tasks)
+{
+    <span class="ty">Task</span> all = <span class="ty">Task</span>.WhenAll(tasks);
+    <span class="kw">try</span> { <span class="kw">await</span> all; }
+    <span class="kw">catch</span> <span class="kw">when</span> (all.IsFaulted)                 <span class="cm">// Canceled pe Exception null hota, isliye guard</span>
+    {
+        <span class="kw">throw</span> all.Exception!;                       <span class="cm">// inner exceptions ke stack traces intact</span>
+    }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Memory / performance aur ValueTask</h2>
+    <ul>
+      <li class="step">Har async method call jo actually suspend hota hai, ek <b>Task + state machine box</b> allocate karta hai. WhenAll upar se promise object, input ka array copy (IEnumerable pe) aur generic pe <code>T[]</code> results allocate karta hai.</li>
+      <li class="step">I/O calls (milliseconds) ke saamne ye allocations (nanoseconds, bytes) <b>negligible</b> hain. Problem tab hai jab hot path pe lakhon chhote, already-complete kaam WhenAll ho rahe hon. .NET 9 ke <code>ReadOnlySpan</code> overloads <code>params</code> array allocation bachate hain.</li>
+      <li class="step"><b>ValueTask ko seedha WhenAll nahi kar sakte</b>: BCL mein <code>Task.WhenAll(ValueTask...)</code> overload nahi hai. <code>.AsTask()</code> karo. Aur ValueTask ko <b>sirf ek baar</b> consume karo (do baar await, ya baad mein <code>.Result</code> = undefined behaviour).</li>
+    </ul>
+<pre class="step"><code><span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>?&gt; a = cache.GetAsync(<span class="st">"p1"</span>);    <span class="cm">// aksar sync complete (cache hit)</span>
+<span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>?&gt; b = cache.GetAsync(<span class="st">"p2"</span>);
+
+<span class="cm">// ✅ AsTask() → normal Task, ab WhenAll chalega</span>
+<span class="ty">Product</span>?[] both = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(a.AsTask(), b.AsTask());
+
+<span class="cm">// Micro-optimization: jo already complete hain unhe Task mat banao</span>
+<span class="kw">if</span> (a.IsCompletedSuccessfully &amp;&amp; b.IsCompletedSuccessfully)
+    <span class="kw">return</span> [a.Result, b.Result];                 <span class="cm">// zero extra allocation</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Upar wala code ek saath mat chalao</b>Do snippets alternatives hain. Agar <code>AsTask()</code> kar diya to wahi ValueTask dobara <code>.Result</code> se mat padho. Ek ValueTask = ek consumption.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: "Start" karna asal mein kab concurrent hota hai?</h2>
+    <p class="step">Async method <b>pehle real await tak caller ke thread pe synchronously</b> chalta hai. Agar await se pehle heavy sync kaam hai, to "saare tasks start karo" wala loop bhi sequential ban jaata hai.</p>
+<pre class="step"><code><span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; ParseAsync(<span class="kw">string</span> path)
+{
+    <span class="kw">var</span> text = <span class="ty">File</span>.ReadAllText(path);          <span class="cm">// 😱 sync I/O, await se pehle</span>
+    <span class="kw">var</span> n = HeavyCpuParse(text);                  <span class="cm">// 😱 1 sec CPU, ye bhi caller ke thread pe</span>
+    <span class="kw">await</span> db.SaveAsync(n);
+    <span class="kw">return</span> n;
+}
+<span class="kw">var</span> tasks = files.Select(ParseAsync).ToList();   <span class="cm">// 10 files = ~10 sec SIRF yahan, WhenAll se pehle!</span>
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);
+
+<span class="cm">// ✅ Fix: real async I/O (File.ReadAllTextAsync) + CPU part Task.Run / Parallel pe</span></code></pre>
+    <ul>
+      <li class="step"><b>I/O-bound</b> (HTTP, DB, file async APIs) → WhenAll perfect, koi thread nahi lagta. <b>CPU-bound</b> → <code>Parallel.For/ForEach</code> ya PLINQ better (Topic 04), ya <code>Task.Run</code> + WhenAll chhote count ke liye.</li>
+      <li class="step">ASP.NET Core mein request ke andar <code>Task.Run</code> wrap karke "parallel" karna aksar <b>nuksaan</b> hai: wahi thread pool doosre requests ka bhi hai. Pehle sync blocking code hatao.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ Loop ke andar <code>await</code> lagake socha "async hai to fast hoga". Fix: pehle start, phir <code>WhenAll</code>.</li>
+      <li class="step">❌ <code>Select(... Async)</code> ko <code>ToList()</code> kiye bina WhenAll + dobara enumerate → <b>double execution</b>.</li>
+      <li class="step">❌ <code>catch (AggregateException)</code> likha <code>await Task.WhenAll</code> ke around. Kabhi pakda nahi jaayega, kyunki await unwrap karke pehli inner exception throw karta hai.</li>
+      <li class="step">❌ Same <code>DbContext</code> pe WhenAll. Fix: <code>IDbContextFactory</code> ya sequential / ek query.</li>
+      <li class="step">❌ 10,000 items pe bina limit WhenAll. Fix: SemaphoreSlim / <code>Parallel.ForEachAsync</code> / Chunk.</li>
+      <li class="step">❌ <code>WhenAny</code> ke baad haarne wale tasks ko cancel nahi kiya, aur <code>await winner</code> bhool gaye (exception chhup gayi).</li>
+      <li class="step">❌ Async code mein <code>Task.WaitAll</code> / <code>.Result</code> → thread pool starvation ya deadlock.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: kitna time laga?</span>
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+<span class="ty">Task</span> a = <span class="ty">Task</span>.Delay(1000);
+<span class="ty">Task</span> b = <span class="ty">Task</span>.Delay(1000);
+<span class="kw">await</span> a;
+<span class="kw">await</span> b;
+Console.WriteLine(<span class="kw">$"</span>{sw.Elapsed.TotalSeconds:F0}s<span class="kw">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>~3s</b>. Pehle do delays sequential (1 + 1 = 2s). <code>a</code> aur <code>b</code> dono <b>pehle start</b> ho gaye, to <code>await a</code> ke 1s ke andar <code>b</code> bhi khatam; <code>await b</code> turant. Lesson: concurrency "start pehle" se aati hai, WhenAll zaroori nahi (lekin exceptions ke liye WhenAll better hai).</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: do tasks throw karein, kaunsi exception milegi?</span>
+<span class="kw">async</span> <span class="ty">Task</span> Fail(<span class="kw">string</span> msg, <span class="kw">int</span> ms) { <span class="kw">await</span> <span class="ty">Task</span>.Delay(ms); <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(msg); }
+
+<span class="kw">var</span> t1 = Fail(<span class="st">"slow"</span>, 300);
+<span class="kw">var</span> t2 = Fail(<span class="st">"fast"</span>, 100);
+<span class="ty">Task</span> all = <span class="ty">Task</span>.WhenAll(t1, t2);
+<span class="kw">try</span> { <span class="kw">await</span> all; }
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+{
+    Console.WriteLine(ex.GetType().Name + <span class="st">": "</span> + ex.Message);
+    Console.WriteLine(all.Exception!.InnerExceptions.Count);
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>InvalidOperationException: slow</b> aur <b>2</b>. Type AggregateException <b>nahi</b> (await unwrap karta hai). Message "slow" kyunki exceptions <b>input array order</b> mein collect hoti hain (t1 pehle), time order mein nahi; "fast" pehle fail hua tha phir bhi. Aur WhenAll ne 300ms tak wait kiya, 100ms pe ruka nahi.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: LINQ Select, ToList nahi</span>
+<span class="kw">int</span> calls = 0;
+<span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; Get(<span class="kw">int</span> x) { <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> calls); <span class="kw">await</span> <span class="ty">Task</span>.Delay(100); <span class="kw">return</span> x; }
+
+<span class="kw">var</span> tasks = <span class="kw">new</span>[] { 1, 2, 3 }.Select(Get);
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);
+<span class="kw">int</span> sum = 0;
+<span class="kw">foreach</span> (<span class="kw">var</span> t <span class="kw">in</span> tasks) sum += <span class="kw">await</span> t;
+Console.WriteLine(<span class="kw">$"</span>{sum} {calls}<span class="kw">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>6 6</b>. Sum sahi lagta hai, lekin <code>Get</code> <b>6 baar</b> chala: WhenAll ne ek baar enumerate kiya (3 calls), <code>foreach</code> ne dobara (3 naye calls), aur wo naye calls ek-ek karke await hue (~300ms extra). Real code mein ye double payment/double email hai. Fix: <code>.ToList()</code> ya <code>int[] r = await Task.WhenAll(...)</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: WhenAny ka return type</span>
+<span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; A() { <span class="kw">await</span> <span class="ty">Task</span>.Delay(200); <span class="kw">return</span> 1; }
+<span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; B() { <span class="kw">await</span> <span class="ty">Task</span>.Delay(50);  <span class="kw">return</span> 2; }
+
+<span class="kw">int</span> v1 = <span class="kw">await</span> <span class="ty">Task</span>.WhenAny(A(), B());          <span class="cm">// line 1</span>
+<span class="kw">int</span> v2 = <span class="kw">await await</span> <span class="ty">Task</span>.WhenAny(A(), B());    <span class="cm">// line 2</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Line 1 compile hi nahi hogi</b>: CS0029, <code>Task&lt;int&gt;</code> ko <code>int</code> mein convert nahi kar sakte. <code>WhenAny</code> = <code>Task&lt;Task&lt;int&gt;&gt;</code>; ek await = winner task. Line 1 hata do to <b>line 2 = 2</b> (B jaldi). Do baar await: pehla winner deta hai, doosra uska result (ya exception). A ab bhi background mein chal raha hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: empty collections</span>
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(<span class="ty">Array</span>.Empty&lt;<span class="ty">Task</span>&gt;());
+Console.WriteLine(<span class="st">"A"</span>);
+<span class="kw">int</span>[] r = <span class="kw">await</span> <span class="ty">Task</span>.WhenAll(<span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Task</span>&lt;<span class="kw">int</span>&gt;&gt;());
+Console.WriteLine(r.Length);
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAny(<span class="ty">Array</span>.Empty&lt;<span class="ty">Task</span>&gt;());
+Console.WriteLine(<span class="st">"C"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A</b>, phir <b>0</b>, phir <b>💥 ArgumentException</b> (C kabhi print nahi hota). WhenAll empty pe turant complete (generic pe empty array, null nahi). WhenAny ko kam se kam ek task chahiye, warna "winner" define hi nahi.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: WaitAll ka catch</span>
+<span class="kw">async</span> <span class="ty">Task</span> Boom(<span class="ty">Exception</span> e) { <span class="kw">await</span> <span class="ty">Task</span>.Delay(50); <span class="kw">throw</span> e; }
+<span class="kw">var</span> t1 = Boom(<span class="kw">new</span> <span class="ty">ArgumentException</span>(<span class="st">"A"</span>));
+<span class="kw">var</span> t2 = Boom(<span class="kw">new</span> <span class="ty">FormatException</span>(<span class="st">"B"</span>));
+<span class="kw">try</span> { <span class="ty">Task</span>.WaitAll(t1, t2); }
+<span class="kw">catch</span> (<span class="ty">ArgumentException</span> e)  { Console.WriteLine(<span class="st">"Arg "</span> + e.Message); }
+<span class="kw">catch</span> (<span class="ty">AggregateException</span> e) { Console.WriteLine(<span class="st">"Agg "</span> + e.InnerExceptions.Count); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Agg 2</b>. <code>WaitAll</code> unwrap nahi karta, poora AggregateException deta hai. Agar <code>await Task.WhenAll(t1, t2)</code> hota to <b>"Arg A"</b> print hota. Ek hi kaam, do alag exception shapes: interview favourite.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: WhenAll naye threads banata hai?</b> → Nahi. Ye sirf continuations register karta hai. Threads sirf tab lagte hain jab tasks khud CPU kaam kar rahe hon.</li>
+      <li class="step"><b>Q: WhenAll ke baad <code>.Result</code> safe hai?</b> → Haan, success pe saare complete hain, block nahi hoga. Phir bhi <code>await task</code> preferred (consistent exception behaviour).</li>
+      <li class="step"><b>Q: Ek task fail hua, WhenAll turant return karega?</b> → Nahi, sabke khatam hone tak wait. Fail-fast ke liye linked CTS + cancel, ya WhenEach/WhenAny loop.</li>
+      <li class="step"><b>Q: Results ka order?</b> → Input order. Completion order chahiye to <code>Task.WhenEach</code> (.NET 9) ya WhenAny loop.</li>
+      <li class="step"><b>Q: Saari exceptions kaise milengi?</b> → WhenAll task ko variable mein rakho, catch mein <code>whenAllTask.Exception.InnerExceptions</code> padho.</li>
+      <li class="step"><b>Q: WhenAll ka timeout kaise?</b> → <code>await Task.WhenAll(...).WaitAsync(timeout, ct)</code> (.NET 6+), lekin asli calls rokne ke liye <code>CancelAfter</code> wala token bhi pass karo.</li>
+      <li class="step"><b>Q: Parallel.ForEachAsync vs SemaphoreSlim + WhenAll?</b> → ForEachAsync: built-in limit + fail pe stop, result nahi deta. Semaphore: ordered results, zyada control, zyada code.</li>
+      <li class="step"><b>Q: ValueTask list ko WhenAll kaise?</b> → Har ek pe <code>.AsTask()</code>; BCL mein ValueTask overload nahi.</li>
+      <li class="step"><b>Q: Same DbContext pe WhenAll kyun fail hota hai?</b> → DbContext thread-safe nahi, ek waqt pe ek operation. <code>IDbContextFactory</code> se alag contexts.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Task.WhenAll kya hai aur aap ise kab use karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Teen chulhe ek saath, waiter sabke ready hone ka wait karta hai. Definition + non-blocking + "independent kaam" condition.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Task.WhenAll</code> multiple tasks leta hai aur ek naya Task return karta hai jo tab complete hota hai jab saare tasks complete ho jaayein. Ye non-blocking hai, to <code>await</code> karte waqt thread free rehta hai. Main ise tab use karta hoon jab mere paas multiple <b>independent</b> I/O operations hon, jaise teen microservices ko call karna ya kai records ek saath fetch karna. Pattern ye hai ki pehle saare tasks start karo, phir ek baar WhenAll pe await karo, to total time sum ki jagah sabse lambe call jitna ho jaata hai. Generic version results ko input order mein array mein deta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Sum vs max" ek line mein bolo: "6 second ki jagah 2 second". Number bolne se impact clear hota hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Teen awaits line se likhne aur WhenAll mein kya fark hai? Kya WhenAll ke bina bhi concurrency mil sakti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Concurrency "start pehle, await baad mein" se aati hai. WhenAll uska clean wrapper hai + exception aggregation.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar main <code>await A(); await B(); await C();</code> likhun to har call pichhle ke khatam hone ke baad start hogi, yaani sequential. Lekin agar main teeno tasks variables mein pehle start kar doon aur phir ek-ek await karun, to bhi concurrency mil jaati hai, kyunki tasks already chal rahe hain. WhenAll ka extra fayda ye hai ki wo saari exceptions ek jagah collect karta hai aur sabke complete hone tak wait karta hai. Separate awaits mein agar pehla task fail hua to baaki tasks ki exceptions unobserved reh sakti hain aur baaki ka wait bhi nahi hota. Isliye main start-first + WhenAll pattern prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye trick question hai. "WhenAll magic nahi hai" bolna maturity dikhata hai; phir uska asli fayda (exceptions) batao.</div>
+    </details>
+
+    <details class="step"><summary>Q3. WhenAll mein do tasks fail hue. await karne pe kaunsi exception milegi? Saari kaise milengi?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dabba (AggregateException) mein saari exceptions hain, lekin <code>await</code> dabba khol ke sirf pehli wali haath mein deta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"WhenAll ka returned task Faulted hota hai aur uski <code>Exception</code> property ek AggregateException hoti hai jisme saari failed tasks ki exceptions hoti hain. Lekin <code>await</code> us AggregateException ko unwrap karke sirf pehli inner exception rethrow karta hai, jo input array order mein pehle faulted task ki hoti hai, time order mein nahi. Saari exceptions chahiye to main WhenAll ka task ek variable mein rakhta hoon, try-catch mein await karta hoon, aur catch mein <code>allTask.Exception.InnerExceptions</code> iterate karke log karta hoon. Isliye <code>catch (AggregateException)</code> await ke around kabhi hit nahi hota."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Array order, time order nahi" bonus detail hai jo bahut kam log jaante hain. Puzzle se prove kar sakte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q4. WhenAll aur WaitAll mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>WhenAll = "ready ho to phone karna" (aap free). WaitAll = darwaze pe khade raho (aap busy).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>WhenAll</code> asynchronous hai: ek Task return karta hai jise await karte hain aur calling thread free rehta hai. <code>WaitAll</code> synchronous hai: calling thread ko block kar deta hai jab tak saare tasks khatam na hon. Exceptions mein bhi fark hai: WaitAll AggregateException throw karta hai, jabki await WhenAll unwrap karke pehli exception deta hai. ASP.NET Core mein WaitAll thread pool starvation ka kaaran ban sakta hai aur UI apps mein deadlock ka. Isliye async code mein main hamesha <code>await Task.WhenAll</code> use karta hoon; WaitAll sirf legacy synchronous boundary pe."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen axis pe compare karo: blocking, exception shape, risk (starvation/deadlock). Structured jawab.</div>
+    </details>
+
+    <details class="step"><summary>Q5. WhenAny kab use karte ho? Haarne wale tasks ka kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Tatkal counter: pehla number jeeta, baaki doston ko ghar bhejna padega (cancel), khud nahi jaayenge.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>WhenAny</code> tab complete hota hai jab koi bhi ek task complete ho, aur result mein wahi winner task deta hai, uska value nahi, to mujhe winner ko dobara await karna padta hai. Main ise timeout pattern ke liye use karta tha (work vs <code>Task.Delay</code>), hedged requests ke liye jahan primary aur replica dono se maango aur jo pehle de wo lo, aur results ko completion order mein process karne ke liye. Haarne wale tasks automatically cancel nahi hote, wo chalte rehte hain, isliye main shared CancellationTokenSource cancel karta hoon. WhenAny khud kabhi throw nahi karta, winner faulted ho tab bhi. .NET 6 se timeout ke liye <code>WaitAsync</code> aur .NET 9 se completion order ke liye <code>Task.WhenEach</code> better options hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>Task&lt;Task&gt;</code> aur "losers keep running" dono zaroor bolo. Modern alternatives ka mention latest knowledge dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Ek call fail ho jaaye to baaki calls turant cancel kaise karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>WhenAll chup-chaap sabka wait karta hai. Alarm (CTS) humein khud bajana padta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"WhenAll khud kisi task ko cancel nahi karta, wo bas sabke complete hone ka wait karta hai. Fail-fast ke liye main request ke token se ek linked CancellationTokenSource banata hoon aur uska token saare calls ko pass karta hoon. Har call ko ek chhote wrapper mein rakhta hoon jo exception pe <code>cts.Cancel()</code> karke rethrow kar deta hai. Is tarah ek fail hote hi baaki HTTP ya DB calls cancel ho jaati hain aur resources waste nahi hote. WhenAll ke status mein Faulted, Canceled se upar hai, to await pe original root-cause exception hi milti hai. Agar bulk items hain to <code>Parallel.ForEachAsync</code> ye behaviour built-in deta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Cooperative cancellation: token pass karna zaroori" ek line add karo. Interviewer aksar poochta hai "token pass nahi kiya to?"</div>
+    </details>
+
+    <details class="step"><summary>Q7. 10,000 URLs se data laana hai. Kaise design karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Parking lot: 10,000 gaadiyaan, 20 jagah. Gate (semaphore) lagao, warna jaam.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main 10,000 tasks ek saath WhenAll pe fire nahi karunga, kyunki isse ephemeral ports aur connections exhaust ho sakte hain, downstream 429 rate-limit dega, memory spike hoga aur timeouts cascade honge. Main concurrency ko limit karunga: .NET 6+ mein <code>Parallel.ForEachAsync</code> with <code>MaxDegreeOfParallelism</code> jaise 20, ya <code>SemaphoreSlim</code> + WhenAll agar mujhe ordered results chahiye. Limit main downstream ki capacity se decide karta hoon, CPU cores se nahi. HttpClient <code>IHttpClientFactory</code> se aayega, aur retries ke saath resilience handler hoga jisme backoff ho taaki retry storm na bane. Results streaming mein save karunga taaki memory mein 10k responses na rahein, aur cancellation token poore pipeline mein pass hoga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehle "kyun nahi" (4 problems), phir "kaise" (throttle + factory + resilience). System-design wali soch dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. (Production) WhenAll lagate hi error aaya "A second operation was started on this context instance". Kya hua, kaise fix karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi waiter (DbContext) ko do tables ka order ek saath lene bola. Wo ek waqt pe ek hi le sakta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye EF Core ka concurrency guard hai. DbContext thread-safe nahi hai aur ek waqt pe ek hi async operation support karta hai; kisi ne same scoped DbContext pe do queries start karke WhenAll kar diya. Fix ke teen options hain: agar performance gain zaroori nahi to queries sequential kar do; agar parallel chahiye to <code>AddDbContextFactory</code> register karke <code>IDbContextFactory</code> se har parallel unit ke liye alag short-lived context banao; ya behtar, dono data ek hi query mein projection se le aao. Main ye bhi check karunga ki parallel contexts connection pool ko exhaust na karein. Debug ke liye stack trace se dono call sites dhoondhta hoon, aur code review mein 'DbContext + WhenAll' ko flag karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"MARS se fix nahi hota" bolna senior signal hai. Teen options with trade-offs do.</div>
+    </details>
+
+    <details class="step"><summary>Q9. (Production) Dashboard API slow hai, 3 microservices call karta hai aur ek kabhi-kabhi 10s leta hai. Kya karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Thali mein ek dish late hai to poori thali mat roko. Jo ready hai wo serve karo, "paneer thodi der mein" bata do.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle tracing (OpenTelemetry / Application Insights dependencies) se confirm karunga ki calls sequential to nahi ho rahi aur kaunsi service slow hai. Phir teeno calls ko start-first + WhenAll pattern pe laaunga taaki latency sum ki jagah max ho. Overall budget ke liye request token se linked CTS banake <code>CancelAfter</code> lagaunga, jaise 3 second, jo asli HTTP calls ko cancel karega. Critical aur optional data alag karunga: profile fail hua to 503, lekin offers jaisi optional service fail ya timeout ho to khaali data ke saath partial response aur ek warning flag bhejunga. Saath mein resilience handler se per-try timeout aur circuit breaker lagaunga taaki slow service baaki system ko na kheeche, aur cacheable data ko cache karunga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Measure → parallelize → time budget → graceful degradation → resilience" ka flow bolo. Production story jaisa sunega.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Task.WaitAsync aur CancellationTokenSource.CancelAfter mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>WaitAsync = "main ab aur wait nahi karunga" (pizza phir bhi ban raha). CancelAfter = "order cancel karo" (kitchen ruk jaata hai).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>WaitAsync</code>, jo .NET 6 mein aaya, kisi bhi task pe timeout ya token laga deta hai, lekin ye sirf <b>humara intezaar</b> khatam karta hai aur <code>TimeoutException</code> throw karta hai. Underlying operation chalti rehti hai, kyunki Task ko bahar se cancel nahi kiya ja sakta. <code>CancelAfter</code> CancellationTokenSource ko time ke baad cancel karta hai, aur agar wo token operation ko pass hua hai to asli kaam, jaise HTTP request, sach mein abort hota hai. Isliye jahan operation token support karta hai wahan main CancelAfter prefer karta hoon, aur WaitAsync tab jab third-party method token na le ya mujhe sirf caller side timeout chahiye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Waiting stop vs work stop" ek line mein fark. Exception types bhi bolo: TimeoutException vs OperationCanceledException.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Results ko completion order mein kaise process karoge? .NET 9 mein kya naya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Exam copies: jo student pehle de, uski copy pehle check karo. Sab ke jama hone ka wait mat karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"WhenAll results input order mein deta hai aur sabke khatam hone ke baad hi. Agar har result aate hi process karna ho, jaise UI pe progressively dikhana ya pehle aaye data ko queue mein daalna, to pehle hum WhenAny loop likhte the: list se winner nikalo, process karo, repeat. Lekin wo O(n²) hai kyunki har iteration bachi hui list pe naye continuations lagata hai. .NET 9 mein <code>Task.WhenEach</code> aaya jo <code>IAsyncEnumerable</code> return karta hai, to main <code>await foreach</code> se tasks ko completion order mein paata hoon aur har ek ko await karke result ya exception handle karta hoon. Ye efficient bhi hai aur readable bhi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Purana (WhenAny loop) + problem (O(n²)) + naya (WhenEach). Evolution batana = experience dikhana.</div>
+    </details>
+
+    <details class="step"><summary>Q12. (Production) WhenAll lagane ke baad bhi endpoint slow hai aur thread pool queue badh rahi hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chulhe teen hain, lekin har dish banane se pehle chef khud 1 min sabzi kaat raha hai (sync kaam). Chulhe idle hain, chef busy.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main <code>dotnet-counters</code> se ThreadPool queue length aur thread count dekhunga, aur <code>dotnet-trace</code> ya <code>dotnet-dump</code> se check karunga ki threads kahan block hain. Common causes ye hote hain: tasks ke andar sync-over-async jaise <code>.Result</code> ya <code>Task.WaitAll</code>; async methods jo pehle await se pehle heavy sync ya CPU kaam karte hain, jisse start loop hi sequential ho jaata hai; ya <code>Task.Run</code> se request ke andar CPU kaam fan-out karna jo wahi thread pool kha jaata hai. Ek aur cause unbounded fan-out ho sakta hai, jahan har request 100 calls fire kar rahi hai. Fix: blocking calls ko true async banao, CPU kaam ko limit karo, aur fan-out pe SemaphoreSlim ya ForEachAsync se throttle lagao. Phir load test se p95 compare karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tools ke naam (dotnet-counters, dotnet-trace, dotnet-dump) + 3 root causes + verification (load test). Ye senior-level debugging story hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">WhenAll = non-blocking "sab complete" Task. Tasks start nahi karta; concurrency "pehle start, baad mein await" se. Time = max, sum nahi.</li>
+      <li class="step">Overloads: <code>Task[]</code>/<code>IEnumerable&lt;Task&gt;</code> → <code>Task</code>; <code>Task&lt;T&gt;</code> wale → <code>T[]</code> <b>input order</b>. .NET 9: <code>ReadOnlySpan</code> params.</li>
+      <li class="step">Loop mein await = sequential. <code>Select(Async)</code> ko <code>ToList()</code> karo, warna double execution.</li>
+      <li class="step">Exceptions: sabka wait; await → pehli (array order); <code>allTask.Exception.InnerExceptions</code> → saari. Faulted &gt; Canceled. WaitAll → AggregateException.</li>
+      <li class="step">Cancel: WhenAll kisi ko cancel nahi karta. Linked CTS + wrapper me <code>Cancel()</code>. Token pass karna zaroori.</li>
+      <li class="step">WhenAny → <code>Task&lt;Task&gt;</code>, khud throw nahi, losers chalte rehte. Timeout: <code>WaitAsync</code> (.NET 6). Completion order: <code>WhenEach</code> (.NET 9).</li>
+      <li class="step">Empty: WhenAll → turant (empty <code>T[]</code>); WhenAny → ArgumentException.</li>
+      <li class="step">Throttle: SemaphoreSlim + WhenAll, <code>Parallel.ForEachAsync</code> (.NET 6, MaxDOP), <code>Chunk</code>. 10k at once = ports, 429, memory, timeouts.</li>
+      <li class="step">DbContext + WhenAll = 💥 → <code>IDbContextFactory</code>. ValueTask → <code>AsTask()</code>. Dashboard: CancelAfter budget + partial response.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../02-Task-vs-Thread/index.html">◀ Pichla topic: 02 Task vs Thread</a>
+    <a href="../04-Parallel-Programming/index.html">Agla topic ▶ 04 Parallel Programming</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function $id(id) { return document.getElementById(id); }
+  function makeRunner() {
+    const ids = [];
+    return {
+      clear() { ids.forEach(t => clearTimeout(t)); ids.length = 0; },
+      at(ms, fn) { ids.push(setTimeout(fn, ms)); }
+    };
+  }
+  function chip(text, cls) { return '<span class="chip ' + (cls || '') + '">' + text + '</span>'; }
+
+  /* ---------- 1) Sequential vs WhenAll timeline ---------- */
+  const tlRun = makeRunner();
+  function playTimeline() {
+    tlRun.clear();
+    const SEC = 550, TICK = 100, steps = Math.ceil(6 * SEC / TICK);
+    const log = $id('tlLog');
+    log.textContent = '// t=0: dono versions shuru. Upar: ek ke baad ek. Neeche: teeno ek saath start.';
+    for (let i = 0; i < 3; i++) {
+      $id('tlS' + i).style.left = (i * 100 / 3) + '%'; $id('tlS' + i).style.width = '0';
+      $id('tlP' + i).style.left = '0'; $id('tlP' + i).style.width = '0';
+    }
+    $id('tlSeqClock').textContent = '0.0s'; $id('tlParClock').textContent = '0.0s';
+    const fired = {};
+    const msgs = {
+      2: '\n⏱️ 2s: WhenAll wale teeno complete ✅ → await Task.WhenAll khatam. Sequential abhi sirf User pe hai.',
+      4: '\n⏱️ 4s: Sequential ka Orders done. WhenAll wala response kab ka chala gaya.',
+      6: '\n⏱️ 6s: Sequential bhi done. Fark = 6s vs 2s (sum vs max). 3x faster, zero extra threads.'
+    };
+    for (let k = 0; k <= steps; k++) {
+      tlRun.at(k * TICK, () => {
+        const t = Math.min(6, k * TICK / SEC);
+        for (let i = 0; i < 3; i++) {
+          const ps = Math.max(0, Math.min(1, (t - 2 * i) / 2));
+          const pp = Math.max(0, Math.min(1, t / 2));
+          $id('tlS' + i).style.width = (ps * 100 / 3) + '%';
+          $id('tlP' + i).style.width = (pp * 100 / 3) + '%';
+        }
+        $id('tlSeqClock').textContent = t.toFixed(1) + 's' + (t >= 6 ? ' ✅' : '');
+        $id('tlParClock').textContent = Math.min(t, 2).toFixed(1) + 's' + (t >= 2 ? ' ✅' : '');
+        const whole = Math.floor(t + 1e-9);
+        if (msgs[whole] && !fired[whole]) { fired[whole] = true; log.textContent += msgs[whole]; }
+      });
+    }
+  }
+
+  /* ---------- 2) WhenAll exceptions ---------- */
+  const exRun = makeRunner();
+  function playExceptions() {
+    exRun.clear();
+    const SEC = 900, TICK = 100;
+    const tasks = [
+      { k: 'A', d: 2.0, fail: null },
+      { k: 'B', d: 1.4, fail: 'InvalidOperationException: Orders DB down' },
+      { k: 'C', d: 0.7, fail: 'TimeoutException: Wallet timeout' }
+    ];
+    const log = $id('exLog');
+    log.textContent = '// Task all = Task.WhenAll(A, B, C); await all;';
+    $id('exCatch').innerHTML = ''; $id('exAll').innerHTML = '';
+    tasks.forEach(t => {
+      $id('ex' + t.k).className = 'tchip run';
+      $id('ex' + t.k + 's').textContent = '⏳ Running';
+      $id('ex' + t.k + 'p').style.width = '0';
+    });
+    const maxT = 2.0, n = Math.ceil(maxT * SEC / TICK);
+    for (let k = 0; k <= n; k++) {
+      exRun.at(k * TICK, () => {
+        const t = k * TICK / SEC;
+        tasks.forEach(x => { $id('ex' + x.k + 'p').style.width = Math.min(100, t / x.d * 100) + '%'; });
+      });
+    }
+    tasks.forEach(x => {
+      exRun.at(x.d * SEC, () => {
+        if (x.fail) {
+          $id('ex' + x.k).className = 'tchip bad';
+          $id('ex' + x.k + 's').textContent = '💥 ' + x.fail.split(':')[0];
+          log.textContent += '\n' + x.k + ' fail hua (' + x.d + 's). WhenAll abhi bhi ruka hai, baaki tasks chal rahe hain...';
+        } else {
+          $id('ex' + x.k).className = 'tchip ok';
+          $id('ex' + x.k + 's').textContent = '✅ Success';
+          log.textContent += '\n' + x.k + ' success (' + x.d + 's). Ab saare complete → WhenAll Faulted.';
+        }
+      });
+    });
+    exRun.at(maxT * SEC + 500, () => {
+      $id('exCatch').innerHTML = chip('ex = InvalidOperationException (B)', 'r');
+      log.textContent += '\n🎯 await ne sirf B ki exception throw ki: array order mein pehla faulted (C time mein pehle tha!).';
+    });
+    exRun.at(maxT * SEC + 1300, () => {
+      $id('exAll').innerHTML = chip('[0] B: InvalidOperation', 'r') + chip('[1] C: Timeout', 'r');
+      log.textContent += '\n📦 all.Exception.InnerExceptions.Count = 2 → saari errors yahan se log karo.';
+    });
+  }
+
+  /* ---------- 3) WhenAny / WhenEach / WhenAll order ---------- */
+  const orRun = makeRunner();
+  function playOrder() {
+    orRun.clear();
+    const SEC = 700, TICK = 100, d = [3, 1, 2, 0.5];
+    const log = $id('orLog');
+    log.textContent = '// T0..T3 ek saath start hue';
+    $id('orAny').innerHTML = ''; $id('orEach').innerHTML = ''; $id('orAll').innerHTML = '';
+    d.forEach((_, i) => { $id('or' + i).className = 'tchip run'; $id('orp' + i).style.width = '0'; });
+    const n = Math.ceil(3 * SEC / TICK);
+    for (let k = 0; k <= n; k++) {
+      orRun.at(k * TICK, () => {
+        const t = k * TICK / SEC;
+        d.forEach((x, i) => { $id('orp' + i).style.width = Math.min(100, t / x * 100) + '%'; });
+      });
+    }
+    const order = d.map((x, i) => i).sort((a, b) => d[a] - d[b]);
+    order.forEach((i, pos) => {
+      orRun.at(d[i] * SEC, () => {
+        $id('or' + i).className = 'tchip ok';
+        $id('orEach').innerHTML += chip('T' + i + ' (' + d[i] + 's)', 'g');
+        if (pos === 0) {
+          $id('orAny').innerHTML = chip('winner = T' + i, 'y');
+          log.textContent += '\n🏁 ' + d[i] + 's: WhenAny complete → winner T' + i + '. Baaki teeno abhi bhi chal rahe!';
+        } else {
+          log.textContent += '\n➡️ ' + d[i] + 's: WhenEach ne T' + i + ' diya (completion order).';
+        }
+      });
+    });
+    orRun.at(3 * SEC + 300, () => {
+      $id('orAll').innerHTML = chip('[T0, T1, T2, T3]', 'g');
+      log.textContent += '\n✅ 3s: WhenAll ab complete. Results INPUT order mein: [T0, T1, T2, T3].';
+    });
+  }
+
+  /* ---------- 4) SemaphoreSlim throttling ---------- */
+  const thRun = makeRunner();
+  function playThrottle(limit) {
+    thRun.clear();
+    if (typeof limit !== 'number') limit = 3;
+    const SEC = 650;
+    const dur = [1.2, 0.6, 1.0, 0.8, 1.4, 0.5, 0.9, 0.7, 1.1, 0.6];
+    const N = dur.length, status = dur.map(() => 'q');
+    const log = $id('thLog');
+    let running = 0, maxRun = 0, done = 0;
+    const ends = [], events = [];
+    for (let i = 0; i < N; i++) {
+      let start = 0;
+      if (ends.length >= limit) { ends.sort((a, b) => a - b); start = ends.shift(); }
+      const end = start + dur[i];
+      ends.push(end);
+      events.push({ t: start, type: 's', i }, { t: end, type: 'e', i });
+    }
+    events.sort((a, b) => a.t - b.t || (a.type === 'e' ? -1 : 1));
+    function render() {
+      $id('thQ').innerHTML = status.map((s, i) => s === 'q' ? chip('J' + i) : '').join('');
+      $id('thR').innerHTML = status.map((s, i) => s === 'r' ? chip('J' + i, 'y') : '').join('');
+      $id('thD').innerHTML = status.map((s, i) => s === 'd' ? chip('J' + i, 'g') : '').join('');
+      $id('thRun').textContent = running; $id('thMax').textContent = maxRun; $id('thDone').textContent = done;
+      $id('thMRun').classList.toggle('hot', running > 3);
+      $id('thTokens').textContent = limit >= N ? '🚫 Koi gate nahi' : ('🎟️'.repeat(limit - running) || '⛔ 0 token');
+    }
+    render();
+    log.textContent = limit >= N
+      ? '// Bina throttle: 10 ke 10 ek saath fire...'
+      : '// using var gate = new SemaphoreSlim(' + limit + '); 10 jobs aaye...';
+    events.forEach(e => {
+      thRun.at(300 + e.t * SEC, () => {
+        if (e.type === 's') { status[e.i] = 'r'; running++; maxRun = Math.max(maxRun, running); }
+        else { status[e.i] = 'd'; running--; done++; }
+        render();
+        if (e.type === 'e' && done === N) {
+          log.textContent += limit >= N
+            ? '\n🔥 Max ' + maxRun + ' ek saath. 10 theek hai, lekin 10,000 hote to: ports khatam, 429, memory spike.'
+            : '\n✅ Saare done. Max concurrency kabhi ' + limit + ' se upar nahi gayi. Downstream khush 😊';
+        } else if (e.type === 's' && limit < N && e.t > 0) {
+          log.textContent += '\nJ' + e.i + ' ko token mila (kisi ne Release() kiya)';
+        }
+      });
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: '3 independent API calls, har ek 2s. Pehle teeno start, phir <code>await Task.WhenAll</code>. Total time lagbhag?', o: ['6s', '2s', '3s', '0s'], a: 1, why: 'Concurrent start = total time sabse lambe call jitna (max), sum nahi.' },
+    { q: '<code>await Task.WhenAll(t1, t2)</code> mein dono fail hue. catch mein kya milta hai?', o: ['AggregateException with 2 inner', 'Input order mein pehle faulted task ki exception', 'Jo time mein pehle fail hua uski exception', 'Kuch nahi, WhenAll swallow karta hai'], a: 1, why: 'await AggregateException unwrap karke array order wali pehli exception throw karta hai. Saari chahiye to <code>allTask.Exception.InnerExceptions</code>.' },
+    { q: '<code>Task.WhenAll</code> on <code>Task&lt;int&gt;[]</code> ka result order kya hota hai?', o: ['Completion order', 'Random', 'Input order', 'Sorted by value'], a: 2, why: 'Results <code>T[]</code> mein index ke hisaab se, input order mein. Completion order ke liye <code>Task.WhenEach</code> (.NET 9).' },
+    { q: '<code>await Task.WhenAny(Array.Empty&lt;Task&gt;())</code> kya karega?', o: ['Turant complete', 'Hamesha wait karega', 'ArgumentException', 'null return'], a: 2, why: 'WhenAny ko kam se kam ek task chahiye. WhenAll empty pe turant complete hota hai.' },
+    { q: 'Same scoped EF Core <code>DbContext</code> pe do queries <code>WhenAll</code> se chalayi. Kya hoga?', o: ['Dono parallel chalengi, fast', 'InvalidOperationException: second operation started', 'Deadlock', 'Automatically sequential ho jaayengi'], a: 1, why: 'DbContext thread-safe nahi, ek waqt pe ek operation. <code>IDbContextFactory</code> se alag contexts banao.' },
+    { q: '10,000 URLs fetch karne hain, max 20 ek saath. .NET 6+ mein sabse seedha built-in option?', o: ['Task.WaitAll', 'Parallel.ForEachAsync with MaxDegreeOfParallelism = 20', 'Task.WhenAny loop', 'Thread per URL'], a: 1, why: '<code>Parallel.ForEachAsync</code> async body + built-in concurrency limit deta hai. Ordered results chahiye to SemaphoreSlim + WhenAll.' },
+    { q: '<code>task.WaitAsync(TimeSpan.FromSeconds(2))</code> timeout hone pe underlying operation ka kya hota hai?', o: ['Cancel ho jaata hai', 'Chalta rehta hai; sirf humara wait khatam (TimeoutException)', 'Thread abort hota hai', 'Restart hota hai'], a: 1, why: 'WaitAsync sirf intezaar band karta hai. Asli kaam rokne ke liye token (<code>CancelAfter</code>) pass karo.' },
+    { q: 'ValueTask&lt;T&gt; ki list ko WhenAll kaise karoge?', o: ['Task.WhenAll(valueTasks) seedha', 'Har ek pe .AsTask() karke Task.WhenAll', 'ValueTask.WhenAll()', 'Possible hi nahi'], a: 1, why: 'BCL mein ValueTask ke liye WhenAll overload nahi hai. <code>.AsTask()</code> karo, aur ValueTask ko sirf ek baar consume karo.' }
+  ]);
+</script>
+</body>
+</html>

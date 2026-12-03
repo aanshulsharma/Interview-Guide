@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐧 L · Liskov Substitution | SOLID in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  p code, li code, td code, .box code { overflow-wrap: anywhere; }
+  .fnbox { background: #0b1120; border: 2px solid var(--orange); border-radius: 10px; padding: 8px 12px; font-family: Consolas, monospace; font-size: clamp(.72rem, 2.2vw, .88rem); text-align: center; max-width: 420px; margin: 0 auto; transition: border-color .3s, background .3s; }
+  .fnbox.boom { border-color: var(--red); background: #3f1717; animation: shake .5s; }
+  .sky { height: 70px; }
+  .birds { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; min-height: 70px; }
+  .bird { width: min(78px, 20vw); padding: 6px 2px; text-align: center; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-size: .75rem; }
+  .bird span { display: block; font-size: 1.8rem; }
+  .bird.fly { animation: flyup 1s forwards; border-color: var(--green); }
+  .bird.crash { border-color: var(--red); background: #7f1d1d; animation: shake .5s; }
+  @keyframes flyup { 0% { transform: none; opacity: 1; } 30% { transform: translateY(8px); } 100% { transform: translateY(-80px) rotate(-12deg); opacity: 0; } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)} }
+  .shape-area { height: 170px; display: flex; align-items: center; justify-content: center; }
+  .shape { width: 90px; height: 90px; background: #7c2d12; border: 3px solid var(--orange); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-family: Consolas, monospace; font-weight: 700; transition: width .6s cubic-bezier(.2,.8,.2,1), height .6s cubic-bezier(.2,.8,.2,1), background .3s, border-color .3s; }
+  .shape.ok { background: #14532d; border-color: var(--green); }
+  .shape.bad { background: #7f1d1d; border-color: var(--red); }
+  .cc-grid { display: grid; grid-template-columns: minmax(90px, 1.4fr) repeat(5, minmax(34px, 1fr)); gap: 4px; font-size: clamp(.66rem, 1.9vw, .82rem); overflow-x: auto; }
+  .cc-grid > div { background: #0b1120; border: 1px solid #334155; border-radius: 6px; padding: 5px 4px; text-align: center; transition: background .3s, border-color .3s; }
+  .cc-grid .cc-h { color: var(--orange); font-weight: 700; background: transparent; border-color: transparent; }
+  .cc-grid .cc-n { font-family: Consolas, monospace; text-align: left; }
+  .cc-grid .cc-c.pass { background: #14532d; border-color: var(--green); animation: ccpop .35s; }
+  .cc-grid .cc-c.fail { background: #7f1d1d; border-color: var(--red); animation: ccpop .35s; }
+  .cc-grid .cc-n.bad { color: var(--red); } .cc-grid .cc-n.good { color: var(--green); }
+  @keyframes ccpop { from { transform: scale(.4); } to { transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🐧 L · Liskov Substitution Principle</h1>
+  <p>SOLID Principle 3 · "Child ko parent ki jagah rakho, kuch tootna nahi chahiye"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-srp.html">S · SRP</a>
+    <a href="02-ocp.html">O · OCP</a>
+    <a href="03-lsp.html" class="active">L · LSP</a>
+    <a href="04-isp.html">I · ISP</a>
+    <a href="05-dip.html">D · DIP</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ LSP kya hai?</h2>
+    <p class="step">Barbara Liskov (1987) ka principle. Simple official line: <b>"Objects of a superclass should be replaceable with objects of its subclasses without breaking the program."</b></p>
+    <p class="step">Formal version: <i>"If S is a subtype of T, then objects of type T may be replaced with objects of type S without altering any of the desirable properties of the program."</i></p>
+    <p class="step">Matlab: jo code <code>Bird</code> ke saath kaam karta hai, wo <b>har</b> <code>Bird</code> ke child (<code>Sparrow</code>, <code>Penguin</code>...) ke saath bhi <b>bina surprise</b> ke kaam kare.</p>
+    <p class="step">LSP <b>inheritance ka quality check</b> hai. Sirf "real world mein is-a hai" kaafi nahi; child ko parent ka <b>behaviour wala promise (contract)</b> bhi nibhana hoga.</p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Substitute teacher</b>Class teacher chhutti pe hain, substitute teacher aaye. Bachche wahi syllabus padhenge, wahi time-table. Agar substitute aake bole "main sirf gaana sikhata hoon, Maths nahi", to wo <b>substitute nahi</b> hai. Child class bhi parent ki jagah poora kaam kare.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Duck test</b>"Dikhta duck jaisa hai, quack bhi karta hai, lekin <b>battery chahiye</b>" = galat abstraction. Toy duck ko <code>Duck</code> ka child banaoge to pond wala code (jo maanta hai duck khud tairti hai) toot jaayega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: birds ko substitute karo</h2>
+    <p class="step">Ek function hai jo <code>Bird</code> ki list leta hai aur sabko udaata hai. Ek-ek child object andar bhejte hain:</p>
+    <div class="demo step" data-onshow="flyBirds">
+      <span class="tag">ANIMATION · substitution</span>
+      <div class="sky"></div>
+      <div class="fnbox" id="fnBox">void MakeThemFly(List&lt;Bird&gt; birds)<br>{ foreach (var b in birds) b.Fly(); }</div>
+      <div class="birds" id="birds"></div>
+      <div class="center"><button onclick="flyBirds()">▶ Phir se birds bhejo</button></div>
+      <div class="log" id="birdLog">// ...</div>
+    </div>
+    <p class="step">3 birds ud gaye, <b>Penguin ne program crash kar diya</b>. <code>Penguin</code> technically <code>Bird</code> hai, lekin <code>Bird</code> ka promise ("main ud sakta hoon") nahi nibhaata. Yahi LSP violation hai.</p>
+    <p class="step">Ab classic <b>Rectangle/Square</b> problem. Function maanta hai ki Width aur Height alag-alag set hoti hain:</p>
+    <div class="demo step" data-onshow="resizeDemo">
+      <span class="tag">ANIMATION · Rectangle vs Square</span>
+      <div class="fnbox" id="rsFn">void Resize(Rectangle r) { r.Width = 5; r.Height = 4; Assert(r.Area == 20); }</div>
+      <div class="shape-area"><div class="shape" id="shape">?</div></div>
+      <div class="center">
+        <button onclick="clearT('rsAuto'); resizeRun('rect')">▶ new Rectangle() bhejo</button>
+        <button class="danger" onclick="clearT('rsAuto'); resizeRun('square')">▶ new Square() bhejo</button>
+      </div>
+      <div class="log" id="rsLog">// ...</div>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Nateeja</b>Maths mein "square ek rectangle hai" sach hai. Lekin <b>code mein</b> mutable <code>Square</code>, <code>Rectangle</code> ka promise ("Width aur Height independent hain") tod deta hai. LSP <b>behaviour</b> ki baat karta hai, dictionary ki nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: violation ❌ vs fix ✅</h2>
+    <h3 class="step">❌ Violation 1: Penguin.Fly() aur NotImplementedException</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Bird</span>
+{
+    <span class="kw">public virtual void</span> Fly() =&gt; Console.WriteLine(<span class="st">"Udd raha hoon 🐦"</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">Penguin</span> : <span class="ty">Bird</span>
+{
+    <span class="kw">public override void</span> Fly() =&gt;
+        <span class="kw">throw new</span> <span class="ty">NotImplementedException</span>(<span class="st">"Penguin udd nahi sakta!"</span>);  <span class="cm">// 🦨 smell</span>
+}
+
+<span class="kw">void</span> MakeThemFly(<span class="ty">IEnumerable</span>&lt;<span class="ty">Bird</span>&gt; birds)
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> b <span class="kw">in</span> birds) b.Fly();     <span class="cm">// 💥 Penguin aate hi runtime crash</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">🦨 Smell pehchano</b>Override mein <code>throw new NotImplementedException()</code> ya <code>NotSupportedException()</code>, khaali override jo chupchaap kuch nahi karta, ya caller mein <code>if (b is Penguin)</code> jaise <b>type checks</b>: ye sab bata rahe hain ki hierarchy galat hai. (Type check OCP bhi todta hai: naya non-flying bird aaya to har jagah naya <code>if</code>.)</div>
+    <h3 class="step">✅ Fix 1: capability ko alag interface banao</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Bird</span>
+{
+    <span class="kw">public required string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public void</span> Eat() =&gt; Console.WriteLine(<span class="st">$"{Name} kha raha hai"</span>);  <span class="cm">// jo SAB birds karte hain</span>
+}
+
+<span class="kw">public interface</span> <span class="ty">IFlyingBird</span> { <span class="kw">void</span> Fly(); }
+<span class="kw">public interface</span> <span class="ty">ISwimmingBird</span> { <span class="kw">void</span> Swim(); }
+
+<span class="kw">public sealed class</span> <span class="ty">Sparrow</span> : <span class="ty">Bird</span>, <span class="ty">IFlyingBird</span>
+{
+    <span class="kw">public void</span> Fly() =&gt; Console.WriteLine(<span class="st">"Sparrow udd gayi 🐦"</span>);
+}
+<span class="kw">public sealed class</span> <span class="ty">Penguin</span> : <span class="ty">Bird</span>, <span class="ty">ISwimmingBird</span>       <span class="cm">// Fly() ka promise hi nahi kiya</span>
+{
+    <span class="kw">public void</span> Swim() =&gt; Console.WriteLine(<span class="st">"Penguin tair raha hai 🐧"</span>);
+}
+
+<span class="cm">// Ab compiler hi Penguin ko yahan aane nahi dega ✅</span>
+<span class="kw">void</span> MakeThemFly(<span class="ty">IEnumerable</span>&lt;<span class="ty">IFlyingBird</span>&gt; flyers)
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> f <span class="kw">in</span> flyers) f.Fly();
+}</code></pre>
+    <h3 class="step">❌ Violation 2: mutable Square : Rectangle</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Rectangle</span>
+{
+    <span class="kw">public virtual int</span> Width  { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public virtual int</span> Height { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public int</span> Area =&gt; Width * Height;
+}
+
+<span class="kw">public class</span> <span class="ty">Square</span> : <span class="ty">Rectangle</span>
+{
+    <span class="cm">// Square ka rule: dono side barabar. Isliye ek set karo to dono badlo 😬</span>
+    <span class="kw">public override int</span> Width  { <span class="kw">get</span> =&gt; <span class="kw">base</span>.Width;  <span class="kw">set</span> { <span class="kw">base</span>.Width = value; <span class="kw">base</span>.Height = value; } }
+    <span class="kw">public override int</span> Height { <span class="kw">get</span> =&gt; <span class="kw">base</span>.Height; <span class="kw">set</span> { <span class="kw">base</span>.Width = value; <span class="kw">base</span>.Height = value; } }
+}
+
+<span class="kw">static void</span> Resize(<span class="ty">Rectangle</span> r)
+{
+    r.Width = 5;
+    r.Height = 4;
+    Console.WriteLine(r.Area);   <span class="cm">// Rectangle: 20 ✅   Square: 16 ❌ (caller ki expectation tooti)</span>
+}</code></pre>
+    <h3 class="step">✅ Fix 2: common abstraction + immutable records</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IShape</span> { <span class="kw">double</span> Area { <span class="kw">get</span>; } }
+
+<span class="kw">public sealed record</span> <span class="ty">Rectangle</span>(<span class="kw">double</span> Width, <span class="kw">double</span> Height) : <span class="ty">IShape</span>
+{
+    <span class="kw">public double</span> Area =&gt; Width * Height;
+}
+<span class="kw">public sealed record</span> <span class="ty">Square</span>(<span class="kw">double</span> Side) : <span class="ty">IShape</span>
+{
+    <span class="kw">public double</span> Area =&gt; Side * Side;
+}
+
+<span class="ty">IShape</span>[] shapes = [<span class="kw">new</span> <span class="ty">Rectangle</span>(5, 4), <span class="kw">new</span> <span class="ty">Square</span>(4)];
+<span class="kw">var</span> total = shapes.Sum(s =&gt; s.Area);              <span class="cm">// har shape safely substitute ✅</span>
+<span class="kw">var</span> wider = <span class="kw">new</span> <span class="ty">Rectangle</span>(5, 4) <span class="kw">with</span> { Width = 8 };  <span class="cm">// "resize" = naya object, koi surprise nahi</span></code></pre>
+    <p class="step">🧾 <b>LSP ke contract rules</b> (Design by Contract se):</p>
+    <ul>
+      <li class="step"><b>Preconditions strengthen mat karo:</b> parent <code>amount &gt; 0</code> leta hai, to child <code>amount &gt; 100</code> na maange.</li>
+      <li class="step"><b>Postconditions weaken mat karo:</b> parent non-null result deta hai, to child <code>null</code> na lautaye.</li>
+      <li class="step"><b>Invariants bachao:</b> parent ka rule (jaise "balance kabhi negative nahi") child mein bhi sach rahe.</li>
+      <li class="step"><b>Naye unexpected exceptions mat phenko:</b> jo exception parent ke contract mein nahi, wo child na phenke.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Real project: ASP.NET Core payment gateways</h2>
+    <p class="step">Ek e-commerce API mein <code>IPaymentGateway</code> hai. Team ne "Cash on Delivery" bhi usi interface se bana diya:</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPaymentGateway</span>
+{
+    <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; ChargeAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct);
+    <span class="ty">Task</span> RefundAsync(<span class="kw">string</span> transactionId, <span class="ty">CancellationToken</span> ct);
+}
+
+<span class="kw">public sealed class</span> <span class="ty">CashOnDeliveryGateway</span> : <span class="ty">IPaymentGateway</span>
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; ChargeAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="ty">Task</span>.FromResult(<span class="st">$"COD-{Guid.NewGuid()}"</span>);
+
+    <span class="kw">public</span> <span class="ty">Task</span> RefundAsync(<span class="kw">string</span> id, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();   <span class="cm">// ❌ /api/refunds endpoint pe 500 error!</span>
+}</code></pre>
+    <p class="step">✅ <b>Fix:</b> refund ek alag capability hai. Interface todo, aur refund service sirf refundable gateways maange:</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPaymentGateway</span>  { <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; ChargeAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IRefundableGateway</span> : <span class="ty">IPaymentGateway</span>
+{
+    <span class="ty">Task</span> RefundAsync(<span class="kw">string</span> transactionId, <span class="ty">CancellationToken</span> ct);
+}
+<span class="kw">public sealed class</span> <span class="ty">StripeGateway</span> : <span class="ty">IRefundableGateway</span> { <span class="cm">/* dono kaam */</span> }
+<span class="kw">public sealed class</span> <span class="ty">CashOnDeliveryGateway</span> : <span class="ty">IPaymentGateway</span> { <span class="cm">/* sirf charge */</span> }
+
+<span class="kw">public class</span> <span class="ty">RefundService</span>(<span class="ty">IRefundableGateway</span> gateway) { <span class="cm">/* COD yahan inject ho hi nahi sakta ✅ */</span> }</code></pre>
+    <p class="step">🧪 <b>Contract tests</b>: ek abstract test class likho, aur har implementation ke liye usko inherit karo. Agar koi implementation contract todti hai, test fail hoga:</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">PaymentGatewayContract</span>
+{
+    <span class="kw">protected abstract</span> <span class="ty">IPaymentGateway</span> Create();
+
+    [<span class="ty">Fact</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span> Charge_returns_non_empty_transaction_id()
+    {
+        <span class="kw">var</span> id = <span class="kw">await</span> Create().ChargeAsync(100m, <span class="ty">CancellationToken</span>.None);
+        <span class="ty">Assert</span>.False(<span class="kw">string</span>.IsNullOrWhiteSpace(id));
+    }
+}
+<span class="kw">public class</span> <span class="ty">StripeGatewayTests</span> : <span class="ty">PaymentGatewayContract</span> { <span class="kw">protected override</span> <span class="ty">IPaymentGateway</span> Create() =&gt; <span class="kw">new</span> <span class="ty">StripeGateway</span>(<span class="cm">/* fake http */</span>); }
+<span class="kw">public class</span> <span class="ty">CodGatewayTests</span>    : <span class="ty">PaymentGatewayContract</span> { <span class="kw">protected override</span> <span class="ty">IPaymentGateway</span> Create() =&gt; <span class="kw">new</span> <span class="ty">CashOnDeliveryGateway</span>(); }</code></pre>
+    <div class="box tip step"><b class="lbl">💡 .NET framework mein bhi LSP ka sabak</b><code>ReadOnlyCollection&lt;T&gt;</code> aur arrays <code>IList&lt;T&gt;</code> implement karte hain, lekin <code>Add()</code> call karo to <code>NotSupportedException</code>. Isi wajah se .NET 4.5 mein <code>IReadOnlyList&lt;T&gt;</code> / <code>IReadOnlyCollection&lt;T&gt;</code> aaye. Read-only data ke liye wahi expose karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Common galtiyan &amp; over-engineering ⚠️</h2>
+    <ul>
+      <li class="step">❌ Sirf <b>real-world "is-a"</b> dekh ke inheritance banana (Square is-a Rectangle, Penguin is-a Bird). Code mein <b>behaviour</b> ka is-a dekho.</li>
+      <li class="step">❌ <code>NotImplementedException</code> ko "baad mein dekhenge" placeholder bana ke production mein chhod dena.</li>
+      <li class="step">❌ Caller mein <code>if (x is Penguin)</code> / <code>switch</code> on type laga ke violation ko <b>chhupana</b>. Bimari wahi hai, bas patti lag gayi.</li>
+      <li class="step">❌ Child override mein <b>extra validation</b> daalna jo parent nahi karta (precondition strengthen).</li>
+      <li class="step">✅ Doubt ho to <b>composition over inheritance</b>, chhote interfaces (ISP), aur by-default <code>sealed</code> classes. Deep hierarchies ke chakkar mein mat pado.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Barbara Liskov ki asli definition</h2>
+    <p class="step">1987 ki keynote <i>"Data Abstraction and Hierarchy"</i> mein Barbara Liskov (Turing Award 2008) ne ye idea diya. Unke shabd (paraphrase): <b>"Agar type S ke har object o1 ke liye type T ka ek object o2 aisa ho ki T ke terms mein likhe har program P ka behaviour o1 ko o2 ki jagah rakhne pe na badle, to S, T ka subtype hai."</b></p>
+    <p class="step">1994 mein Liskov aur Jeannette Wing ne paper <i>"A Behavioral Notion of Subtyping"</i> mein formal kiya: <b>"Let q(x) be a property provable about objects x of type T. Then q(y) should be true for objects y of type S, where S is a subtype of T."</b></p>
+    <p class="step">Simple Hinglish mein: <b>base type ke baare mein jo bhi sach "prove" kiya ja sakta hai, wo har subtype ke liye bhi sach hona chahiye.</b> Compiler sirf signature check karta hai; LSP <b>behaviour</b> check karta hai.</p>
+    <div class="box analogy step"><b class="lbl">🧠 Signature vs Behaviour</b>C# compiler khush hai ki <code>Penguin</code> ke paas <code>Fly()</code> method hai (syntactic subtyping). LSP poochta hai: "Kya wo method wahi karta hai jo <code>Bird</code> ka caller expect karta hai?" (behavioural subtyping). Pehla compile-time, doosra design-time ki zimmedari.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Contract ke 5 rules (code ke saath)</h2>
+    <p class="step">Base method <code>Account.Withdraw(decimal amount)</code> ka contract: <b>pre</b> <code>amount &gt; 0</code>, <b>post</b> balance utna hi ghatega, <b>invariant</b> balance kabhi negative nahi, <b>exception</b> sirf <code>InsufficientFundsException</code>.</p>
+    <h3 class="step">1️⃣ Preconditions strengthen nahi kar sakte</h3>
+<pre class="step"><code><span class="kw">public override void</span> Withdraw(<span class="kw">decimal</span> amount)
+{
+    <span class="kw">if</span> (amount &lt; 1000) <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"Min 1000"</span>);   <span class="cm">// ❌ base 1 rupaya bhi allow karta tha</span>
+    <span class="kw">base</span>.Withdraw(amount);
+}</code></pre>
+    <h3 class="step">2️⃣ Postconditions weaken nahi kar sakte</h3>
+<pre class="step"><code><span class="kw">public override void</span> Withdraw(<span class="kw">decimal</span> amount)
+{
+    <span class="kw">if</span> (amount &gt; 50_000) <span class="kw">return</span>;   <span class="cm">// ❌ chupchaap kuch nahi kiya: caller sochta hai paisa nikal gaya</span>
+    <span class="kw">base</span>.Withdraw(amount);
+}</code></pre>
+    <h3 class="step">3️⃣ Invariants preserve karne hain</h3>
+<pre class="step"><code><span class="kw">public override void</span> Withdraw(<span class="kw">decimal</span> amount) =&gt;
+    Balance -= amount;            <span class="cm">// ❌ overdraft allow: "balance &gt;= 0" wala invariant toota</span></code></pre>
+    <h3 class="step">4️⃣ Naye (unexpected) exceptions nahi</h3>
+<pre class="step"><code><span class="kw">public override void</span> Withdraw(<span class="kw">decimal</span> amount) =&gt;
+    <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"FD se withdraw nahi hota"</span>);   <span class="cm">// ❌ caller isko catch nahi kar raha</span>
+<span class="cm">// ✅ Allowed: base ke documented exception ka subtype, jaise IOException ki jagah FileNotFoundException</span></code></pre>
+    <h3 class="step">5️⃣ History constraint (Liskov-Wing ka extra rule)</h3>
+<pre class="step"><code><span class="cm">// Base ka promise: Money ek baar bana to kabhi nahi badlega (dictionary key, cache key ke liye safe)</span>
+<span class="kw">public class</span> <span class="ty">Money</span>(<span class="kw">decimal</span> amount)
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; <span class="kw">protected set</span>; } = amount;
+}
+<span class="kw">public class</span> <span class="ty">AdjustableMoney</span>(<span class="kw">decimal</span> amount) : <span class="ty">Money</span>(amount)
+{
+    <span class="kw">public void</span> Adjust(<span class="kw">decimal</span> delta) =&gt; Amount += delta;   <span class="cm">// ❌ naya method jo base mein "impossible" state change laata hai</span>
+}</code></pre>
+    <p class="step">History rule: subtype aisa koi state change allow na kare jo base type ke through possible hi nahi tha. Naye methods add karna theek hai, lekin base ke <b>guarantees</b> (jaise immutability) na todein.</p>
+    <div class="demo step" data-onshow="lspContractCheck">
+      <span class="tag">ANIMATION · contract checker</span>
+      <p class="center" style="margin:0 0 8px">Har subtype ko <code>Account</code> ke 5 contract rules pe test karte hain:</p>
+      <div class="cc-grid" id="ccGrid"></div>
+      <div class="center" style="margin-top:8px"><button onclick="lspContractCheck()">▶ Contract check phir se chalao</button></div>
+      <div class="log" id="ccLog">// ...</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Variance aur LSP ka rishta</h2>
+    <p class="step">LSP ka type-system wala roop: <b>parameters contravariant</b> (child zyada general input le sakta hai) aur <b>return types covariant</b> (child zyada specific output de sakta hai). Yahi "precondition weaken, postcondition strengthen" hai, bas types ke level pe.</p>
+<pre class="step"><code><span class="cm">// ✅ C# 9 covariant return types: override zyada specific type lauta sakta hai</span>
+<span class="kw">public abstract class</span> <span class="ty">Animal</span>  { <span class="kw">public abstract</span> <span class="ty">Food</span> GetFood(); }
+<span class="kw">public sealed class</span>  <span class="ty">Cat</span> : <span class="ty">Animal</span> { <span class="kw">public override</span> <span class="ty">Fish</span> GetFood() =&gt; <span class="kw">new</span>(); }   <span class="cm">// Fish : Food</span>
+
+<span class="cm">// ✅ Generic variance: out = covariant (sirf output), in = contravariant (sirf input)</span>
+<span class="ty">IEnumerable</span>&lt;<span class="kw">object</span>&gt; items = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt;();        <span class="cm">// IEnumerable&lt;out T&gt;</span>
+<span class="ty">Action</span>&lt;<span class="kw">object</span>&gt; printAny = o =&gt; <span class="ty">Console</span>.WriteLine(o);
+<span class="ty">Action</span>&lt;<span class="kw">string</span>&gt; print = printAny;                       <span class="cm">// Action&lt;in T&gt;: general handler specific jagah</span>
+
+<span class="cm">// ❌ Array covariance: CLR ki purani design galti, runtime pe LSP tootta hai</span>
+<span class="kw">object</span>[] objs = <span class="kw">new string</span>[2];
+objs[0] = 42;                                                   <span class="cm">// 💥 ArrayTypeMismatchException</span></code></pre>
+    <ul>
+      <li class="step"><code>List&lt;T&gt;</code> invariant hai (<code>List&lt;object&gt; x = new List&lt;string&gt;()</code> compile nahi hota), kyunki wo read aur write dono karta hai. Compiler yahan LSP ki raksha karta hai.</li>
+      <li class="step">Apne interfaces mein bhi <code>out T</code> / <code>in T</code> lagao jab type sirf output / sirf input ho, jaise <code>IProducer&lt;out T&gt; { T Next(); }</code> ya <code>IHandler&lt;in T&gt; { void Handle(T msg); }</code>. (Dhyan do: <code>Task&lt;T&gt;</code> khud covariant nahi, isliye <code>Task&lt;T&gt;</code> lautane wale interface pe <code>out T</code> compile nahi hoga.)</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🏗️ .NET framework mein real LSP violations (aur design trade-offs)</h2>
+    <h3 class="step">❌ Array <code>IList&lt;T&gt;</code> implement karta hai, lekin Add nahi kar sakta</h3>
+<pre class="step"><code><span class="ty">IList</span>&lt;<span class="kw">int</span>&gt; list = <span class="kw">new int</span>[3];
+list.Add(4);        <span class="cm">// 💥 NotSupportedException: Collection was of a fixed size.</span>
+
+<span class="ty">ICollection</span>&lt;<span class="kw">int</span>&gt; ro = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2 }.AsReadOnly();   <span class="cm">// ReadOnlyCollection&lt;int&gt;</span>
+<span class="ty">Console</span>.WriteLine(ro.IsReadOnly);   <span class="cm">// True</span>
+ro.Add(3);          <span class="cm">// 💥 NotSupportedException</span></code></pre>
+    <p class="step">Microsoft ne <code>ICollection&lt;T&gt;.IsReadOnly</code> property daal ke contract ko "<b>capability query</b>" bana diya: "pehle pucho, phir call karo". Technically documented hai, lekin har caller ko check yaad rakhna padta hai, isliye ye LSP ka <b>kamzor</b> form hai. Behtar fix .NET 4.5 mein aaya: <code>IReadOnlyCollection&lt;T&gt;</code>, <code>IReadOnlyList&lt;T&gt;</code>, <code>IReadOnlyDictionary&lt;TKey, TValue&gt;</code> (ISP style).</p>
+    <h3 class="step">⚖️ <code>Stream</code>: CanRead / CanWrite / CanSeek design</h3>
+<pre class="step"><code><span class="kw">static long</span> TryGetLength(<span class="ty">Stream</span> s) =&gt; s.CanSeek ? s.Length : -1;   <span class="cm">// ✅ capability pehle check</span>
+
+<span class="kw">await using var</span> net = <span class="kw">new</span> <span class="ty">NetworkStream</span>(socket);
+net.Seek(0, <span class="ty">SeekOrigin</span>.Begin);    <span class="cm">// 💥 NotSupportedException: CanSeek false hai</span></code></pre>
+    <ul>
+      <li class="step"><code>Stream</code> ka contract khud kehta hai: "agar <code>CanSeek == false</code>, to <code>Seek</code>/<code>Length</code> <code>NotSupportedException</code> phenkenge". Isliye <code>NetworkStream</code> contract ke <b>andar</b> hai, technically LSP violation nahi.</li>
+      <li class="step">Trade-off: ek bada <code>Stream</code> type (simple API, ek hi parameter type) vs <code>IReadableStream</code>, <code>ISeekableStream</code> jaise kai interfaces (type-safe lekin combinations ka jungle). .NET ne simplicity chuni.</li>
+      <li class="step">Doosre examples: <code>ImmutableList&lt;T&gt;</code> bhi <code>IList&lt;T&gt;.Add</code> pe <code>NotSupportedException</code> deta hai; <code>Dictionary</code> ko read-only dikhana ho to <code>IReadOnlyDictionary</code> ya <code>FrozenDictionary</code> (.NET 8) expose karo.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Apni API ke liye rule</b>Return / property type mein <b>sabse chhota truthful contract</b> do: list sirf padhne ke liye hai to <code>IReadOnlyList&lt;T&gt;</code> lautao, <code>List&lt;T&gt;</code> ya <code>IList&lt;T&gt;</code> nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🚩 Violation kaise pehchaane (code smells checklist)</h2>
+    <ul>
+      <li class="step">💣 Override mein <code>throw new NotImplementedException()</code> / <code>NotSupportedException()</code> (bina base contract mein documented hue).</li>
+      <li class="step">🕳️ <b>Khaali override</b> jo chupchaap kuch nahi karta (<code>public override void Save() { }</code>).</li>
+      <li class="step">🕵️ Caller mein <code>if (x is Penguin)</code>, <code>x.GetType() == typeof(...)</code>, ya <code>as</code> + null check: client ko subtype jaanna pad raha hai.</li>
+      <li class="step">🔒 Child mein extra validation / guard jo parent mein nahi tha (precondition strengthen).</li>
+      <li class="step">🫥 Child <code>null</code> / default lautata hai jahan base hamesha value deta tha (postcondition weaken).</li>
+      <li class="step">🙈 <code>new</code> keyword se method hiding: base reference se call karo to alag behaviour.</li>
+      <li class="step">🧪 Base type ke tests ek subtype pe fail hote hain (contract tests ka laal rang).</li>
+      <li class="step">📄 Doc comments mein "Note: is class mein X kaam nahi karta" likha hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🛠️ Refactoring step-by-step: FixedDepositAccount ka ilaaj</h2>
+    <h3 class="step">Step 0: ❌ Shuruaat</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Account</span>
+{
+    <span class="kw">public decimal</span> Balance { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+    <span class="kw">public void</span> Deposit(<span class="kw">decimal</span> amt) =&gt; Balance += amt;
+    <span class="kw">public virtual void</span> Withdraw(<span class="kw">decimal</span> amt) { <span class="cm">/* checks + Balance -= amt */</span> }
+}
+<span class="kw">public class</span> <span class="ty">FixedDepositAccount</span> : <span class="ty">Account</span>
+{
+    <span class="kw">public override void</span> Withdraw(<span class="kw">decimal</span> amt) =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();  <span class="cm">// ❌</span>
+}</code></pre>
+    <h3 class="step">Step 1: Callers dekho: kisko sach mein kya chahiye?</h3>
+    <p class="step">ATM service ko <b>withdraw</b> chahiye, Statement service ko sirf <b>Balance</b>, Interest job ko <b>Deposit</b>. Har client ki zaroorat = ek capability.</p>
+    <h3 class="step">Step 2: Capability ko alag karo</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Account</span>
+{
+    <span class="kw">public decimal</span> Balance { <span class="kw">get</span>; <span class="kw">protected set</span>; }
+    <span class="kw">public void</span> Deposit(<span class="kw">decimal</span> amt) =&gt; Balance += amt;   <span class="cm">// SAB accounts ye kar sakte hain</span>
+}
+<span class="kw">public interface</span> <span class="ty">IWithdrawable</span> { <span class="kw">void</span> Withdraw(<span class="kw">decimal</span> amount); }
+
+<span class="kw">public sealed class</span> <span class="ty">SavingsAccount</span> : <span class="ty">Account</span>, <span class="ty">IWithdrawable</span> { <span class="kw">public void</span> Withdraw(<span class="kw">decimal</span> a) { <span class="cm">/* ... */</span> } }
+<span class="kw">public sealed class</span> <span class="ty">FixedDepositAccount</span> : <span class="ty">Account</span> { <span class="kw">public</span> <span class="ty">DateOnly</span> MaturityDate { <span class="kw">get</span>; <span class="kw">init</span>; } }</code></pre>
+    <h3 class="step">Step 3: Callers ko sahi abstraction maangne do</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">AtmService</span>
+{
+    <span class="kw">public void</span> Dispense(<span class="ty">IWithdrawable</span> account, <span class="kw">decimal</span> amt) =&gt; account.Withdraw(amt);
+    <span class="cm">// FD account yahan pass hi nahi ho sakta: bug compile time pe pakda gaya ✅</span>
+}</code></pre>
+    <h3 class="step">Step 4: Contract test lagao taaki aage na toote</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">WithdrawableContract</span>
+{
+    <span class="kw">protected abstract</span> (<span class="ty">IWithdrawable</span> acc, <span class="ty">Func</span>&lt;<span class="kw">decimal</span>&gt; balance) Create(<span class="kw">decimal</span> opening);
+
+    [<span class="ty">Fact</span>]
+    <span class="kw">public void</span> Withdraw_reduces_balance_by_exact_amount()
+    {
+        <span class="kw">var</span> (acc, balance) = Create(500m);
+        acc.Withdraw(200m);
+        <span class="ty">Assert</span>.Equal(300m, balance());     <span class="cm">// postcondition</span>
+    }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 Doosre principles se rishta + ⚖️ trade-offs</h2>
+    <ul>
+      <li class="step"><b>LSP ↔ OCP:</b> OCP kehta hai "naya subtype plug karo, client mat badlo". Ye tabhi sach hai jab naya subtype LSP follow kare. LSP tootega to client mein <code>if (x is ...)</code> aayega aur OCP bhi tootega.</li>
+      <li class="step"><b>LSP ↔ ISP:</b> jo promise nibha nahi sakte, wo interface mein mat daalo. Chhote interfaces = jhoothe promise kam.</li>
+      <li class="step"><b>LSP ↔ DIP:</b> DIP mein high-level code abstraction pe bharosa karta hai; LSP us bharose ki guarantee hai.</li>
+      <li class="step"><b>Composition over inheritance:</b> "has-a" se behaviour lo, "is-a" tabhi jab behaviour sach mein same ho. Classes ko by default <code>sealed</code> rakho.</li>
+      <li class="step"><b>Patterns:</b> Template Method (base flow fix, hooks override), Null Object (khaali behaviour jo contract ke andar ho, jaise <code>NullLogger</code>), Adapter (galat-fit type ko sahi interface pe laana).</li>
+      <li class="step">⚖️ <b>Trade-off:</b> har capability ka interface banana (ISP-style) type-safe hai lekin explosion la sakta hai; capability flags (<code>CanSeek</code>) simple hain lekin runtime check maangte hain. Public framework mein flags, apne domain mein interfaces usually behtar.</li>
+      <li class="step">⚖️ <b>Null Object LSP-safe kab?</b> Jab base contract "kuch nahi karna" allow karta ho (<code>NullLogger.Log</code> = no-op theek). <code>NullPaymentGateway.Charge</code> jo paisa nahi kaatta = postcondition violation.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧩 Scenario: code review mein kya bologe?</h2>
+    <h3 class="step">Snippet 1</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">FileStore</span> { <span class="kw">public virtual void</span> Write(<span class="kw">string</span> path, <span class="kw">byte</span>[] data) { <span class="cm">/* ... */</span> } }
+<span class="kw">public class</span> <span class="ty">ArchiveStore</span> : <span class="ty">FileStore</span>
+{
+    <span class="kw">public override void</span> Write(<span class="kw">string</span> path, <span class="kw">byte</span>[] data) =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">"Archive read-only hai"</span>);
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>LSP violation:</b> <code>FileStore</code> ka promise "write kar sakte ho" tha; <code>ArchiveStore</code> runtime pe tod raha hai.</p>
+      <p><b>Fix:</b> <code>IReadableStore</code> aur <code>IWritableStore : IReadableStore</code> banao. <code>ArchiveStore</code> sirf readable implement kare.</p>
+    </details>
+    <h3 class="step">Snippet 2</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">ShippingService</span> { <span class="kw">public virtual decimal</span> Quote(<span class="ty">Parcel</span> p) =&gt; p.WeightKg * 10m; }
+<span class="kw">public class</span> <span class="ty">InternationalShipping</span> : <span class="ty">ShippingService</span>
+{
+    <span class="kw">public override decimal</span> Quote(<span class="ty">Parcel</span> p)
+    {
+        <span class="kw">if</span> (p.CustomsForm <span class="kw">is null</span>) <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"Customs form chahiye"</span>);
+        <span class="kw">return</span> p.WeightKg * 40m;
+    }
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>LSP violation (precondition strengthened):</b> base har parcel quote karta tha, child extra input maang raha hai. Jo checkout code <code>ShippingService</code> pe chalta tha, wo ab exception dekhega.</p>
+      <p><b>Fix:</b> customs info ko alag type mein model karo (<code>InternationalParcel</code>) aur alag abstraction (<code>IInternationalShipping</code>) do, ya base contract mein hi "customs optional, missing ho to default rate" jaisa safe behaviour rakho.</p>
+    </details>
+    <h3 class="step">Snippet 3</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">AuditedList</span>&lt;<span class="ty">T</span>&gt; : <span class="ty">List</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="kw">public new void</span> Add(<span class="ty">T</span> item) { <span class="ty">Console</span>.WriteLine(<span class="st">$"Added {item}"</span>); <span class="kw">base</span>.Add(item); }
+}
+<span class="ty">List</span>&lt;<span class="kw">int</span>&gt; list = <span class="kw">new</span> <span class="ty">AuditedList</span>&lt;<span class="kw">int</span>&gt;();
+list.Add(5);   <span class="cm">// audit log aaya?</span></code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>Nahi aaya!</b> <code>new</code> method <b>hiding</b> hai, override nahi. Base reference se call pe <code>List&lt;T&gt;.Add</code> chala: same object, reference type ke hisaab se alag behaviour = substitution toot gaya.</p>
+      <p><b>Fix:</b> <code>List&lt;T&gt;</code> inherit hi mat karo (uske methods virtual nahi). <code>Collection&lt;T&gt;</code> inherit karke <code>InsertItem</code> override karo, ya composition se wrap karo.</p>
+    </details>
+    <h3 class="step">Snippet 4</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IUserFinder</span> { <span class="cm">/// Hamesha user lautata hai, warna UserNotFoundException</span>
+    <span class="ty">User</span> Find(<span class="kw">int</span> id); }
+<span class="kw">public class</span> <span class="ty">CachedUserFinder</span> : <span class="ty">IUserFinder</span>
+{
+    <span class="kw">public</span> <span class="ty">User</span> Find(<span class="kw">int</span> id) =&gt; _cache.TryGetValue(id, <span class="kw">out var</span> u) ? u : <span class="kw">null</span>!;   <span class="cm">// cache miss</span>
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>LSP violation (postcondition weakened):</b> contract "kabhi null nahi" tha; cache miss pe null lauta (aur <code>null!</code> ne compiler warning bhi daba di). Caller <code>NullReferenceException</code> khayega.</p>
+      <p><b>Fix:</b> cache miss pe inner finder (DB) ko call karo (decorator), ya contract hi badlo: <code>User? TryFind(int id)</code> / <code>bool TryFind(int id, out User user)</code>.</p>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Har override LSP violation hai?</b><br>➡️ Nahi. Override behaviour <b>refine</b> kar sakta hai, bas contract (pre/post/invariant) na tode.</li>
+      <li class="step"><b>Q: Child base ke exception ka subclass phenk sakta hai?</b><br>➡️ Haan. <code>IOException</code> documented hai to <code>FileNotFoundException</code> theek, kyunki caller ka <code>catch (IOException)</code> use pakad lega.</li>
+      <li class="step"><b>Q: C# 9 covariant return types LSP-safe hain?</b><br>➡️ Haan. Zyada specific return = stronger postcondition, jo allowed hai.</li>
+      <li class="step"><b>Q: Method hiding (<code>new</code>) se kya problem?</b><br>➡️ Behaviour reference type pe depend karta hai, object pe nahi: polymorphism aur LSP dono toot jaate hain.</li>
+      <li class="step"><b>Q: Array covariance kyun "broken" kehte hain?</b><br>➡️ <code>object[] a = new string[1]; a[0] = 1;</code> compile hota hai lekin runtime pe <code>ArrayTypeMismatchException</code>. Type system ne jhootha promise kiya.</li>
+      <li class="step"><b>Q: Interface implement karne pe bhi LSP lagta hai?</b><br>➡️ Bilkul. Har subtyping relation pe: class inheritance, interface implementation, generic variance.</li>
+      <li class="step"><b>Q: <code>Stream.CanSeek</code> LSP violation hai?</b><br>➡️ Technically nahi (contract mein documented), lekin "weak contract" hai: client ko capability check karna padta hai.</li>
+      <li class="step"><b>Q: LSP violation ka sabse sasta prevention?</b><br>➡️ Sealed by default + composition + contract tests jo har implementation pe chalein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Liskov Substitution Principle kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + Penguin example + "behavioural contract" shabd.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LSP kehta hai ki agar S, T ka subtype hai, to T ki jagah S ka object use karne se program ka correct behaviour nahi badalna chahiye. Matlab derived class ko base class ka poora behavioural contract follow karna chahiye. Classic example: agar <code>Bird</code> mein <code>Fly()</code> hai aur <code>Penguin</code> usko override karke <code>NotImplementedException</code> phenkta hai, to jo code birds ki list pe <code>Fly()</code> call karta hai wo crash hoga. Fix ye hai ki flying ko <code>IFlyingBird</code> jaisi alag capability banao, taaki Penguin wo promise hi na kare."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Behavioural contract" ya "behavioural subtyping" shabd zaroor bolo. Ye LSP ka core hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Rectangle-Square problem samjhao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Width=5, Height=4, Area 20 expect kiya, Square ne 16 diya. Fix: common <code>IShape</code> + immutability.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Maths mein square ek rectangle hai, isliye log <code>Square : Rectangle</code> bana dete hain. Lekin Rectangle ka implicit contract hai ki Width aur Height independently set hote hain. Square ko dono barabar rakhne ke liye ek set karne pe dono badalne padte hain. To ek function jo Width 5 aur Height 4 set karke area 20 expect karta hai, Square pe 16 paata hai. Ye LSP violation hai. Fix ke liye main dono ko ek <code>IShape</code> interface ke siblings banata hoon, aur unhe immutable records rakhta hoon, taaki mutation se contract tootne ka sawal hi na ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Numbers bolo (20 vs 16). Interviewer ko turant lagta hai ki aapko sach mein samajh aaya hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Override mein NotImplementedException phenkna smell kyun hai? NotImplemented vs NotSupported?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dono runtime pe contract todte hain. NotImplemented = "abhi likha nahi" (temporary), NotSupported = "ye type ye kaam karta hi nahi" (by design).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar derived class kisi inherited method pe exception phenkti hai, to wo base type ke contract ko runtime pe tod rahi hai. Caller ko base type pe bharosa tha, aur ab use type check karna padega, jo LSP aur OCP dono todta hai. <code>NotImplementedException</code> ka matlab hai code abhi likha nahi gaya, ye sirf development time ka placeholder hona chahiye. <code>NotSupportedException</code> ka matlab hai ye operation is type pe by design supported nahi, jaise <code>ReadOnlyCollection</code> pe <code>Add</code>. Dono hi signal hain ki interface ko chhota karna chahiye, jaise .NET ne <code>IReadOnlyList</code> laake kiya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>.NET framework ka apna example (<code>ReadOnlyCollection</code> / <code>IReadOnlyList</code>) dena depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. LSP violation ko kaise detect aur prevent karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Detect: type checks, exceptions in overrides, khaali overrides. Prevent: contract tests, chhote interfaces, composition, sealed.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Detect karne ke liye main teen cheezein dekhta hoon: caller code mein <code>is</code> ya type ke basis pe switch, overrides jo exception phenkte hain ya kuch nahi karte, aur child classes jo zyada strict validation lagati hain. Prevent karne ke liye main contract tests likhta hoon: ek abstract test class jo base contract ko verify karti hai, aur har implementation ka test class usko inherit karta hai. Saath mein chhote capability-based interfaces aur composition over inheritance prefer karta hoon, aur classes ko by default <code>sealed</code> rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Contract tests" ek kam suna hua lekin bahut practical answer hai. Isse aap alag dikhoge.</div>
+    </details>
+
+    <details class="step"><summary>Q5. LSP sirf inheritance pe lagta hai ya interfaces pe bhi?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har subtype pe: class inheritance + interface implementation dono. Payment gateway wala example yaad karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LSP har subtyping relationship pe lagta hai, chahe base class ho ya interface. Agar koi class <code>IPaymentGateway</code> implement karti hai lekin <code>RefundAsync</code> pe exception phenkti hai, to wo interface ka contract tod rahi hai, aur jo service us interface pe depend karti hai wo runtime pe fail hogi. Isliye LSP aur ISP saath chalte hain: interface ko capabilities mein todo, jaise <code>IPaymentGateway</code> aur <code>IRefundableGateway</code>, taaki koi class aisa promise na kare jo wo nibha nahi sakti."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>LSP ko ISP se connect karo. Principles ko jodke bolna senior-level answer hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Barbara Liskov ki formal definition kya hai? Liskov-Wing ne kya joda?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>1987 keynote (substitution idea) → 1994 Liskov-Wing paper (property q(x) + history constraint).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Barbara Liskov ne 1987 mein 'Data Abstraction and Hierarchy' keynote mein kaha tha ki S tabhi T ka subtype hai jab T ke liye likhe har program mein T ki jagah S rakhne se behaviour na badle. 1994 mein unhone aur Jeannette Wing ne isse formal banaya: agar koi property q(x) type T ke objects ke liye provable hai, to wo S ke objects ke liye bhi true honi chahiye. Is paper ne behavioural subtyping ke rules diye: preconditions weaken ho sakti hain strengthen nahi, postconditions strengthen ho sakti hain weaken nahi, invariants preserve, aur history constraint, yaani subtype aise state changes allow na kare jo base mein possible nahi the."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Saal + "behavioural subtyping" + "history constraint" teen shabd bolo; ye 95% candidates nahi bolte.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Design by Contract ke rules LSP mein kaise apply hote hain? Example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Account.Withdraw example: min 1000 (pre strengthen), silent return (post weaken), overdraft (invariant), naya exception.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Maan lo <code>Account.Withdraw</code> ka contract hai: amount positive ho, balance utna hi ghate, balance kabhi negative na ho, aur sirf <code>InsufficientFundsException</code> aaye. Agar child kehta hai minimum 1000 chahiye, to usne precondition strengthen ki. Agar bade amount pe chupchaap return kar deta hai, to postcondition weaken hui. Agar overdraft allow karta hai, to invariant toota. Aur agar <code>InvalidOperationException</code> phenkta hai jo caller expect nahi karta, to naya exception aaya. Chaaron LSP violations hain. Rule simple hai: child zyada accept kar sakta hai aur zyada guarantee de sakta hai, kam nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line "zyada accept, zyada guarantee" yaad rakhne layak summary hai; usse khatam karo.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Covariance / contravariance ka LSP se kya rishta hai? Array covariance kyun problem hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Return covariant (out), parameters contravariant (in) = LSP ka type-level roop. Array covariance runtime pe fail hota hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LSP ke rules type system mein variance ke roop mein dikhte hain. Return type covariant ho sakta hai, jaise C# 9 mein override zyada specific type lauta sakta hai, kyunki ye stronger postcondition hai. Parameters contravariant ho sakte hain, jaise <code>Action&lt;object&gt;</code> ko <code>Action&lt;string&gt;</code> ki jagah de sakte ho. Generic interfaces mein <code>out</code> aur <code>in</code> se compiler ye safety enforce karta hai, isliye <code>IEnumerable&lt;T&gt;</code> covariant hai lekin <code>List&lt;T&gt;</code> invariant. Arrays historical reasons se covariant hain: <code>object[]</code> variable mein <code>string[]</code> rakh ke int daaloge to <code>ArrayTypeMismatchException</code> aata hai. Ye runtime LSP violation ka textbook example hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Compiler LSP enforce karta hai generics mein, lekin arrays mein nahi kar paata": ye contrast senior depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. .NET framework mein LSP violations kahan hain? Stream.CanSeek ke baare mein kya kahoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Array as IList.Add → NotSupportedException; ReadOnlyCollection + IsReadOnly; Stream capability flags = documented weak contract.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Sabse famous example array hai: array <code>IList&lt;T&gt;</code> implement karta hai, lekin <code>Add</code> call karo to <code>NotSupportedException</code> aata hai. <code>ReadOnlyCollection&lt;T&gt;</code> ke saath bhi yahi hai, aur Microsoft ne <code>ICollection&lt;T&gt;.IsReadOnly</code> flag diya taaki client pehle check kare. Ye capability-query design hai jo technically documented hai, lekin client pe bojh daalta hai, isliye baad mein <code>IReadOnlyList&lt;T&gt;</code> jaise interfaces aaye. <code>Stream</code> mein <code>CanRead</code>, <code>CanWrite</code>, <code>CanSeek</code> bhi yahi pattern hai: <code>NetworkStream</code> pe <code>Seek</code> exception deta hai, lekin ye contract mein likha hai, isliye strict sense mein violation nahi. Ye ek conscious trade-off tha: ek simple <code>Stream</code> type vs bahut saare chhote interfaces."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Trade-off" bolo, "Microsoft ne galti ki" nahi. Interviewer balanced soch dekhna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Composition over inheritance LSP problems ko kaise kam karta hai? Inheritance kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Inheritance = parent ka poora contract virasat mein. Composition = sirf jo chahiye wo lo. Inheritance tab jab behaviour sach mein same ho aur hierarchy shallow.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Inheritance mein child ko parent ka poora public contract milta hai, chahe wo nibha sake ya nahi. Wahi se LSP violations aate hain. Composition mein main sirf wo capability leta hoon jo chahiye, aur chhote interfaces implement karta hoon, to jhootha promise karne ka mauka hi nahi milta. Main inheritance tab use karta hoon jab child sach mein base ka behaviour extend karta hai, hierarchy ek-do level ki hai, aur base class extension ke liye design ki gayi hai, jaise framework ke <code>BackgroundService</code> ya <code>ControllerBase</code>. Baaki classes ko main default <code>sealed</code> rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Framework examples (<code>BackgroundService</code>) dena dikhata hai ki aap inheritance ke against dogmatic nahi ho.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">📜 Liskov 1987 + Liskov-Wing 1994: base ke liye provable property q(x) har subtype ke liye bhi sach.</li>
+      <li class="step">🧾 Rules: pre strengthen ❌, post weaken ❌, invariants preserve, naye exceptions ❌ (subclass exception ✅), history constraint.</li>
+      <li class="step">🔀 Variance: return covariant (C# 9), params contravariant, <code>out</code>/<code>in</code> generics; array covariance = <code>ArrayTypeMismatchException</code>.</li>
+      <li class="step">🏗️ .NET: array as <code>IList&lt;T&gt;</code>.Add → <code>NotSupportedException</code>; <code>IsReadOnly</code>; <code>Stream.CanSeek</code> = documented weak contract; fix = <code>IReadOnlyList&lt;T&gt;</code>.</li>
+      <li class="step">🚩 Smells: NotImplemented/NotSupported overrides, khaali override, <code>is</code> checks, <code>new</code> hiding, null return.</li>
+      <li class="step">🛠️ Fix: capability interfaces, composition, sealed by default, contract tests.</li>
+      <li class="step">🐧 Examples: Penguin.Fly, Square : Rectangle, COD refund, FixedDeposit withdraw.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="02-ocp.html">◀ Pichla: O · OCP</a>
+    <a href="04-isp.html">Agla: I · Interface Segregation ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const timers = {};
+  function clearT(k) { (timers[k] || []).forEach(clearTimeout); timers[k] = []; }
+  function at(k, ms, fn) { (timers[k] = timers[k] || []).push(setTimeout(fn, ms)); }
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  function flyBirds() {
+    clearT('birds');
+    const list = [
+      { e: '🐦', n: 'Sparrow', ok: true }, { e: '🦅', n: 'Eagle', ok: true },
+      { e: '🦆', n: 'Duck', ok: true }, { e: '🐧', n: 'Penguin', ok: false }
+    ];
+    const box = document.getElementById('birds'), fn = document.getElementById('fnBox'), log = document.getElementById('birdLog');
+    fn.classList.remove('boom');
+    box.innerHTML = list.map((b, i) => `<div class="bird" id="bd${i}"><span>${b.e}</span>${b.n}</div>`).join('');
+    log.textContent = 'MakeThemFly(new List<Bird> { sparrow, eagle, duck, penguin })';
+    list.forEach((b, i) => at('birds', 700 + i * 1100, () => {
+      const el = document.getElementById('bd' + i);
+      if (b.ok) {
+        el.classList.add('fly');
+        log.textContent += `\n✅ ${b.n}.Fly() → "Udd raha hoon"`;
+      } else {
+        el.classList.add('crash'); restart(fn, 'boom');
+        log.textContent += `\n💥 ${b.n}.Fly() → Unhandled exception. System.NotImplementedException: Penguin udd nahi sakta!\n❌ Child ne parent ka promise toda = LSP violation`;
+      }
+    }));
+  }
+
+  const U = 30;
+  function setShape(w, h, cls, label) {
+    const s = document.getElementById('shape');
+    s.style.width = (w * U) + 'px'; s.style.height = (h * U) + 'px';
+    s.className = 'shape' + (cls ? ' ' + cls : ''); s.textContent = label;
+  }
+  function resizeRun(kind) {
+    clearT('rs');
+    const log = document.getElementById('rsLog');
+    const sq = kind === 'square';
+    let w = 3, h = 3;
+    setShape(w, h, '', '3×3');
+    log.textContent = `Resize(new ${sq ? 'Square' : 'Rectangle'}()) // shuru mein 3×3`;
+    at('rs', 800, () => {
+      w = 5; if (sq) h = 5;
+      setShape(w, h, '', `${w}×${h}`);
+      log.textContent += `\nr.Width = 5  → ${w}×${h}` + (sq ? '  (Square ne Height bhi chupke se 5 kar di 😬)' : '');
+    });
+    at('rs', 1800, () => {
+      h = 4; if (sq) w = 4;
+      setShape(w, h, '', `${w}×${h}`);
+      log.textContent += `\nr.Height = 4 → ${w}×${h}` + (sq ? '  (Square ne Width wapas 4 kar di 😬)' : '');
+    });
+    at('rs', 2800, () => {
+      const area = w * h;
+      setShape(w, h, area === 20 ? 'ok' : 'bad', `Area ${area}`);
+      log.textContent += area === 20 ? `\n✅ Area == 20. Assert pass.` : `\n❌ Area == ${area}, expected 20. Assert FAIL → Square ne Rectangle ka contract toda (LSP violation)`;
+    });
+  }
+  function resizeDemo() {
+    clearT('rsAuto');
+    resizeRun('rect');
+    at('rsAuto', 4200, () => resizeRun('square'));
+  }
+
+  // Contract checker: har subtype x har rule, cell-by-cell pass/fail
+  function lspContractCheck() {
+    clearT('cc');
+    const grid = document.getElementById('ccGrid'), log = document.getElementById('ccLog');
+    if (!grid || !log) return;
+    const rules = ['Pre', 'Post', 'Inv', 'Exc', 'Hist'];
+    const subs = [
+      { n: 'SavingsAccount', r: [1, 1, 1, 1, 1], why: '' },
+      { n: 'PremiumAccount', r: [0, 1, 1, 1, 1], why: 'min 1000 maanga → precondition strengthen' },
+      { n: 'OverdraftAccount', r: [1, 1, 0, 1, 1], why: 'balance negative → invariant toota' },
+      { n: 'FixedDeposit', r: [1, 0, 1, 0, 1], why: 'withdraw pe naya exception → post + exception rule toote' }
+    ];
+    let html = '<div class="cc-h">Subtype</div>' + rules.map(r => '<div class="cc-h">' + r + '</div>').join('');
+    subs.forEach((s, i) => {
+      html += '<div class="cc-n" id="ccn' + i + '">' + s.n + '</div>';
+      rules.forEach((_, j) => { html += '<div class="cc-c" id="cc' + i + '_' + j + '">·</div>'; });
+    });
+    grid.innerHTML = html;
+    log.textContent = '🧾 Account.Withdraw contract: Pre amount>0 | Post balance -= amount | Inv balance>=0 | Exc sirf InsufficientFunds | Hist koi naya state change nahi';
+    let t = 400;
+    subs.forEach((s, i) => {
+      rules.forEach((_, j) => {
+        at('cc', t, () => {
+          const c = document.getElementById('cc' + i + '_' + j);
+          if (!c) return;
+          c.textContent = s.r[j] ? '✅' : '❌';
+          c.classList.add(s.r[j] ? 'pass' : 'fail');
+        });
+        t += 180;
+      });
+      at('cc', t, () => {
+        const ok = s.r.every(Boolean);
+        const n = document.getElementById('ccn' + i);
+        if (n) n.classList.add(ok ? 'good' : 'bad');
+        log.textContent += '\n' + (ok ? '✅ ' + s.n + ': safely substitutable' : '❌ ' + s.n + ': ' + s.why);
+      });
+      t += 350;
+    });
+    at('cc', t + 200, () => { log.textContent += '\n🎯 Sirf SavingsAccount ko Account ki jagah bhejna safe hai. Baaki ko alag abstraction chahiye.'; });
+  }
+
+  renderQuiz('quiz', [
+    { q: "LSP violation ka sabse common smell kaunsa hai?", o: ["Class sealed hai", "Override mein throw new NotImplementedException()", "Interface mein 2 methods hain", "Constructor injection"], a: 1, why: "Child parent ka promise runtime pe tod raha hai." },
+    { q: "Resize(r) mein Width=5, Height=4 set kiya. Mutable Square pass kiya to Area kitna aayega?", o: ["20", "25", "16", "9"], a: 2, why: "Height=4 set karte hi Square ne Width bhi 4 kar di: 4×4 = 16." },
+    { q: "Penguin/Bird problem ka sabse accha fix kya hai?", o: ["Fly() mein try-catch", "Caller mein if (b is Penguin)", "Flying ko IFlyingBird capability banao, Penguin use implement na kare", "Penguin.Fly() ko khaali chhod do"], a: 2, why: "Type check aur khaali override violation ko sirf chhupaate hain." },
+    { q: ".NET ne ReadOnlyCollection/array ke IList.Add() NotSupportedException wale problem ke liye kya diya?", o: ["IReadOnlyList / IReadOnlyCollection", "ArrayList", "IQueryable", "Span"], a: 0, why: "Read-only contract alag interface mein, taaki Add ka jhootha promise na ho." },
+    { q: "Child override ne base method ke input pe extra rule lagaya (amount >= 1000). Ye kaunsa LSP rule toota?", o: ["Postcondition weaken", "Precondition strengthen", "Invariant", "Koi nahi"], a: 1, why: "Child kam input accept kar raha hai: precondition strengthen hui. Child zyada accept kar sakta hai, kam nahi." },
+    { q: "object[] a = new string[1]; a[0] = 42; kya hoga?", o: ["Compile error", "Chal jaayega", "Runtime pe ArrayTypeMismatchException", "a[0] null rahega"], a: 2, why: "Array covariance compile ho jaata hai lekin runtime pe type check fail: classic runtime LSP violation." }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔌 Interfaces | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .board { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; }
+  .socket { width: min(230px, 100%); padding: 14px; border-radius: 14px; border: 3px dashed var(--purple); background: #2a1a3f; text-align: center; transition: box-shadow .3s, border-color .3s; }
+  .socket.ok { border-style: solid; border-color: var(--green); box-shadow: 0 0 22px var(--green); }
+  .socket.bad { animation: shake .5s; border-color: var(--red); box-shadow: 0 0 22px var(--red); }
+  .socket .slot { margin-top: 8px; min-height: 40px; font-size: 1.6rem; }
+  .plugs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .plug { padding: 8px 12px; border-radius: 10px; font-family: Consolas, monospace; font-size: .8rem; text-align: center; cursor: pointer; border: 2px solid transparent; transition: transform .3s; }
+  .plug:hover { transform: translateY(-3px); }
+  .plug.go { animation: plugin .6s ease-in; }
+  @keyframes plugin { 50% { transform: translateY(-14px) scale(1.1); } 100% { transform: none; } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-10px)} 40%,80%{transform:translateX(10px)} }
+  .dev { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+  .face { padding: 12px; border-radius: 10px; text-align: center; background: #0b1120; border: 2px solid #334155; opacity: .4; transition: opacity .3s, border-color .3s, transform .3s; font-family: Consolas, monospace; font-size: .82rem; }
+  .face.lit { opacity: 1; border-color: var(--green); transform: scale(1.05); }
+  .face.err { opacity: 1; border-color: var(--red); }
+  .dia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 520px; margin: 0 auto; }
+  .dnode { padding: 10px; border-radius: 10px; text-align: center; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .8rem; transition: border-color .3s, box-shadow .3s, background .3s; word-break: break-word; }
+  .dnode small { display: block; color: var(--muted); margin-top: 4px; }
+  .dnode.top, .dnode.bot { grid-column: 1 / -1; justify-self: center; width: min(260px, 100%); }
+  .dnode.win { border-color: var(--green); box-shadow: 0 0 16px var(--green); background: #0c3b2e; }
+  .dnode.clash { border-color: var(--red); box-shadow: 0 0 16px var(--red); background: #3f1717; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔌 Interfaces</h1>
+  <p>Topic 02 · Part 3 · "Main kya kar sakta hoon, ye mera contract hai"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-classes-objects.html">🏗️ Classes &amp; Objects</a>
+    <a href="02-structs.html">📦 Structs</a>
+    <a href="03-interfaces.html" class="active">🔌 Interfaces</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Interface kya hai?</h2>
+    <p class="step"><b>Interface</b> ek <b>contract</b> hai. Ye batata hai ki implement karne wali class/struct ko <b>kaunse members</b> (methods, properties, events, indexers) dene hi padenge. Kaise karna hai, ye class decide karti hai.</p>
+    <p class="step">Interface <b>"can-do"</b> rishta dikhata hai: <code>IDisposable</code> = "main dispose ho sakta hoon", <code>IComparable</code> = "mujhe compare kar sakte ho".</p>
+    <p class="step">Interface ka <b>object nahi banta</b>, isme <b>instance fields nahi</b> hote aur <b>constructor nahi</b> hota. Members by default <code>public</code> hote hain. Naam convention: <b><code>I</code> se shuru</b> (<code>INotifier</code>).</p>
+    <p class="step">Ek class sirf <b>ek base class</b> se inherit kar sakti hai, lekin <b>kitne bhi interfaces</b> implement kar sakti hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Bijli ka socket</b>Deewar ka socket ek <b>contract</b> hai: "3 pin, 230V". Usme fan lagao, charger lagao, TV lagao, sab chalega, kyunki sab plug us contract ko follow karte hain. Socket ko farak nahi padta andar kya device hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Driving license</b>License kehta hai "ye insaan gaadi chala <b>sakta</b> hai". Wo student ho, doctor ho ya engineer, sab ke paas ho sakta hai. Ek insaan ke paas kai licenses (driving, fishing, arms) ho sakte hain. Yahi multiple interfaces hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: contract follow karo, socket mein lag jaao</h2>
+    <p class="step"><code>NotificationService</code> ko sirf <code>INotifier</code> chahiye. Plug pe click karo aur dekho kaun fit hota hai.</p>
+    <div class="demo step" data-onshow="plugAuto">
+      <span class="tag">ANIMATION · plug pe click karo</span>
+      <div class="board">
+        <div class="socket" id="socket"><b>NotificationService</b><br><small>constructor(INotifier notifier)</small><div class="slot" id="slot">🔌</div></div>
+        <div class="plugs">
+          <div class="plug" style="background:#0c2a3e;border-color:var(--blue)" id="pEmail" onclick="plug('email')">📧 EmailNotifier<br><small>: INotifier</small></div>
+          <div class="plug" style="background:#0c3b2e;border-color:var(--green)" id="pSms" onclick="plug('sms')">📱 SmsNotifier<br><small>: INotifier</small></div>
+          <div class="plug" style="background:#3b2f0b;border-color:var(--yellow)" id="pPush" onclick="plug('push')">🔔 PushNotifier<br><small>: INotifier</small></div>
+          <div class="plug" style="background:#3f1717;border-color:var(--red)" id="pPrinter" onclick="plug('printer')">🖨️ Printer<br><small>(koi interface nahi)</small></div>
+        </div>
+      </div>
+      <div class="center"><button class="ghost" onclick="plugAuto()">↺ Auto play</button></div>
+      <div class="log" id="plugLog">// Kisi plug pe click karo</div>
+    </div>
+    <p class="step">Service ka code <b>ek line bhi nahi badla</b>, phir bhi Email, SMS, Push teeno chal gaye. Yahi interface ki taakat hai: <b>loose coupling</b>.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Code: interface banana aur implement karna</h2>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">INotifier</span>                <span class="cm">// contract: "jo bhi main hoon, Send kar sakta hoon"</span>
+{
+    <span class="kw">string</span> Channel { <span class="kw">get</span>; }               <span class="cm">// property bhi contract mein ho sakti hai</span>
+    <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> msg);  <span class="cm">// sirf signature, body nahi</span>
+}
+
+<span class="kw">public class</span> <span class="ty">EmailNotifier</span> : <span class="ty">INotifier</span>
+{
+    <span class="kw">public string</span> Channel => <span class="st">"Email"</span>;
+    <span class="kw">public</span> <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> msg)
+    {
+        Console.WriteLine(<span class="st">$"📧 {to} ko mail: {msg}"</span>);
+        <span class="kw">return</span> <span class="ty">Task</span>.CompletedTask;
+    }
+}
+
+<span class="kw">public class</span> <span class="ty">SmsNotifier</span> : <span class="ty">INotifier</span>
+{
+    <span class="kw">public string</span> Channel => <span class="st">"SMS"</span>;
+    <span class="kw">public</span> <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> msg) { <span class="cm">/* SMS gateway call */</span> <span class="kw">return</span> <span class="ty">Task</span>.CompletedTask; }
+}
+
+<span class="ty">INotifier</span> n = <span class="kw">new</span> <span class="ty">EmailNotifier</span>();      <span class="cm">// interface reference, concrete object</span>
+<span class="kw">await</span> n.SendAsync(<span class="st">"a@x.com"</span>, <span class="st">"Order shipped"</span>);
+<span class="cm">// var x = new INotifier();  ❌ compile error: interface ka object nahi banta</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>Agar class contract ka ek bhi member implement nahi karti, to <b>compile error</b> (CS0535). Contract poora karna hi padega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Multiple interfaces aur interface inheritance</h2>
+    <p class="step">Class ek base class + kai interfaces le sakti hai. <b>Base class pehle likhni padti hai</b>, phir interfaces.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IFlyable</span>   { <span class="kw">void</span> Fly(); }
+<span class="kw">public interface</span> <span class="ty">ISwimmable</span> { <span class="kw">void</span> Swim(); }
+
+<span class="kw">public class</span> <span class="ty">Duck</span> : <span class="ty">Animal</span>, <span class="ty">IFlyable</span>, <span class="ty">ISwimmable</span>   <span class="cm">// 1 base + 2 interfaces</span>
+{
+    <span class="kw">public void</span> Fly()  => Console.WriteLine(<span class="st">"Duck ud rahi hai"</span>);
+    <span class="kw">public void</span> Swim() => Console.WriteLine(<span class="st">"Duck tair rahi hai"</span>);
+}
+
+<span class="cm">// Interface bhi doosre interface ko extend kar sakta hai</span>
+<span class="kw">public interface</span> <span class="ty">IReadRepository</span>&lt;<span class="ty">T</span>&gt;  { <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetAsync(<span class="kw">int</span> id); }
+<span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; : <span class="ty">IReadRepository</span>&lt;<span class="ty">T</span>&gt;   <span class="cm">// read + write</span>
+{
+    <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity);
+}</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Diamond problem kyun nahi hota?</b>Do base classes mein same method ki <b>alag body</b> ho to confusion hota ki kaunsi chale. Interface (classic) mein body hoti hi nahi, to class ek hi implementation deti hai aur confusion khatam. Isliye C# ne multiple class inheritance nahi diya, lekin multiple interfaces diye.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Explicit interface implementation</h2>
+    <p class="step">Jab do interfaces mein <b>same naam ka member</b> ho, ya aap koi member <b>class ke public API se chhupana</b> chahte ho, to explicit implementation use karo: <code>void IPrinter.Start()</code>.</p>
+    <p class="step">Explicit member pe <b>access modifier nahi lagta</b>, aur wo <b>sirf interface reference</b> se call hota hai, class reference se nahi.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPrinter</span> { <span class="kw">void</span> Start(); }
+<span class="kw">public interface</span> <span class="ty">IScanner</span> { <span class="kw">void</span> Start(); }
+
+<span class="kw">public class</span> <span class="ty">SmartDevice</span> : <span class="ty">IPrinter</span>, <span class="ty">IScanner</span>
+{
+    <span class="kw">void</span> <span class="ty">IPrinter</span>.Start() => Console.WriteLine(<span class="st">"🖨️ Printing shuru"</span>);   <span class="cm">// explicit</span>
+    <span class="kw">void</span> <span class="ty">IScanner</span>.Start() => Console.WriteLine(<span class="st">"📠 Scanning shuru"</span>);   <span class="cm">// explicit</span>
+}
+
+<span class="kw">var</span> d = <span class="kw">new</span> <span class="ty">SmartDevice</span>();
+<span class="cm">// d.Start();              ❌ CS1061: class reference pe Start dikhta hi nahi</span>
+((<span class="ty">IPrinter</span>)d).Start();      <span class="cm">// 🖨️ Printing shuru</span>
+<span class="ty">IScanner</span> s = d; s.Start();   <span class="cm">// 📠 Scanning shuru</span></code></pre>
+    <div class="demo step" data-onshow="explicitAuto">
+      <span class="tag">ANIMATION · kaunsa Start() chalega?</span>
+      <div class="dev">
+        <div class="face" id="fClass">🧱 SmartDevice<br>(class reference)</div>
+        <div class="face" id="fPrinter">🖨️ IPrinter.Start()</div>
+        <div class="face" id="fScanner">📠 IScanner.Start()</div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="callStart('class')">d.Start()</button>
+        <button onclick="callStart('printer')">((IPrinter)d).Start()</button>
+        <button class="alt" onclick="callStart('scanner')">((IScanner)d).Start()</button>
+        <button class="ghost" onclick="explicitAuto()">↺ Auto play</button>
+      </div>
+      <div class="log" id="expLog">// Button dabao</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Default interface methods (C# 8) aur static members</h2>
+    <p class="step">C# 8 (.NET Core 3.0+) se interface mein <b>method ki body</b> bhi de sakte ho. Iska main reason: <b>versioning</b>. Purane interface mein naya method jodo to purani implementing classes <b>toot-ti nahi</b>.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IAppLogger</span>
+{
+    <span class="kw">void</span> Log(<span class="kw">string</span> message);
+
+    <span class="cm">// v2 mein naya method jodna tha, default body di, to purani classes safe 👇</span>
+    <span class="kw">void</span> LogError(<span class="kw">string</span> message) => Log(<span class="st">$"ERROR: {message}"</span>);
+}
+
+<span class="kw">public class</span> <span class="ty">ConsoleLogger</span> : <span class="ty">IAppLogger</span>
+{
+    <span class="kw">public void</span> Log(<span class="kw">string</span> message) => Console.WriteLine(message);   <span class="cm">// LogError likhna zaroori nahi</span>
+}
+
+<span class="ty">IAppLogger</span> log = <span class="kw">new</span> <span class="ty">ConsoleLogger</span>();
+log.LogError(<span class="st">"DB down"</span>);                 <span class="cm">// ✅ ERROR: DB down</span>
+<span class="cm">// new ConsoleLogger().LogError("x");    ❌ class reference se default method nahi dikhta</span></code></pre>
+    <ul>
+      <li class="step">Default method <b>sirf interface reference</b> se call hota hai (jab tak class khud usko implement na kare).</li>
+      <li class="step">Interface mein <b>instance fields ab bhi nahi</b> ho sakte. State nahi rakh sakte, isliye ye abstract class ka replacement nahi hai.</li>
+      <li class="step">C# 8 se <b>static members</b> bhi allowed, aur C# 11 se <b><code>static abstract</code></b> members, jinse .NET 7 ka <b>generic math</b> bana:</li>
+    </ul>
+<pre class="step"><code><span class="kw">static</span> <span class="ty">T</span> Sum&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; items) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">INumber</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">T</span> total = <span class="ty">T</span>.Zero;               <span class="cm">// T.Zero = interface ka static abstract member</span>
+    <span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> items) total += x;
+    <span class="kw">return</span> total;
+}
+Sum(<span class="kw">new</span>[] { 1, 2, 3 });       <span class="cm">// int ke liye 6</span>
+Sum(<span class="kw">new</span>[] { 1.5m, 2.5m });   <span class="cm">// decimal ke liye 4.0</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ .NET ke famous interfaces</h2>
+    <h3 class="step">🧹 IDisposable: "main resources chhod sakta hoon"</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">FileLogger</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">StreamWriter</span> _writer = <span class="kw">new</span>(<span class="st">"app.log"</span>);
+    <span class="kw">public void</span> Log(<span class="kw">string</span> m) => _writer.WriteLine(m);
+    <span class="kw">public void</span> Dispose() => _writer.Dispose();     <span class="cm">// file handle band</span>
+}
+
+<span class="kw">using var</span> logger = <span class="kw">new</span> <span class="ty">FileLogger</span>();   <span class="cm">// scope khatam hote hi Dispose() apne aap (exception aaye tab bhi)</span>
+logger.Log(<span class="st">"App start"</span>);</code></pre>
+    <h3 class="step">⚖️ IComparable&lt;T&gt;: "mujhe sort kar sakte ho"</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Employee</span> : <span class="ty">IComparable</span>&lt;<span class="ty">Employee</span>&gt;
+{
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; } = <span class="st">""</span>;
+    <span class="kw">public decimal</span> Salary { <span class="kw">get</span>; <span class="kw">init</span>; }
+
+    <span class="cm">// negative = main pehle, 0 = barabar, positive = main baad mein</span>
+    <span class="kw">public int</span> CompareTo(<span class="ty">Employee</span>? other) => other <span class="kw">is null</span> ? 1 : Salary.CompareTo(other.Salary);
+}
+
+employees.Sort();   <span class="cm">// List.Sort() andar CompareTo use karta hai</span></code></pre>
+    <h3 class="step">🔁 IEnumerable&lt;T&gt;: "mujh pe foreach chala sakte ho"</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Countdown</span>(<span class="kw">int</span> from) : <span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt;
+{
+    <span class="kw">public</span> <span class="ty">IEnumerator</span>&lt;<span class="kw">int</span>&gt; GetEnumerator()
+    {
+        <span class="kw">for</span> (<span class="kw">int</span> i = from; i &gt; 0; i--)
+            <span class="kw">yield return</span> i;                    <span class="cm">// compiler enumerator bana deta hai</span>
+    }
+    <span class="ty">IEnumerator</span> <span class="ty">IEnumerable</span>.GetEnumerator() => GetEnumerator();  <span class="cm">// explicit impl ka real example!</span>
+}
+
+<span class="kw">foreach</span> (<span class="kw">var</span> n <span class="kw">in</span> <span class="kw">new</span> <span class="ty">Countdown</span>(3)) Console.WriteLine(n);   <span class="cm">// 3 2 1, aur LINQ bhi chalega</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Real project mein: Interface + Dependency Injection (ASP.NET Core)</h2>
+    <p class="step">ASP.NET Core mein interfaces ka sabse bada use <b>DI</b> hai. Controller ko concrete class nahi, <b>interface</b> chahiye. Implementation <code>Program.cs</code> mein ek line se badal jaati hai.</p>
+<pre class="step"><code><span class="cm">// Program.cs</span>
+builder.Services.AddScoped&lt;<span class="ty">INotifier</span>, <span class="ty">EmailNotifier</span>&gt;();      <span class="cm">// kal SMS chahiye? bas yahan badlo</span>
+builder.Services.AddScoped&lt;<span class="ty">IOrderRepository</span>, <span class="ty">SqlOrderRepository</span>&gt;();
+
+<span class="cm">// Controller sirf contracts jaanta hai, concrete classes nahi</span>
+[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"api/orders"</span>)]
+<span class="kw">public class</span> <span class="ty">OrdersController</span>(<span class="ty">IOrderRepository</span> repo, <span class="ty">INotifier</span> notifier) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpPost</span>(<span class="st">"{id:int}/ship"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Ship(<span class="kw">int</span> id)
+    {
+        <span class="kw">var</span> order = <span class="kw">await</span> repo.GetAsync(id);
+        <span class="kw">if</span> (order <span class="kw">is null</span>) <span class="kw">return</span> NotFound();
+        <span class="kw">await</span> notifier.SendAsync(order.CustomerEmail, <span class="st">"Aapka order ship ho gaya"</span>);
+        <span class="kw">return</span> NoContent();
+    }
+}
+
+<span class="cm">// Unit test: asli email nahi, fake (mock) lagao</span>
+<span class="kw">var</span> fake = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">INotifier</span>&gt;();
+<span class="kw">var</span> sut = <span class="kw">new</span> <span class="ty">OrdersController</span>(fakeRepo.Object, fake.Object);</code></pre>
+    <ul>
+      <li class="step">🔄 <b>Swap easy</b>: Email → SMS, SQL → Cosmos, sirf registration badlo.</li>
+      <li class="step">🧪 <b>Testing easy</b>: interface ka mock (Moq/NSubstitute) bana ke unit test, bina DB ya SMTP ke.</li>
+      <li class="step">🏛️ Ye SOLID ka <b>D (Dependency Inversion)</b> hai: high-level code abstraction pe depend kare, concrete class pe nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Fat interface</b>: ek interface mein 20 methods. Implement karne wale ko faltu methods mein <code>NotImplementedException</code> daalna padta hai. Chhote interfaces banao (ISP).</li>
+      <li class="step">❌ Har class ke liye bina wajah interface (<code>IUserService</code> jiska kabhi doosra implementation ya test nahi). Interface tab banao jab abstraction, DI ya testing ka fayda ho.</li>
+      <li class="step">❌ Default interface methods ko abstract class ki tarah use karna aur state chahna. Interface mein instance fields nahi ho sakte.</li>
+      <li class="step">❌ <code>IDisposable</code> object ko <code>using</code> ke bina use karna. File/DB connection leak hoga.</li>
+      <li class="step">❌ Struct ko interface variable mein daal ke modify karna. Boxing hoti hai, change copy pe hota hai.</li>
+      <li class="step">❌ Sochna ki class reference se default interface method call ho jaayega. Interface type pe cast karna padega.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Explicit implementation ke use cases, interface inheritance, marker interfaces</h2>
+    <h3 class="step">🎭 Explicit implementation kab-kab?</h3>
+    <ul>
+      <li class="step">1️⃣ <b>Naam clash</b>: do interfaces mein same signature, alag behaviour (<code>IPrinter.Start</code> / <code>IScanner.Start</code>).</li>
+      <li class="step">2️⃣ <b>Same naam, alag return type</b>: <code>IEnumerable&lt;T&gt;.GetEnumerator()</code> aur non-generic <code>IEnumerable.GetEnumerator()</code>. Ek hi class mein dono public nahi ho sakte, to ek explicit.</li>
+      <li class="step">3️⃣ <b>API chhupana</b>: member contract ke liye zaroori hai lekin class ke users ko confuse karega. Jaise <code>List&lt;T&gt;</code> ka <code>ICollection&lt;T&gt;.IsReadOnly</code> explicit hai, aur <code>ReadOnlyCollection&lt;T&gt;</code> ka <code>ICollection&lt;T&gt;.Add</code> explicit hai (jo <code>NotSupportedException</code> deta hai).</li>
+      <li class="step">4️⃣ <b>Strongly-typed public version + generic explicit version</b>: public <code>Clone()</code> jo <code>Person</code> return kare, aur explicit <code>object ICloneable.Clone()</code>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Person</span> : <span class="ty">ICloneable</span>
+{
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; } = <span class="st">""</span>;
+    <span class="kw">public</span> <span class="ty">Person</span> Clone() => <span class="kw">new</span>() { Name = Name };      <span class="cm">// public: strongly typed, cast nahi chahiye</span>
+    <span class="kw">object</span> <span class="ty">ICloneable</span>.Clone() => Clone();                 <span class="cm">// explicit: contract poora, API saaf</span>
+}
+
+<span class="cm">// ⚠️ Struct pe explicit member: cast = boxing. Generic constraint se bacho:</span>
+<span class="kw">static void</span> Reset&lt;<span class="ty">T</span>&gt;(<span class="kw">ref</span> <span class="ty">T</span> x) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">struct</span>, <span class="ty">IResettable</span> => x.Reset(); <span class="cm">// no boxing, original badla</span></code></pre>
+    <h3 class="step">🧬 Interface inheritance (multiple bhi!)</h3>
+    <p class="step">Interface <b>ek se zyada interfaces</b> ko extend kar sakta hai (class se nahi). Jo class child interface implement kare, use <b>poori family</b> ke members dene padte hain. .NET mein: <code>IList&lt;T&gt; : ICollection&lt;T&gt; : IEnumerable&lt;T&gt; : IEnumerable</code>.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IReader</span>  { <span class="kw">string</span> Read(); }
+<span class="kw">public interface</span> <span class="ty">IWriter</span>  { <span class="kw">void</span> Write(<span class="kw">string</span> s); }
+<span class="kw">public interface</span> <span class="ty">IStorage</span> : <span class="ty">IReader</span>, <span class="ty">IWriter</span>        <span class="cm">// multiple interface inheritance ✅</span>
+{
+    <span class="kw">void</span> Clear();
+}
+<span class="kw">public class</span> <span class="ty">MemoryStorage</span> : <span class="ty">IStorage</span>                <span class="cm">// teeno ke members dene honge</span>
+{
+    <span class="kw">private string</span> _data = <span class="st">""</span>;
+    <span class="kw">public string</span> Read() => _data;
+    <span class="kw">public void</span> Write(<span class="kw">string</span> s) => _data += s;
+    <span class="kw">public void</span> Clear() => _data = <span class="st">""</span>;
+}
+<span class="ty">IReader</span> r = <span class="kw">new</span> <span class="ty">MemoryStorage</span>();                       <span class="cm">// child → parent interface conversion free</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Gotcha: base class ne interface implement kiya</b>Agar <code>Base : IName</code> ka method non-virtual hai aur <code>Derived</code> usko <code>new</code> se hide kare, to <code>IName</code> reference pe <b>Base wala</b> hi chalega. Derived ka version chahiye to ya method <code>virtual/override</code> karo, ya <code>Derived : Base, IName</code> likh ke <b>interface re-implement</b> karo.</div>
+    <h3 class="step">🏷️ Marker interface vs attribute</h3>
+    <p class="step"><b>Marker interface</b> = khaali interface (koi member nahi), sirf tag. Jaise purana <code>ISerializable</code>-style tagging ya apna <code>IAggregateRoot</code>. <b>Attribute</b> = metadata (<code>[Serializable]</code>, <code>[Obsolete]</code>).</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Marker interface</th><th>Attribute</th></tr>
+        <tr><td>Compile-time check</td><td>✅ <code>where T : IAggregateRoot</code>, method parameters</td><td>❌ (runtime reflection se padhna)</td></tr>
+        <tr><td>Inheritance</td><td>Derived classes ko automatically milta hai</td><td><code>Inherited</code> setting pe depend</td></tr>
+        <tr><td>Data/parameters</td><td>❌</td><td>✅ <code>[Route("api/x")]</code></td></tr>
+        <tr><td>Kahan lagta hai</td><td>Sirf types pe</td><td>Types, methods, properties, params, assembly</td></tr>
+        <tr><td>Use case</td><td>Generic constraints, DI scanning (<code>IAggregateRoot</code>, <code>IScopedService</code>)</td><td>Framework metadata, config, source generators</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Rule</b>Type ko <b>type system</b> mein pehchaanna hai (constraints, overloads) → marker interface. Sirf metadata chahiye ya non-type target pe lagana hai → attribute. (Microsoft guideline CA1040 khaali interfaces avoid karne ko kehti hai, jab tak type-check ki zaroorat na ho.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Modern interface members (C# 8 / 11) aur diamond resolution</h2>
+    <p class="step">C# 8 se interface mein ye sab allowed hai: <b>default methods</b>, <b>private</b> helper methods (body ke saath), <b>static</b> fields/methods/properties, <b>protected</b> members (sirf derived interfaces ke liye), <b>sealed</b> members (override band). <b>Instance fields</b> aur <b>constructors</b> ab bhi nahi.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPriceRule</span>
+{
+    <span class="kw">decimal</span> Apply(<span class="kw">decimal</span> price);                               <span class="cm">// abstract (classic)</span>
+    <span class="kw">decimal</span> ApplyWithTax(<span class="kw">decimal</span> p) => Round(Apply(p) * (1 + TaxRate)); <span class="cm">// default (public)</span>
+    <span class="kw">private static decimal</span> Round(<span class="kw">decimal</span> v) => <span class="ty">Math</span>.Round(v, 2);  <span class="cm">// private helper (C# 8)</span>
+    <span class="kw">static readonly decimal</span> TaxRate = 0.18m;                       <span class="cm">// static field (C# 8), instance field nahi</span>
+    <span class="kw">protected void</span> Audit() { }                                   <span class="cm">// sirf derived interfaces se call</span>
+    <span class="kw">sealed</span> <span class="kw">string</span> Describe() => <span class="st">$"Rule {GetType().Name}"</span>;           <span class="cm">// sealed: koi override nahi</span>
+}</code></pre>
+    <h3 class="step">🧮 static abstract / static virtual (C# 11) aur generic math</h3>
+    <p class="step">Pehle interface sirf <b>instance</b> contract tha. C# 11 se <b><code>static abstract</code></b> members bhi contract ka hissa: "har implementing type ke paas ye <b>static</b> method/operator hona chahiye". Generic code <code>T.Create()</code> ya <code>a + b</code> likh sakta hai. .NET 7 ka <b><code>INumber&lt;T&gt;</code></b>, <code>IAdditionOperators</code>, <code>IParsable&lt;T&gt;</code> isi pe bane hain.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IShape</span>&lt;<span class="ty">TSelf</span>&gt; <span class="kw">where</span> <span class="ty">TSelf</span> : <span class="ty">IShape</span>&lt;<span class="ty">TSelf</span>&gt;
+{
+    <span class="kw">static abstract</span> <span class="ty">TSelf</span> Unit();                          <span class="cm">// har type ko static factory deni hogi</span>
+    <span class="kw">static virtual string</span> Kind => <span class="st">"shape"</span>;                 <span class="cm">// static virtual: default, override optional</span>
+    <span class="kw">double</span> Area();
+}
+<span class="kw">public record</span> <span class="ty">Square</span>(<span class="kw">double</span> Side) : <span class="ty">IShape</span>&lt;<span class="ty">Square</span>&gt;
+{
+    <span class="kw">public static</span> <span class="ty">Square</span> Unit() => <span class="kw">new</span>(1);
+    <span class="kw">public double</span> Area() => Side * Side;
+}
+<span class="kw">static</span> <span class="ty">T</span> MakeUnit&lt;<span class="ty">T</span>&gt;() <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IShape</span>&lt;<span class="ty">T</span>&gt; => <span class="ty">T</span>.Unit();   <span class="cm">// type parameter pe static call!</span>
+
+<span class="kw">static</span> <span class="ty">T</span> Parse&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> s) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IParsable</span>&lt;<span class="ty">T</span>&gt; => <span class="ty">T</span>.Parse(s, <span class="kw">null</span>);
+Parse&lt;<span class="kw">int</span>&gt;(<span class="st">"42"</span>); Parse&lt;<span class="ty">DateOnly</span>&gt;(<span class="st">"2026-12-01"</span>);       <span class="cm">// ek generic method, kai types</span>
+<span class="cm">// ⚠️ static abstract member instance se call nahi hota (s.Unit() ❌), aur aisa interface generic type argument nahi ban sakta (CS8920)</span></code></pre>
+    <h3 class="step">💎 Default interface method: diamond resolution</h3>
+    <p class="step">Rule: runtime <b>"most specific implementation"</b> dhoondhta hai. Class ka khud ka implementation sabse specific. Agar do sibling interfaces dono same base member ko override karein aur class kuch na kare, to koi ek "most specific" nahi: <b>compile error CS8705</b>. Class ko khud implement karna padega (aur wo chahe to <code>base(IB).M()</code> jaisa syntax C# mein abhi nahi hai, to explicit cast se helper call karo).</p>
+    <div class="demo step" data-onshow="diamondAuto">
+      <span class="tag">ANIMATION · kaunsi body chalegi?</span>
+      <div class="dia">
+        <div class="dnode top" id="dA">IA<br><small>void M() =&gt; "IA"</small></div>
+        <div class="dnode" id="dB">IB : IA<br><small id="dBs">(kuch override nahi)</small></div>
+        <div class="dnode" id="dC">IC : IA<br><small id="dCs">(kuch override nahi)</small></div>
+        <div class="dnode bot" id="dD">class D : IB, IC<br><small id="dDs">(M nahi likha)</small></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="diamondRun(1)">1. Sirf IA mein default</button>
+        <button onclick="diamondRun(2)">2. IB override karta hai</button>
+        <button class="danger" onclick="diamondRun(3)">3. IB + IC dono override</button>
+        <button class="ok" onclick="diamondRun(4)">4. D khud M() likhe</button>
+        <button class="ghost" onclick="diamondAuto()">↺ Auto play</button>
+      </div>
+      <div class="log" id="diaLog">// Case chuno: ((IA)new D()).M() kya print karega?</div>
+    </div>
+<pre class="step"><code><span class="kw">interface</span> <span class="ty">IA</span> { <span class="kw">string</span> M() => <span class="st">"IA"</span>; }
+<span class="kw">interface</span> <span class="ty">IB</span> : <span class="ty">IA</span> { <span class="kw">string</span> <span class="ty">IA</span>.M() => <span class="st">"IB"</span>; }     <span class="cm">// derived interface ne base member override kiya (explicit syntax)</span>
+<span class="kw">interface</span> <span class="ty">IC</span> : <span class="ty">IA</span> { <span class="kw">string</span> <span class="ty">IA</span>.M() => <span class="st">"IC"</span>; }
+<span class="cm">// class D : IB, IC { }            ❌ CS8705: IA.M() ka koi most specific implementation nahi</span>
+<span class="kw">class</span> <span class="ty">D</span> : <span class="ty">IB</span>, <span class="ty">IC</span> { <span class="kw">public string</span> M() => <span class="st">"D"</span>; }   <span class="cm">// ✅ class ne ambiguity khatam ki</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: IEnumerable&lt;T&gt; + yield, IComparable vs IComparer, IEquatable</h2>
+    <h3 class="step">🔁 <code>yield</code> ke peeche kya hota hai?</h3>
+    <p class="step"><code>yield return</code> wala method compiler ek hidden <b>state machine class</b> mein badal deta hai jo <code>IEnumerable&lt;T&gt;</code> + <code>IEnumerator&lt;T&gt;</code> implement karti hai. Method ka code <b>call pe nahi</b>, pehle <code>MoveNext()</code> pe chalta hai (deferred), aur har <code>yield</code> pe ruk ke wahi se continue hota hai.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Range</span>(<span class="kw">int</span> start, <span class="kw">int</span> count) : <span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt;
+{
+    <span class="kw">public</span> <span class="ty">IEnumerator</span>&lt;<span class="kw">int</span>&gt; GetEnumerator()
+    {
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; count; i++)
+            <span class="kw">yield return</span> start + i;        <span class="cm">// yahan ruk jaata hai, agle MoveNext pe aage</span>
+        <span class="cm">// yield break; se jaldi khatam kar sakte ho</span>
+    }
+    <span class="ty">IEnumerator</span> <span class="ty">IEnumerable</span>.GetEnumerator() => GetEnumerator();
+}
+
+<span class="cm">// foreach ko compiler aise likhta hai 👇</span>
+<span class="kw">using</span> (<span class="ty">IEnumerator</span>&lt;<span class="kw">int</span>&gt; e = <span class="kw">new</span> <span class="ty">Range</span>(5, 3).GetEnumerator())   <span class="cm">// enumerator IDisposable hai (finally blocks chalane ke liye)</span>
+{
+    <span class="kw">while</span> (e.MoveNext()) Console.WriteLine(e.Current);       <span class="cm">// 5 6 7</span>
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Bonus: foreach duck typing</b><code>foreach</code> ko interface zaroori nahi. Bas type pe public <code>GetEnumerator()</code> ho jo <code>MoveNext()</code> + <code>Current</code> wala object de. <code>List&lt;T&gt;</code> ka enumerator ek <b>struct</b> hai, isliye <code>foreach</code> over <code>List&lt;T&gt;</code> allocation-free hai, lekin <code>IEnumerable&lt;T&gt;</code> variable se loop karo to enumerator <b>box</b> hota hai.</div>
+    <h3 class="step">⚖️ IComparable&lt;T&gt; vs IComparer&lt;T&gt;</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>IComparable&lt;T&gt;</code></th><th><code>IComparer&lt;T&gt;</code></th></tr>
+        <tr><td>Kaun implement karta</td><td>Type <b>khud</b> (Employee)</td><td>Ek <b>alag</b> comparer class</td></tr>
+        <tr><td>Method</td><td><code>int CompareTo(T? other)</code></td><td><code>int Compare(T? x, T? y)</code></td></tr>
+        <tr><td>Kitne orders</td><td>Ek "natural" order</td><td>Jitne chaho (by name, by salary...)</td></tr>
+        <tr><td>Kab</td><td>Type ka obvious default order</td><td>Type aapka nahi hai, ya multiple orders chahiye</td></tr>
+        <tr><td>Use</td><td><code>list.Sort()</code>, <code>SortedSet&lt;T&gt;()</code></td><td><code>list.Sort(comparer)</code>, <code>new SortedDictionary&lt;K,V&gt;(comparer)</code>, <code>OrderBy(x, comparer)</code></td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ByNameLength</span> : <span class="ty">IComparer</span>&lt;<span class="ty">Employee</span>&gt;
+{
+    <span class="kw">public int</span> Compare(<span class="ty">Employee</span>? x, <span class="ty">Employee</span>? y) =>
+        (x?.Name.Length ?? 0).CompareTo(y?.Name.Length ?? 0);
+}
+employees.Sort();                                            <span class="cm">// IComparable: salary order</span>
+employees.Sort(<span class="kw">new</span> <span class="ty">ByNameLength</span>());                          <span class="cm">// IComparer: naam ki length</span>
+employees.Sort(<span class="ty">Comparer</span>&lt;<span class="ty">Employee</span>&gt;.Create((a, b) => <span class="kw">string</span>.Compare(a.Name, b.Name))); <span class="cm">// lambda se comparer</span>
+<span class="kw">var</span> set = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase); <span class="cm">// IEqualityComparer&lt;T&gt; ka real use</span></code></pre>
+    <h3 class="step">🟰 IEquatable&lt;T&gt; (class ke liye bhi)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Sku</span> : <span class="ty">IEquatable</span>&lt;<span class="ty">Sku</span>&gt;
+{
+    <span class="kw">public string</span> Code { <span class="kw">get</span>; }
+    <span class="kw">public</span> Sku(<span class="kw">string</span> code) => Code = code;
+    <span class="kw">public bool</span> Equals(<span class="ty">Sku</span>? o) => o <span class="kw">is not null</span> &amp;&amp; Code == o.Code;      <span class="cm">// typed equality</span>
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? o) => Equals(o <span class="kw">as</span> <span class="ty">Sku</span>);
+    <span class="kw">public override int</span> GetHashCode() => Code.GetHashCode();           <span class="cm">// Equals override = GetHashCode bhi!</span>
+}
+<span class="cm">// Rule: Equals true ⇒ GetHashCode same. Warna Dictionary/HashSet mein item nahi milega.</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: IDisposable ka full pattern aur IAsyncDisposable</h2>
+    <p class="step">Do level hain: <b>simple</b> (sealed class, sirf managed resources) aur <b>full pattern</b> (inheritance allowed ya directly unmanaged resource). Full pattern ka dil hai <code>Dispose(bool disposing)</code>:</p>
+    <ul>
+      <li class="step"><code>disposing = true</code> → <b>Dispose()</b> se aaye ho: managed + unmanaged dono saaf karo.</li>
+      <li class="step"><code>disposing = false</code> → <b>finalizer</b> se aaye ho: sirf unmanaged. Managed objects ko mat chhuo, wo shayad pehle hi finalize ho chuke hon.</li>
+      <li class="step"><code>GC.SuppressFinalize(this)</code> → "cleanup ho gaya, finalizer mat chalana" = object ek GC jaldi free.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">ReportWriter</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private</span> <span class="ty">FileStream</span>? _file = <span class="kw">new</span>(<span class="st">"r.csv"</span>, <span class="ty">FileMode</span>.Create);   <span class="cm">// managed (andar SafeHandle hai)</span>
+    <span class="kw">private</span> <span class="ty">IntPtr</span> _nativeBuf = <span class="ty">Marshal</span>.AllocHGlobal(1024);          <span class="cm">// unmanaged memory</span>
+    <span class="kw">private bool</span> _disposed;
+
+    <span class="kw">public void</span> Write(<span class="kw">string</span> line)
+    {
+        <span class="ty">ObjectDisposedException</span>.ThrowIf(_disposed, <span class="kw">this</span>);            <span class="cm">// .NET 7+ helper</span>
+        <span class="cm">/* ... */</span>
+    }
+
+    <span class="kw">public void</span> Dispose()
+    {
+        Dispose(<span class="kw">true</span>);
+        <span class="ty">GC</span>.SuppressFinalize(<span class="kw">this</span>);                                  <span class="cm">// finalizer ka extra chakkar band</span>
+    }
+
+    <span class="kw">protected virtual void</span> Dispose(<span class="kw">bool</span> disposing)                    <span class="cm">// derived classes override karengi</span>
+    {
+        <span class="kw">if</span> (_disposed) <span class="kw">return</span>;                                       <span class="cm">// idempotent: 2 baar call safe</span>
+        <span class="kw">if</span> (disposing) { _file?.Dispose(); _file = <span class="kw">null</span>; }              <span class="cm">// managed sirf yahan</span>
+        <span class="kw">if</span> (_nativeBuf != <span class="ty">IntPtr</span>.Zero) { <span class="ty">Marshal</span>.FreeHGlobal(_nativeBuf); _nativeBuf = <span class="ty">IntPtr</span>.Zero; } <span class="cm">// unmanaged hamesha</span>
+        _disposed = <span class="kw">true</span>;
+    }
+
+    ~ReportWriter() => Dispose(<span class="kw">false</span>);                                 <span class="cm">// safety net: sirf direct unmanaged resource ki wajah se</span>
+}
+
+<span class="kw">public class</span> <span class="ty">PdfReportWriter</span> : <span class="ty">ReportWriter</span>
+{
+    <span class="kw">protected override void</span> Dispose(<span class="kw">bool</span> disposing)
+    {
+        <span class="kw">if</span> (disposing) { <span class="cm">/* apne managed resources */</span> }
+        <span class="kw">base</span>.Dispose(disposing);                                      <span class="cm">// base ko hamesha call karo</span>
+    }
+}</code></pre>
+    <h3 class="step">⏳ IAsyncDisposable + <code>await using</code></h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">BlobUploader</span> : <span class="ty">IAsyncDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Stream</span> _stream = <span class="kw">new</span> <span class="ty">MemoryStream</span>();
+    <span class="kw">public async</span> <span class="ty">ValueTask</span> DisposeAsync()
+    {
+        <span class="kw">await</span> _stream.FlushAsync();      <span class="cm">// network/IO flush: thread block kiye bina</span>
+        <span class="kw">await</span> _stream.DisposeAsync();
+    }
+}
+
+<span class="kw">await using var</span> up = <span class="kw">new</span> <span class="ty">BlobUploader</span>();   <span class="cm">// scope end pe await up.DisposeAsync()</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Practical rules</b>Aapki class kisi IDisposable ko <b>own</b> karti hai → aap bhi IDisposable. Class <code>sealed</code> hai aur unmanaged direct nahi → simple <code>Dispose()</code>, koi finalizer nahi. <code>Dispose</code> kabhi exception throw na kare, aur idempotent ho. DI container se mile objects ko <b>khud dispose mat karo</b>, container karega. <code>DbContext</code>, <code>HttpResponseMessage</code>, <code>Stream</code>, <code>Timer</code> sab disposable hain. (<code>HttpClient</code> ko har request pe dispose karna anti-pattern hai: <code>IHttpClientFactory</code> use karo.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Covariance (<code>out</code>) aur contravariance (<code>in</code>)</h2>
+    <p class="step"><b>Covariance (<code>out T</code>)</b>: "zyada specific → kam specific" allowed. <code>IEnumerable&lt;string&gt;</code> ko <code>IEnumerable&lt;object&gt;</code> mein daal sakte ho, kyunki T sirf <b>bahar aata</b> hai (output). Jo string deta hai, wo object bhi deta hai.</p>
+    <p class="step"><b>Contravariance (<code>in T</code>)</b>: ulta. <code>IComparer&lt;object&gt;</code> ko <code>IComparer&lt;string&gt;</code> ki jagah use kar sakte ho, kyunki T sirf <b>andar jaata</b> hai (input). Jo kisi bhi object ko compare kar sake, wo string ko bhi kar lega.</p>
+<pre class="step"><code><span class="ty">IEnumerable</span>&lt;<span class="kw">string</span>&gt; names = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; { <span class="st">"a"</span> };
+<span class="ty">IEnumerable</span>&lt;<span class="kw">object</span>&gt; objs = names;            <span class="cm">// ✅ covariance: IEnumerable&lt;out T&gt;</span>
+
+<span class="ty">Action</span>&lt;<span class="kw">object</span>&gt; logAny = o => Console.WriteLine(o);
+<span class="ty">Action</span>&lt;<span class="kw">string</span>&gt; logStr = logAny;              <span class="cm">// ✅ contravariance: Action&lt;in T&gt;</span>
+<span class="ty">Func</span>&lt;<span class="kw">string</span>&gt; make = () => <span class="st">"x"</span>;
+<span class="ty">Func</span>&lt;<span class="kw">object</span>&gt; makeObj = make;                  <span class="cm">// ✅ Func&lt;out TResult&gt;</span>
+
+<span class="cm">// List&lt;object&gt; l = new List&lt;string&gt;();     ❌ class generic variance support nahi karte (invariant)</span>
+<span class="cm">// IEnumerable&lt;object&gt; i = new List&lt;int&gt;(); ❌ variance sirf reference types ke liye (int boxing chahiye)</span>
+
+<span class="kw">public interface</span> <span class="ty">IProducer</span>&lt;<span class="kw">out</span> <span class="ty">T</span>&gt; { <span class="ty">T</span> Get(); }           <span class="cm">// T sirf return mein</span>
+<span class="kw">public interface</span> <span class="ty">IHandler</span>&lt;<span class="kw">in</span> <span class="ty">T</span>&gt;   { <span class="kw">void</span> Handle(<span class="ty">T</span> msg); } <span class="cm">// T sirf parameter mein</span>
+<span class="cm">// public interface IBad&lt;out T&gt; { void Put(T x); }  ❌ CS1961: out T input position mein</span>
+
+<span class="cm">// ⚠️ Arrays ka purana unsafe covariance</span>
+<span class="kw">object</span>[] arr = <span class="kw">new string</span>[1];
+<span class="cm">// arr[0] = 42;   💥 runtime ArrayTypeMismatchException</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Interface / delegate</th><th>Variance</th><th>Matlab</th></tr>
+        <tr><td><code>IEnumerable&lt;out T&gt;</code>, <code>IReadOnlyList&lt;out T&gt;</code>, <code>IReadOnlyCollection&lt;out T&gt;</code></td><td>Covariant</td><td>Derived → base</td></tr>
+        <tr><td><code>IComparer&lt;in T&gt;</code>, <code>IEqualityComparer&lt;in T&gt;</code>, <code>IComparable&lt;in T&gt;</code></td><td>Contravariant</td><td>Base → derived</td></tr>
+        <tr><td><code>Func&lt;in T, out TResult&gt;</code>, <code>Action&lt;in T&gt;</code></td><td>Dono</td><td>Input in, output out</td></tr>
+        <tr><td><code>IList&lt;T&gt;</code>, <code>ICollection&lt;T&gt;</code>, <code>List&lt;T&gt;</code></td><td>Invariant</td><td>T andar bhi, bahar bhi (Add + indexer)</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Fruit basket</b>"Aam ki tokri" se aap <b>nikaal</b> sakte ho aur kehte ho "fruit mila": safe (out). Lekin "aam ki tokri" ko "fruit ki tokri" maan ke usme <b>kela daal</b> diya to gadbad: isliye <code>IList</code> invariant hai. Aur jo "koi bhi fruit kha sakta hai" (in), use aam do, wo kha lega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Interfaces in DI aur unit testing (mocking) + abstract class pointer</h2>
+    <p class="step">Testing ka golden rule: <b>jo cheez test ko slow ya unpredictable banaye</b> (time, DB, network, file, random) usko interface ke peeche rakho. Production mein real, test mein fake.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IEmailSender</span> { <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> body); }
+
+<span class="kw">public sealed class</span> <span class="ty">InvoiceService</span>(<span class="ty">TimeProvider</span> time, <span class="ty">IEmailSender</span> email)  <span class="cm">// .NET 8: TimeProvider built-in abstraction</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; RemindIfDueAsync(<span class="ty">Invoice</span> inv)
+    {
+        <span class="kw">if</span> (inv.DueDate &gt; time.GetUtcNow()) <span class="kw">return false</span>;
+        <span class="kw">await</span> email.SendAsync(inv.Email, <span class="st">"Payment due"</span>);
+        <span class="kw">return true</span>;
+    }
+}
+
+<span class="cm">// xUnit + Moq test: na asli email, na asli time</span>
+[<span class="ty">Fact</span>]
+<span class="kw">public async</span> <span class="ty">Task</span> Sends_reminder_when_due()
+{
+    <span class="kw">var</span> time  = <span class="kw">new</span> <span class="ty">FakeTimeProvider</span>(<span class="kw">new</span> <span class="ty">DateTimeOffset</span>(2026, 1, 10, 0, 0, 0, <span class="ty">TimeSpan</span>.Zero));
+    <span class="kw">var</span> email = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">IEmailSender</span>&gt;();
+    <span class="kw">var</span> sut   = <span class="kw">new</span> <span class="ty">InvoiceService</span>(time, email.Object);
+
+    <span class="kw">var</span> sent = <span class="kw">await</span> sut.RemindIfDueAsync(<span class="kw">new</span>() { DueDate = <span class="kw">new</span>(2026, 1, 1, 0, 0, 0, <span class="ty">TimeSpan</span>.Zero), Email = <span class="st">"a@x.com"</span> });
+
+    <span class="ty">Assert</span>.True(sent);
+    email.Verify(e => e.SendAsync(<span class="st">"a@x.com"</span>, <span class="ty">It</span>.IsAny&lt;<span class="kw">string</span>&gt;()), <span class="ty">Times</span>.Once);  <span class="cm">// interaction check</span>
+}</code></pre>
+<pre class="step"><code><span class="cm">// Ek interface, kai implementations (DI tricks)</span>
+builder.Services.AddScoped&lt;<span class="ty">INotifier</span>, <span class="ty">EmailNotifier</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">INotifier</span>, <span class="ty">SmsNotifier</span>&gt;();
+<span class="cm">// INotifier inject → LAST registered (SmsNotifier). IEnumerable&lt;INotifier&gt; inject → DONO milenge (fan-out)</span>
+
+<span class="cm">// .NET 8 keyed services: naam se chuno</span>
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPaymentGateway</span>, <span class="ty">StripeGateway</span>&gt;(<span class="st">"stripe"</span>);
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPaymentGateway</span>, <span class="ty">RazorpayGateway</span>&gt;(<span class="st">"razorpay"</span>);
+<span class="kw">public class</span> <span class="ty">CheckoutService</span>([<span class="ty">FromKeyedServices</span>(<span class="st">"razorpay"</span>)] <span class="ty">IPaymentGateway</span> gateway) { }</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>🔌 Interface</th><th>🧱 Abstract class</th></tr>
+        <tr><td>Rishta</td><td>"can-do" capability</td><td>"is-a" family</td></tr>
+        <tr><td>Multiple</td><td>✅ Kitne bhi</td><td>❌ Sirf ek base</td></tr>
+        <tr><td>State (instance fields)</td><td>❌</td><td>✅</td></tr>
+        <tr><td>Constructor</td><td>❌</td><td>✅ (protected)</td></tr>
+        <tr><td>Shared code</td><td>Default methods (C# 8, limited)</td><td>✅ Full (protected helpers, template method)</td></tr>
+        <tr><td>Structs implement kar sakte?</td><td>✅</td><td>❌</td></tr>
+      </table>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Poori detail</b>Interface vs abstract class ka full comparison, template method pattern aur "kab kya" ke scenarios agle topic mein hain: <a href="../03-Abstract-Class-vs-Interface/index.html" style="color:var(--blue)">⚖️ Abstract Class vs Interface</a>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir jawab kholo.</p>
+    <div class="step"><pre><code><span class="kw">interface</span> <span class="ty">IGreet</span> { <span class="kw">string</span> Hi(); }
+<span class="kw">class</span> <span class="ty">P</span> : <span class="ty">IGreet</span>
+{
+    <span class="kw">public string</span> Hi() => <span class="st">"class"</span>;
+    <span class="kw">string</span> <span class="ty">IGreet</span>.Hi() => <span class="st">"explicit"</span>;
+}
+<span class="kw">var</span> p = <span class="kw">new</span> <span class="ty">P</span>(); <span class="ty">IGreet</span> g = p;
+Console.WriteLine(p.Hi() + <span class="st">" "</span> + g.Hi());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>class explicit</code></b><br>Dono ek saath ho sakte hain. Class reference public method chalata hai; interface reference ke liye explicit implementation <b>jeet-ta</b> hai.</div></details></div>
+    <div class="step"><pre><code><span class="kw">interface</span> <span class="ty">ILog</span> { <span class="kw">void</span> Log() => Console.Write(<span class="st">"I "</span>); }
+<span class="kw">class</span> <span class="ty">A</span> : <span class="ty">ILog</span> { <span class="kw">public void</span> Log() => Console.Write(<span class="st">"A "</span>); }
+<span class="kw">class</span> <span class="ty">B</span> : <span class="ty">ILog</span> { }
+
+<span class="ty">ILog</span> a = <span class="kw">new</span> <span class="ty">A</span>(); <span class="ty">ILog</span> b = <span class="kw">new</span> <span class="ty">B</span>();
+a.Log(); b.Log();
+<span class="cm">// new B().Log();  ← ye line compile hogi?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>A I</code></b><br>A ka public <code>Log()</code> default method ko implement kar deta hai (most specific). B ne kuch nahi likha, to default body. Aur <code>new B().Log()</code> <b>compile error CS1061</b>: default member class reference se nahi dikhta.</div></details></div>
+    <div class="step"><pre><code><span class="kw">interface</span> <span class="ty">IName</span> { <span class="kw">string</span> N(); }
+<span class="kw">class</span> <span class="ty">Base</span> : <span class="ty">IName</span> { <span class="kw">public string</span> N() => <span class="st">"Base"</span>; }
+<span class="kw">class</span> <span class="ty">Derived</span> : <span class="ty">Base</span> { <span class="kw">public new string</span> N() => <span class="st">"Derived"</span>; }
+<span class="kw">class</span> <span class="ty">Derived2</span> : <span class="ty">Base</span>, <span class="ty">IName</span> { <span class="kw">public new string</span> N() => <span class="st">"Derived2"</span>; }
+
+<span class="ty">IName</span> x = <span class="kw">new</span> <span class="ty">Derived</span>(); <span class="ty">IName</span> y = <span class="kw">new</span> <span class="ty">Derived2</span>();
+Console.WriteLine(x.N() + <span class="st">" "</span> + y.N());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>Base Derived2</code></b><br>Interface mapping us class pe hoti hai jisne interface declare kiya. <code>Derived</code> ne sirf hide kiya (<code>new</code>), interface map nahi badla. <code>Derived2</code> ne <code>IName</code> dobara list karke <b>re-implement</b> kiya, to uska method map hua.</div></details></div>
+    <div class="step"><pre><code><span class="ty">IEnumerable</span>&lt;<span class="kw">string</span>&gt; s = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; { <span class="st">"a"</span> };
+<span class="ty">IEnumerable</span>&lt;<span class="kw">object</span>&gt; o1 = s;                  <span class="cm">// Line 1</span>
+<span class="ty">IList</span>&lt;<span class="kw">object</span>&gt; o2 = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt;();        <span class="cm">// Line 2</span>
+<span class="ty">IEnumerable</span>&lt;<span class="kw">object</span>&gt; o3 = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();    <span class="cm">// Line 3</span>
+<span class="ty">IComparer</span>&lt;<span class="kw">string</span>&gt; c = <span class="ty">Comparer</span>&lt;<span class="kw">object</span>&gt;.Default; <span class="cm">// Line 4</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Line 1 ✅, Line 2 ❌, Line 3 ❌, Line 4 ✅</b><br>Line 1: <code>IEnumerable&lt;out T&gt;</code> covariant. Line 2: <code>IList&lt;T&gt;</code> invariant. Line 3: variance value types (<code>int</code>) pe kaam nahi karti. Line 4: <code>IComparer&lt;in T&gt;</code> contravariant, object comparer string ke liye chalega.</div></details></div>
+    <div class="step"><pre><code><span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; Nums()
+{
+    Console.Write(<span class="st">"start "</span>);
+    <span class="kw">yield return</span> 1;
+    Console.Write(<span class="st">"mid "</span>);
+    <span class="kw">yield return</span> 2;
+}
+<span class="kw">var</span> q = Nums();
+Console.Write(<span class="st">"before "</span>);
+<span class="kw">foreach</span> (<span class="kw">var</span> n <span class="kw">in</span> q) Console.Write(n + <span class="st">" "</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>before start 1 mid 2</code></b><br>Iterator method call pe kuch nahi chalata (deferred). Code pehle <code>MoveNext()</code> pe shuru hota hai aur har <code>yield return</code> pe rukta hai.</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Ek-do line mein crisp jawab:</p>
+    <ul>
+      <li class="step"><b>Interface mein constructor ya instance field?</b> Nahi. Static fields aur static constructor (C# 8) allowed hain, instance state nahi.</li>
+      <li class="step"><b>Interface class se inherit kar sakta hai?</b> Nahi, sirf doosre interfaces se (aur kai se ek saath).</li>
+      <li class="step"><b>Explicit implementation <code>virtual</code> ho sakta hai?</b> Nahi. Derived class ko behaviour badalna ho to interface re-implement kare, ya explicit member andar ek <code>protected virtual</code> method call kare.</li>
+      <li class="step"><b>Interface method <code>async</code> declare kar sakte ho?</b> <code>async</code> implementation detail hai. Interface <code>Task</code>/<code>ValueTask</code> return karta hai, class <code>async</code> likhti hai.</li>
+      <li class="step"><b>Struct pe interface method call se boxing hoti hai?</b> Interface variable/cast se haan. Generic constraint (<code>where T : IFoo</code>) se nahi (constrained call).</li>
+      <li class="step"><b><code>Dispose()</code> do baar call ho jaaye to?</b> Pattern ke hisaab se idempotent hona chahiye: <code>_disposed</code> flag check karke dusri baar kuch na karo, exception nahi.</li>
+      <li class="step"><b><code>IComparer&lt;T&gt;</code> ki jagah lambda?</b> <code>Comparison&lt;T&gt;</code> delegate (<code>list.Sort((a,b) =&gt; ...)</code>) ya <code>Comparer&lt;T&gt;.Create(...)</code>.</li>
+      <li class="step"><b>Interface ka naam <code>I</code> se kyun?</b> .NET naming convention: call site pe turant pata chale ki abstraction hai. Compiler ko farak nahi padta.</li>
+      <li class="step"><b>Do registrations ek interface ki, inject kya hoga?</b> Single inject pe last wala; <code>IEnumerable&lt;T&gt;</code> pe sab, registration order mein. Naam se chahiye to keyed services (.NET 8).</li>
+      <li class="step"><b>Har class ke liye interface banana chahiye?</b> Nahi. Jahan swap, mocking (I/O boundary) ya multiple implementations ho wahan. DTOs/entities/simple helpers ke liye nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Interface kya hai aur kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Socket ka contract: koi bhi device lagao, chalega. Phir 3 benefit: loose coupling, testing, multiple capabilities.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface ek contract hai jo define karta hai ki implementing type ko kaunse members dene hain, bina ye bataye ki kaise. Ye 'can-do' relationship dikhata hai. Main iska use loose coupling ke liye karta hoon: jaise mera <code>OrdersController</code> sirf <code>INotifier</code> pe depend karta hai, to Email se SMS pe switch karna sirf DI registration ka change hai. Isse unit testing mein mocks lagana aasaan hota hai, aur ek class kai interfaces implement karke multiple capabilities de sakti hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition ke turant baad <b>DI wala real example</b> do. "Contract" + "loose coupling" + "testability", ye teen keywords zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Explicit interface implementation kya hai? Kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do interfaces, same method naam. Ya member ko class ke public API se chhupana.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Explicit implementation mein member ko interface naam ke saath implement karte hain, jaise <code>void IPrinter.Start()</code>. Uspe access modifier nahi lagta aur wo sirf interface reference se call hota hai. Main ise do cases mein use karta hoon: jab do interfaces mein same signature ka member ho aur dono ka behaviour alag chahiye, aur jab kisi member ko class ke normal public surface se chhupana ho. Framework mein iska example hai <code>IEnumerable&lt;T&gt;</code> implement karte waqt non-generic <code>IEnumerable.GetEnumerator()</code> ko explicitly implement karna."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>IEnumerable</code> wala framework example dena dikhata hai ki aapne ye real code mein dekha hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Default interface methods (C# 8) kya hain? Kya isse interface abstract class ban gaya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Purpose = versioning. Lekin state (fields) aur constructor ab bhi nahi, to abstract class ka replacement nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 8 se interface members ko default body de sakte hain. Iska main purpose API versioning hai: library author interface mein naya member add kar sakta hai bina existing implementations tode. Lekin ye abstract class nahi bana, kyunki interface mein ab bhi instance fields aur constructors nahi ho sakte, to wo state hold nahi kar sakta. Aur default method sirf interface reference se dikhta hai. Iske liye runtime support chahiye, yaani .NET Core 3.0 ya usse upar, .NET Framework pe ye kaam nahi karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Purpose versioning hai, state ab bhi nahi" — is ek line se aap trap question jeet jaate ho.</div>
+    </details>
+
+    <details class="step"><summary>Q4. C# multiple inheritance support karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Class se nahi, interface se haan. Diamond problem ki wajah se.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Classes ke level pe nahi. Ek class sirf ek base class se inherit kar sakti hai, taaki diamond problem na ho, jahan do parents mein same method ki alag implementations hon aur ambiguity aaye. Lekin ek class ya struct kitne bhi interfaces implement kar sakte hain, to multiple 'can-do' capabilities mil jaati hain. Default interface methods mein agar ambiguity aaye, to compiler class ko explicitly us member ko implement karne ke liye force karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line (DIM ambiguity) bonus depth hai. Time ho to bolo, warna skip.</div>
+    </details>
+
+    <details class="step"><summary>Q5. IDisposable kab implement karte ho? using kya karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Unmanaged ya costly resources (file, DB connection, socket) ko time pe chhodne ke liye. GC ka wait nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab meri class koi unmanaged ya costly resource hold karti hai, jaise file stream, DB connection ya HttpClient handler, ya kisi aur IDisposable object ko own karti hai, tab main <code>IDisposable</code> implement karta hoon. <code>using</code> statement compiler ke through try-finally ban jaata hai, to scope khatam hone pe, exception aaye tab bhi, <code>Dispose()</code> call hota hai. Async resources ke liye <code>IAsyncDisposable</code> aur <code>await using</code> use karta hoon. ASP.NET Core mein DI container scoped services ko request end pe khud dispose karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"using = try/finally" bolna aur DI container ka disposal mention karna practical experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Real project mein interfaces kaise use kiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>STAR story: repository + notifier interfaces, DI, mocking, swap implementation.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Hamare order management API mein humne <code>IOrderRepository</code> aur <code>INotifier</code> jaise interfaces banaye, aur DI container mein unke concrete implementations register kiye. Controllers aur services sirf interfaces pe depend karte the. Jab business ne email ke saath SMS notification maanga, to humne naya <code>SmsNotifier</code> banaya aur registration badla, controller ka code touch nahi hua. Unit tests mein Moq se interfaces mock kiye, to tests bina database ke milliseconds mein chalte the."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Result mein <b>measurable impact</b> bolo: "code touch nahi hua", "tests fast chale".</div>
+    </details>
+
+          <details class="step"><summary>Q7. Interface aur abstract class mein kya fark hai? (short version)</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interface = driving license (capability, kai ho sakte). Abstract class = khandaan (ek hi, sath mein virasat: state + code).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface 'can-do' contract hai: ek type kitne bhi interfaces implement kar sakta hai, structs bhi, lekin interface instance state ya constructor nahi rakh sakta. Abstract class 'is-a' base hai: sirf ek inherit hoti hai, lekin wo fields, constructors, protected helpers aur partially implemented logic de sakti hai. C# 8 ke default methods se gap thoda kam hua, lekin state ka fark ab bhi hai. Main public contracts aur DI boundaries ke liye interface leta hoon, aur jab related classes mein real shared state ya template-method style flow ho, tab abstract class. Kai baar dono: interface contract, aur ek abstract base class convenience ke liye."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Dono saath use karta hoon" wali line practical maturity dikhati hai. Detail ke liye agla topic padho.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Static abstract members (C# 11) kya hain? Generic math kaise kaam karta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle contract sirf "har object ye kar sake" bolta tha. Ab "har <b>type</b> ke paas ye static cheez ho" bhi bol sakta hai: jaise har number type ke paas <code>Zero</code> aur <code>+</code> ho.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 11 se interface mein <code>static abstract</code> aur <code>static virtual</code> members declare kar sakte hain, including operators. Iska matlab implementing type ko wo static members dene padenge, aur generic code type parameter pe hi unhe call kar sakta hai, jaise <code>T.Zero</code>, <code>T.Parse(s, null)</code> ya <code>a + b</code>. .NET 7 ka generic math isi pe bana hai: <code>INumber&lt;T&gt;</code>, <code>IAdditionOperators&lt;TSelf, TOther, TResult&gt;</code>, <code>IParsable&lt;T&gt;</code>. Isse ek <code>Sum&lt;T&gt;</code> method int, double, decimal sab ke liye bina boxing aur bina duplication ke likh sakte hain. Ye usually curiously recurring pattern <code>where TSelf : IFoo&lt;TSelf&gt;</code> ke saath aata hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>IParsable&lt;T&gt;</code> ka example practical hai (generic config/route parsing). Ye bolna "library-level" samajh dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Covariance aur contravariance kya hain? <code>out</code>/<code>in</code> kab lagate ho?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Aam ki tokri se nikaalna = fruit milna (out, safe). Fruit khaane wala aam bhi kha lega (in, safe). Tokri mein daalna + nikaalna dono = invariant.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Variance generic interfaces aur delegates mein type parameters ke beech implicit reference conversion allow karta hai. Covariance, <code>out T</code>, jab T sirf output mein ho: isliye <code>IEnumerable&lt;string&gt;</code> ko <code>IEnumerable&lt;object&gt;</code> mein assign kar sakte hain. Contravariance, <code>in T</code>, jab T sirf input mein ho: <code>IComparer&lt;object&gt;</code> ya <code>Action&lt;object&gt;</code> ko string wale ki jagah use kar sakte hain. Ye sirf interfaces aur delegates pe, aur sirf reference type arguments ke liye kaam karta hai; classes jaise <code>List&lt;T&gt;</code> invariant hain. Compiler galat position pe T use karne nahi deta (CS1961). Arrays ki covariance purani aur unsafe hai, runtime pe <code>ArrayTypeMismatchException</code> de sakti hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Real use bolo: "Apne <code>IHandler&lt;in TEvent&gt;</code> ko contravariant banaya taaki base event handler derived events bhi handle kare."</div>
+          </details>
+
+          <details class="step"><summary>Q10. IDisposable ka full pattern samjhao. Dispose(bool) aur GC.SuppressFinalize kyun?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do raste cleanup ke: aap khud (Dispose, sab saaf) ya housekeeping (finalizer, sirf unmanaged). <code>SuppressFinalize</code> = "housekeeping ko mat bulao, maine kar diya".</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Public <code>Dispose()</code> <code>Dispose(true)</code> call karta hai aur phir <code>GC.SuppressFinalize(this)</code>, taaki object finalization queue se hat jaaye aur ek GC jaldi free ho. <code>protected virtual Dispose(bool disposing)</code> mein, disposing true ho to managed disposables bhi dispose karte hain, aur dono cases mein unmanaged resources free karte hain. Finalizer sirf tab likhte hain jab class directly unmanaged handle rakhti ho, aur wo <code>Dispose(false)</code> call karta hai kyunki finalizer ke time managed objects ka state reliable nahi. Dispose idempotent hona chahiye, disposed object pe call ho to <code>ObjectDisposedException</code>. Async cleanup ke liye <code>IAsyncDisposable</code> + <code>await using</code>. Aur sealed class jisme sirf managed resources hain, uske liye simple Dispose kaafi hai, finalizer nahi."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Aaj kal <code>SafeHandle</code> ki wajah se khud finalizer bahut rare hai" bolna modern .NET awareness dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q11. IComparable&lt;T&gt;, IComparer&lt;T&gt; aur IEquatable&lt;T&gt; mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>IComparable = khiladi ki apni ranking. IComparer = alag judge jo kisi bhi criteria se rank kare. IEquatable = "kya dono same hain?" (order nahi, sirf barabari).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>IComparable&lt;T&gt;</code> type khud implement karta hai aur apna natural order deta hai via <code>CompareTo</code>, jo <code>List.Sort()</code> ya <code>SortedSet</code> use karte hain. <code>IComparer&lt;T&gt;</code> ek alag object hai jo <code>Compare(x, y)</code> deta hai, to ek type ke kai orders bana sakte hain ya aise type ko sort kar sakte hain jo aapka nahi hai. <code>IEquatable&lt;T&gt;</code> sirf equality ke liye hai, typed <code>Equals(T)</code> deta hai jo boxing aur casts bachata hai, aur Dictionary/HashSet ise prefer karte hain; iske saath <code>GetHashCode</code> consistent hona zaroori hai. Equality ka external version <code>IEqualityComparer&lt;T&gt;</code> hai, jaise <code>StringComparer.OrdinalIgnoreCase</code>."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"-able = type khud, -er = bahar wala helper" ye naming trick bolo, yaad bhi rehta hai.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Design) Multiple payment gateways (Stripe, Razorpay, PayPal) support karne ka system design karo.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi socket (<code>IPaymentGateway</code>), kai plugs. Kaunsa plug lagana hai wo runtime pe decide (Strategy pattern).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main ek chhota, focused interface banaunga, jaise <code>IPaymentGateway</code> with <code>ChargeAsync</code> aur <code>RefundAsync</code>, aur ek <code>Name</code> property, taaki ISP follow ho. Har provider ka alag sealed implementation hoga jo apna SDK aur retries handle kare. DI mein sab register karunga, ya to <code>IEnumerable&lt;IPaymentGateway&gt;</code> inject karke ek resolver/strategy class se name ke basis pe choose karunga, ya .NET 8 keyed services use karunga. Checkout service sirf interface pe depend karegi, to naya gateway add karna sirf nayi class + ek registration hai, existing code nahi badlega, yaani Open/Closed. Unit tests mein gateway ko Moq se mock karunga, aur har implementation ke integration tests alag. Agar gateways mein common logic ho, jaise logging ya idempotency keys, to ek abstract base class ya decorator use kar sakta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Design answers mein SOLID ke naam (ISP, OCP, DIP) aur ek pattern (Strategy/Decorator) naturally daalo, list ki tarah nahi.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Interface = contract / can-do; no instance fields, no ctor; members default public; class = 1 base + N interfaces.</li>
+            <li class="step">Explicit impl: naam clash, alag return type (<code>IEnumerable.GetEnumerator</code>), API chhupana; sirf interface reference se; virtual nahi.</li>
+            <li class="step">Interface multiple interfaces extend kar sakta; base class ka interface mapping <code>new</code> se nahi badalta, re-implement karo.</li>
+            <li class="step">Marker interface = type-check/constraint; attribute = metadata.</li>
+            <li class="step">C# 8: default, private, static, protected, sealed members. C# 11: <code>static abstract</code>/<code>static virtual</code> → <code>INumber&lt;T&gt;</code>, <code>IParsable&lt;T&gt;</code>.</li>
+            <li class="step">Diamond (DIM): most specific implementation; ambiguity = CS8705 → class khud implement kare.</li>
+            <li class="step"><code>yield</code> = compiler state machine, deferred; foreach = GetEnumerator + MoveNext + Current + Dispose.</li>
+            <li class="step">IComparable (type khud, natural order) vs IComparer (bahar, kai orders); IEquatable + GetHashCode consistent.</li>
+            <li class="step">Dispose pattern: <code>Dispose()</code> → <code>Dispose(true)</code> + <code>SuppressFinalize</code>; finalizer → <code>Dispose(false)</code>; idempotent; <code>await using</code> for async.</li>
+            <li class="step">Variance: <code>out</code> = output only (IEnumerable), <code>in</code> = input only (IComparer, Action); sirf interfaces/delegates + reference types.</li>
+            <li class="step">DI/testing: I/O boundaries interface ke peeche; Moq <code>Setup</code>/<code>Verify</code>; <code>IEnumerable&lt;T&gt;</code> = all registrations; keyed services (.NET 8).</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="02-structs.html">◀ Pichla: 📦 Structs</a>
+    <a href="../03-Abstract-Class-vs-Interface/index.html">Agla topic: ⚖️ Abstract Class vs Interface ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  /* ---------- Socket demo ---------- */
+  const plugInfo = {
+    email:   { el: 'pEmail',   icon: '📧', ok: true,  msg: '✅ EmailNotifier fit ho gaya (INotifier implement karta hai).\n→ notifier.SendAsync("a@x.com", "Order shipped") → 📧 Mail bheja!' },
+    sms:     { el: 'pSms',     icon: '📱', ok: true,  msg: '✅ SmsNotifier bhi fit!\n→ notifier.SendAsync("98xxxxxx", "Order shipped") → 📱 SMS gaya. Service ka code same raha.' },
+    push:    { el: 'pPush',    icon: '🔔', ok: true,  msg: '✅ PushNotifier bhi fit!\n→ 🔔 Mobile pe push notification. Naya channel, zero change in service.' },
+    printer: { el: 'pPrinter', icon: '❌', ok: false, msg: "❌ Compile error CS1503: cannot convert from 'Printer' to 'INotifier'.\n→ Printer ne contract sign hi nahi kiya, to socket mein nahi lagega." }
+  };
+  let plugTimers = [];
+  function plug(key) {
+    const p = plugInfo[key], sock = document.getElementById('socket'), plugEl = document.getElementById(p.el);
+    plugEl.classList.remove('go'); void plugEl.offsetWidth; plugEl.classList.add('go');
+    sock.classList.remove('ok', 'bad'); void sock.offsetWidth;
+    sock.classList.add(p.ok ? 'ok' : 'bad');
+    document.getElementById('slot').textContent = p.icon;
+    document.getElementById('plugLog').textContent = p.msg;
+  }
+  function plugAuto() {
+    plugTimers.forEach(clearTimeout); plugTimers = [];
+    ['email', 'sms', 'printer'].forEach((k, i) => plugTimers.push(setTimeout(() => plug(k), 300 + i * 1800)));
+  }
+
+  /* ---------- Explicit impl demo ---------- */
+  let expTimers = [];
+  function callStart(kind) {
+    const faces = { cls: document.getElementById('fClass'), pr: document.getElementById('fPrinter'), sc: document.getElementById('fScanner') };
+    Object.values(faces).forEach(f => f.classList.remove('lit', 'err'));
+    const log = document.getElementById('expLog');
+    if (kind === 'class') {
+      faces.cls.classList.add('err');
+      log.textContent = "❌ CS1061: 'SmartDevice' does not contain a definition for 'Start'.\n→ Explicit members class reference pe dikhte hi nahi.";
+    } else if (kind === 'printer') {
+      faces.pr.classList.add('lit');
+      log.textContent = '✅ IPrinter reference → IPrinter.Start() chala → 🖨️ Printing shuru';
+    } else {
+      faces.sc.classList.add('lit');
+      log.textContent = '✅ IScanner reference → IScanner.Start() chala → 📠 Scanning shuru';
+    }
+  }
+  function explicitAuto() {
+    expTimers.forEach(clearTimeout); expTimers = [];
+    ['class', 'printer', 'scanner'].forEach((k, i) => expTimers.push(setTimeout(() => callStart(k), 300 + i * 1600)));
+  }
+
+  /* ---------- Diamond (DIM) resolution demo ---------- */
+  let diaTimers = [];
+  function diamondRun(n) {
+    const g = id => document.getElementById(id);
+    ['dA', 'dB', 'dC', 'dD'].forEach(id => g(id).classList.remove('win', 'clash'));
+    g('dBs').textContent = n >= 2 ? 'string IA.M() => "IB"' : '(kuch override nahi)';
+    g('dCs').textContent = n >= 3 ? 'string IA.M() => "IC"' : '(kuch override nahi)';
+    g('dDs').textContent = n === 4 ? 'public string M() => "D"' : '(M nahi likha)';
+    const log = g('diaLog');
+    if (n === 1) { g('dA').classList.add('win'); log.textContent = '✅ Sirf IA ke paas body hai → wahi most specific.\n((IA)new D()).M() → "IA"'; }
+    else if (n === 2) { g('dB').classList.add('win'); log.textContent = '✅ IB ne IA.M override kiya, IC ne nahi → IB more specific.\n((IA)new D()).M() → "IB"'; }
+    else if (n === 3) { g('dB').classList.add('clash'); g('dC').classList.add('clash'); g('dD').classList.add('clash'); log.textContent = "❌ CS8705: 'IA.M()' ka koi most specific implementation nahi.\nIB aur IC dono barabar specific hain → ambiguity. Class ko khud implement karna padega."; }
+    else { g('dD').classList.add('win'); log.textContent = '✅ Class ka apna implementation sabse specific hota hai.\nAmbiguity khatam → ((IA)new D()).M() → "D"'; }
+  }
+  function diamondAuto() {
+    diaTimers.forEach(clearTimeout); diaTimers = [];
+    [1, 2, 3, 4].forEach((n, i) => diaTimers.push(setTimeout(() => diamondRun(n), 300 + i * 1900)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Ek C# class kitne interfaces implement kar sakti hai?", o: ["Sirf 1", "Maximum 2", "Kitne bhi", "Ek bhi nahi agar base class hai"], a: 2 },
+    { q: "Interface mein kya NAHI ho sakta?", o: ["Method signature", "Property", "Instance field", "Default method (C# 8+)"], a: 2, why: "Interface state hold nahi karta. Static fields allowed hain, instance fields nahi." },
+    { q: "void IPrinter.Start() wala explicit member kaise call hoga?", o: ["d.Start()", "((IPrinter)d).Start()", "SmartDevice.Start()", "Call nahi ho sakta"], a: 1, why: "Explicit members sirf interface reference se accessible hain." },
+    { q: "Default interface methods ka main purpose?", o: ["Multiple class inheritance", "Interface mein state rakhna", "Bina implementations tode interface ko evolve karna (versioning)", "Performance"], a: 2 },
+    { q: "ASP.NET Core mein AddScoped&lt;INotifier, EmailNotifier&gt;() ka fayda?", o: ["Code fast chalta hai", "Controller concrete class pe depend nahi karta, swap aur mocking easy", "Email free mein jaata hai", "Koi fayda nahi"], a: 1, why: "Dependency Inversion: abstraction pe depend karo." },
+    { q: "IEnumerable&lt;object&gt; o = new List&lt;string&gt;(); kyun compile hota hai?", o: ["List special hai", "IEnumerable<out T> covariant hai", "Boxing hoti hai", "Compile nahi hota"], a: 1, why: "out T = sirf output; string → object safe. IList&lt;T&gt; invariant hai, wahan nahi chalega." },
+    { q: "Dispose() ke andar GC.SuppressFinalize(this) kyun?", o: ["Object turant delete karne ke liye", "Finalizer ab zaroori nahi, object finalization queue se hat jaaye", "GC band karne ke liye", "Memory leak ke liye"], a: 1 },
+    { q: "IB : IA aur IC : IA dono IA.M() ko default body se override karte hain. class D : IB, IC { } ?", o: ["IB wala chalega", "IC wala chalega", "Compile error CS8705 (most specific nahi)", "IA wala chalega"], a: 2, why: "Ambiguity: class ko khud M() implement karna padega." }
+  ]);
+</script>
+</body>
+</html>

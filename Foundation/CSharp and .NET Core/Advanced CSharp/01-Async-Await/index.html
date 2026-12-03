@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⏳ Async and Await | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  header { background: linear-gradient(135deg, #0c4a6e, #6d28d9); }
+  /* Waiter animation */
+  .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+  .lane { background: #0b1120; border: 2px solid #334155; border-radius: 12px; padding: 10px; }
+  .lane h4 { margin: 0 0 8px; font-size: .9rem; }
+  .lane.sync h4 { color: var(--red); } .lane.async h4 { color: var(--green); }
+  .floor { position: relative; height: 120px; border-radius: 8px; background: #1e293b; }
+  .tbl3 { position: absolute; top: 10px; width: 22%; text-align: center; font-size: .75rem; }
+  .tbl3 .t { font-size: 1.6rem; display: block; }
+  .tbl3 .ts { display: block; min-height: 1.2em; color: var(--muted); font-size: .72rem; }
+  .tbl3.wait .ts { color: var(--red); } .tbl3.served .ts { color: var(--green); }
+  .kitchen { position: absolute; top: 10px; right: 2%; width: 20%; text-align: center; font-size: .72rem; color: var(--orange); }
+  .kitchen .t { font-size: 1.6rem; display: block; }
+  .waiter { position: absolute; bottom: 6px; left: 2%; font-size: 1.6rem; transition: left .6s ease; }
+  .waiter.stuck { animation: shake .4s infinite; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+  .score2 { font-family: Consolas, monospace; font-size: .8rem; margin-top: 6px; color: var(--muted); }
+  /* Thread pool meter */
+  .pool { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0; }
+  .th { width: 42px; height: 38px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; display: flex; align-items: center; justify-content: center; font-size: .7rem; font-family: Consolas, monospace; transition: background .3s, border-color .3s; }
+  .th.busy { background: #7f1d1d; border-color: var(--red); }
+  .th.work { background: #14532d; border-color: var(--green); }
+  .queue { text-align: center; font-family: Consolas, monospace; font-size: .85rem; color: var(--yellow); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⏳ Async and Await</h1>
+  <p>Advanced C# · Topic 01 · "Intezaar karo, par thread ko pakad ke mat baitho"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-async-basics.html">🧩 Async Basics</a>
+    <a href="02-async-internals-pitfalls.html">🔬 Internals &amp; Pitfalls</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Is topic ke 2 concept pages hain: <b>Basics</b> (kaise use karein) aur <b>Internals &amp; Pitfalls</b> (andar kya hota hai, kahan phaste hain).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 Async exist kyun karta hai?</h2>
+    <p class="step">Aapka code zyadatar time <b>CPU pe calculation nahi karta</b>. Wo <b>intezaar karta hai</b>: database ka jawab, HTTP API ka response, file disk se padhna, message queue. Isko <b>I/O-bound</b> kaam kehte hain.</p>
+    <p class="step">Synchronous code mein jab tak DB jawab nahi deta, <b>thread wahin block</b> hokar baitha rehta hai. Kuch kaam nahi kar raha, phir bhi kisi aur ko mil bhi nahi sakta.</p>
+    <p class="step">Thread sasta nahi hai: har thread ka apna <b>stack (Windows pe default ~1 MB reserve)</b>, kernel object, aur OS ke liye <b>context switching</b> ka cost. 1000 blocked threads = memory waste + scheduler pe load.</p>
+    <p class="step"><b>async/await</b> ka idea: "Jab tak I/O ka jawab nahi aata, thread ko <b>wapas pool mein chhod do</b>. Jawab aane pe koi bhi free thread baaki kaam continue kar dega."</p>
+    <div class="box tip step"><b class="lbl">💡 Ek line mein</b>Async = <b>scalability</b> (kam threads mein zyada requests) + <b>responsiveness</b> (UI freeze nahi hota). Ye kaam ko <b>fast nahi</b> banata; ek single request ka time lagbhag same rehta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🍽️ Samjho aise: Restaurant ka waiter</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Sync waiter</b>Table 1 ka order liya, kitchen mein diya, aur <b>kitchen ke bahar khada ho gaya</b> jab tak khana na bane. Table 2 aur 3 wale bhooke baithe hain. Zyada customers aaye to restaurant ko <b>zyada waiters hire</b> karne padenge (zyada threads).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Async waiter</b>Table 1 ka order liya, kitchen ko diya, aur <b>turant Table 2 pe chala gaya</b>. Kitchen ne ghanti bajayi ("khana ready", yaani I/O complete) to wapas aakar serve kiya. <b>Ek hi waiter</b> kai tables sambhal leta hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Mapping</b>Waiter = <b>thread</b>. Kitchen = <b>database / HTTP / disk</b>. Ghanti = <b>I/O completion</b> (OS notification). Order slip = <b>Task</b> (promise ki khana aayega). "Ghanti pe wapas aana" = <b>continuation</b> after <code>await</code>.</div>
+    <div class="demo step" data-onshow="playWaiter">
+      <span class="tag">ANIMATION · sync vs async waiter</span>
+      <div class="lanes">
+        <div class="lane sync">
+          <h4>❌ Sync waiter (blocking)</h4>
+          <div class="floor">
+            <div class="tbl3" id="s0" style="left:2%"><span class="t">🍽️</span>T1<span class="ts"></span></div>
+            <div class="tbl3" id="s1" style="left:26%"><span class="t">🍽️</span>T2<span class="ts"></span></div>
+            <div class="tbl3" id="s2" style="left:50%"><span class="t">🍽️</span>T3<span class="ts"></span></div>
+            <div class="kitchen"><span class="t">👨‍🍳</span>Kitchen</div>
+            <div class="waiter" id="wS">🧍</div>
+          </div>
+          <div class="score2" id="scS">Served: 0 / 3</div>
+        </div>
+        <div class="lane async">
+          <h4>✅ Async waiter (non-blocking)</h4>
+          <div class="floor">
+            <div class="tbl3" id="a0" style="left:2%"><span class="t">🍽️</span>T1<span class="ts"></span></div>
+            <div class="tbl3" id="a1" style="left:26%"><span class="t">🍽️</span>T2<span class="ts"></span></div>
+            <div class="tbl3" id="a2" style="left:50%"><span class="t">🍽️</span>T3<span class="ts"></span></div>
+            <div class="kitchen"><span class="t">👨‍🍳</span>Kitchen</div>
+            <div class="waiter" id="wA">🏃</div>
+          </div>
+          <div class="score2" id="scA">Served: 0 / 3</div>
+        </div>
+      </div>
+      <div class="center"><button onclick="playWaiter()">▶ Phir se chalao</button></div>
+      <div class="log" id="waiterLog">// Restaurant khulne wala hai...</div>
+    </div>
+    <ul>
+      <li class="step">Sync waiter ka zyada time <b>kitchen ke bahar khade rehne</b> mein gaya (blocked thread). Async waiter ka time <b>actually kaam</b> karne mein gaya.</li>
+      <li class="step">Dhyan do: khana banne ka time (I/O latency) <b>dono mein same</b> hai. Async ne kitchen fast nahi kiya, sirf waiter ko free rakha.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🏊 Thread pool aur web server ki scalability</h2>
+    <p class="step">.NET mein ek <b>ThreadPool</b> hota hai: pehle se bane reusable worker threads. ASP.NET Core har incoming request ko pool ke kisi thread pe chalata hai.</p>
+    <p class="step">Pool ka minimum default ≈ CPU cores ke barabar hota hai. Usse zyada demand pe naye threads <b>dheere-dheere</b> inject hote hain (starvation detection + hill-climbing, roughly har ~0.5 second mein ek). Isliye burst traffic mein blocked threads = <b>requests queue mein atak jaati hain</b>.</p>
+    <div class="demo step" data-onshow="playPool">
+      <span class="tag">ANIMATION · 4 pool threads, 8 requests (har ek 2s DB call)</span>
+      <div class="center"><b id="poolTitle">Sync mode</b></div>
+      <div class="pool" id="pool"></div>
+      <div class="queue" id="poolQ">Queue: -</div>
+      <div class="center">
+        <button onclick="playPool()">▶ Sync (blocking)</button>
+        <button class="ok" onclick="playPoolAsync()">▶ Async (await)</button>
+      </div>
+      <div class="log" id="poolLog">// Requests aane wali hain...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Sync</b>: 4 threads DB ka wait karte hue <span style="color:var(--red)">laal</span> (blocked). Baaki 4 requests queue mein. Total ≈ 4s.</li>
+      <li class="step"><b>Async</b>: thread sirf thodi der <span style="color:var(--green)">hara</span> (actual CPU kaam), phir <code>await</code> pe free. 4 threads ne 8 requests ek saath "in-flight" rakh di. Total ≈ 2.5s.</li>
+      <li class="step">Real duniya mein ye fark aur bada hai: 10,000 concurrent slow requests ke liye sync ko ~10,000 threads chahiye, async ko kuch dozen.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Kaam ka type</th><th>Example</th><th>Sahi tool</th></tr>
+        <tr><td>I/O-bound</td><td>DB query, HTTP call, file read, Azure Blob, Service Bus</td><td><code>await</code> async API (<code>ToListAsync</code>, <code>GetAsync</code>). <b>Koi extra thread nahi.</b></td></tr>
+        <tr><td>CPU-bound</td><td>Image resize, hashing, bada calculation</td><td>UI/console app mein <code>Task.Run</code> se offload; server pe seedha sync chalao ya parallelism (Topic 04)</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Famous line (Stephen Cleary)</b>"<b>There is no thread.</b>" Jab aap <code>await httpClient.GetAsync()</code> karte ho, to network ka jawab aane tak <b>koi bhi thread</b> us request ke liye block nahi hota. OS ka I/O completion mechanism (Windows pe IOCP, Linux pe epoll) jawab aane pe notify karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🗺️ Is topic ke pages</h2>
+    <div class="grid step">
+      <a class="tcard" href="01-async-basics.html"><span class="big">🧩</span><b>Part 1: Async Basics</b><br>async/await keywords, Task / Task&lt;T&gt; / ValueTask, async void, I/O vs CPU-bound, CancellationToken, IProgress, IAsyncEnumerable, ASP.NET Core + EF Core, thread-release timeline animation.</a>
+      <a class="tcard" href="02-async-internals-pitfalls.html"><span class="big">🔬</span><b>Part 2: Internals &amp; Pitfalls</b><br>State machine (MoveNext), awaiter pattern, SynchronizationContext, ConfigureAwait(false), classic deadlock animation, sync-over-async, ValueTask rules, exceptions, fire-and-forget, AsyncLocal, TaskCompletionSource.</a>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Order</b>Pehle Part 1 karo. Part 2 senior interviews ka "kyun" aur "production mein kya toota" wala hissa hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo.</p>
+
+    <details class="step"><summary>Q1. Async programming kyun chahiye? Kya ye code ko fast banata hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Waiter example: kitchen utni hi der lagayega. Fayda ye hai ki waiter (thread) idle khada nahi rehta.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Async ka main goal speed nahi, <b>scalability aur responsiveness</b> hai. Jab code I/O ka wait karta hai, jaise DB ya HTTP call, to synchronous code mein thread block ho jaata hai aur kuch kaam nahi karta. <code>await</code> us waqt thread ko thread pool ko wapas de deta hai, aur I/O complete hone pe continuation kisi free thread pe chalta hai. Server pe isse kam threads mein zyada concurrent requests handle hoti hain, aur UI app mein UI thread freeze nahi hota. Ek single request ka latency lagbhag same rehta hai, balki state machine ka thoda overhead bhi hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Fast nahi, scalable" pehli line mein bol do. Ye common misconception hai, interviewer isi ko test karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. I/O-bound aur CPU-bound kaam mein kya fark hai, aur dono ko async kaise handle karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>I/O-bound = kitchen ka wait (waiter free ho sakta hai). CPU-bound = waiter khud sabzi kaat raha hai (koi to haath lagayega hi).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"I/O-bound kaam mein time external system ke wait mein jaata hai, isliye wahan main naturally async API use karke <code>await</code> karta hoon, jaise <code>ToListAsync</code> ya <code>HttpClient.GetAsync</code>, isme koi extra thread nahi lagta. CPU-bound kaam mein CPU hi busy hai, to async se thread free nahi ho sakta. UI ya desktop app mein main use <code>Task.Run</code> se background thread pe bhejta hoon taaki UI responsive rahe. ASP.NET Core mein <code>Task.Run</code> se koi fayda nahi, kyunki request already pool thread pe hai; wahan main seedha sync chalata hoon ya bade kaam ko background queue mein daalta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"ASP.NET Core mein Task.Run se I/O wrap mat karo" bolna strong senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Thread pool starvation kya hai? Async isse kaise bachata hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Saare waiters kitchen ke bahar khade hain. Naye customers gate pe line mein. Manager naye waiter dheere-dheere hire karta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Thread pool starvation tab hoti hai jab pool ke saare threads block ho jaate hain, aksar sync-over-async jaise <code>.Result</code> ya <code>.Wait()</code> ki wajah se, aur naye kaam ke liye koi thread free nahi bachta. Pool naye threads dheere inject karta hai, isliye latency achanak badh jaati hai, CPU low dikhta hai aur requests timeout hone lagti hain. Async all the way se threads I/O ke dauran free rehte hain, to pool starve nahi hota. Diagnose karne ke liye main <code>dotnet-counters</code> mein ThreadPool Queue Length aur Thread Count dekhta hoon, aur <code>dotnet-stack</code> ya memory dump mein dekhta hoon ki threads kahan block hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Symptoms (low CPU + high latency + badhti thread count) bolna production experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Async aur multithreading same cheez hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek waiter kai tables (async: concurrency bina extra threads) vs kai waiters ek saath (multithreading: parallelism).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi. Async <b>non-blocking waiting</b> ka model hai, multithreading ek saath kai threads pe kaam chalane ka. Async I/O operation ke dauran koi thread use hi nahi hota, isliye ek hi thread kai operations ko concurrently manage kar sakta hai. Haan, continuation kisi pool thread pe chal sakta hai, isliye async code multithreaded environment mein chalta hai, lekin async ka matlab naya thread banana nahi hai. <code>async</code> keyword khud koi thread create nahi karta; sirf <code>Task.Run</code> jaisi cheezein pool pe kaam bhejti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Concurrency ≠ parallelism" ka zikr karo aur bolo "detail Task vs Thread topic mein".</div>
+    </details>
+  </div>
+
+  <div class="pager step">
+    <a href="../index.html">◀ Pichla: Advanced Home</a>
+    <a href="01-async-basics.html">Agla: 🧩 Async Basics ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let waiterTimers = [];
+  function wSet(prefix, i, text, cls) {
+    const t = document.getElementById(prefix + i);
+    if (!t) return;
+    t.className = 'tbl3' + (cls ? ' ' + cls : '');
+    t.querySelector('.ts').textContent = text;
+  }
+  function playWaiter() {
+    waiterTimers.forEach(clearTimeout); waiterTimers = [];
+    const log = document.getElementById('waiterLog');
+    const wS = document.getElementById('wS'), wA = document.getElementById('wA');
+    const scS = document.getElementById('scS'), scA = document.getElementById('scA');
+    if (!log || !wS || !wA) return;
+    const pos = ['6%', '30%', '54%', '80%'];
+    let servedS = 0, servedA = 0;
+    for (let i = 0; i < 3; i++) { wSet('s', i, 'wait', 'wait'); wSet('a', i, 'wait', 'wait'); }
+    wS.style.left = pos[0]; wA.style.left = pos[0]; wS.classList.remove('stuck');
+    scS.textContent = 'Served: 0 / 3';
+    scA.textContent = 'Served: 0 / 3';
+    log.textContent = '// 3 tables, kitchen ko har order banane mein ~3 ticks lagte hain\n';
+    const at = (ms, fn) => waiterTimers.push(setTimeout(fn, ms));
+    const tick = 700;
+    for (let i = 0; i < 3; i++) {
+      const base = i * 6 * tick;
+      at(base, () => { wS.classList.remove('stuck'); wS.style.left = pos[i]; wSet('s', i, '📝 order', 'wait'); log.textContent += '[sync] T' + (i + 1) + ' ka order liya\n'; });
+      at(base + tick, () => { wS.style.left = pos[3]; wS.classList.add('stuck'); log.textContent += '[sync] kitchen ke bahar KHADA hai (thread blocked)...\n'; });
+      at(base + 4 * tick, () => { wS.classList.remove('stuck'); wS.style.left = pos[i]; });
+      at(base + 5 * tick, () => { wSet('s', i, '✅ served', 'served'); servedS++; scS.textContent = 'Served: ' + servedS + ' / 3 · t=' + (base / tick + 5); });
+    }
+    for (let i = 0; i < 3; i++) {
+      at(i * tick, () => { wA.style.left = pos[i]; wSet('a', i, '📝 order', 'wait'); log.textContent += '[async] T' + (i + 1) + ' order kitchen ko diya, aage badha (await)\n'; });
+      at((i + 4) * tick, () => { wA.style.left = pos[3]; log.textContent += '[async] 🔔 T' + (i + 1) + ' ka khana ready (I/O complete)\n'; });
+      at((i + 4) * tick + tick / 2, () => { wA.style.left = pos[i]; wSet('a', i, '✅ served', 'served'); servedA++; scA.textContent = 'Served: ' + servedA + ' / 3 · t=' + (i + 4.5); });
+    }
+    at(18 * tick, () => { wS.classList.remove('stuck'); log.textContent += '\n✔ Async waiter ne ~6.5 ticks mein sab serve kiya, sync ko 17 lage. Same kitchen, same ek waiter!'; });
+  }
+
+  let poolTimers = [];
+  function poolSetup(title) {
+    poolTimers.forEach(clearTimeout); poolTimers = [];
+    const pool = document.getElementById('pool');
+    if (!pool) return null;
+    document.getElementById('poolTitle').textContent = title;
+    let html = '';
+    for (let i = 0; i < 4; i++) html += '<div class="th" id="th' + i + '">T' + (i + 1) + '</div>';
+    pool.innerHTML = html;
+    return document.getElementById('poolLog');
+  }
+  function thSet(i, cls, txt) { const t = document.getElementById('th' + i); if (t) { t.className = 'th' + (cls ? ' ' + cls : ''); t.textContent = txt; } }
+  function playPool() {
+    const log = poolSetup('Sync mode: thread DB ka wait karte hue block');
+    if (!log) return;
+    const q = document.getElementById('poolQ');
+    const at = (ms, fn) => poolTimers.push(setTimeout(fn, ms));
+    log.textContent = '// 8 requests aayi, 4 threads hain\n';
+    q.textContent = 'Queue: R5 R6 R7 R8';
+    at(200, () => { for (let i = 0; i < 4; i++) thSet(i, 'busy', 'R' + (i + 1)); });
+    at(400, () => { log.textContent += 'R1-R4: threads DB ka wait kar rahe (blocked) 🔴\n'; });
+    at(2200, () => { for (let i = 0; i < 4; i++) thSet(i, 'busy', 'R' + (i + 5)); q.textContent = 'Queue: (khaali)'; log.textContent += 't=2s: R1-R4 done. Ab R5-R8 shuru (inhone 2s queue mein wait kiya)\n'; });
+    at(4200, () => { for (let i = 0; i < 4; i++) thSet(i, '', 'T' + (i + 1)); log.textContent += 't=4s: sab done. Total ≈ 4s, aadhi requests ki latency double!'; });
+  }
+  function playPoolAsync() {
+    const log = poolSetup('Async mode: await pe thread free');
+    if (!log) return;
+    const q = document.getElementById('poolQ');
+    const at = (ms, fn) => poolTimers.push(setTimeout(fn, ms));
+    log.textContent = '// 8 requests aayi, 4 threads hain\n';
+    q.textContent = 'In-flight I/O: -';
+    for (let i = 0; i < 8; i++) {
+      const t = i % 4, start = 150 + Math.floor(i / 4) * 300;
+      at(start, () => thSet(t, 'work', 'R' + (i + 1)));
+      at(start + 250, () => { thSet(t, '', 'free'); q.textContent = 'In-flight I/O: R1..R' + (i + 1); });
+    }
+    at(900, () => { log.textContent += 't≈0.5s: 8 requests ne await kiya, saare threads FREE 🟢 (DB kaam kar raha)\n'; });
+    for (let i = 0; i < 8; i++) {
+      const t = i % 4, start = 2000 + Math.floor(i / 4) * 300;
+      at(start, () => thSet(t, 'work', 'R' + (i + 1) + '✓'));
+      at(start + 250, () => thSet(t, '', 'T' + (t + 1)));
+    }
+    at(2700, () => { q.textContent = 'In-flight I/O: (khaali)'; log.textContent += 't≈2.5s: continuations chali, sab done. Total ≈ 2.5s'; });
+  }
+</script>
+</body>
+</html>

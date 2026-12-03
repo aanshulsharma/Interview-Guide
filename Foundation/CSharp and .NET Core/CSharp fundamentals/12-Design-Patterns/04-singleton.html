@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>☝️ Singleton Pattern | Design Patterns in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--yellow); }
+  .callers { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .caller { padding: 8px 10px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-size: .8rem; text-align: center; min-width: 96px; transition: border-color .3s, transform .3s; }
+  .caller.ask { border-color: var(--yellow); transform: translateY(-4px); }
+  .caller .hid { display: block; margin-top: 4px; font-family: Consolas, monospace; font-weight: 700; padding: 2px 6px; border-radius: 6px; opacity: 0; transition: opacity .3s; }
+  .caller.got .hid { opacity: 1; }
+  .pipe { text-align: center; font-size: 1.4rem; margin: 6px 0; color: var(--muted); }
+  .inst { margin: 0 auto; width: min(260px, 100%); padding: 12px; border-radius: 14px; border: 3px solid var(--yellow); background: #3b2f0b; text-align: center; transition: box-shadow .3s, transform .3s; }
+  .inst.pulse { box-shadow: 0 0 26px var(--yellow); transform: scale(1.04); }
+  .inst.multi { border-style: dashed; border-color: var(--red); background: #3f1717; }
+  .inst code { font-size: .9rem; }
+  .lanes { display: flex; flex-wrap: wrap; gap: 12px; }
+  .lane { flex: 1 1 220px; border-radius: 12px; padding: 10px; background: #0b1120; border: 2px solid #334155; }
+  .lane h4 { margin: 0 0 6px; }
+  .lane.t1 h4 { color: var(--blue); } .lane.t2 h4 { color: var(--orange); }
+  .ln { font-family: Consolas, monospace; font-size: .78rem; padding: 4px 8px; border-radius: 6px; margin: 3px 0; border-left: 4px solid transparent; transition: background .25s, border-color .25s; }
+  .ln.on { background: #273449; border-left-color: var(--yellow); }
+  .ln.bad { background: #3f1717; border-left-color: var(--red); }
+  .ln.good { background: #14532d; border-left-color: var(--green); }
+  .ln.wait { background: #2a1a3f; border-left-color: var(--purple); }
+  .heap { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; min-height: 48px; }
+  .obj { padding: 8px 12px; border-radius: 10px; font-family: Consolas, monospace; font-weight: 700; animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+  .obj.ok { background: var(--green); color: #052e16; } .obj.dup { background: var(--red); color: #2a0a0a; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  /* UML diagram */
+  .uml { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+  .uml-col { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 1 200px; max-width: 300px; }
+  .uml-box { width: 100%; background: #0b1120; border: 2px solid var(--accent); border-radius: 8px; font-family: Consolas, monospace; font-size: .78rem; }
+  .uml-box .nm { background: #3b2f0b; padding: 6px; text-align: center; font-weight: 700; border-bottom: 1px solid var(--accent); }
+  .uml-box .nm i { display: block; font-weight: 400; color: var(--muted); font-size: .7rem; }
+  .uml-box .mb { padding: 6px 8px; }
+  .uml-box.client { border-style: dashed; border-color: var(--blue); }
+  .uml-arrow { color: var(--muted); font-size: .75rem; text-align: center; line-height: 1.2; }
+  .uml-arrow b { display: block; font-size: 1.25rem; color: var(--accent); }
+  /* Captive dependency animation */
+  .cap-holder { margin: 0 auto 10px; width: min(280px, 100%); padding: 10px; border-radius: 12px; border: 3px solid #334155; background: #0b1120; text-align: center; font-size: .85rem; transition: border-color .3s, background .3s; }
+  .cap-holder.bad { border-color: var(--red); background: #3f1717; }
+  .cap-holder.good { border-color: var(--green); background: #0c3b2e; }
+  .cap-reqs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .cap-req { flex: 1 1 120px; max-width: 200px; padding: 8px; border-radius: 10px; border: 2px solid #334155; background: #0b1120; text-align: center; font-size: .8rem; transition: border-color .3s, background .3s, transform .3s; }
+  .cap-req .cap-db { display: block; margin-top: 4px; font-family: Consolas, monospace; font-weight: 700; }
+  .cap-req.bad { border-color: var(--red); background: #3f1717; transform: translateY(-3px); }
+  .cap-req.good { border-color: var(--green); background: #14532d; transform: translateY(-3px); }
+  /* Scale-out animation */
+  .so-lb { margin: 0 auto; width: min(260px, 100%); padding: 8px; border-radius: 10px; border: 2px solid var(--blue); background: #0c2a3e; text-align: center; font-size: .85rem; font-weight: 700; transition: transform .2s; }
+  .so-lb.pulse { transform: scale(1.06); }
+  .so-insts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .so-inst { flex: 1 1 140px; max-width: 220px; padding: 8px; border-radius: 10px; border: 2px solid #334155; background: #0b1120; text-align: center; font-size: .8rem; transition: border-color .3s, background .3s; }
+  .so-inst .so-hits, .so-inst .so-price { display: block; font-family: Consolas, monospace; margin-top: 3px; }
+  .so-inst.hit { border-color: var(--yellow); background: #3b2f0b; }
+  .so-inst.stale { border-color: var(--red); background: #3f1717; }
+  .so-redis { margin: 10px auto 0; width: min(300px, 100%); padding: 8px; border-radius: 10px; border: 2px dashed #334155; text-align: center; font-size: .8rem; color: var(--muted); transition: border-color .3s, color .3s; }
+  .so-redis.on { border: 2px solid var(--red); color: var(--text); background: #3f1717; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>☝️ Singleton Pattern</h1>
+  <p>Creational Pattern · "Poori app mein sirf EK instance, sabko wahi"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-factory.html">🏭 Factory</a>
+    <a href="02-repository.html">🗄️ Repository</a>
+    <a href="03-strategy.html">♟️ Strategy</a>
+    <a href="04-singleton.html" class="active">☝️ Singleton</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Singleton kya hai?</h2>
+    <p class="step">Singleton pattern ensure karta hai ki ek class ka <b>poori application mein sirf ek hi object</b> bane, aur sabko us object tak pahunchne ka <b>ek global access point</b> mile.</p>
+    <p class="step">Teen ingredients: <b>(1)</b> <code>private</code> constructor, taaki bahar se <code>new</code> na ho; <b>(2)</b> ek <code>static</code> field jo wo ek instance pakde; <b>(3)</b> ek <code>static</code> property/method (<code>Instance</code>) jo wahi instance lautaye.</p>
+    <p class="step"><b>Problem jo solve hoti hai:</b> kuch cheezein mehngi hain ya unka ek hi hona zaroori hai: configuration cache, logger, connection pool, in-memory feature flags. Har baar naya object = memory waste + inconsistent data.</p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Desh ka Prime Minister</b>Ek time pe ek hi PM hota hai. Koi bhi ministry "PM se baat karni hai" bole, to <b>wahi ek insaan</b> milta hai. Naya PM "banane" ka koi public tarika nahi (private constructor!).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Office ka ek printer</b>Poore floor pe ek shared printer hai. Sab log usi pe print bhejte hain. Lekin agar do log ek saath setting badlein (shared state), to <b>jhagda</b> hoga. Singleton ka thread-safety problem yahi hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Sabko SAME instance</h2>
+    <p class="step">Alag-alag callers <code>AppConfig.Instance</code> maangte hain. Har caller ke neeche object ka <b>hash id</b> dikhega. Singleton mein sabka <b>ek hi</b> hoga. Contrast ke liye "Transient" bhi dabao.</p>
+    <div class="demo step" data-onshow="sameDemo">
+      <span class="tag">ANIMATION · GetHashCode()</span>
+      <div class="callers" id="callers">
+        <div class="caller">🌐 OrdersController<span class="hid"></span></div>
+        <div class="caller">🧠 PricingService<span class="hid"></span></div>
+        <div class="caller">⏰ BackgroundJob<span class="hid"></span></div>
+        <div class="caller">🧩 Middleware<span class="hid"></span></div>
+        <div class="caller">📨 EmailSender<span class="hid"></span></div>
+      </div>
+      <div class="pipe">⬇ ⬇ ⬇</div>
+      <div class="inst" id="inst"><b>AppConfig</b><br><code id="instTxt">instance: ?</code></div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="runSame('singleton')">☝️ Singleton</button>
+        <button class="alt" onclick="runSame('transient')">♻️ Transient (har baar new)</button>
+      </div>
+      <div class="log" id="sameLog">// Button dabao</div>
+    </div>
+    <p class="step">Singleton mein sabke paas <b>ek hi hash</b>, matlab ek hi object memory mein. Isliye ek caller ne data badla, to <b>baaki sabko bhi badla hua dikhega</b>. Ye fayda bhi hai aur khatra bhi.</p>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Naive Singleton ❌ aur thread-safety ki problem</h2>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">AppConfig</span>          <span class="cm">// sealed: koi inherit karke doosra instance na bana sake</span>
+{
+    <span class="kw">private static</span> <span class="ty">AppConfig</span>? _instance;
+    <span class="kw">private</span> AppConfig() { <span class="cm">/* mehnga kaam: file/DB se config load */</span> }
+
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance
+    {
+        <span class="kw">get</span>
+        {
+            <span class="kw">if</span> (_instance == <span class="kw">null</span>)          <span class="cm">// 👈 do threads ek saath yahan "true" dekh sakte hain!</span>
+                _instance = <span class="kw">new</span> <span class="ty">AppConfig</span>();
+            <span class="kw">return</span> _instance;
+        }
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem: Race condition</b>Single-thread app mein theek hai. Lekin ASP.NET Core mein <b>hazaaron requests parallel</b> chalti hain. Do threads ek saath <code>_instance == null</code> check karein to <b>dono</b> naya object bana denge. "Singleton" ke do instance! 😱</div>
+    <div class="demo step" data-onshow="raceDemo">
+      <span class="tag">ANIMATION · 2 threads</span>
+      <div class="lanes">
+        <div class="lane t1"><h4>🧵 Thread 1</h4>
+          <div class="ln" id="a0">lock (_lock) { ...</div>
+          <div class="ln" id="a1">if (_instance == null)</div>
+          <div class="ln" id="a2">_instance = new AppConfig()</div>
+          <div class="ln" id="a3">return _instance</div>
+        </div>
+        <div class="lane t2"><h4>🧵 Thread 2</h4>
+          <div class="ln" id="b0">lock (_lock) { ...</div>
+          <div class="ln" id="b1">if (_instance == null)</div>
+          <div class="ln" id="b2">_instance = new AppConfig()</div>
+          <div class="ln" id="b3">return _instance</div>
+        </div>
+      </div>
+      <div class="heap" id="heap"></div>
+      <div class="center" style="margin-top:6px">
+        <button class="danger" onclick="runRace(false)">😈 Bina lock (naive)</button>
+        <button class="ok" onclick="runRace(true)">🔒 lock ke saath</button>
+      </div>
+      <div class="log" id="raceLog">// Dekho do threads kaise takraate hain</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Thread-safe tarike ✅ (purane se modern tak)</h2>
+    <h3 class="step">🔒 Tarika 1: lock + Double-Checked Locking</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">AppConfig</span>
+{
+    <span class="kw">private static readonly object</span> _lock = <span class="kw">new</span>();    <span class="cm">// .NET 9 / C# 13 mein System.Threading.Lock bhi hai</span>
+    <span class="kw">private static volatile</span> <span class="ty">AppConfig</span>? _instance;
+    <span class="kw">private</span> AppConfig() { }
+
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance
+    {
+        <span class="kw">get</span>
+        {
+            <span class="kw">if</span> (_instance <span class="kw">is null</span>)               <span class="cm">// check 1: fast path, lock ka kharcha bachao</span>
+            {
+                <span class="kw">lock</span> (_lock)
+                {
+                    <span class="kw">if</span> (_instance <span class="kw">is null</span>)       <span class="cm">// check 2: lock ke andar dobara, kyunki doosra thread bana chuka ho sakta hai</span>
+                        _instance = <span class="kw">new</span> <span class="ty">AppConfig</span>();
+                }
+            }
+            <span class="kw">return</span> _instance;
+        }
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Sirf <code>lock</code> bhi kaam karta hai, lekin <b>har call</b> pe lock lagega (slow). Double-check se lock <b>sirf pehli baar</b> lagta hai.</li>
+      <li class="step"><code>volatile</code> ensure karta hai ki doosre thread ko <b>aadha-bana (partially constructed)</b> object na dikhe. Code mushkil hai aur galti ki jagah zyada, isliye aaj kal ise kam likhte hain.</li>
+    </ul>
+    <h3 class="step">🦥 Tarika 2: Lazy&lt;T&gt; (recommended manual tarika)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">AppConfig</span>
+{
+    <span class="cm">// default mode ExecutionAndPublication: thread-safe, factory sirf ek baar chalegi</span>
+    <span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">AppConfig</span>&gt; _lazy = <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">AppConfig</span>());
+    <span class="kw">private</span> AppConfig() { }
+
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance =&gt; _lazy.Value;   <span class="cm">// pehli baar .Value pe hi object banega</span>
+}</code></pre>
+    <h3 class="step">⚡ Tarika 3: static readonly (eager, sabse simple)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">AppConfig</span>
+{
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance { <span class="kw">get</span>; } = <span class="kw">new</span>();   <span class="cm">// CLR type initializer thread-safe hota hai</span>
+    <span class="kw">static</span> AppConfig() { }        <span class="cm">// explicit static ctor: beforefieldinit hatata hai, init timing predictable</span>
+    <span class="kw">private</span> AppConfig() { }
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tarika</th><th>Thread-safe?</th><th>Lazy?</th><th>Kab use karein</th></tr>
+        <tr><td>Naive <code>if null</code></td><td>❌ Nahi</td><td>Haan</td><td>Kabhi nahi (multi-threaded app mein)</td></tr>
+        <tr><td><code>lock</code> + double-check</td><td>✅ Haan</td><td>Haan</td><td>Legacy code; samajhna zaroori, likhna kam</td></tr>
+        <tr><td><code>Lazy&lt;T&gt;</code></td><td>✅ Haan</td><td>✅ Haan</td><td>Manual singleton jo mehnga ho: best choice</td></tr>
+        <tr><td><code>static readonly</code></td><td>✅ Haan (CLR)</td><td>Type pehli baar use hone pe</td><td>Sasta object, simplicity chahiye</td></tr>
+        <tr><td>DI <code>AddSingleton</code></td><td>✅ Creation safe</td><td>Pehli resolve pe</td><td>✅ ASP.NET Core mein default choice</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ ASP.NET Core: DI ka AddSingleton kyun better hai?</h2>
+<pre class="step"><code><span class="cm">// Program.cs: class normal hai, private ctor / static Instance ki zaroorat nahi</span>
+builder.Services.AddSingleton&lt;<span class="ty">IFeatureFlags</span>, <span class="ty">InMemoryFeatureFlags</span>&gt;();
+
+<span class="kw">public sealed class</span> <span class="ty">InMemoryFeatureFlags</span>(<span class="ty">ILogger</span>&lt;<span class="ty">InMemoryFeatureFlags</span>&gt; log) : <span class="ty">IFeatureFlags</span>
+{
+    <span class="cm">// singleton hai to concurrent access hoga: thread-safe collection use karo</span>
+    <span class="kw">private readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt; _flags = <span class="kw">new</span>();
+
+    <span class="kw">public bool</span> IsOn(<span class="kw">string</span> name) =&gt; _flags.TryGetValue(name, <span class="kw">out var</span> on) &amp;&amp; on;
+    <span class="kw">public void</span> Set(<span class="kw">string</span> name, <span class="kw">bool</span> on)
+    {
+        _flags[name] = on;
+        log.LogInformation(<span class="st">"Flag {Name} = {On}"</span>, name, on);
+    }
+}
+
+<span class="cm">// consumer ko pata hi nahi ki ye singleton hai: bas interface inject hua</span>
+<span class="kw">public class</span> <span class="ty">CheckoutController</span>(<span class="ty">IFeatureFlags</span> flags) : <span class="ty">ControllerBase</span> { }</code></pre>
+    <ul>
+      <li class="step">✅ <b>Testable</b>: test mein <code>IFeatureFlags</code> ka mock/fake de do. Static <code>AppConfig.Instance</code> ko mock karna lagbhag namumkin hai.</li>
+      <li class="step">✅ <b>Dependencies inject hoti hain</b> (logger, options), jo static singleton mein mushkil hai.</li>
+      <li class="step">✅ <b>Lifetime ek jagah</b> (Program.cs) decide hoti hai. Kal scoped banana ho to sirf ek line badlo.</li>
+      <li class="step">✅ Container <b>dispose</b> bhi karta hai: app band hone pe <code>IDisposable</code> singleton ka <code>Dispose()</code> call hota hai.</li>
+      <li class="step">📦 Framework ke real singletons: <code>IMemoryCache</code>, <code>IOptions&lt;T&gt;</code>, <code>IConfiguration</code>, <code>ILoggerFactory</code>, <code>IHttpClientFactory</code>.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>DI singleton "<b>per container</b>" hai, poori process mein guarantee nahi. Aur DI sirf <b>creation</b> thread-safe karta hai; object ke andar ka <b>state</b> thread-safe rakhna tumhari zimmedari hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Captive Dependency: sabse famous singleton bug</h2>
+    <p class="step">Jab <b>singleton</b> ke constructor mein <b>scoped</b> service (jaise <code>DbContext</code>) inject karo, to wo scoped object singleton ke andar <b>qaid (captive)</b> ho jaata hai aur poori app ki life tak zinda rehta hai.</p>
+<pre class="step"><code><span class="cm">// ❌ GALAT: singleton ke andar scoped DbContext</span>
+builder.Services.AddDbContext&lt;<span class="ty">AppDbContext</span>&gt;();                      <span class="cm">// scoped</span>
+builder.Services.AddSingleton&lt;<span class="ty">PriceCache</span>&gt;();
+<span class="kw">public class</span> <span class="ty">PriceCache</span>(<span class="ty">AppDbContext</span> db) { }    <span class="cm">// 💥 Development mein startup/resolve pe hi error:
+// "Cannot consume scoped service 'AppDbContext' from singleton 'PriceCache'."</span>
+
+<span class="cm">// ✅ SAHI: IServiceScopeFactory se har kaam ke liye naya scope</span>
+<span class="kw">public class</span> <span class="ty">PriceCache</span>(<span class="ty">IServiceScopeFactory</span> scopeFactory)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> RefreshAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">await using var</span> scope = scopeFactory.CreateAsyncScope();
+        <span class="kw">var</span> db = scope.ServiceProvider.GetRequiredService&lt;<span class="ty">AppDbContext</span>&gt;();
+        <span class="cm">// fresh DbContext, kaam khatam hote hi dispose</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Kyun khatarnak hai?</b><code>DbContext</code> thread-safe nahi hai. Singleton ke andar fasa DbContext saari requests share karengi: concurrency exceptions, purana (stale) cached data, aur memory leak (change tracker badhta hi jaayega). Rule: <b>lamba-jeene wala, chhote-jeene wale ko pakad ke na rakhe</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Singleton ke nuksaan / Kab use NAHI karna ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Global state</b>: koi bhi kahin se badal sakta hai. Bug kahan se aaya, dhoondhna mushkil. Ye chhupi hui dependency hai.</li>
+      <li class="step">❌ <b>Testing mushkil</b>: static <code>Instance</code> ko mock nahi kar sakte, aur ek test ka state doosre test mein leak hota hai (parallel tests flaky).</li>
+      <li class="step">❌ <b>SRP violation</b>: class apna kaam bhi karti hai aur apni lifetime bhi manage karti hai.</li>
+      <li class="step">❌ <b>Thread-safety</b>: shared mutable state (<code>List</code>, <code>Dictionary</code>) bina lock ke = data corruption. <code>ConcurrentDictionary</code> ya immutable data use karo.</li>
+      <li class="step">❌ <b>Captive dependency</b>: scoped/transient services ko singleton mein inject karna.</li>
+      <li class="step">❌ <b>Scale-out</b>: 3 servers pe app chali to "singleton" 3 hain! Distributed state ke liye Redis / database chahiye.</li>
+      <li class="step">✅ <b>Kab theek hai:</b> stateless ya read-mostly cheezein: config, cache wrapper, <code>HttpClient</code> factory, compiled regex holder, JsonSerializerOptions.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: UML structure, Pros/Cons, static class vs Singleton vs AddSingleton</h2>
+    <p class="step">Whiteboard pe "Singleton ka structure draw karo" bola jaaye to GoF mein <b>sirf ek participant</b> hai: <b>Singleton</b> class khud. Usme teen cheezein dikhao: <b>private static</b> instance field, <b>private</b> constructor, <b>public static</b> <code>Instance</code>. Client sirf <code>Instance</code> se baat karta hai. Modern version mein DI container "ek instance" wali guarantee leta hai aur class normal reh jaati hai.</p>
+    <div class="demo step">
+      <span class="tag">UML · Classic vs DI singleton</span>
+      <div class="uml">
+        <div class="uml-col">
+          <div class="uml-box client"><div class="nm">OrdersController / PricingService<i>Client(s)</i></div><div class="mb">AppConfig.Instance.Get("Tax")</div></div>
+          <div class="uml-arrow"><b>↓</b>static access (hidden dependency)</div>
+          <div class="uml-box"><div class="nm">AppConfig<i>«sealed» Singleton (classic)</i></div><div class="mb">- static _lazy: Lazy&lt;AppConfig&gt;<br>- AppConfig() «private ctor»<br>+ static Instance: AppConfig<br>+ Get(key): string</div></div>
+          <div class="uml-arrow"><b>↺</b>Instance hamesha khud ka wahi EK object lautata hai</div>
+        </div>
+        <div class="uml-col">
+          <div class="uml-box client"><div class="nm">CheckoutController<i>Client (ctor injection)</i></div><div class="mb">- config: IAppConfig</div></div>
+          <div class="uml-arrow"><b>↓</b>sirf interface jaanta hai</div>
+          <div class="uml-box"><div class="nm">IAppConfig<i>«interface»</i></div><div class="mb">+ Get(key): string</div></div>
+          <div class="uml-arrow"><b>▲</b>implements</div>
+          <div class="uml-box"><div class="nm">AppConfig<i>normal class, public ctor</i></div><div class="mb">+ AppConfig(IConfiguration, ILogger&lt;AppConfig&gt;)</div></div>
+          <div class="uml-arrow"><b>▲</b>lifetime decide karta hai</div>
+          <div class="uml-box"><div class="nm">IServiceProvider<i>DI container (root)</i></div><div class="mb">AddSingleton&lt;IAppConfig, AppConfig&gt;()</div></div>
+        </div>
+      </div>
+      <p class="center" style="font-size:.8rem;color:var(--muted)">Classic: class khud apni lifetime manage karti hai · DI: container manage karta hai (SRP)</p>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>✅ Pros</th><th>❌ Cons</th></tr>
+        <tr><td>Mehnga object (config load, compiled regex, connection pool) sirf ek baar banta hai</td><td>Global mutable state: koi bhi kahin se badal de, bugs trace karna mushkil</td></tr>
+        <tr><td>Saare consumers ko consistent, shared data milta hai</td><td>Static <code>Instance</code> = hidden dependency, unit test mein mock karna mushkil</td></tr>
+        <tr><td>Lazy initialization possible (pehli zaroorat pe hi bane)</td><td>Concurrency: shared state ko thread-safe rakhna padta hai</td></tr>
+        <tr><td>Memory aur GC pressure kam (baar-baar allocation nahi)</td><td>SRP violation: class kaam + apni lifetime dono sambhalti hai</td></tr>
+        <tr><td>DI ke saath: ek line mein lifetime change, container dispose karta hai</td><td>Captive dependency ka risk, aur scale-out pe "ek" instance ki guarantee nahi</td></tr>
+      </table>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>static class</th><th>Classic Singleton</th><th>DI <code>AddSingleton</code></th></tr>
+        <tr><td>Instance hai?</td><td>❌ Nahi, sirf static members</td><td>✅ Ek object</td><td>✅ Ek object (per container)</td></tr>
+        <tr><td>Interface implement</td><td>❌ Nahi kar sakti</td><td>✅ Kar sakta hai</td><td>✅ Haan, consumer interface hi leta hai</td></tr>
+        <tr><td>Inheritance</td><td>❌ Implicitly sealed + abstract</td><td>Usually <code>sealed</code> (private ctor se bahar derive nahi)</td><td>✅ Normal class, base class / decorator possible</td></tr>
+        <tr><td>Lazy init</td><td>Type initializer timing pe (CLR)</td><td>✅ <code>Lazy&lt;T&gt;</code> / static ctor se control</td><td>✅ Pehli resolve pe (ya factory/instance registration)</td></tr>
+        <tr><td>DI / parameter pass</td><td>❌ Inject ya pass nahi ho sakti</td><td>Mushkil (static access)</td><td>✅ Constructor injection, apni dependencies bhi DI se</td></tr>
+        <tr><td>Testing</td><td>❌ Mock nahi, state tests ke beech leak</td><td>❌ Mock mushkil, state leak</td><td>✅ Fake/mock inject, har test ka naya container</td></tr>
+        <tr><td>State</td><td>Static fields: global, process-wide</td><td>Instance fields: global, process-wide</td><td>Instance fields: per container; thread-safety tumhari zimmedari</td></tr>
+        <tr><td>Kab use</td><td>Stateless helpers / extension methods (<code>Math</code>, <code>Path</code>)</td><td>Library code bina DI ke, legacy</td><td>✅ ASP.NET Core apps mein default</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Lazy&lt;T&gt; modes, static constructor aur beforefieldinit</h2>
+    <p class="step"><code>Lazy&lt;T&gt;</code> ka behaviour <b><code>LazyThreadSafetyMode</code></b> decide karta hai. <code>new Lazy&lt;T&gt;(factory)</code> ka default <b>ExecutionAndPublication</b> hai (same as <code>isThreadSafe: true</code>).</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Mode</th><th>Factory kitni baar chal sakti hai?</th><th>Exception cache hoti hai?</th><th>Kab use</th></tr>
+        <tr><td><code>None</code></td><td>Thread-safe nahi; sirf single thread ke liye</td><td>✅ Haan</td><td>Single-threaded code, max performance</td></tr>
+        <tr><td><code>PublicationOnly</code></td><td>Kai threads ek saath chala sakte hain; <b>pehla complete hone wala jeetta</b>, baaki results discard (dispose nahi hote!)</td><td>❌ Nahi, agli <code>.Value</code> pe retry</td><td>Factory sasti aur side-effect free, ya transient failure pe retry chahiye</td></tr>
+        <tr><td><code>ExecutionAndPublication</code> (default)</td><td>✅ Sirf ek baar, baaki threads lock pe wait</td><td>✅ Haan, har <code>.Value</code> pe wahi exception</td><td>Singleton ka standard choice</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">AppConfig</span>&gt; _lazy =
+    <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">AppConfig</span>(), <span class="ty">LazyThreadSafetyMode</span>.ExecutionAndPublication);
+
+<span class="kw">bool</span> ready = _lazy.IsValueCreated;     <span class="cm">// value bani ya nahi, bina banaye check</span>
+
+<span class="cm">// Lazy object ke bina, field pe hi lazy init (thread-safe; race mein factory 2 baar chal sakti hai, ek hi publish hogi)</span>
+<span class="kw">private static</span> <span class="ty">AppConfig</span>? _cfg;
+<span class="kw">public static</span> <span class="ty">AppConfig</span> Cfg =&gt; <span class="ty">LazyInitializer</span>.EnsureInitialized(<span class="kw">ref</span> _cfg, () =&gt; <span class="kw">new</span> <span class="ty">AppConfig</span>());
+
+<span class="cm">// Async init chahiye? Lazy&lt;Task&lt;T&gt;&gt;: factory ek baar, sab callers wahi Task await karein</span>
+<span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">Catalog</span>&gt;&gt; _catalog = <span class="kw">new</span>(() =&gt; <span class="ty">Catalog</span>.LoadAsync());
+<span class="kw">public static</span> <span class="ty">Task</span>&lt;<span class="ty">Catalog</span>&gt; GetCatalogAsync() =&gt; _catalog.Value;</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Exception caching gotcha</b>Default mode mein factory ne ek baar throw kiya (jaise DB down tha), to <code>Lazy</code> wo exception <b>hamesha ke liye cache</b> kar leta hai. DB wapas aa jaaye tab bhi har <code>.Value</code> pe wahi exception, jab tak process restart na ho. Retry chahiye to <code>PublicationOnly</code> ya khud ka retry wrapper. <code>Lazy&lt;Task&lt;T&gt;&gt;</code> mein faulted Task bhi isi tarah cache hota hai.</div>
+<pre class="step"><code><span class="cm">// Static constructor + beforefieldinit</span>
+<span class="kw">public sealed class</span> <span class="ty">EagerCfg</span>
+{
+    <span class="kw">public static readonly</span> <span class="ty">EagerCfg</span> Instance = <span class="kw">new</span>();
+    <span class="cm">// Explicit static ctor NAHI hai → C# compiler type ko 'beforefieldinit' mark karta hai:
+    // runtime field init "pehli static field access se pehle kabhi bhi" kar sakta hai (earlier bhi)</span>
+    <span class="kw">private</span> EagerCfg() { }
+}
+
+<span class="kw">public sealed class</span> <span class="ty">PreciseCfg</span>
+{
+    <span class="kw">public static readonly</span> <span class="ty">PreciseCfg</span> Instance = <span class="kw">new</span>();
+    <span class="kw">static</span> PreciseCfg() { }          <span class="cm">// explicit static ctor → beforefieldinit hat gaya:
+                                      // init EXACTLY pehli baar kisi static member / instance access pe</span>
+    <span class="kw">private</span> PreciseCfg() { }
+    <span class="kw">public static void</span> Ping() { }     <span class="cm">// ⚠️ Ping() call karna bhi Instance bana dega (type init)</span>
+}
+
+<span class="cm">// Fully lazy "holder" idiom: sirf Instance access pe hi bane, doosre static members se nahi</span>
+<span class="kw">public sealed class</span> <span class="ty">HolderCfg</span>
+{
+    <span class="kw">private</span> HolderCfg() { }
+    <span class="kw">public static</span> <span class="ty">HolderCfg</span> Instance =&gt; <span class="ty">Nested</span>.Value;
+    <span class="kw">public static void</span> Ping() { }     <span class="cm">// ab ye instance nahi banayega</span>
+    <span class="kw">private static class</span> <span class="ty">Nested</span>
+    {
+        <span class="kw">static</span> Nested() { }
+        <span class="kw">internal static readonly</span> <span class="ty">HolderCfg</span> Value = <span class="kw">new</span>();   <span class="cm">// nested class private ctor access kar sakti hai</span>
+    }
+}</code></pre>
+    <ul>
+      <li class="step">CLR <b>type initializer</b> (static field init + static ctor) ko thread-safe chalata hai: ek hi thread chalaayega, baaki wait karenge. Isliye <code>static readonly</code> singleton bina lock ke safe hai.</li>
+      <li class="step">⚠️ Static ctor / static field init mein exception aaya to <b><code>TypeInitializationException</code></b>, aur type us process ke liye <b>permanently broken</b>: retry nahi hota, har access pe wahi exception. Isliye static init mein I/O, network, DB mat karo.</li>
+      <li class="step">.NET Core/.NET 8 ka runtime practically beforefieldinit types ko bhi lazily (pehli field access pe) init karta hai, lekin spec ye guarantee nahi deta. Exact timing chahiye to explicit static ctor ya <code>Lazy&lt;T&gt;</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Singleton ke andar thread-safe state, aur kaunse singletons bilkul theek hain</h2>
+    <p class="step">Singleton ka <b>creation</b> thread-safe hona alag baat hai; uske <b>andar ka state</b> saari requests parallel mein chhoo rahi hain. <code>List&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code>, <code>int++</code> sab thread-unsafe hain. Teen tools yaad rakho: <b>concurrent collections</b>, <b>Interlocked</b>, <b>immutability (snapshot swap)</b>.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">RateCache</span>(<span class="ty">IRateSource</span> source)          <span class="cm">// AddSingleton&lt;RateCache&gt;()</span>
+{
+    <span class="cm">// 1) ConcurrentDictionary: GetOrAdd ka valueFactory race mein 2 baar chal sakta hai!
+    //    Mehnga ho to Lazy&lt;T&gt; wrap karo: Lazy object 2 ban sakte hain, lekin .Value sirf jeetne wale ka chalega</span>
+    <span class="kw">private readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Lazy</span>&lt;<span class="kw">decimal</span>&gt;&gt; _rates = <span class="kw">new</span>();
+    <span class="kw">public decimal</span> Get(<span class="kw">string</span> ccy) =&gt;
+        _rates.GetOrAdd(ccy, c =&gt; <span class="kw">new</span> <span class="ty">Lazy</span>&lt;<span class="kw">decimal</span>&gt;(() =&gt; source.Load(c))).Value;
+
+    <span class="cm">// 2) Interlocked: counters bina lock ke atomic</span>
+    <span class="kw">private long</span> _hits;
+    <span class="kw">public void</span> Hit() =&gt; <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> _hits);     <span class="cm">// _hits++ race mein updates kho deta hai</span>
+    <span class="kw">public long</span> Hits =&gt; <span class="ty">Interlocked</span>.Read(<span class="kw">ref</span> _hits);
+
+    <span class="cm">// 3) Immutable snapshot: readers kabhi lock nahi lete, writer poora naya object swap karta hai</span>
+    <span class="kw">private volatile</span> <span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt; _flags = <span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt;.Empty;  <span class="cm">// .NET 8+</span>
+    <span class="kw">public bool</span> IsOn(<span class="kw">string</span> f) =&gt; _flags.GetValueOrDefault(f);
+    <span class="kw">public void</span> Reload(<span class="ty">IDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt; fresh) =&gt; _flags = fresh.ToFrozenDictionary();   <span class="cm">// reference swap atomic hai</span>
+
+    <span class="cm">// 4) Multi-step update (read-modify-write) ho to lock hi sahi (.NET 9: System.Threading.Lock)</span>
+    <span class="kw">private readonly</span> <span class="ty">Lock</span> _gate = <span class="kw">new</span>();
+    <span class="kw">private decimal</span> _min = <span class="kw">decimal</span>.MaxValue, _max;
+    <span class="kw">public void</span> Track(<span class="kw">decimal</span> v) { <span class="kw">lock</span> (_gate) { _min = <span class="ty">Math</span>.Min(_min, v); _max = <span class="ty">Math</span>.Max(_max, v); } }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Async gotcha</b><code>lock</code> ke andar <code>await</code> allowed nahi (compile error CS1996). Singleton mein async critical section chahiye to <code>SemaphoreSlim(1, 1)</code> + <code>await WaitAsync()</code> + <code>finally Release()</code>. Aur singleton mein request-specific data (current user, tenant) field mein <b>kabhi mat rakho</b>: wo doosri request ko leak ho jaayega.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Framework service</th><th>Lifetime</th><th>Singleton mein inject karna theek?</th></tr>
+        <tr><td><code>IHttpClientFactory</code></td><td>Singleton</td><td>✅ Haan. Har call pe <code>CreateClient()</code> karo (client short-lived, handler pooled). Typed client field mein mat pakdo.</td></tr>
+        <tr><td><code>IMemoryCache</code></td><td>Singleton</td><td>✅ Haan, thread-safe hai. <code>SizeLimit</code> set karo to har entry ka <code>Size</code> dena padega.</td></tr>
+        <tr><td><code>IConfiguration</code></td><td>Singleton</td><td>✅ Haan, read-mostly. Reload ke saath values badal sakti hain.</td></tr>
+        <tr><td><code>ILogger&lt;T&gt;</code> / <code>ILoggerFactory</code></td><td>Singleton</td><td>✅ Haan, thread-safe.</td></tr>
+        <tr><td><code>IOptions&lt;T&gt;</code> / <code>IOptionsMonitor&lt;T&gt;</code></td><td>Singleton</td><td>✅ Haan. Live reload chahiye to <code>IOptionsMonitor.CurrentValue</code>.</td></tr>
+        <tr><td><code>IOptionsSnapshot&lt;T&gt;</code></td><td><b>Scoped</b></td><td>❌ Nahi, captive dependency. <code>IOptionsMonitor</code> use karo.</td></tr>
+        <tr><td><code>DbContext</code>, <code>IHttpContextAccessor</code> ka HttpContext</td><td>Scoped / per request</td><td>❌ DbContext nahi (scope banao). <code>IHttpContextAccessor</code> khud singleton hai, lekin HttpContext field mein store mat karo.</td></tr>
+        <tr><td><code>TimeProvider.System</code>, <code>JsonSerializerOptions</code>, <code>ObjectPool&lt;T&gt;</code></td><td>Singleton / shared</td><td>✅ Haan. <code>JsonSerializerOptions</code> har call pe naya banana mehnga hai (metadata cache), ek shared rakho.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Captive dependency, ValidateScopes / ValidateOnBuild, IServiceScopeFactory</h2>
+    <p class="step">Rule yaad rakho: <b>Singleton → sirf Singleton</b> inject kare. <b>Scoped → Scoped ya Singleton</b>. <b>Transient → kuch bhi</b>. Lambi lifetime wala chhoti lifetime wale ko pakde = <b>captive dependency</b>. Transient ko singleton mein inject karna error nahi deta, lekin wo transient bhi effectively singleton ban jaata hai (ek hi baar bana).</p>
+    <div class="demo step" data-onshow="captiveDemo">
+      <span class="tag">ANIMATION · captive DbContext vs scope per operation</span>
+      <div class="cap-holder" id="capHolder">☝️ PriceCache (singleton)</div>
+      <div class="cap-reqs" id="capReqs">
+        <div class="cap-req">🌐 Request 1<span class="cap-db">...</span></div>
+        <div class="cap-req">🌐 Request 2<span class="cap-db">...</span></div>
+        <div class="cap-req">🌐 Request 3<span class="cap-db">...</span></div>
+        <div class="cap-req">⏰ Background job<span class="cap-db">...</span></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="runCaptive('captive')">❌ DbContext ctor mein</button>
+        <button class="ok" onclick="runCaptive('scoped')">✅ IServiceScopeFactory</button>
+      </div>
+      <div class="log" id="capLog">// Dekho kis request ko kaunsa DbContext milta hai</div>
+    </div>
+<pre class="step"><code><span class="cm">// WebApplication.CreateBuilder: Development mein dono already ON hote hain. Har environment mein chahiye to:</span>
+builder.Host.UseDefaultServiceProvider(o =&gt;
+{
+    o.ValidateScopes  = <span class="kw">true</span>;   <span class="cm">// scoped ko root provider se resolve, ya singleton mein scoped → InvalidOperationException</span>
+    o.ValidateOnBuild = <span class="kw">true</span>;   <span class="cm">// app.Build() pe hi saari registrations ka constructor graph check (missing / captive deps)</span>
+});</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Limitation</b><code>ValidateOnBuild</code> factory lambdas (<code>AddSingleton(sp =&gt; ...)</code>) ke andar nahi jhaank sakta aur open generics ko fully check nahi karta. Aur production mein validation band ho to captive bug <b>chupchaap</b> chalta rehta hai. Isliye integration test mein Development-style validation ke saath host build karo.</div>
+<pre class="step"><code><span class="cm">// BackgroundService (hosted service) khud SINGLETON hai → scoped DbContext ke liye scope banao</span>
+<span class="kw">public sealed class</span> <span class="ty">OutboxWorker</span>(<span class="ty">IServiceScopeFactory</span> scopes, <span class="ty">ILogger</span>&lt;<span class="ty">OutboxWorker</span>&gt; log) : <span class="ty">BackgroundService</span>
+{
+    <span class="kw">protected override async</span> <span class="ty">Task</span> ExecuteAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">using var</span> timer = <span class="kw">new</span> <span class="ty">PeriodicTimer</span>(<span class="ty">TimeSpan</span>.FromSeconds(<span class="kw">10</span>));
+        <span class="kw">while</span> (<span class="kw">await</span> timer.WaitForNextTickAsync(ct))
+        {
+            <span class="kw">await using var</span> scope = scopes.CreateAsyncScope();            <span class="cm">// har tick = naya scope</span>
+            <span class="kw">var</span> db = scope.ServiceProvider.GetRequiredService&lt;<span class="ty">AppDbContext</span>&gt;();
+            <span class="kw">var</span> pending = <span class="kw">await</span> db.Outbox.Where(m =&gt; !m.Sent).Take(<span class="kw">50</span>).ToListAsync(ct);
+            <span class="cm">// ... publish, mark Sent ...</span>
+            <span class="kw">await</span> db.SaveChangesAsync(ct);
+        }                                                                  <span class="cm">// scope dispose → DbContext dispose</span>
+    }
+}
+builder.Services.AddHostedService&lt;<span class="ty">OutboxWorker</span>&gt;();
+
+<span class="cm">// Alternative: IDbContextFactory&lt;T&gt; (singleton-safe), sirf DbContext chahiye to</span>
+builder.Services.AddDbContextFactory&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(conn));
+<span class="kw">public sealed class</span> <span class="ty">PriceCache</span>(<span class="ty">IDbContextFactory</span>&lt;<span class="ty">AppDbContext</span>&gt; dbFactory)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">decimal</span>&gt; LoadAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">await using var</span> db = <span class="kw">await</span> dbFactory.CreateDbContextAsync(ct);   <span class="cm">// caller owner hai, dispose karo</span>
+        <span class="kw">return await</span> db.Products.Where(p =&gt; p.Id == id).Select(p =&gt; p.Price).SingleAsync(ct);
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Service locator mat banao</b><code>IServiceScopeFactory</code> sirf <b>boundary</b> pe use karo (BackgroundService, singleton jo periodic kaam kare, message consumer). Business classes mein <code>IServiceProvider</code> inject karke cheezein nikaalna dependencies chhupata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Singleton "global" nahi hai: per container, per process, aur cloud scale-out</h2>
+    <ul>
+      <li class="step"><b>DI singleton = per <code>IServiceProvider</code></b>. Do containers = do instances. Program.cs mein <code>builder.Services.BuildServiceProvider()</code> khud call kiya to doosra container banega aur singletons duplicate (analyzer warning <b>ASP0000</b>).</li>
+      <li class="step"><b>Static singleton = per process</b> (technically per <code>AssemblyLoadContext</code>; same assembly do ALC mein load hui, jaise plugins, to statics bhi do). .NET Framework mein ye per AppDomain tha.</li>
+      <li class="step"><b>Azure App Service scale-out</b>: 3 instances = 3 alag VMs/processes = <b>3 singletons</b>. Load balancer requests baant deta hai, to in-memory cache, counters, rate limiters, locks sab instance-local hain. Kubernetes pods, Azure Functions instances, Container Apps replicas: sab pe yahi.</li>
+      <li class="step"><b>Restart / slot swap / scale-in / deployment</b> pe process naya, to singleton ka saara in-memory state gaya. Singleton ko kabhi <b>source of truth</b> mat banao.</li>
+    </ul>
+    <div class="demo step" data-onshow="scaleDemo">
+      <span class="tag">ANIMATION · App Service scale-out (3 instances)</span>
+      <div class="so-lb" id="soLb">⚖️ Azure Load Balancer (front end)</div>
+      <div class="so-insts" id="soInsts">
+        <div class="so-inst">🖥️ Instance 1<span class="so-hits">hits: 0</span><span class="so-price">price: ₹100</span></div>
+        <div class="so-inst">🖥️ Instance 2<span class="so-hits">hits: 0</span><span class="so-price">price: ₹100</span></div>
+        <div class="so-inst">🖥️ Instance 3<span class="so-hits">hits: 0</span><span class="so-price">price: ₹100</span></div>
+      </div>
+      <div class="so-redis" id="soRedis">🟥 Redis (use nahi ho raha)</div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="runScale('memory')">❌ In-memory singleton</button>
+        <button class="ok" onclick="runScale('redis')">✅ Azure Cache for Redis</button>
+      </div>
+      <div class="log" id="soLog">// 6 requests round-robin jaayengi, phir admin price badlega</div>
+    </div>
+<pre class="step"><code><span class="cm">// Shared state: IDistributedCache (Azure Cache for Redis)</span>
+builder.Services.AddStackExchangeRedisCache(o =&gt;
+{
+    o.Configuration = builder.Configuration.GetConnectionString(<span class="st">"Redis"</span>);
+    o.InstanceName  = <span class="st">"shop:"</span>;
+});
+<span class="cm">// .NET 9: HybridCache = L1 (memory, per instance) + L2 (Redis), stampede protection bhi
+builder.Services.AddHybridCache();      // package: Microsoft.Extensions.Caching.Hybrid</span>
+
+<span class="cm">// Distributed lock: 3 instances mein se SIRF EK nightly job chalaye (StackExchange.Redis)</span>
+<span class="ty">IDatabase</span> redis = mux.GetDatabase();     <span class="cm">// IConnectionMultiplexer khud singleton rakho (mehnga, thread-safe)</span>
+<span class="kw">var</span> owner = <span class="ty">Environment</span>.MachineName;
+<span class="kw">if</span> (<span class="kw">await</span> redis.LockTakeAsync(<span class="st">"lock:nightly-report"</span>, owner, <span class="ty">TimeSpan</span>.FromMinutes(<span class="kw">5</span>)))
+{
+    <span class="kw">try</span> { <span class="kw">await</span> GenerateReportAsync(ct); }
+    <span class="kw">finally</span> { <span class="kw">await</span> redis.LockReleaseAsync(<span class="st">"lock:nightly-report"</span>, owner); }
+}   <span class="cm">// lock nahi mila = koi aur instance kaam kar raha hai, skip</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"Singleton <b>process-local optimisation</b> hai, distributed coordination nahi." Shared state ke liye Redis / database, ek-hi-worker ke liye distributed lock (Redis lock, Azure Blob lease) ya single-consumer queue. ARR affinity (sticky sessions) is problem ko <b>solve nahi</b> karti, sirf chhupati hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Singleton ko todne ke tarike (reflection, serialization, clone)</h2>
+    <p class="step">Private constructor sirf <b>compiler</b> ko rokta hai, runtime ko nahi. Interviewer poochta hai "kya tumhara singleton guarantee hai?", to ye loopholes batao.</p>
+<pre class="step"><code><span class="kw">var</span> a = <span class="ty">AppConfig</span>.Instance;
+
+<span class="cm">// 1) Reflection: private ctor bhi call ho jaata hai</span>
+<span class="kw">var</span> b = (<span class="ty">AppConfig</span>)<span class="ty">Activator</span>.CreateInstance(<span class="kw">typeof</span>(<span class="ty">AppConfig</span>), nonPublic: <span class="kw">true</span>)!;
+<span class="ty">Console</span>.WriteLine(<span class="ty">ReferenceEquals</span>(a, b));     <span class="cm">// False 😱</span>
+
+<span class="cm">// 2) Constructor chalaye bina object (serializers isi tarah karte hain)</span>
+<span class="kw">var</span> c = (<span class="ty">AppConfig</span>)<span class="ty">RuntimeHelpers</span>.GetUninitializedObject(<span class="kw">typeof</span>(<span class="ty">AppConfig</span>));
+
+<span class="cm">// 3) Serialization round-trip: deserialize = naya object</span>
+<span class="kw">var</span> json = <span class="ty">JsonConvert</span>.SerializeObject(a);   <span class="cm">// Newtonsoft</span>
+<span class="kw">var</span> d = <span class="ty">JsonConvert</span>.DeserializeObject&lt;<span class="ty">AppConfig</span>&gt;(json,
+    <span class="kw">new</span> <span class="ty">JsonSerializerSettings</span> { ConstructorHandling = <span class="ty">ConstructorHandling</span>.AllowNonPublicDefaultConstructor });
+
+<span class="cm">// 4) Clone: class ke andar MemberwiseClone() / ICloneable implement kiya to copy ban gayi</span></code></pre>
+<pre class="step"><code><span class="cm">// Best-effort guard: constructor doosri baar chale to throw</span>
+<span class="kw">public sealed class</span> <span class="ty">AppConfig</span>
+{
+    <span class="kw">private static int</span> _created;
+    <span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">AppConfig</span>&gt; _lazy = <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">AppConfig</span>());
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance =&gt; _lazy.Value;
+
+    <span class="kw">private</span> AppConfig()
+    {
+        <span class="kw">if</span> (<span class="ty">Interlocked</span>.Exchange(<span class="kw">ref</span> _created, <span class="kw">1</span>) == <span class="kw">1</span>)
+            <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"AppConfig singleton hai, AppConfig.Instance use karo."</span>);
+    }
+}   <span class="cm">// reflection call ab TargetInvocationException (inner: InvalidOperationException) dega</span></code></pre>
+    <ul>
+      <li class="step">Guard <b>reflection ko rokta hai</b>, lekin <code>GetUninitializedObject</code> constructor chalata hi nahi, to wo bypass ho jaata hai. Full-trust code ko 100% rokna possible nahi; asli bachav <b>design</b> hai.</li>
+      <li class="step">✅ Singleton ko <b>serialize mat karo</b>; uska data ek DTO / <code>record</code> mein nikaal ke serialize karo. <code>ICloneable</code> implement mat karo. <code>BinaryFormatter</code> .NET 9 mein hamesha throw karta hai, use bhool jao.</li>
+      <li class="step">✅ DI singleton mein ye problem kam hai: class normal hai, "ek instance" ki guarantee container ki hai, aur koi <code>new</code> kare to wo bas ek alag object hai, global state corrupt nahi hota.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao / bug dhoondho</h2>
+    <p class="step">Interviewer code dikha ke poochta hai "kya hoga?". Pehle khud socho, phir jawab kholo.</p>
+    <div class="step"><pre><code><span class="kw">public sealed class</span> <span class="ty">Settings</span>
+{
+    <span class="kw">public static readonly</span> <span class="ty">Settings</span> Instance = <span class="kw">new</span>();
+    <span class="kw">private readonly string</span> _conn;
+    <span class="kw">private</span> Settings() =&gt; _conn = <span class="ty">File</span>.ReadAllText(<span class="st">"conn.txt"</span>);   <span class="cm">// file abhi exist nahi karti</span>
+}
+
+<span class="kw">try</span> { _ = <span class="ty">Settings</span>.Instance; } <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { <span class="ty">Console</span>.WriteLine(ex.GetType().Name); }
+<span class="ty">File</span>.WriteAllText(<span class="st">"conn.txt"</span>, <span class="st">"Server=db"</span>);                    <span class="cm">// ab file bana di</span>
+<span class="kw">try</span> { _ = <span class="ty">Settings</span>.Instance; } <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { <span class="ty">Console</span>.WriteLine(ex.GetType().Name); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Dono baar <b><code>TypeInitializationException</code></b> (inner: <code>FileNotFoundException</code>). Type initializer fail hua to CLR type ko us process ke liye <b>permanently broken</b> mark kar deta hai; file baad mein aa jaaye tab bhi retry nahi hota. Fix: static init mein I/O mat karo; <code>Lazy&lt;T&gt;</code> with <code>PublicationOnly</code> ya DI singleton jiska ctor DI se config le.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="kw">int</span> calls = <span class="kw">0</span>;
+<span class="kw">var</span> lazy = <span class="kw">new</span> <span class="ty">Lazy</span>&lt;<span class="kw">int</span>&gt;(() =&gt; { calls++; <span class="kw">if</span> (calls == <span class="kw">1</span>) <span class="kw">throw new</span> <span class="ty">TimeoutException</span>(); <span class="kw">return</span> <span class="kw">42</span>; });
+
+<span class="kw">for</span> (<span class="kw">int</span> i = <span class="kw">0</span>; i &lt; <span class="kw">3</span>; i++)
+{
+    <span class="kw">try</span> { <span class="ty">Console</span>.Write(lazy.Value + <span class="st">" "</span>); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> e) { <span class="ty">Console</span>.Write(e.GetType().Name + <span class="st">" "</span>); }
+}
+<span class="ty">Console</span>.WriteLine(<span class="st">$"calls={calls}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Output: <code>TimeoutException TimeoutException TimeoutException calls=1</code>. Default <b>ExecutionAndPublication</b> mode exception <b>cache</b> karta hai, factory dobara nahi chalti. <code>LazyThreadSafetyMode.PublicationOnly</code> ke saath output hota: <code>TimeoutException 42 42 calls=2</code> (exception cache nahi, retry hua).</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddSingleton&lt;<span class="ty">IReader</span>, <span class="ty">FileStore</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IWriter</span>, <span class="ty">FileStore</span>&gt;();     <span class="cm">// FileStore dono interfaces implement karta hai</span>
+<span class="kw">var</span> app = builder.Build();
+
+<span class="kw">var</span> r = app.Services.GetRequiredService&lt;<span class="ty">IReader</span>&gt;();
+<span class="kw">var</span> w = app.Services.GetRequiredService&lt;<span class="ty">IWriter</span>&gt;();
+<span class="ty">Console</span>.WriteLine(<span class="ty">ReferenceEquals</span>(r, w));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b><code>False</code></b>. Singleton <b>per registration (service type)</b> hota hai, per implementation class nahi. Do registrations = do <code>FileStore</code> objects, aur agar wo file lock / in-memory buffer rakhta hai to bug. Fix (forwarding): <code>AddSingleton&lt;FileStore&gt;()</code>, phir <code>AddSingleton&lt;IReader&gt;(sp =&gt; sp.GetRequiredService&lt;FileStore&gt;())</code> aur same <code>IWriter</code> ke liye.</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddSingleton&lt;<span class="ty">AuditLog</span>&gt;();
+
+<span class="kw">public sealed class</span> <span class="ty">AuditLog</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; _items = <span class="kw">new</span>();
+    <span class="kw">private int</span> _count;
+    <span class="kw">public void</span> Add(<span class="kw">string</span> s) { _items.Add(s); _count++; }
+    <span class="kw">public int</span> Count =&gt; _count;
+}
+<span class="cm">// 10,000 parallel requests, har ek Add() karti hai. Count kya hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Usually <b>10,000 se kam</b> (<code>_count++</code> atomic nahi: read-increment-write mein updates kho jaate hain). <code>List.Add</code> parallel mein internal array corrupt kar sakta hai: kabhi <code>null</code> items, kabhi <code>ArgumentException</code> / <code>IndexOutOfRangeException</code>. Singleton creation safe tha, <b>state nahi</b>. Fix: <code>ConcurrentQueue&lt;string&gt;</code> + <code>Interlocked.Increment(ref _count)</code>, ya dono ko ek <code>lock</code> mein.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>"Singleton per process hai ya per server?"</b> Static = per process (per AssemblyLoadContext). DI = per container. Scale-out pe har instance ka apna. Machine ya cluster level pe "ek" chahiye to Redis / DB / distributed lock.</li>
+      <li class="step"><b>"Program.cs mein <code>BuildServiceProvider()</code> call kiya to?"</b> Doosra container banta hai, uske singletons alag (duplicate cache, duplicate connections). ASP0000 warning. Options pattern ya <code>AddSingleton(sp =&gt; ...)</code> factory use karo.</li>
+      <li class="step"><b>"<code>AddSingleton(new Foo())</code> aur <code>AddSingleton&lt;Foo&gt;()</code> mein fark?"</b> Instance wala turant (eager) banta hai aur container use <b>dispose nahi karta</b> (tumne banaya, tum owner). Type wala pehli resolve pe banta hai aur app shutdown pe container dispose karta hai.</li>
+      <li class="step"><b>"Singleton mein <code>IOptionsSnapshot&lt;T&gt;</code> inject kar sakte ho?"</b> Nahi, wo scoped hai: captive dependency error. <code>IOptionsMonitor&lt;T&gt;</code> lo, <code>CurrentValue</code> + <code>OnChange</code>.</li>
+      <li class="step"><b>"Singleton ka async initialization kaise?"</b> Constructor mein <code>.Result</code> / <code>.Wait()</code> mat karo (thread-pool starvation, deadlock risk). Startup pe <code>IHostedService</code> se warm-up, ya <code>Lazy&lt;Task&lt;T&gt;&gt;</code>.</li>
+      <li class="step"><b>"Class <code>sealed</code> kyun?"</b> Private ctor bahar se derive rokta hai, lekin nested class derive kar sakti hai. <code>sealed</code> intent clear karta hai, doosra "instance" subclass se nahi banta, aur JIT devirtualize kar sakta hai.</li>
+      <li class="step"><b>"Static singleton wale code ko unit test kaise karoge?"</b> Static state tests ke beech leak hota hai (parallel tests flaky). Best: interface ke peeche rakh ke DI singleton banao. Legacy mein: wrapper interface (adapter) banao jo andar <code>Instance</code> call kare.</li>
+      <li class="step"><b>"Singleton thread-safe hai, matlab uske methods bhi thread-safe?"</b> Nahi. Thread-safe <b>creation</b> sirf ek object ki guarantee hai. Methods ka shared state (fields, collections) alag se safe banana padta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Singleton pattern kya hai? C# mein thread-safe kaise banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + 3 ingredients + naive ki race condition + Lazy&lt;T&gt; solution. Ek flow mein bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Singleton ek creational pattern hai jo ensure karta hai ki class ka sirf ek instance bane aur uska ek global access point ho. Isme private constructor, ek static field aur ek static <code>Instance</code> property hoti hai. Naive implementation mein, jahan sirf null check hota hai, multi-threaded environment mein race condition aati hai aur do instances ban sakte hain. Ise fix karne ke liye lock ke saath double-checked locking use kar sakte hain, lekin modern C# mein main <code>Lazy&lt;T&gt;</code> prefer karta hoon, jo by default thread-safe hai aur lazily initialize karta hai. Simple case mein static readonly field bhi thread-safe hai kyunki CLR type initialization ko guarantee karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Problem (race) → purana fix (lock) → modern fix (Lazy). Ye <b>evolution</b> dikhana depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Double-checked locking mein do baar check kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehla check = performance (lock se bachna). Doosra check = correctness (lock ke intezaar mein doosre ne bana diya ho).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehla check lock ke bahar hota hai taaki instance ban jaane ke baad har call pe lock ka cost na lage, ye performance ke liye hai. Doosra check lock ke andar hota hai kyunki ho sakta hai do threads ne ek saath pehla check pass kiya ho; pehla thread lock lekar instance bana deta hai, aur jab doosra thread lock mein aata hai to use dobara check karna padta hai, warna wo doosra instance bana dega. Field ko <code>volatile</code> mark karte hain taaki partially constructed object kisi thread ko na dikhe. Isi complexity ki wajah se main practically <code>Lazy&lt;T&gt;</code> use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Ek performance ke liye, ek correctness ke liye": ye ek line pakad lo, baaki explanation uske around.</div>
+    </details>
+
+    <details class="step"><summary>Q3. ASP.NET Core mein manual Singleton ki jagah AddSingleton kyun prefer karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Testability, DI dependencies, lifetime ek jagah, dispose. Static = hidden dependency.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Manual singleton static access deta hai jo ek hidden dependency hai, aur use unit test mein mock karna bahut mushkil hai. DI ka <code>AddSingleton</code> same 'ek instance' behaviour deta hai lekin class ek normal class rehti hai jo interface implement karti hai, to tests mein fake inject kar sakte hain. Uski dependencies jaise logger aur options constructor se aati hain, lifetime ek jagah Program.cs mein decide hoti hai, aur app shutdown pe container dispose bhi karta hai. Bas ek dhyaan rakhna padta hai ki singleton ke andar ka state thread-safe ho, kyunki saari requests use parallel mein use karti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein "<b>state thread-safe rakhna padta hai</b>" bolna dikhata hai ki tum production mein ye galti nahi karoge.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Captive dependency kya hai? Singleton mein DbContext chahiye to kya karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Lambi lifetime wala chhoti lifetime wale ko pakad le. Fix: IServiceScopeFactory se scope banao.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Captive dependency tab hoti hai jab lambi lifetime wali service, jaise singleton, apne constructor mein chhoti lifetime wali service, jaise scoped DbContext, le leti hai. Tab wo scoped object singleton ke saath poori app life tak zinda reh jaata hai aur saari requests use share karti hain. DbContext thread-safe nahi hai, to concurrency errors, stale data aur memory growth hoti hai. ASP.NET Core development mein scope validation ise pakad leta hai. Fix ye hai ki singleton mein <code>IServiceScopeFactory</code> inject karo aur har operation ke liye <code>CreateAsyncScope()</code> se naya scope bana ke usme se DbContext lo. Background services mein bhi yahi pattern use hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>BackgroundService</code> ka mention karo. Real projects mein yahi sabse common jagah hai jahan ye bug aata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Singleton ko anti-pattern kyun bolte hain? Static class aur Singleton mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Global state + testing + coupling. Static class: interface nahi, inherit nahi, instance nahi. Singleton: object hai, interface implement kar sakta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Classic static singleton ko kai log anti-pattern bolte hain kyunki wo global mutable state banata hai, dependencies ko chhupata hai, tight coupling laata hai aur unit testing mushkil karta hai. Pattern ka idea, yaani ek instance, galat nahi hai; problem static access mein hai, isliye DI singleton lifetime better hai. Static class se fark ye hai ki static class ka koi instance nahi hota, wo interface implement nahi kar sakti, inherit nahi ho sakti aur parameter ki tarah pass nahi ho sakti. Singleton ek real object hai, to wo interface implement kar sakta hai, DI mein inject ho sakta hai, aur lazily initialize ho sakta hai. Stateless helper methods ke liye static class theek hai, lekin jahan state ya abstraction chahiye wahan singleton."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Idea galat nahi, <b>static access</b> galat hai" wali line balanced aur mature lagti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Live coding: thread-safe singleton likho (aur prove karo ki ek hi instance bana).</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Recipe: <code>sealed</code> class + <code>private</code> ctor + <code>static readonly Lazy&lt;T&gt;</code> + <code>Instance =&gt; _lazy.Value</code>. Proof: <code>Parallel.For</code> se 100 threads, sab ke references same, ctor count = 1.</div>
+<pre><code><span class="kw">public sealed class</span> <span class="ty">AppConfig</span>
+{
+    <span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">AppConfig</span>&gt; _lazy =
+        <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">AppConfig</span>(), <span class="ty">LazyThreadSafetyMode</span>.ExecutionAndPublication);
+    <span class="kw">public static</span> <span class="ty">AppConfig</span> Instance =&gt; _lazy.Value;
+
+    <span class="kw">internal static int</span> CtorCalls;                 <span class="cm">// sirf demo/test ke liye</span>
+    <span class="kw">private</span> AppConfig() =&gt; <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> CtorCalls);
+}
+
+<span class="cm">// Test</span>
+<span class="kw">var</span> seen = <span class="kw">new</span> <span class="ty">ConcurrentBag</span>&lt;<span class="ty">AppConfig</span>&gt;();
+<span class="ty">Parallel</span>.For(<span class="kw">0</span>, <span class="kw">100</span>, _ =&gt; seen.Add(<span class="ty">AppConfig</span>.Instance));
+<span class="ty">Assert</span>.Equal(<span class="kw">1</span>, <span class="ty">AppConfig</span>.CtorCalls);
+<span class="ty">Assert</span>.All(seen, x =&gt; <span class="ty">Assert</span>.Same(<span class="ty">AppConfig</span>.Instance, x));</code></pre>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main class ko <code>sealed</code> rakhunga taaki koi subclass doosra instance na bana sake, constructor <code>private</code>, aur ek <code>static readonly Lazy&lt;AppConfig&gt;</code> field jiska mode ExecutionAndPublication hai, jo default bhi hai. <code>Instance</code> property bas <code>_lazy.Value</code> return karegi, to object pehli zaroorat pe banega aur factory sirf ek baar chalegi, baaki threads wait karenge. Prove karne ke liye <code>Parallel.For</code> se 100 parallel calls karunga aur assert karunga ki constructor ek hi baar chala aur saare references same hain. Agar lazy zaroori nahi to <code>static readonly</code> field bhi kaafi hai kyunki CLR type initializer thread-safe hai. Aur ASP.NET Core app mein main ye sab likhne ki jagah normal class banake <code>AddSingleton</code> karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code ke baad <b>proof (test)</b> aur <b>alternative (DI)</b> dono bolo. Agar interviewer double-checked locking maange to <code>volatile</code> + do checks likho aur bolo "ye isliye kam likhta hoon".</div>
+    </details>
+
+    <details class="step"><summary>Q7. Lazy&lt;T&gt; ke thread-safety modes kya hain? static constructor aur beforefieldinit ka kya role hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>3 modes: None (unsafe), PublicationOnly (race allowed, pehla jeetta, exception cache nahi), ExecutionAndPublication (ek baar, exception cache). Static ctor = exact init timing; bina static ctor = beforefieldinit = runtime ki marzi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Lazy&lt;T&gt;</code> ke teen modes hain. <code>None</code> thread-safe nahi hai, single thread ke liye. <code>PublicationOnly</code> mein kai threads factory chala sakte hain, jo pehle complete ho uska result publish hota hai, aur exception cache nahi hoti. Default <code>ExecutionAndPublication</code> mein factory sirf ek baar chalti hai, lekin exception aayi to cache ho jaati hai, ye production gotcha hai. Static singleton mein, agar class ka explicit static constructor nahi hai to compiler type ko beforefieldinit mark karta hai aur runtime static fields ko pehli access se pehle kabhi bhi init kar sakta hai. Explicit static constructor dene se init exactly pehli access pe hota hai. Aur static init mein exception aaye to <code>TypeInitializationException</code> aata hai aur type process ke liye unusable ho jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do gotchas bolo: <b>Lazy exception caching</b> aur <b>TypeInitializationException permanent</b>. Ye dono sun ke interviewer samajh jaata hai ki tumne production debug kiya hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. App Azure App Service pe 3 instances pe scale out hui. In-memory singleton cache ka kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>3 instances = 3 processes = 3 singletons. Har ek ka apna cache, apna counter. Ek pe update, baaki stale. Fix: Redis / distributed lock.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Singleton sirf ek process ya ek DI container ke andar unique hota hai. Scale-out pe har instance apna process chalata hai, to teen alag singletons honge, aur load balancer requests baant deta hai. Matlab cache inconsistent ho jaayega: ek instance pe invalidate kiya to baaki purana data denge, counters aur in-memory rate limits bhi instance-local honge, aur restart ya slot swap pe sab state chali jaayegi. Agar data sabke beech consistent chahiye to main Azure Cache for Redis ko <code>IDistributedCache</code> ya .NET 9 ke <code>HybridCache</code> ke through use karunga, jisme L1 memory aur L2 Redis hota hai. Aur agar koi job sirf ek instance pe chalni chahiye to Redis lock ya Blob lease jaisa distributed lock. Sticky sessions isko solve nahi karte."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Singleton = <b>process-local optimisation</b>, distributed coordination nahi" ek line mein bolo. Cloud-aware jawab senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Singleton ke andar shared state ko thread-safe kaise rakhoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle: state hi mat rakho (stateless best). Phir: concurrent collections, Interlocked, immutable snapshot swap, aur aakhri option lock / SemaphoreSlim.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Sabse pehle koshish karta hoon ki singleton stateless ya read-only ho. State zaroori ho to collections ke liye <code>ConcurrentDictionary</code>, aur dhyaan rakhta hoon ki <code>GetOrAdd</code> ka value factory race mein do baar chal sakta hai, to mehnga ho to value ko <code>Lazy&lt;T&gt;</code> mein wrap karta hoon. Counters ke liye <code>Interlocked.Increment</code>. Read-heavy config ya feature flags ke liye immutable snapshot, jaise <code>FrozenDictionary</code>, aur reload pe poora reference swap, to readers ko lock nahi lena padta. Multi-field update ho to <code>lock</code>, .NET 9 mein <code>System.Threading.Lock</code>, aur async code mein <code>SemaphoreSlim</code> kyunki lock ke andar await nahi kar sakte. Aur request-specific data, jaise current user, singleton field mein kabhi nahi rakhta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek <b>ladder</b> ki tarah bolo: stateless → concurrent collection → Interlocked → immutable swap → lock. Structured jawab confident lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Singleton ko kaise tod sakte hain? Reflection aur serialization se kaise bachoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Private ctor sirf compiler ka taala hai. <code>Activator.CreateInstance(type, true)</code>, <code>GetUninitializedObject</code>, deserialization, clone: sab naya object bana sakte hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Private constructor sirf compile time pe <code>new</code> rokta hai. Reflection se <code>Activator.CreateInstance(typeof(T), nonPublic: true)</code> private constructor call kar deta hai, deserializers bhi naya object banate hain, aur agar class ne clone support diya to copy ban jaati hai. Bachav ke liye constructor mein ek static flag <code>Interlocked.Exchange</code> se check karke doosri baar throw kar sakte hain, lekin <code>RuntimeHelpers.GetUninitializedObject</code> constructor chalata hi nahi, to 100% guarantee possible nahi. Practically main singleton ko serialize nahi karta, uska data DTO mein nikaal ke bhejta hoon, <code>ICloneable</code> implement nahi karta, aur DI singleton use karta hoon jahan uniqueness container ki zimmedari hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Loopholes batao, guard batao, phir <b>limitation honestly</b> maano ("full-trust code ko rok nahi sakte"). Ye Java background wale interviewers ka favourite sawal hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">☝️ Singleton = <b>ek instance + global access</b>: <code>sealed</code>, <code>private</code> ctor, <code>static Instance</code>. GoF creational.</li>
+      <li class="step">🧵 Naive <code>if null</code> = race. Fixes: lock + double-check (<code>volatile</code>), <b><code>Lazy&lt;T&gt;</code></b> (best manual), <code>static readonly</code> (CLR type init safe).</li>
+      <li class="step">🦥 Lazy modes: None · PublicationOnly (no exception cache) · <b>ExecutionAndPublication</b> (default, exception cached!).</li>
+      <li class="step">🏗️ Explicit static ctor = exact init timing (beforefieldinit hat jaata hai). Static init fail = <code>TypeInitializationException</code>, permanent.</li>
+      <li class="step">📦 ASP.NET Core: <b><code>AddSingleton</code></b> prefer (testable, DI, dispose). Singleton per <b>registration</b> aur per <b>container</b>.</li>
+      <li class="step">🔒 Creation safe ≠ state safe: <code>ConcurrentDictionary</code> (+Lazy values), <code>Interlocked</code>, immutable swap, <code>lock</code>/<code>SemaphoreSlim</code>.</li>
+      <li class="step">⛓️ Captive dependency: singleton mein scoped ❌. <code>ValidateScopes</code> + <code>ValidateOnBuild</code>; fix <code>IServiceScopeFactory</code> / <code>IDbContextFactory</code>; <code>IOptionsSnapshot</code> ❌ → <code>IOptionsMonitor</code>.</li>
+      <li class="step">☁️ Scale-out = har instance ka alag singleton. Shared state: Redis / <code>HybridCache</code>; ek worker: distributed lock.</li>
+      <li class="step">🧨 Reflection / deserialization / clone singleton tod sakte hain; guard best-effort, asli bachav design + DI.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="03-strategy.html">◀ Pichhla: ♟️ Strategy</a>
+    <a href="../../Advanced%20CSharp/index.html">Agla section: 🚀 Advanced C# ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let sameTimers = [];
+  function hexId() { return '#' + Math.floor(0x1000 + Math.random() * 0xEFFF).toString(16).toUpperCase(); }
+  function runSame(mode) {
+    sameTimers.forEach(clearTimeout); sameTimers = [];
+    const callers = Array.from(document.querySelectorAll('#callers .caller'));
+    const inst = document.getElementById('inst'), txt = document.getElementById('instTxt'), log = document.getElementById('sameLog');
+    const colors = ['#4ade80', '#38bdf8', '#fb923c', '#c084fc', '#f87171'];
+    callers.forEach(c => { c.classList.remove('ask', 'got'); c.querySelector('.hid').textContent = ''; });
+    inst.classList.remove('pulse', 'multi');
+    const single = hexId();
+    txt.textContent = mode === 'singleton' ? 'instance: (abhi bana nahi)' : 'har request pe new AppConfig()';
+    if (mode === 'transient') inst.classList.add('multi');
+    log.textContent = mode === 'singleton' ? '☝️ AddSingleton<AppConfig>()' : '♻️ AddTransient<AppConfig>()';
+    callers.forEach((c, i) => sameTimers.push(setTimeout(() => {
+      callers.forEach(x => x.classList.remove('ask'));
+      c.classList.add('ask', 'got');
+      const id = mode === 'singleton' ? single : hexId();
+      const h = c.querySelector('.hid');
+      h.textContent = id;
+      h.style.background = mode === 'singleton' ? colors[0] : colors[i % colors.length];
+      h.style.color = '#0f172a';
+      if (mode === 'singleton') {
+        if (i === 0) { txt.textContent = 'instance: ' + single + ' (pehli baar bana)'; log.textContent += '\n🆕 Pehli call: object bana → ' + single; }
+        else log.textContent += '\n♻️ Wahi purana object mila → ' + id;
+        inst.classList.remove('pulse'); void inst.offsetWidth; inst.classList.add('pulse');
+      } else {
+        log.textContent += '\n🆕 Naya object → ' + id;
+      }
+    }, 300 + i * 600)));
+    sameTimers.push(setTimeout(() => {
+      callers.forEach(x => x.classList.remove('ask'));
+      log.textContent += mode === 'singleton'
+        ? '\n✅ 5 callers, 1 hash id → memory mein sirf EK object (ReferenceEquals = true)'
+        : '\n⚠️ 5 callers, 5 alag hash ids → 5 objects. Singleton nahi hai!';
+    }, 300 + callers.length * 600));
+  }
+  function sameDemo() { runSame('singleton'); }
+
+  let raceTimers = [];
+  function setLn(id, cls) { const el = document.getElementById(id); el.classList.remove('on', 'bad', 'good', 'wait'); if (cls) el.classList.add(cls); }
+  function runRace(locked) {
+    raceTimers.forEach(clearTimeout); raceTimers = [];
+    ['a', 'b'].forEach(p => [0, 1, 2, 3].forEach(i => setLn(p + i, '')));
+    ['a0', 'b0'].forEach(id => document.getElementById(id).style.display = locked ? '' : 'none');
+    const heap = document.getElementById('heap'), log = document.getElementById('raceLog');
+    heap.innerHTML = '';
+    const addObj = (t, cls) => { const o = document.createElement('span'); o.className = 'obj ' + cls; o.textContent = t; heap.appendChild(o); };
+    let steps;
+    if (!locked) {
+      log.textContent = '😈 Naive Instance getter, 2 requests ek saath aayi...';
+      steps = [
+        () => { setLn('a1', 'on'); log.textContent += '\nT1: _instance == null? → true'; },
+        () => { setLn('b1', 'on'); log.textContent += '\nT2: _instance == null? → true (T1 ne abhi assign nahi kiya!)'; },
+        () => { setLn('a1', ''); setLn('a2', 'bad'); addObj('AppConfig #A1', 'dup'); log.textContent += '\nT1: new AppConfig() → #A1'; },
+        () => { setLn('b1', ''); setLn('b2', 'bad'); addObj('AppConfig #B7', 'dup'); log.textContent += '\nT2: new AppConfig() → #B7 (overwrite!)'; },
+        () => { setLn('a2', ''); setLn('b2', ''); setLn('a3', 'bad'); setLn('b3', 'bad'); log.textContent += '\n💥 2 instances ban gaye! Constructor 2 baar chala, T1 ke paas purana object hai.\n→ "Singleton" toot gaya. Ye race condition hai.'; }
+      ];
+    } else {
+      log.textContent = '🔒 lock + double-check, 2 requests ek saath aayi...';
+      steps = [
+        () => { setLn('a0', 'good'); setLn('b0', 'wait'); log.textContent += '\nT1: lock mila 🔒   T2: ⏳ wait kar raha hai'; },
+        () => { setLn('a1', 'on'); log.textContent += '\nT1: _instance == null? → true'; },
+        () => { setLn('a1', ''); setLn('a2', 'good'); addObj('AppConfig #A1', 'ok'); log.textContent += '\nT1: new AppConfig() → #A1'; },
+        () => { setLn('a2', ''); setLn('a0', ''); setLn('a3', 'good'); setLn('b0', 'good'); log.textContent += '\nT1: lock chhoda, return #A1   T2: ab lock mila 🔒'; },
+        () => { setLn('b1', 'on'); log.textContent += '\nT2: _instance == null? → FALSE (T1 bana chuka) ✋'; },
+        () => { setLn('b1', ''); setLn('b0', ''); setLn('b3', 'good'); log.textContent += '\nT2: return #A1\n✅ Sirf 1 instance. Dono threads ko same object mila.'; }
+      ];
+    }
+    steps.forEach((fn, i) => raceTimers.push(setTimeout(fn, 300 + i * 1000)));
+  }
+  function raceDemo() {
+    raceTimers.forEach(clearTimeout); raceTimers = [];
+    runRace(false);
+    raceTimers.push(setTimeout(() => runRace(true), 300 + 5 * 1000 + 1500));
+  }
+
+  let capTimers = [];
+  function capClear() { capTimers.forEach(clearTimeout); capTimers = []; }
+  function runCaptive(mode) {
+    capClear();
+    const reqs = Array.from(document.querySelectorAll('#capReqs .cap-req'));
+    const holder = document.getElementById('capHolder'), log = document.getElementById('capLog');
+    if (!holder || !log || !reqs.length) return;
+    reqs.forEach(r => { r.classList.remove('bad', 'good'); r.querySelector('.cap-db').textContent = '...'; });
+    holder.classList.remove('bad', 'good');
+    const captured = hexId();
+    let tracked = 0;
+    if (mode === 'captive') {
+      holder.classList.add('bad');
+      holder.innerHTML = '☝️ PriceCache (singleton)<br><code>_db = DbContext ' + captured + '</code>';
+      log.textContent = '❌ AddSingleton<PriceCache>() + ctor mein AppDbContext (maan lo ValidateScopes OFF, production)';
+    } else {
+      holder.classList.add('good');
+      holder.innerHTML = '☝️ PriceCache (singleton)<br><code>_scopeFactory (koi DbContext field nahi)</code>';
+      log.textContent = '✅ PriceCache mein IServiceScopeFactory, har operation ka naya scope';
+    }
+    reqs.forEach((r, i) => capTimers.push(setTimeout(() => {
+      const db = r.querySelector('.cap-db');
+      if (mode === 'captive') {
+        tracked += 25;
+        r.classList.add('bad'); db.textContent = 'DbContext ' + captured;
+        log.textContent += '\nReq ' + (i + 1) + ': wahi ' + captured + ' mila · ChangeTracker entities: ' + tracked;
+        if (i === 2) log.textContent += '\n💥 Req 2 + Req 3 parallel: "A second operation was started on this context instance..."';
+      } else {
+        const id = hexId();
+        r.classList.add('good'); db.textContent = 'DbContext ' + id + ' 🗑️';
+        log.textContent += '\nReq ' + (i + 1) + ': CreateAsyncScope() → naya ' + id + ', scope khatam → Dispose';
+      }
+    }, 400 + i * 700)));
+    capTimers.push(setTimeout(() => {
+      log.textContent += mode === 'captive'
+        ? '\n⚠️ Ek DbContext poori app life tak: stale data, memory growth, concurrency crash.'
+        : '\n✅ Har operation ka fresh DbContext: memory saaf, koi sharing nahi.';
+    }, 400 + reqs.length * 700));
+  }
+  function captiveDemo() {
+    runCaptive('captive');
+    capTimers.push(setTimeout(() => runCaptive('scoped'), 400 + 4 * 700 + 2500));
+  }
+
+  let soTimers = [];
+  function runScale(mode) {
+    soTimers.forEach(clearTimeout); soTimers = [];
+    const insts = Array.from(document.querySelectorAll('#soInsts .so-inst'));
+    const lb = document.getElementById('soLb'), redis = document.getElementById('soRedis'), log = document.getElementById('soLog');
+    if (!lb || !redis || !log || !insts.length) return;
+    const hits = [0, 0, 0], price = ['₹100', '₹100', '₹100'];
+    let shared = 0, sharedPrice = '₹100';
+    const useRedis = mode === 'redis';
+    redis.classList.toggle('on', useRedis);
+    const paint = () => {
+      insts.forEach((el, i) => {
+        el.querySelector('.so-hits').textContent = useRedis ? 'hits (Redis): ' + shared : 'hits: ' + hits[i];
+        el.querySelector('.so-price').textContent = 'price: ' + (useRedis ? sharedPrice : price[i]);
+      });
+      redis.textContent = useRedis ? '🟥 Azure Cache for Redis · hits: ' + shared + ' · price: ' + sharedPrice : '🟥 Redis (use nahi ho raha)';
+    };
+    insts.forEach(el => el.classList.remove('hit', 'stale'));
+    paint();
+    log.textContent = useRedis
+      ? '☁️ Wahi 3 instances, lekin state Redis mein (ek shared source of truth)'
+      : '☁️ App Service scale-out: 3 instances, har ek ka apna process aur apna "singleton"';
+    const seq = [0, 1, 2, 0, 1, 2];
+    seq.forEach((n, k) => soTimers.push(setTimeout(() => {
+      insts.forEach(el => el.classList.remove('hit'));
+      insts[n].classList.add('hit');
+      lb.classList.add('pulse'); setTimeout(() => lb.classList.remove('pulse'), 200);
+      if (useRedis) shared++; else hits[n]++;
+      paint();
+      log.textContent += '\nReq ' + (k + 1) + ' → Instance ' + (n + 1);
+    }, 400 + k * 550)));
+    soTimers.push(setTimeout(() => {
+      insts.forEach(el => el.classList.remove('hit'));
+      insts[0].classList.add('hit');
+      if (useRedis) sharedPrice = '₹120';
+      else { price[0] = '₹120'; insts[1].classList.add('stale'); insts[2].classList.add('stale'); }
+      paint();
+      log.textContent += '\n🛠️ Admin ne Instance 1 pe price ₹120 kiya';
+      log.textContent += useRedis
+        ? '\n✅ Sab instances Redis se ₹120 padhte hain. Total hits = ' + shared + ' (sabko pata)'
+        : '\n❌ Instance 2 aur 3 abhi bhi ₹100 (stale)! Total hits 6, lekin har instance sirf apne 2 jaanta hai.';
+    }, 400 + seq.length * 550));
+  }
+  function scaleDemo() {
+    runScale('memory');
+    soTimers.push(setTimeout(() => runScale('redis'), 400 + 6 * 550 + 3000));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Naive singleton (sirf if null check) multi-threaded app mein kya problem deta hai?", o: ["Compile error", "Race condition se 2 instances ban sakte hain", "Memory leak hamesha", "Koi problem nahi"], a: 1, why: "Do threads ek saath null dekh ke dono new kar sakte hain." },
+    { q: "Modern C# mein manual thread-safe lazy singleton ke liye sabse simple aur safe tarika?", o: ["volatile field only", "Lazy&lt;T&gt;", "Thread.Sleep", "GC.KeepAlive"], a: 1, why: "Lazy&lt;T&gt; default ExecutionAndPublication mode mein thread-safe hai aur pehli .Value pe banata hai." },
+    { q: "Singleton service ke constructor mein scoped DbContext inject karne ko kya kehte hain?", o: ["Service locator", "Captive dependency", "Lazy loading", "Eager loading"], a: 1, why: "Scoped object singleton mein qaid ho jaata hai. Fix: IServiceScopeFactory se scope banao." },
+    { q: "ASP.NET Core mein AddSingleton, static Instance se better kyun hai?", o: ["Fast compile hota hai", "Testable hai, dependencies inject hoti hain, lifetime ek jagah", "Thread-safety ki zaroorat khatam ho jaati hai", "Multiple servers pe bhi ek instance"], a: 1, why: "DI creation sambhalta hai, lekin andar ka state thread-safe rakhna phir bhi tumhara kaam hai." },
+    { q: "Lazy&lt;T&gt; (default mode) ki factory ne pehli baar exception throw ki. Agli .Value pe kya hoga?", o: ["Factory dobara chalegi", "Wahi cached exception phir se throw hoga", "null milega", "default(T) milega"], a: 1, why: "ExecutionAndPublication exception cache karta hai. Retry chahiye to LazyThreadSafetyMode.PublicationOnly." },
+    { q: "App Service pe app 3 instances pe scale out hui. AddSingleton wale in-memory counter ka kya hoga?", o: ["Teeno instances ek hi counter share karenge", "Har instance ka apna alag counter hoga; shared ke liye Redis jaisa distributed store chahiye", "Azure apne aap sync kar dega", "ARR affinity on karne se ek ho jaayega"], a: 1, why: "Singleton per process / per container hai. Scale-out = alag processes = alag singletons." }
+  ]);
+</script>
+</body>
+</html>

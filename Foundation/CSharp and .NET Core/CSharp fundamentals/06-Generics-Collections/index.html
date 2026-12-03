@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧰 Generics &amp; Collections | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+  .bx { padding: 14px; border-radius: 12px; text-align: center; background: #0b1120; border: 2px dashed #475569; opacity: .3; transform: scale(.92); transition: opacity .45s, transform .45s cubic-bezier(.34,1.56,.64,1), border-color .45s; }
+  .bx.on { opacity: 1; transform: scale(1); border-color: var(--orange); }
+  .bx .ic { font-size: 2rem; display: block; }
+  .bx small { display: block; color: #cbd5e1; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧰 Generics &amp; Collections</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 06</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-generics.html">🧬 Generics</a>
+    <a href="02-collections.html">📦 Collections</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Is topic ke 2 alag pages hain. Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 Is topic mein kya seekhenge?</h2>
+    <p class="step"><b>Generics</b> ka matlab hai code ko <b>type ke placeholder</b> (<code>T</code>) ke saath likhna. Ek baar likho, kisi bhi type ke saath use karo, aur phir bhi <b>type safety</b> poori mile.</p>
+    <p class="step"><b>Collections</b> wo ready-made data structures hain jo .NET deta hai: <code>List&lt;T&gt;</code>, <code>Dictionary&lt;TKey,TValue&gt;</code>, <code>HashSet&lt;T&gt;</code>, <code>Queue&lt;T&gt;</code>, <code>Stack&lt;T&gt;</code> waghera.</p>
+    <p class="step">Dono ka gehra rishta hai: modern collections <b>khud generics se bani hain</b>. Isliye pehle generics samjho, phir collections.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Tiffin box</b>Generic = ek tiffin box ka <b>design</b> jispe label laga hai "sirf <code>T</code> rakho". Kisi ne <code>T = Roti</code> chuna to usme sirf roti jaayegi, galti se daal nahi giregi. <b>Collections</b> = alag-alag shape ke tiffin: line wala (List), label wale khaane (Dictionary), ek ke upar ek (Stack), line mein lage (Queue).</div>
+    <div class="box tip step"><b class="lbl">💡 Pichle topic se connection</b>Topic 05 mein <b>boxing/unboxing</b> padha tha. Purane <code>ArrayList</code> mein har <code>int</code> box hota tha. Generics ne ye problem khatam ki. Isliye ye topic uske theek baad aata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎬 Ek nazar mein: purana vs naya</h2>
+    <div class="demo step" data-onshow="showBoxes">
+      <span class="tag">ANIMATION</span>
+      <div class="boxes">
+        <div class="bx" id="b1"><span class="ic">😵</span><b>ArrayList (.NET 1.0)</b><small>Sab kuch <code>object</code>, boxing + casting, runtime crash</small></div>
+        <div class="bx" id="b2"><span class="ic">🧬</span><b>Generics (.NET 2.0)</b><small><code>List&lt;int&gt;</code>: compile-time safety, no boxing</small></div>
+        <div class="bx" id="b3"><span class="ic">🚀</span><b>Modern .NET 8/9</b><small>Collection expressions <code>[1, 2, 3]</code>, FrozenDictionary, generic math</small></div>
+      </div>
+      <div class="center"><button onclick="showBoxes()">▶ Phir se dikhao</button></div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek concept detail mein padho</h2>
+    <div class="grid step">
+      <a class="tcard" href="01-generics.html"><span class="big">🧬</span><b>1. Generics</b><br>      Kyun chahiye, generic class/method/interface, constraints, default(T), covariance/contravariance, generic repository, reification/JIT, static per closed type, reflection, generic math, tricky output puzzles</a>
+            <a class="tcard" href="02-collections.html"><span class="big">📦</span><b>2. Collections</b><br>List, Dictionary, HashSet, Queue, Stack, Concurrent, Immutable, Big-O, sahi collection kaise chunein, Dictionary internals, comparers, PriorityQueue, Frozen, Channels, yield, Span/ArrayPool</a>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Interview ka golden formula: D-E-E</b><b>D</b>efinition (1 line) → <b>E</b>xample (real project se) → <b>E</b>dge/Benefit (Big-O, thread-safety, trade-off). Collections ke sawal mein <b>Big-O zaroor bolo</b>, interviewer isi ka wait karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General Interview Q&amp;A (dono topics mila ke)</h2>
+    <p class="step">Ye sawal aksar interview ki shuruaat ya end mein aate hain, jab interviewer dekhna chahta hai ki aap bade picture mein soch sakte ho.</p>
+
+    <details class="step"><summary>Q1. Generics aur collections ka kya rishta hai? ArrayList / Hashtable aaj kyun avoid karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Collections = dabbe, generics = dabbe pe label. .NET 1.0 mein dabbe bina label ke the (sab <code>object</code>), .NET 2.0 mein label aa gaye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Modern collections jaise <code>List&lt;T&gt;</code> aur <code>Dictionary&lt;TKey,TValue&gt;</code> generics se hi bani hain. .NET 1.0 ke <code>ArrayList</code> aur <code>Hashtable</code> sab kuch <code>object</code> mein rakhte the, isliye value types box hote the, har read pe cast lagta tha aur galat type runtime pe <code>InvalidCastException</code> deta tha. Generic collections compile-time type safety, no boxing aur better performance deti hain. Isliye naye code mein non-generic collections sirf legacy interop ke liye hi use hoti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>History (1.0 → 2.0) ek line mein bolo, phir teen fayde. Short aur structured.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Kisi problem ke liye collection kaise choose karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Doctor jaise: pehle symptoms (access pattern), phir dawai (collection). Chaar sawal: key se lookup? unique? order? threads?</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main access pattern se shuru karta hoon. Key se lookup hai to <code>Dictionary</code>, aur agar data startup pe ek baar load hota hai to <code>FrozenDictionary</code>. Uniqueness aur fast 'contains' chahiye to <code>HashSet</code>. Sorted order ya range query chahiye to <code>SortedDictionary</code> ya <code>SortedSet</code>. Processing order matter karta hai to <code>Queue</code>, <code>Stack</code> ya <code>PriorityQueue</code>. Kai threads likhenge to concurrent collections ya async ke liye <code>Channel&lt;T&gt;</code>. Kuch special nahi hai to <code>List&lt;T&gt;</code>. Phir Big-O aur memory dekh ke confirm karta hoon, aur hot path ho to benchmark karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Decision flow bolo, list nahi. "Pehle ye poochta hoon, phir ye" style se aap problem-solver lagte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Apni custom class ko collections mein sahi kaam karwane ke liye kya implement karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Collection ko teen sawal ke jawab chahiye: "do items equal hain?" (Equals), "kis almirah mein rakhun?" (GetHashCode), "kaun pehle aayega?" (CompareTo).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>List.Contains</code>, <code>IndexOf</code>, <code>Remove</code> equality use karte hain, to <code>IEquatable&lt;T&gt;</code> implement karta hoon. <code>Dictionary</code> aur <code>HashSet</code> ke liye <code>Equals</code> ke saath consistent <code>GetHashCode</code> zaroori hai, aur key immutable honi chahiye. <code>Sort</code>, <code>SortedSet</code>, <code>SortedDictionary</code> ke liye <code>IComparable&lt;T&gt;</code> ya alag <code>IComparer&lt;T&gt;</code>. Value semantics chahiye to <code>record</code> ya <code>record struct</code> ye sab khud generate kar deta hai. Aur agar class ko chhedna nahi hai to <code>IEqualityComparer&lt;T&gt;</code> collection ke constructor mein de deta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har interface ko us collection operation se jodo jo use karta hai. Ye mapping dikhata hai ki aapne andar se samjha hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Collection-heavy code (bade loops, APIs) ko optimize kaise karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chaar dushman: galat Big-O, boxing, baar-baar resize, aur faltu allocations / copies.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle Big-O fix karta hoon, jaise loop ke andar <code>List.Contains</code> ko <code>HashSet</code> se replace karna, jo O(n²) ko O(n) bana deta hai. Phir allocations: size pata ho to capacity pehle deta hoon, non-generic collections aur interface-based boxing avoid karta hoon, aur LINQ query ko baar-baar enumerate karne ki jagah ek baar materialize karta hoon. Hot paths mein <code>Span&lt;T&gt;</code> se bina copy slicing, bade temporary buffers ke liye <code>ArrayPool</code>, aur read-only lookups ke liye <code>FrozenDictionary</code>. Aur har change BenchmarkDotNet ya profiler se measure karta hoon, guess nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Measure first" se end karo. Senior engineers optimization ke saath measurement zaroor bolte hain.</div>
+    </details>
+  </div>
+
+  <div class="pager step">
+    <a href="../05-Boxing-Unboxing/index.html">◀ Pichla topic: Boxing/Unboxing</a>
+    <a href="01-generics.html">Shuru karo: 🧬 Generics ▶</a>
+  </div>
+
+</main>
+<footer>Next topic → 07: Delegates, Events aur Lambda</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let boxTimers = [];
+  function showBoxes() {
+    boxTimers.forEach(clearTimeout); boxTimers = [];
+    ['b1','b2','b3'].forEach(id => document.getElementById(id).classList.remove('on'));
+    ['b1','b2','b3'].forEach((id, i) => boxTimers.push(setTimeout(() => document.getElementById(id).classList.add('on'), 250 + i * 500)));
+  }
+</script>
+</body>
+</html>

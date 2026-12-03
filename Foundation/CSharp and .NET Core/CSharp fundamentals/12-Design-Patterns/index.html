@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Patterns | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  .buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+  .bucket { border-radius: 12px; padding: 12px; min-height: 150px; border: 2px dashed #475569; opacity: .25; transform: scale(.92); transition: opacity .45s, transform .45s, border-color .45s; }
+  .bucket.on { opacity: 1; transform: scale(1); }
+  .bucket h4 { margin: 0 0 4px; }
+  .bucket small { color: var(--muted); display: block; margin-bottom: 8px; }
+  .b1.on { border-color: var(--orange); background: #3a220c; } .b1 h4 { color: var(--orange); }
+  .b2.on { border-color: var(--green); background: #0c3020; } .b2 h4 { color: var(--green); }
+  .b3.on { border-color: var(--purple); background: #2a1a3f; } .b3 h4 { color: var(--purple); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-block; padding: 4px 10px; border-radius: 16px; font-size: .82rem; font-weight: 600; background: #0b1120; border: 1px solid #334155; transform: translateY(-30px) scale(.4); opacity: 0; transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .4s; }
+  .chip.in { transform: none; opacity: 1; }
+  .chip.ours { background: var(--yellow); color: #0f172a; border-color: var(--yellow); box-shadow: 0 0 12px #facc1588; }
+  .other { margin-top: 12px; border: 2px dashed #475569; border-radius: 12px; padding: 10px 12px; opacity: .25; transition: opacity .45s, border-color .45s; }
+  .other.on { opacity: 1; border-color: var(--blue); background: #0c2a3e; }
+  .other h4 { margin: 0 0 6px; color: var(--blue); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧩 Design Patterns, C# mein</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 12</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-factory.html">🏭 Factory</a>
+    <a href="02-repository.html">🗄️ Repository</a>
+    <a href="03-strategy.html">♟️ Strategy</a>
+    <a href="04-singleton.html">☝️ Singleton</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Har pattern ka alag page hai. Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 Design Pattern hai kya?</h2>
+    <p class="step"><b>Design pattern</b> ek <b>reusable solution</b> hai un problems ka jo software design mein <b>baar-baar</b> aati hain. Ye ready-made code nahi hai, balki ek <b>proven tarika / template</b> hai.</p>
+    <p class="step">1994 mein 4 authors (Gamma, Helm, Johnson, Vlissides) ne book likhi: <b>"Design Patterns: Elements of Reusable Object-Oriented Software"</b>. In 4 logon ko <b>Gang of Four (GoF)</b> bolte hain, aur book mein <b>23 patterns</b> hain.</p>
+    <p class="step">Pattern ke saath ek <b>common vocabulary</b> bhi milti hai. Team mein "yahan Strategy laga do" bolna, 20 line explain karne se fast hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Recipe book</b>Har baar daal banane ke liye naya tarika invent nahi karte. Recipe follow karte ho, aur apne swaad ke hisaab se thoda adjust karte ho. <b>Pattern = recipe</b>, <b>tumhara code = tumhari daal</b>.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ghar ka naksha</b>Architect har ghar ke liye "staircase kaise banaye" naye sire se nahi sochta. Proven designs hain (spiral, L-shape). Situation dekh ke sahi design chunta hai. Patterns bhi aise hi hain.</div>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>Patterns ke peeche wahi SOLID principles hain jo pichhle topic mein padhe: <b>OCP, DIP, SRP</b>. Pattern = principle ko practically apply karne ka tested tarika.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🗂️ 3 Categories (GoF)</h2>
+    <ul>
+      <li class="step">🏭 <b>Creational</b>: object <b>kaise banega</b>, ye decide karte hain. <code>new</code> ko ek jagah control karte hain. (Factory Method, Abstract Factory, Builder, Prototype, Singleton)</li>
+      <li class="step">🧱 <b>Structural</b>: classes/objects ko <b>kaise jodna</b> hai, taaki bada structure bane. (Adapter, Decorator, Facade, Proxy, Composite, Bridge, Flyweight)</li>
+      <li class="step">🔄 <b>Behavioral</b>: objects <b>aapas mein kaise baat karein</b> aur zimmedari kaise baantein. (Strategy, Observer, Command, Chain of Responsibility, Template Method, State, Mediator...)</li>
+    </ul>
+    <div class="demo step" data-onshow="sortPatterns">
+      <span class="tag">ANIMATION</span>
+      <div class="buckets">
+        <div class="bucket b1" id="bk1"><h4>🏭 Creational</h4><small>"Object banao"</small>
+          <div class="chips"><span class="chip ours">Factory</span><span class="chip ours">Singleton</span><span class="chip">Builder</span><span class="chip">Prototype</span><span class="chip">Abstract Factory</span></div>
+        </div>
+        <div class="bucket b2" id="bk2"><h4>🧱 Structural</h4><small>"Objects jodo"</small>
+          <div class="chips"><span class="chip">Adapter</span><span class="chip">Decorator</span><span class="chip">Facade</span><span class="chip">Proxy</span><span class="chip">Composite</span></div>
+        </div>
+        <div class="bucket b3" id="bk3"><h4>🔄 Behavioral</h4><small>"Objects ka vyavhaar"</small>
+          <div class="chips"><span class="chip ours">Strategy</span><span class="chip">Observer</span><span class="chip">Command</span><span class="chip">Mediator</span><span class="chip">State</span></div>
+        </div>
+      </div>
+      <div class="other" id="bk4"><h4>🏛️ GoF ke bahar: Enterprise / Architectural</h4>
+        <div class="chips"><span class="chip ours">Repository</span><span class="chip">Unit of Work</span><span class="chip">CQRS</span><span class="chip">Options</span></div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="sortPatterns()">▶ Phir se sort karo</button></div>
+      <div class="log" id="hubLog">// Peele chips = wo 4 patterns jo is topic mein padhenge</div>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Interview trap</b><b>Repository GoF pattern nahi hai!</b> Ye Martin Fowler ki book <i>"Patterns of Enterprise Application Architecture" (2002)</i> se aata hai, aur DDD mein popular hua. Agar interviewer pooche "Repository kaunsi GoF category?", to ye point bolna plus point hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📍 Hamare 4 patterns kahan fit hote hain?</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Pattern</th><th>Category</th><th>Ek line mein</th><th>.NET mein kahan dikhta hai</th></tr>
+        <tr><td>🏭 Factory</td><td>Creational</td><td>Kaunsa object banana hai, ye decision ek jagah</td><td><code>IHttpClientFactory</code>, <code>ILoggerFactory</code>, keyed services</td></tr>
+        <tr><td>🗄️ Repository</td><td>Enterprise (Fowler)</td><td>Data access ko collection jaisa interface do</td><td>EF Core <code>DbSet&lt;T&gt;</code>, custom <code>IOrderRepository</code></td></tr>
+        <tr><td>♟️ Strategy</td><td>Behavioral</td><td>Algorithm ko runtime pe swap karo</td><td><code>IComparer&lt;T&gt;</code>, auth handlers, <code>Func&lt;T&gt;</code> delegates</td></tr>
+        <tr><td>☝️ Singleton</td><td>Creational</td><td>Poori app mein sirf ek instance</td><td><code>AddSingleton</code>, <code>IMemoryCache</code>, <code>IOptions&lt;T&gt;</code></td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">🔗 Aapas mein kaise jude hain?</b>Real project mein ye akele nahi aate: <b>Factory</b> sahi <b>Strategy</b> chunti hai, Strategy andar <b>Repository</b> use karti hai, aur DI container in sabki lifetime (jaise <b>Singleton</b>) manage karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek pattern detail mein padho</h2>
+    <div class="grid">
+      <a class="tcard" href="01-factory.html"><span class="big">🏭</span><b>1. Factory</b><br>Simple Factory, Factory Method, Abstract Factory, keyed services (.NET 8)</a>
+      <a class="tcard" href="02-repository.html"><span class="big">🗄️</span><b>2. Repository + UoW</b><br>IRepository&lt;T&gt;, Unit of Work, EF Core debate, mocks se testing</a>
+      <a class="tcard" href="03-strategy.html"><span class="big">♟️</span><b>3. Strategy</b><br>Runtime pe algorithm swap, OCP, IEnumerable&lt;IStrategy&gt;</a>
+      <a class="tcard" href="04-singleton.html"><span class="big">☝️</span><b>4. Singleton</b><br>Thread safety, Lazy&lt;T&gt;, AddSingleton, captive dependency</a>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Pattern answer ka formula: P-S-E-T</b><b>P</b>roblem (kaunsi dikkat thi) → <b>S</b>olution (pattern ka structure, 1-2 line) → <b>E</b>xample (apne project se) → <b>T</b>rade-off (kab use nahi karna). Ye 4 cheezein bol di to answer senior-level lagta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧭 Aur patterns jo interview mein baar-baar poochhe jaate hain</h2>
+    <p class="step">Detail pages 4 patterns pe hain, lekin interviewer aksar inke baare mein bhi <b>ek-do line</b> aur <b>.NET example</b> poochta hai. Ye table ratt lo, har row ek ready answer hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Pattern</th><th>Type</th><th>Ek line (Hinglish)</th><th>.NET mein example</th></tr>
+        <tr><td>🧱 Builder</td><td>Creational</td><td>Complex object ko step-by-step banao, end mein <code>Build()</code>; bahut saare optional parts ho to constructor ki jagah.</td><td><code>WebApplication.CreateBuilder()</code> → <code>builder.Build()</code>, <code>StringBuilder</code>, <code>UriBuilder</code>, <code>HostBuilder</code></td></tr>
+        <tr><td>🔌 Adapter</td><td>Structural</td><td>Ek incompatible interface ko doosre expected interface mein convert karo, jaise travel plug adapter.</td><td>Third-party SMS SDK ko <code>ISmsSender</code> ke peeche wrap karna; <code>StreamReader</code> (Stream → text reader)</td></tr>
+        <tr><td>🎁 Decorator</td><td>Structural</td><td>Same interface implement karke original object ko wrap karo aur upar se behaviour (caching, logging, retry) jodo.</td><td><code>BufferedStream</code>/<code>GZipStream</code> wrap <code>Stream</code>; <code>DelegatingHandler</code> in HttpClient; Scrutor <code>Decorate&lt;T&gt;</code></td></tr>
+        <tr><td>🏛️ Facade</td><td>Structural</td><td>Complex subsystem ke aage ek simple, high-level interface rakh do.</td><td><code>File.ReadAllTextAsync()</code> (streams/encoding chhupa leta hai); ek <code>CheckoutService</code> jo inventory + payment + shipping chhupaye</td></tr>
+        <tr><td>🛡️ Proxy</td><td>Structural</td><td>Same interface wala stand-in jo asli object tak access control kare: lazy load, remote call, security.</td><td>EF Core lazy-loading proxies; gRPC/WCF generated client; <code>DispatchProxy</code></td></tr>
+        <tr><td>👀 Observer</td><td>Behavioral</td><td>Ek object badla to saare subscribers ko notification, loose coupling ke saath.</td><td>C# <code>event</code>/<code>EventHandler</code>, <code>IObservable&lt;T&gt;</code>/<code>IObserver&lt;T&gt;</code>, <code>IOptionsMonitor.OnChange</code>, Rx.NET</td></tr>
+        <tr><td>📡 Mediator</td><td>Behavioral</td><td>Objects aapas mein seedha baat na karein, ek central mediator ke through; many-to-many coupling khatam.</td><td>MediatR <code>ISender.Send()</code> / <code>IPublisher.Publish()</code>, CQRS handlers</td></tr>
+        <tr><td>🎮 Command</td><td>Behavioral</td><td>Request ko ek object bana do, taaki queue, log, retry ya undo ho sake.</td><td>WPF/MAUI <code>ICommand</code>; MediatR request objects; Service Bus message as command</td></tr>
+        <tr><td>⚖️ CQRS</td><td>Architectural</td><td>Write (commands) aur read (queries) ke models alag; write pe rules, read pe fast DTOs.</td><td>MediatR command/query handlers; write via EF + repository, read via Dapper/projection</td></tr>
+        <tr><td>🧾 Unit of Work</td><td>Enterprise (Fowler)</td><td>Business transaction ke saare changes track karo aur ek saath commit/rollback.</td><td>EF Core <code>DbContext</code> + <code>SaveChangesAsync()</code></td></tr>
+        <tr><td>⚙️ Options pattern</td><td>.NET idiom</td><td>Config sections ko strongly-typed classes mein bind karke DI se inject karo.</td><td><code>services.Configure&lt;SmtpOptions&gt;(...)</code>, <code>IOptions&lt;T&gt;</code> (singleton), <code>IOptionsSnapshot&lt;T&gt;</code> (scoped, per request), <code>IOptionsMonitor&lt;T&gt;</code> (live reload), <code>ValidateOnStart()</code></td></tr>
+        <tr><td>⛓️ Chain of Responsibility</td><td>Behavioral</td><td>Request handlers ki chain se guzarti hai, har handler process kare ya aage bheje.</td><td>ASP.NET Core <b>middleware pipeline</b> (<code>next()</code>), HttpClient <code>DelegatingHandler</code> chain</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Confusing trio: Adapter vs Decorator vs Proxy</b>Teeno wrap karte hain. <b>Adapter</b> = <b>interface badalta</b> hai (A ko B jaisa dikhao). <b>Decorator</b> = interface same, <b>behaviour jodta</b> hai. <b>Proxy</b> = interface same, <b>access control</b> karta hai (lazy, remote, auth). Facade = <b>naya simple interface</b> kai classes ke upar.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Observer vs Mediator</b>Observer = YouTube channel subscribe: video aaya, sab subscribers ko notification (one-to-many). Mediator = airport ka ATC tower: planes aapas mein baat nahi karte, sab tower se baat karte hain (many-to-many ko hub se tod do).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Design pattern kya hota hai? Kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition (reusable solution) + GoF + 3 categories + benefit (vocabulary, maintainability). Bas itna kaafi hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Design pattern ek proven, reusable solution hai un design problems ka jo baar-baar aati hain. Ye copy-paste code nahi, balki ek template hai jise hum apni situation ke hisaab se adapt karte hain. Gang of Four ne 23 patterns ko teen categories mein baanta: Creational, jo object creation handle karte hain jaise Factory aur Singleton; Structural, jo objects ko compose karte hain jaise Adapter aur Decorator; aur Behavioral, jo objects ke beech responsibility aur communication handle karte hain jaise Strategy aur Observer. Fayda ye hai ki code loosely coupled aur extend karne mein aasaan hota hai, aur team ke paas ek common vocabulary hoti hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har category ka <b>ek example</b> naam lo. Isse lagta hai tumhe structure pata hai, sirf ek-do naam ratt ke nahi aaye.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Aapne apne project mein kaunse patterns use kiye hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye experience check hai. 3-4 patterns ka naam + <b>kahan</b> aur <b>kyun</b> use kiya. Framework mein built-in patterns bhi gino (DI, Options, Middleware = Chain of Responsibility).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Mere ASP.NET Core project mein sabse zyada Repository aur Unit of Work use hue, data access ko business logic se alag rakhne ke liye, jisse services ko mocks se unit test kar paaye. Payment module mein Strategy pattern lagaya: UPI, Card aur Wallet ke alag strategy classes thi, aur naya payment method aane pe sirf ek nayi class add hoti thi. Notification ke liye Factory thi jo channel ke basis pe Email, SMS ya Push sender deti thi, .NET 8 ke keyed services se. Aur configuration cache jaisi cheezein DI mein Singleton lifetime se register ki. Iske alawa framework khud Middleware pipeline mein Chain of Responsibility aur IOptions mein Options pattern use karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har pattern ke saath <b>"kyun"</b> bolo (testability, OCP). Sirf list mat padho. Ek pattern pe detail follow-up ke liye ready raho.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Kya patterns ka overuse ho sakta hai? Kab pattern nahi lagana chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Haan! "Hathoda mil gaya to sab kuch keel dikhta hai." Do <code>if</code> ke liye 5 interface + factory banana = over-engineering. YAGNI aur KISS yaad rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Bilkul ho sakta hai. Pattern tab lagana chahiye jab problem actually exist kare, sirf isliye nahi ki pattern pata hai. Agar sirf do simple cases hain jo kabhi nahi badlenge, to ek <code>switch</code> ya <code>if</code> zyada readable hai, bajaye interface, factory aur teen classes ke. Overuse se indirection badhta hai, naye developer ko code follow karna mushkil hota hai, aur debugging slow hoti hai. Main YAGNI follow karta hoon: pehle simple code, aur jab variation ya change ka real pressure aaye, tab refactor karke pattern introduce karta hoon. EF Core ke upar blindly generic repository banana bhi ek common overuse example hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye answer <b>maturity</b> dikhata hai. "Refactor towards patterns, not start with patterns" jaisi line bolo, aur ek real overuse example do.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Anti-patterns kya hote hain? Kuch common .NET anti-patterns batao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Anti-pattern = aisa "solution" jo pehle sahi lagta hai lekin baad mein zyada problem deta hai. Naam ke saath "kyun bura" aur "fix" bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Anti-pattern ek common lekin counter-productive solution hai. .NET mein jo main sabse zyada dekhta hoon: pehla, <b>Service Locator</b>, jahan har class mein <code>IServiceProvider</code> inject karke dependencies resolve hoti hain, jisse dependencies chhup jaati hain aur testing mushkil hoti hai. Doosra, <b>God class</b>, ek service jo 3000 lines ki ho aur sab kuch kare, jo SRP todti hai. Teesra, <b>captive dependency</b>, jaise singleton mein scoped DbContext inject karna. Chautha, <b>sync-over-async</b>, yaani <code>.Result</code> ya <code>.Wait()</code>, jo thread pool starvation ya deadlock laata hai. Paanchva, <b>anemic domain model</b> jahan entities sirf getters/setters hain aur saari logic services mein bikhri hai. Aur EF ke upar generic repository jo <code>IQueryable</code> leak kare, wo bhi isi list mein aata hai. Main code review mein in cheezon ko specifically pakadta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>3-4 anti-patterns naam lo, har ek ke saath <b>ek line ka nuksaan</b>. Code review ka mention ownership dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Kisi problem ke liye sahi pattern kaise choose karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pattern se shuru mat karo, <b>problem aur "kya badalta hai"</b> se shuru karo. Jo cheez badalti hai use encapsulate karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main pattern se nahi, problem se shuru karta hoon. Pehle dekhta hoon ki code mein kya cheez baar-baar badal rahi hai ya badalne wali hai, kyunki 'encapsulate what varies' sabse basic rule hai. Agar object banane ka decision runtime pe badalta hai to Factory, agar algorithm ya behaviour badalta hai to Strategy, agar existing class pe bina chhuye extra behaviour chahiye to Decorator, agar third-party API ka shape alag hai to Adapter, aur agar data access ko business logic se alag karna hai to Repository. Phir trade-off dekhta hoon: kya extra classes aur indirection ki keemat justify hoti hai? Agar change ka real pressure nahi hai to simple code rakhta hoon aur baad mein refactor karta hoon. Aur ye bhi check karta hoon ki framework already kuch deta hai ya nahi, jaise DI container, keyed services ya Options pattern, taaki wheel reinvent na karun."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Encapsulate what varies" aur "framework pehle check karo" ye do lines bolo. Ek <b>problem → pattern</b> mapping ka chhota list do.</div>
+    </details>
+
+    <details class="step"><summary>Q6. ASP.NET Core khud kaunse design patterns use karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Framework patterns ka museum hai: DI container (factory + singleton lifetimes), middleware (chain), options, builder, HttpClientFactory, logging.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core mein patterns har jagah hain. Startup mein <code>WebApplication.CreateBuilder</code> aur <code>builder.Build()</code> Builder pattern hai. Middleware pipeline Chain of Responsibility hai, har middleware <code>next</code> call karke aage bhejta hai. Pura framework Dependency Injection pe chalta hai, jo Inversion of Control hai, aur container khud ek bada factory hai jo Singleton, Scoped aur Transient lifetimes manage karta hai. Configuration ke liye Options pattern, <code>IOptions</code>, <code>IOptionsSnapshot</code> aur <code>IOptionsMonitor</code>. <code>IHttpClientFactory</code> aur <code>ILoggerFactory</code> Factory hain, HttpClient ke <code>DelegatingHandler</code> Decorator/Chain ki tarah kaam karte hain, authentication handlers aur <code>IAuthorizationHandler</code> Strategy jaise pluggable hain, aur EF Core ka <code>DbContext</code> Unit of Work aur <code>DbSet</code> Repository hai. <code>IOptionsMonitor.OnChange</code> aur C# events Observer pattern hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Kam se kam <b>5 examples, har ek ke saath pattern ka naam</b>. Middleware = Chain of Responsibility sabse impressive example hai, pehle wahi bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Adapter, Decorator, Proxy aur Facade mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Adapter = plug converter (shape badla). Decorator = phone cover (feature joda). Proxy = receptionist (access control). Facade = TV remote (bahut kuch ek simple button mein).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Chaaron structural patterns hain aur kisi object ko wrap karte hain, lekin intent alag hai. Adapter ek existing class ka interface badal ke client ke expected interface jaisa banata hai, jaise third-party payment SDK ko mere <code>IPaymentGateway</code> ke peeche wrap karna. Decorator interface same rakhta hai aur behaviour jodta hai, jaise repository pe caching ya logging layer, aur decorators stack ho sakte hain. Proxy bhi interface same rakhta hai lekin uska kaam access control hai: lazy loading, remote call ya authorization, jaise EF Core ke lazy-loading proxies. Facade ek ya kai complex classes ke upar ek naya, simple interface deta hai, jaise ek <code>CheckoutService</code> jo inventory, payment aur shipping ko ek call mein chhupa de."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line mein summary: <b>"Adapter interface badalta, Decorator behaviour jodta, Proxy access control karta, Facade simplify karta."</b> Phir ek-ek example.</div>
+    </details>
+  </div>
+
+  <div class="pager step">
+    <a href="../11-SOLID-Principles/05-dip.html">◀ Pichhla: SOLID · DIP</a>
+    <a href="01-factory.html">Agla: 🏭 Factory ▶</a>
+  </div>
+
+</main>
+<footer>Topic 12 · Design Patterns · Factory → Repository → Strategy → Singleton</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let hubTimers = [];
+  function sortPatterns() {
+    hubTimers.forEach(clearTimeout); hubTimers = [];
+    const log = document.getElementById('hubLog');
+    const bks = ['bk1','bk2','bk3','bk4'].map(id => document.getElementById(id));
+    bks.forEach(b => b.classList.remove('on'));
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('in'));
+    log.textContent = '// Categories ban rahi hain...';
+    const names = ['🏭 Creational: object creation', '🧱 Structural: composition', '🔄 Behavioral: communication', '🏛️ Enterprise: data access / architecture'];
+    bks.forEach((b, i) => {
+      hubTimers.push(setTimeout(() => {
+        b.classList.add('on');
+        log.textContent += '\n' + names[i];
+        b.querySelectorAll('.chip').forEach((c, j) => hubTimers.push(setTimeout(() => c.classList.add('in'), 200 + j * 180)));
+      }, i * 1300));
+    });
+    hubTimers.push(setTimeout(() => { log.textContent += '\n✅ Peele chips: Factory, Singleton (Creational) · Strategy (Behavioral) · Repository (Enterprise)'; }, 4 * 1300 + 400));
+  }
+</script>
+</body>
+</html>

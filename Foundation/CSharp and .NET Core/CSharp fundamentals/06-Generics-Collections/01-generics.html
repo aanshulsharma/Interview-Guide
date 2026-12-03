@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧬 Generics | Generics &amp; Collections in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+  .lane { background: #0b1120; border-radius: 12px; padding: 12px; border: 2px solid #334155; min-height: 170px; transition: border-color .3s, box-shadow .3s; }
+  .lane h4 { margin: 0 0 8px; font-size: .95rem; }
+  .lane.bad { border-color: var(--red); box-shadow: 0 0 18px #f8717155; }
+  .lane.good { border-color: var(--green); box-shadow: 0 0 18px #4ade8055; }
+  .slots { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; align-items: center; }
+  .chip { padding: 6px 10px; border-radius: 8px; font-family: Consolas, monospace; font-size: .85rem; font-weight: 700; animation: drop .5s cubic-bezier(.34,1.56,.64,1); }
+  .chip.int { background: var(--green); color: #052e16; }
+  .chip.boxed { background: var(--yellow); color: #422006; }
+  .chip.str { background: var(--orange); color: #431407; }
+  .chip.reject { background: var(--red); color: #450a0a; animation: bounce .7s forwards; }
+  @keyframes drop { from { transform: translateY(-30px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes bounce { 0% { transform: translateY(-30px); opacity: 0; } 40% { transform: none; opacity: 1; } 70% { transform: translateX(10px); } 100% { transform: translateX(40px) rotate(15deg); opacity: .35; } }
+  .lane .log { min-height: 70px; }
+  .types { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+  .tchip { padding: 10px 14px; border-radius: 10px; background: #0b1120; border: 2px solid #475569; font-family: Consolas, monospace; text-align: center; min-width: 96px; transition: border-color .3s, background .3s, transform .3s; }
+  .tchip small { display: block; font-family: "Segoe UI", sans-serif; font-size: .72rem; color: var(--muted); }
+  .tchip.ok { border-color: var(--green); background: #14532d; transform: scale(1.06); }
+  .tchip.no { border-color: var(--red); background: #450a0a; transform: scale(.94); }
+  .tchip.warnc { border-color: var(--yellow); background: #3b2f0b; }
+  .gate { text-align: center; font-family: Consolas, monospace; font-size: clamp(.9rem, 2.6vw, 1.1rem); padding: 8px; background: #2a1a3f; border-radius: 8px; border: 2px solid var(--purple); }
+  .vrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 10px 0; }
+  .vbox { padding: 10px 12px; border-radius: 10px; background: #0b1120; border: 2px solid #475569; font-family: Consolas, monospace; font-size: clamp(.75rem, 2.2vw, .9rem); text-align: center; max-width: 100%; word-break: break-word; }
+  .varrow { font-size: 1.8rem; transition: transform .4s, color .4s; }
+  .varrow.ok { color: var(--green); transform: scale(1.3); }
+  .varrow.no { color: var(--red); transform: scale(1.3) rotate(90deg); }
+  .jitcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .jitcol { background: #0b1120; border-radius: 12px; padding: 10px; border: 2px solid #334155; min-height: 160px; }
+  .jitcol h4 { margin: 0 0 8px; font-size: .9rem; }
+  .jtype { display: inline-block; margin: 4px; padding: 6px 10px; border-radius: 8px; font-family: Consolas, monospace; font-size: .82rem; font-weight: 700; animation: drop .5s cubic-bezier(.34,1.56,.64,1); }
+  .jtype.v { background: var(--green); color: #052e16; }
+  .jtype.r { background: var(--orange); color: #431407; }
+  .jcode { margin: 6px 0; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--purple); background: #2a1a3f; font-family: Consolas, monospace; font-size: .8rem; animation: drop .5s; transition: box-shadow .3s, border-color .3s; word-break: break-word; }
+  .jcode.shared { border-color: var(--orange); }
+  .jcode.flash { box-shadow: 0 0 18px #facc15aa; border-color: var(--yellow); }
+  .jcode small { display: block; color: var(--muted); font-family: "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧬 Generics</h1>
+  <p>Topic 06 · Part 1 · "Ek baar likho, har type ke saath safe chalao"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-generics.html" class="active">🧬 Generics</a>
+    <a href="02-collections.html">📦 Collections</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Generics kya hai?</h2>
+    <p class="step"><b>Generics</b> ka matlab hai class, method, interface ya delegate ko ek <b>type parameter</b> (jaise <code>T</code>) ke saath likhna, jiska asli type <b>use karte waqt</b> decide hota hai.</p>
+    <p class="step">Jaise <code>List&lt;T&gt;</code> ek baar likhi gayi, aur hum <code>List&lt;int&gt;</code>, <code>List&lt;string&gt;</code>, <code>List&lt;Customer&gt;</code> sab bana lete hain.</p>
+    <p class="step">Teen bade fayde yaad rakho: <b>Type safety</b> (galti compile time pe pakdi jaati hai), <b>No boxing</b> (value types ke liye fast), aur <b>Reuse</b> (ek code, kai types).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Cookie cutter</b>Cookie cutter (sancha) ek hi hai, lekin usse aap chocolate, vanilla ya atta, kisi bhi dough ki cookie bana sakte ho. Sancha = <b>generic class</b>, dough = <b>type argument</b>. Shape har baar same aur sahi.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Label wala dabba</b><code>object</code> wala dabba = bina label ka godown, kuch bhi daal do, nikaalte waqt khol ke dekhna padega ki andar kya hai (casting). Generic dabba = "<b>Sirf Mobile</b>" label wala box. Galat cheez daalne ki koshish karoge to gate pe hi rok diya jaayega (compile error).</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: object-based container vs generic container</h2>
+    <p class="step">Dono containers mein hum <code>5</code>, <code>7</code> aur galti se <code>"abc"</code> daalenge, phir <code>int</code> ki tarah padhenge. Dekho kya hota hai.</p>
+    <div class="demo step" data-onshow="compareContainers">
+      <span class="tag">ANIMATION · object vs &lt;T&gt;</span>
+      <div class="lanes">
+        <div class="lane" id="laneObj">
+          <h4>😵 <code>ArrayList</code> (sab <code>object</code>)</h4>
+          <div class="slots" id="slotsObj"></div>
+          <div class="log" id="logObj">// ruko...</div>
+        </div>
+        <div class="lane" id="laneGen">
+          <h4>🧬 <code>List&lt;int&gt;</code> (generic)</h4>
+          <div class="slots" id="slotsGen"></div>
+          <div class="log" id="logGen">// ruko...</div>
+        </div>
+      </div>
+      <div class="center"><button onclick="compareContainers()">▶ Phir se chalao</button></div>
+    </div>
+    <ul>
+      <li class="step">📦 <b>Boxing:</b> <code>ArrayList</code> mein har <code>int</code> heap pe box hua (peela dabba). Extra allocation + GC pressure.</li>
+      <li class="step">💥 <b>Runtime crash:</b> <code>"abc"</code> chupchaap andar chala gaya, aur cast karte waqt <code>InvalidCastException</code> aaya. Bug production mein mila!</li>
+      <li class="step">✅ <b>Generic:</b> <code>int</code> seedha store hua (no boxing), aur <code>"abc"</code> ko compiler ne gate pe hi rok diya (<code>CS1503</code>).</li>
+    </ul>
+<pre class="step"><code><span class="cm">// ❌ Purana tarika: object-based</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">ArrayList</span>();
+list.Add(5);                  <span class="cm">// boxing: int → object (heap allocation)</span>
+list.Add(<span class="st">"abc"</span>);              <span class="cm">// compiler chup, koi rok-tok nahi</span>
+<span class="kw">int</span> x = (<span class="kw">int</span>)list[1];         <span class="cm">// 💥 runtime pe InvalidCastException</span>
+
+<span class="cm">// ✅ Generic tarika</span>
+<span class="kw">var</span> nums = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();
+nums.Add(5);                  <span class="cm">// koi boxing nahi, int seedha andar</span>
+<span class="cm">// nums.Add("abc");           // ❌ compile error CS1503, galti turant pakdi</span>
+<span class="kw">int</span> y = nums[0];              <span class="cm">// koi cast nahi chahiye</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Generic class, method aur interface</h2>
+    <h3 class="step">🏗️ Generic class</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Box</span>&lt;<span class="ty">T</span>&gt;                   <span class="cm">// T = type parameter (placeholder)</span>
+{
+    <span class="kw">private</span> <span class="ty">T</span> _item;
+    <span class="kw">public void</span> Put(<span class="ty">T</span> item) =&gt; _item = item;
+    <span class="kw">public</span> <span class="ty">T</span> Take() =&gt; _item;
+}
+
+<span class="kw">var</span> intBox = <span class="kw">new</span> <span class="ty">Box</span>&lt;<span class="kw">int</span>&gt;();       <span class="cm">// T = int (closed type)</span>
+intBox.Put(42);
+<span class="kw">var</span> strBox = <span class="kw">new</span> <span class="ty">Box</span>&lt;<span class="kw">string</span>&gt;();    <span class="cm">// T = string, wahi code reuse</span></code></pre>
+    <h3 class="step">🔧 Generic method (type inference ke saath)</h3>
+<pre class="step"><code><span class="kw">public static void</span> Swap&lt;<span class="ty">T</span>&gt;(<span class="kw">ref</span> <span class="ty">T</span> a, <span class="kw">ref</span> <span class="ty">T</span> b)
+{
+    (a, b) = (b, a);              <span class="cm">// tuple swap</span>
+}
+
+<span class="kw">int</span> p = 1, q = 2;
+Swap(<span class="kw">ref</span> p, <span class="kw">ref</span> q);           <span class="cm">// compiler ne khud T = int samajh liya (type inference)</span>
+Swap&lt;<span class="kw">int</span>&gt;(<span class="kw">ref</span> p, <span class="kw">ref</span> q);      <span class="cm">// explicit bhi likh sakte ho</span></code></pre>
+    <h3 class="step">🔌 Generic interface</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id);
+    <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity);
+}
+
+<span class="cm">// Ek class ek se zyada closed generic interfaces implement kar sakti hai</span>
+<span class="kw">public class</span> <span class="ty">Money</span> : <span class="ty">IComparable</span>&lt;<span class="ty">Money</span>&gt;, <span class="ty">IEquatable</span>&lt;<span class="ty">Money</span>&gt; { <span class="cm">/* ... */</span> }</code></pre>
+    <ul>
+      <li class="step"><b>Open type</b> = <code>List&lt;T&gt;</code> (T abhi decide nahi). <b>Closed type</b> = <code>List&lt;int&gt;</code> (T fix). Object sirf closed type ka banta hai.</li>
+      <li class="step">Naming convention: ek parameter ho to <code>T</code>, zyada ho to meaningful naam: <code>TKey</code>, <code>TValue</code>, <code>TResult</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Constraints: <code>where T : ...</code></h2>
+    <p class="step">Bina constraint ke <code>T</code> ke saath aap sirf wahi kar sakte ho jo <code>object</code> pe hota hai. <b>Constraint</b> compiler ko batata hai ki "T kaisa hoga", taaki aap uske members use kar sako aur galat type gate pe ruk jaaye.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Club ka bouncer</b><code>where</code> clause = club ke gate pe khada bouncer. "Sirf reference type andar aayenge" (<code>class</code>), "sirf jinke paas ID card hai" (<code>IComparable&lt;T&gt;</code>), "sirf jo bina kisi argument ke paida ho sakein" (<code>new()</code>).</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Constraint</th><th>Matlab</th><th>Example use</th></tr>
+        <tr><td><code>where T : class</code></td><td>T reference type hona chahiye (nullable context mein non-nullable; <code>class?</code> nullable bhi allow)</td><td>Repository, EF entities</td></tr>
+        <tr><td><code>where T : struct</code></td><td>T non-nullable value type (<code>int?</code> allowed nahi)</td><td><code>Nullable&lt;T&gt;</code> khud isi se bana hai</td></tr>
+        <tr><td><code>where T : new()</code></td><td>T ke paas public parameterless constructor ho, taaki <code>new T()</code> likh sako. Hamesha <b>last</b> mein</td><td>Factory, object pool</td></tr>
+        <tr><td><code>where T : BaseEntity</code></td><td>T wahi base class ya usse derived ho</td><td>Sab entities ka <code>Id</code> use karna</td></tr>
+        <tr><td><code>where T : IComparable&lt;T&gt;</code></td><td>T ye interface implement kare (kai interfaces de sakte ho)</td><td><code>Max&lt;T&gt;()</code>, sorting</td></tr>
+        <tr><td><code>where T : notnull</code></td><td>T non-nullable ho (value ya reference). C# 8+, violation pe <b>warning</b> aata hai, error nahi</td><td><code>Dictionary&lt;TKey,...&gt;</code> ka key</td></tr>
+        <tr><td><code>where T : unmanaged</code></td><td>T unmanaged value type (int, double, enum, sirf unmanaged fields wale struct). C# 7.3+, <code>struct</code> imply karta hai</td><td><code>Span</code>/pointer, binary serialization, interop</td></tr>
+        <tr><td><code>where T : Enum</code> / <code>Delegate</code></td><td>T koi enum / delegate type ho (C# 7.3+)</td><td>Enum helpers</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Order ka rule</b>Pehle primary (<code>class</code> / <code>struct</code> / <code>notnull</code> / <code>unmanaged</code> / base class), phir interfaces, aur <code>new()</code> hamesha <b>sabse last</b>. Jaise: <code>where T : BaseEntity, IAuditable, new()</code>.</div>
+    <div class="demo step" data-onshow="constraintGate">
+      <span class="tag">ANIMATION · bouncer chuno</span>
+      <div class="gate" id="gateLabel">where T : struct</div>
+      <div class="types">
+        <div class="tchip" id="t0">int<small>value type</small></div>
+        <div class="tchip" id="t1">string<small>ref type, no default ctor</small></div>
+        <div class="tchip" id="t2">Customer<small>class, public ctor()</small></div>
+        <div class="tchip" id="t3">int?<small>Nullable&lt;int&gt;</small></div>
+      </div>
+      <div class="center">
+        <button onclick="checkGate('class')">class</button>
+        <button onclick="checkGate('struct')">struct</button>
+        <button onclick="checkGate('new')">new()</button>
+        <button onclick="checkGate('notnull')">notnull</button>
+        <button onclick="checkGate('unmanaged')">unmanaged</button>
+        <button onclick="checkGate('icomp')">IComparable&lt;T&gt;</button>
+      </div>
+      <div class="log" id="gateLog">// Koi constraint button dabao</div>
+    </div>
+<pre class="step"><code><span class="cm">// Constraint ki wajah se hi CompareTo() call kar paaye</span>
+<span class="kw">public static</span> <span class="ty">T</span> Max&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> a, <span class="ty">T</span> b) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IComparable</span>&lt;<span class="ty">T</span>&gt;
+    =&gt; a.CompareTo(b) &gt;= 0 ? a : b;
+
+<span class="cm">// Kai constraints ek saath, new() sabse last</span>
+<span class="kw">public</span> <span class="ty">T</span> Create&lt;<span class="ty">T</span>&gt;() <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">BaseEntity</span>, <span class="kw">new</span>()
+{
+    <span class="kw">var</span> e = <span class="kw">new</span> <span class="ty">T</span>();               <span class="cm">// new() ki wajah se allowed</span>
+    e.CreatedAt = <span class="ty">DateTime</span>.UtcNow;   <span class="cm">// BaseEntity ki wajah se property dikh rahi hai</span>
+    <span class="kw">return</span> e;
+}
+
+<span class="cm">// Modern C# 11+: generic math, INumber&lt;T&gt; ke saath + operator bhi chalega</span>
+<span class="kw">public static</span> <span class="ty">T</span> Sum&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; items) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">INumber</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">T</span> total = <span class="ty">T</span>.Zero;
+    <span class="kw">foreach</span> (<span class="kw">var</span> i <span class="kw">in</span> items) total += i;
+    <span class="kw">return</span> total;
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ <code>default(T)</code>: T ki "khaali" value</h2>
+    <p class="step">Generic code mein aapko nahi pata T kya hai, to <code>null</code> ya <code>0</code> seedha nahi likh sakte. <code>default(T)</code> (ya sirf <code>default</code>, C# 7.1+) har type ki default value deta hai.</p>
+    <ul>
+      <li class="step">Reference type (<code>string</code>, <code>Customer</code>) → <code>null</code></li>
+      <li class="step">Numeric value type (<code>int</code>, <code>double</code>) → <code>0</code>, <code>bool</code> → <code>false</code></li>
+      <li class="step">Struct (<code>DateTime</code>, custom struct) → saare fields zero/null wala struct, jaise <code>DateTime.MinValue</code></li>
+    </ul>
+<pre class="step"><code><span class="kw">public static</span> <span class="ty">T</span>? FirstOrNothing&lt;<span class="ty">T</span>&gt;(<span class="ty">IList</span>&lt;<span class="ty">T</span>&gt; list)
+{
+    <span class="kw">if</span> (list.Count == 0)
+        <span class="kw">return default</span>;          <span class="cm">// T=int → 0, T=string → null</span>
+    <span class="kw">return</span> list[0];
+}
+
+<span class="kw">int</span> a = FirstOrNothing(<span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;());        <span class="cm">// 0  (dhyan do: "nahi mila" aur "0 mila" mein fark nahi!)</span>
+<span class="kw">string</span>? s = FirstOrNothing(<span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt;()); <span class="cm">// null</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Trap</b>Value types ke liye <code>default</code> = <code>0</code>, jo valid data bhi ho sakta hai. Isliye .NET khud <code>TryGetValue(key, out value)</code> jaisa <b>Try pattern</b> use karta hai, jo <code>bool</code> return karke clearly batata hai "mila ya nahi".</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Covariance (<code>out</code>) aur Contravariance (<code>in</code>)</h2>
+    <p class="step"><b>Variance</b> batata hai ki agar <code>string</code> ek <code>object</code> hai, to kya <code>IEnumerable&lt;string&gt;</code> bhi <code>IEnumerable&lt;object&gt;</code> maana jaayega? Ye sirf <b>generic interfaces aur delegates</b> pe hota hai, classes pe nahi.</p>
+    <p class="step"><b>Covariance (<code>out T</code>)</b>: T sirf <b>bahar aata hai</b> (return). To "zyada specific" ko "zyada general" mein assign kar sakte ho: <code>IEnumerable&lt;string&gt;</code> → <code>IEnumerable&lt;object&gt;</code>.</p>
+    <p class="step"><b>Contravariance (<code>in T</code>)</b>: T sirf <b>andar jaata hai</b> (parameter). To ulta: "general" ko "specific" mein: <code>Action&lt;object&gt;</code> → <code>Action&lt;string&gt;</code>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Fruit shop vs Juicer</b><b>out (covariance)</b>: Ek dukaan jo sirf <b>aam deti</b> hai, usse aap "fruit dene wali dukaan" bol sakte ho, kyunki jo bhi milega wo fruit hi hai. <b>in (contravariance)</b>: Ek juicer jo <b>koi bhi fruit le</b> sakta hai, wo "aam ka juicer" ka kaam bhi kar dega. Lekin "sirf aam wala juicer" ko "koi bhi fruit juicer" nahi bol sakte, kele daaloge to toot jaayega!</div>
+    <div class="demo step" data-onshow="playVariance">
+      <span class="tag">ANIMATION · kaun sa assignment chalega?</span>
+      <div class="vrow">
+        <div class="vbox" id="vFrom">IEnumerable&lt;string&gt;</div>
+        <div class="varrow" id="vArrow">➡️</div>
+        <div class="vbox" id="vTo">IEnumerable&lt;object&gt;</div>
+      </div>
+      <div class="center">
+        <button onclick="showVariance(0)">IEnumerable (out)</button>
+        <button onclick="showVariance(1)">List&lt;T&gt;</button>
+        <button onclick="showVariance(2)">Action (in)</button>
+        <button onclick="showVariance(3)">IEnumerable&lt;int&gt;</button>
+      </div>
+      <div class="log" id="vLog">// Button dabao</div>
+    </div>
+<pre class="step"><code><span class="cm">// Framework mein declaration aisa hai:</span>
+<span class="cm">// public interface IEnumerable&lt;out T&gt;   { IEnumerator&lt;T&gt; GetEnumerator(); }</span>
+<span class="cm">// public delegate void Action&lt;in T&gt;(T obj);</span>
+<span class="cm">// public delegate TResult Func&lt;in T, out TResult&gt;(T arg);</span>
+
+<span class="ty">IEnumerable</span>&lt;<span class="kw">string</span>&gt; names = [<span class="st">"Amit"</span>, <span class="st">"Neha"</span>];
+<span class="ty">IEnumerable</span>&lt;<span class="kw">object</span>&gt; objs = names;     <span class="cm">// ✅ covariance: sirf padhna hai, safe</span>
+
+<span class="ty">Action</span>&lt;<span class="kw">object</span>&gt; logAny = o =&gt; Console.WriteLine(o);
+<span class="ty">Action</span>&lt;<span class="kw">string</span>&gt; logStr = logAny;        <span class="cm">// ✅ contravariance: jo object le sakta hai, wo string bhi le lega</span>
+
+<span class="ty">List</span>&lt;<span class="kw">string</span>&gt; ls = [<span class="st">"a"</span>];
+<span class="cm">// List&lt;object&gt; lo = ls;                 // ❌ List&lt;T&gt; invariant hai, warna lo.Add(42) se string list kharab ho jaati</span>
+<span class="cm">// IEnumerable&lt;object&gt; io = new List&lt;int&gt;(); // ❌ variance sirf reference types pe, int pe nahi</span>
+
+<span class="cm">// Apna variant interface</span>
+<span class="kw">public interface</span> <span class="ty">IProducer</span>&lt;<span class="kw">out</span> <span class="ty">T</span>&gt; { <span class="ty">T</span> Produce(); }           <span class="cm">// T sirf return mein</span>
+<span class="kw">public interface</span> <span class="ty">IConsumer</span>&lt;<span class="kw">in</span> <span class="ty">T</span>&gt;  { <span class="kw">void</span> Consume(<span class="ty">T</span> item); }  <span class="cm">// T sirf parameter mein</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ki trick</b><b>out</b> = output position (return) = covariance. <b>in</b> = input position (parameter) = contravariance. Compiler check karta hai: <code>out T</code> ko parameter mein use kiya to error.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project: Generic Repository (ASP.NET Core + EF Core)</h2>
+    <p class="step">Har entity (<code>Product</code>, <code>Order</code>, <code>Customer</code>) ke liye alag-alag same CRUD code likhne ki jagah ek <b>generic repository</b> banao.</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">BaseEntity</span>
+{
+    <span class="kw">public int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; }
+    <span class="kw">public</span> <span class="ty">DateTime</span> CreatedAt { <span class="kw">get</span>; <span class="kw">set</span>; }
+}
+
+<span class="kw">public interface</span> <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">BaseEntity</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+    <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+
+<span class="cm">// C# 12 primary constructor se DbContext inject</span>
+<span class="kw">public class</span> <span class="ty">EfRepository</span>&lt;<span class="ty">T</span>&gt;(<span class="ty">AppDbContext</span> db) : <span class="ty">IRepository</span>&lt;<span class="ty">T</span>&gt; <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">BaseEntity</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">DbSet</span>&lt;<span class="ty">T</span>&gt; _set = db.Set&lt;<span class="ty">T</span>&gt;();   <span class="cm">// har T ka apna table</span>
+
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; GetByIdAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; _set.FirstOrDefaultAsync(e =&gt; e.Id == id, ct);   <span class="cm">// constraint ki wajah se e.Id dikh raha</span>
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">T</span>&gt;&gt; ListAsync(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+        =&gt; <span class="kw">await</span> _set.AsNoTracking().ToListAsync(ct);
+
+    <span class="kw">public async</span> <span class="ty">Task</span> AddAsync(<span class="ty">T</span> entity, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    {
+        entity.CreatedAt = <span class="ty">DateTime</span>.UtcNow;
+        <span class="kw">await</span> _set.AddAsync(entity, ct);
+        <span class="kw">await</span> db.SaveChangesAsync(ct);
+    }
+}
+
+<span class="cm">// Program.cs: open generic registration, ek line mein saari entities cover</span>
+builder.Services.AddScoped(<span class="kw">typeof</span>(<span class="ty">IRepository</span>&lt;&gt;), <span class="kw">typeof</span>(<span class="ty">EfRepository</span>&lt;&gt;));
+
+<span class="cm">// Controller / Minimal API mein</span>
+app.MapGet(<span class="st">"/products/{id:int}"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">IRepository</span>&lt;<span class="ty">Product</span>&gt; repo) =&gt;
+    <span class="kw">await</span> repo.GetByIdAsync(id) <span class="kw">is</span> { } p ? <span class="ty">Results</span>.Ok(p) : <span class="ty">Results</span>.NotFound());</code></pre>
+    <ul>
+      <li class="step"><code>typeof(IRepository&lt;&gt;)</code> = <b>open generic</b>. DI container jab <code>IRepository&lt;Product&gt;</code> maangega to khud <code>EfRepository&lt;Product&gt;</code> bana dega.</li>
+      <li class="step">Framework mein bhi har jagah generics: <code>ILogger&lt;T&gt;</code>, <code>IOptions&lt;T&gt;</code>, <code>DbSet&lt;T&gt;</code>, <code>ActionResult&lt;T&gt;</code>, <code>Task&lt;T&gt;</code>.</li>
+      <li class="step">⚖️ Trade-off: EF Core ka <code>DbContext</code> khud hi Unit of Work + Repository hai. Bahut thin generic repository kabhi-kabhi sirf extra layer ban jaati hai. Interview mein ye balance bolna plus point hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ Naye code mein <code>ArrayList</code> / <code>Hashtable</code> use karna. Hamesha <code>List&lt;T&gt;</code> / <code>Dictionary&lt;TKey,TValue&gt;</code> lo.</li>
+      <li class="step">❌ <code>new()</code> ko constraint list mein beech mein likhna. Ye hamesha <b>last</b> mein aata hai, warna compile error.</li>
+      <li class="step">❌ Sochna ki <code>List&lt;Dog&gt;</code> ko <code>List&lt;Animal&gt;</code> mein assign kar sakte ho. Nahi, <code>List&lt;T&gt;</code> invariant hai. <code>IEnumerable&lt;Animal&gt;</code> ya <code>IReadOnlyList&lt;Animal&gt;</code> lo.</li>
+      <li class="step">❌ Generic class mein <code>static</code> field ko shared samajhna. <code>Cache&lt;int&gt;</code> aur <code>Cache&lt;string&gt;</code> ke static fields <b>alag-alag</b> hote hain (har closed type ka apna).</li>
+      <li class="step">❌ <code>T</code> ko <code>==</code> se compare karna bina constraint ke. Compile nahi hoga. <code>EqualityComparer&lt;T&gt;.Default.Equals(a, b)</code> use karo.</li>
+      <li class="step">❌ Har cheez generic bana dena "future ke liye". Agar sirf ek type ke saath kaam hai, to simple rakho (YAGNI).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Reification, JIT aur <code>__Canon</code> (C# vs Java)</h2>
+    <p class="step">.NET generics <b>reified</b> hain. IL mein generic type definition sirf ek baar likhi hoti hai (<code>List`1</code>), lekin runtime pe har closed type (<code>List&lt;int&gt;</code>, <code>List&lt;string&gt;</code>) ka <b>apna asli type</b> (MethodTable) banta hai. Isliye <code>typeof(T)</code>, <code>x is T</code>, <code>new T()</code> sab runtime pe sach mein kaam karte hain.</p>
+    <p class="step">Java mein <b>type erasure</b> hota hai: compile ke baad <code>List&lt;String&gt;</code> sirf raw <code>List</code> ban jaata hai, runtime ko T ka pata hi nahi. Primitives (<code>int</code>) T nahi ban sakte, <code>Integer</code> mein box karna padta hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>C# / .NET (reified)</th><th>Java (erasure)</th></tr>
+        <tr><td>Runtime pe T ka type</td><td>✅ Pata hai (<code>typeof(T)</code>)</td><td>❌ Mit jaata hai</td></tr>
+        <tr><td>Value types / primitives</td><td>✅ <code>List&lt;int&gt;</code>, no boxing</td><td>❌ <code>List&lt;Integer&gt;</code>, boxing</td></tr>
+        <tr><td><code>new T()</code></td><td>✅ <code>new()</code> constraint ke saath</td><td>❌ Allowed nahi</td></tr>
+        <tr><td><code>x is T</code> / <code>instanceof T</code></td><td>✅ Chalta hai</td><td>❌ Compile error</td></tr>
+        <tr><td>Static fields</td><td>Har closed type ke alag</td><td>Saare T ke liye ek hi</td></tr>
+        <tr><td>Overload <code>M(List&lt;int&gt;)</code> + <code>M(List&lt;string&gt;)</code></td><td>✅ Allowed</td><td>❌ Same erasure, clash</td></tr>
+      </table>
+    </div>
+    <p class="step"><b>JIT ki strategy:</b> T agar <b>value type</b> hai (<code>int</code>, <code>double</code>, custom struct) to JIT us type ke liye <b>alag specialized native code</b> banata hai, kyunki har struct ka size alag hai aur boxing se bachna hai. T agar <b>reference type</b> hai to saare reference types ek hi <b>shared code</b> use karte hain, jise runtime andar se <code>List&lt;__Canon&gt;</code> bolta hai. Kyun? Har reference sirf ek pointer (x64 pe 8 bytes) hota hai, to code same chal jaata hai.</p>
+    <div class="demo step" data-onshow="jitSpecialize">
+      <span class="tag">ANIMATION · JIT: specialized vs shared code</span>
+      <div class="jitcols">
+        <div class="jitcol"><h4>🧾 Closed types jo code ne use kiye</h4><div id="jitTypes"></div></div>
+        <div class="jitcol"><h4>⚙️ JIT ka native code</h4><div id="jitCode"></div></div>
+      </div>
+      <div class="center"><button onclick="jitSpecialize()">▶ Phir se chalao</button></div>
+      <div class="log" id="jitLog">// ruko...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Shared code, phir bhi alag type</b>Code share hone ke bawajood <code>List&lt;string&gt;</code> aur <code>List&lt;Customer&gt;</code> ke <b>MethodTable aur static fields alag</b> hain. Shared code ko T ka exact type ek hidden "generic dictionary" se milta hai (thoda sa indirection). Isliye reference types ke saath generic code thoda sa slow ho sakta hai, value types ke saath bilkul hand-written jaisa fast.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Code bloat</b>Bahut saare alag-alag structs ke saath generic use karoge to har ek ka alag native code banega: zyada memory, zyada JIT time. NativeAOT mein bhi har value-type instantiation pehle se compile karni padti hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Static fields per closed type + Generic cache pattern</h2>
+    <p class="step"><b>Rule:</b> generic class ka <code>static</code> field <b>har closed type ke liye alag</b> hota hai. <code>Counter&lt;int&gt;.Count</code> aur <code>Counter&lt;string&gt;.Count</code> do alag variables hain. Static constructor bhi har closed type ke liye <b>ek-ek baar</b> chalta hai.</p>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Counter</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="kw">public static int</span> Count;                         <span class="cm">// har T ka apna Count</span>
+    <span class="kw">static</span> Counter() =&gt; Console.WriteLine(<span class="st">$"cctor: </span>{<span class="kw">typeof</span>(<span class="ty">T</span>).Name}<span class="st">"</span>);
+    <span class="kw">public</span> Counter() =&gt; Count++;
+}
+
+<span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;(); <span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;(); <span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">string</span>&gt;();
+<span class="cm">// cctor: Int32   (sirf ek baar int ke liye)</span>
+<span class="cm">// cctor: String  (ek baar string ke liye)</span>
+Console.WriteLine(<span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;.Count);     <span class="cm">// 2</span>
+Console.WriteLine(<span class="ty">Counter</span>&lt;<span class="kw">string</span>&gt;.Count);  <span class="cm">// 1</span></code></pre>
+    <p class="step">Isi rule ka smart use hai <b>generic static cache</b> pattern: per-type cheez (reflection data, compiled delegate, serializer) <b>ek baar</b> compute karo, phir har baar bina dictionary lookup ke turant milegi. Static initializer ko runtime <b>thread-safe</b> aur <b>lazy</b> (pehle use pe) chalata hai, to lock bhi nahi likhna.</p>
+<pre class="step"><code><span class="cm">// ❌ Purana tarika: Type se dictionary lookup + thread-safety ka jhanjhat</span>
+<span class="kw">static readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="ty">Type</span>, <span class="ty">PropertyInfo</span>[]&gt; _cache = <span class="kw">new</span>();
+<span class="kw">var</span> props = _cache.GetOrAdd(<span class="kw">typeof</span>(<span class="ty">Order</span>), t =&gt; t.GetProperties());
+
+<span class="cm">// ✅ Generic cache: har T ka apna static slot, lookup cost almost zero</span>
+<span class="kw">static class</span> <span class="ty">PropCache</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="kw">public static readonly</span> <span class="ty">PropertyInfo</span>[] Props = <span class="kw">typeof</span>(<span class="ty">T</span>).GetProperties();   <span class="cm">// ek baar per T</span>
+}
+<span class="kw">var</span> p1 = <span class="ty">PropCache</span>&lt;<span class="ty">Order</span>&gt;.Props;     <span class="cm">// pehli baar compute</span>
+<span class="kw">var</span> p2 = <span class="ty">PropCache</span>&lt;<span class="ty">Order</span>&gt;.Props;     <span class="cm">// ab sirf field read</span></code></pre>
+    <p class="step">Framework mein yahi pattern har jagah hai: <code>EqualityComparer&lt;T&gt;.Default</code>, <code>Comparer&lt;T&gt;.Default</code>, <code>Array.Empty&lt;T&gt;()</code>. Sab ek static field per T rakhte hain.</p>
+    <div class="box warn step"><b class="lbl">⚠️ Trap</b>Agar aapko <b>saare T ke liye ek hi</b> global counter/config chahiye aur aapne use generic class mein <code>static</code> bana diya, to wo T ke hisaab se bant jaayega. Shared state ko <b>non-generic</b> base class ya alag static class mein rakho. (Analyzer CA1000 bhi public generic types pe static members se bachne ko kehta hai.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Open vs closed types aur Generics + Reflection</h2>
+    <ul>
+      <li class="step"><b>Generic type definition (open):</b> <code>typeof(List&lt;&gt;)</code>, <code>typeof(Dictionary&lt;,&gt;)</code> (comma = 2 type parameters). Iska object nahi ban sakta.</li>
+      <li class="step"><b>Closed constructed type:</b> <code>List&lt;int&gt;</code>: saare type arguments fix. Object sirf isi ka banta hai.</li>
+      <li class="step"><b>Open constructed type:</b> generic code ke andar <code>List&lt;T&gt;</code>, jahan T abhi bhi ek parameter hai.</li>
+    </ul>
+<pre class="step"><code><span class="ty">Type</span> open = <span class="kw">typeof</span>(<span class="ty">List</span>&lt;&gt;);
+Console.WriteLine(open.IsGenericTypeDefinition);        <span class="cm">// True</span>
+Console.WriteLine(open.Name);                           <span class="cm">// List`1  (backtick + arity)</span>
+
+<span class="ty">Type</span> closed = open.MakeGenericType(<span class="kw">typeof</span>(<span class="kw">int</span>));       <span class="cm">// runtime pe List&lt;int&gt; banaya</span>
+<span class="kw">var</span> list = (<span class="ty">IList</span>)<span class="ty">Activator</span>.CreateInstance(closed)!;
+list.Add(5);
+Console.WriteLine(closed.GetGenericTypeDefinition() == open);   <span class="cm">// True</span>
+Console.WriteLine(closed.GetGenericArguments()[0]);           <span class="cm">// System.Int32</span>
+Console.WriteLine(closed.ContainsGenericParameters);          <span class="cm">// False (fully closed)</span>
+
+<span class="cm">// Generic method bhi reflection se close hota hai</span>
+<span class="ty">MethodInfo</span> m = <span class="kw">typeof</span>(<span class="ty">Enumerable</span>).GetMethod(<span class="st">"Empty"</span>)!.MakeGenericMethod(<span class="kw">typeof</span>(<span class="kw">string</span>));
+<span class="kw">var</span> empty = m.Invoke(<span class="kw">null</span>, <span class="kw">null</span>);                          <span class="cm">// IEnumerable&lt;string&gt;</span></code></pre>
+    <p class="step"><b>Real use:</b> DI mein open generic registration (<code>AddScoped(typeof(IRepository&lt;&gt;), typeof(EfRepository&lt;&gt;))</code>), MediatR / FluentValidation jaise libraries assembly scan karke <code>IValidator&lt;&gt;</code> ke saare implementations dhoondhti hain:</p>
+<pre class="step"><code><span class="kw">var</span> validators = assembly.GetTypes()
+    .Where(t =&gt; !t.IsAbstract &amp;&amp; t.GetInterfaces().Any(i =&gt;
+        i.IsGenericType &amp;&amp; i.GetGenericTypeDefinition() == <span class="kw">typeof</span>(<span class="ty">IValidator</span>&lt;&gt;)));
+<span class="cm">// har mile type ko uske closed interface (IValidator&lt;Order&gt;) ke against register karo</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 typeof(T) vs obj.GetType()</b><code>typeof(T)</code> = compile-time wala type argument. <code>obj.GetType()</code> = object ka asli runtime type. <code>Show&lt;Animal&gt;(new Dog())</code> mein <code>typeof(T)</code> = <code>Animal</code>, lekin <code>obj.GetType()</code> = <code>Dog</code>.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Runtime checks</b><code>MakeGenericType</code> constraints ko <b>runtime pe</b> check karta hai; violate kiya to <code>ArgumentException</code>. Aur NativeAOT / trimming mein value type ke saath <code>MakeGenericType</code> fail ho sakta hai (code pehle se generate nahi hua), isliye aise APIs pe <code>[RequiresDynamicCode]</code> warning aati hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Type inference rules, generic method vs class, <code>default</code> literal</h2>
+    <p class="step">Generic method call karte waqt compiler <b>arguments dekh ke</b> T khud nikaal leta hai. Lekin iske kuch pakke rules hain:</p>
+    <ul>
+      <li class="step">✅ Inference <b>sirf method arguments</b> se hota hai, <b>return type se kabhi nahi</b>. <code>T Create&lt;T&gt;()</code> ko <code>Create()</code> likhoge to <code>CS0411</code>.</li>
+      <li class="step">✅ <b>Sab ya kuch nahi:</b> partial inference nahi hota. <code>Map&lt;TIn, TOut&gt;</code> mein sirf <code>Map&lt;int&gt;(...)</code> nahi likh sakte, dono likhne padenge.</li>
+      <li class="step">✅ <b>Constraints inference mein madad nahi karte.</b> Pehle T infer hota hai, phir constraint check hota hai.</li>
+      <li class="step">✅ <code>null</code>, untyped lambda (<code>x =&gt; x</code>) ya overloaded method group se T nahi milta.</li>
+      <li class="step">✅ Do arguments alag type ke: <code>Pick(1, 2.5)</code> → T = <code>double</code> (int implicitly double ban sakta hai). <code>Pick(1, "a")</code> → koi common type nahi, <code>CS0411</code>.</li>
+      <li class="step">✅ <b>Constructor pe inference nahi hota</b>: <code>new Box(5)</code> invalid. Isliye .NET static factory deta hai: <code>Tuple.Create(1, "a")</code>, <code>KeyValuePair.Create(k, v)</code>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">static</span> <span class="ty">T</span> Pick&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> a, <span class="ty">T</span> b) =&gt; a;
+<span class="kw">static</span> <span class="ty">T</span> Create&lt;<span class="ty">T</span>&gt;() <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">new</span>() =&gt; <span class="kw">new</span>();
+<span class="kw">static</span> <span class="ty">TOut</span> Map&lt;<span class="ty">TIn</span>, <span class="ty">TOut</span>&gt;(<span class="ty">TIn</span> x, <span class="ty">Func</span>&lt;<span class="ty">TIn</span>, <span class="ty">TOut</span>&gt; f) =&gt; f(x);
+
+<span class="kw">var</span> a = Pick(1, 2.5);            <span class="cm">// T = double</span>
+<span class="cm">// var b = Pick(1, "a");         // ❌ CS0411: type arguments infer nahi ho sake</span>
+<span class="cm">// var c = Create();             // ❌ CS0411: return type se inference nahi</span>
+<span class="kw">var</span> c = Create&lt;<span class="ty">StringBuilder</span>&gt;(); <span class="cm">// ✅ explicit</span>
+<span class="kw">var</span> d = Map(5, x =&gt; x.ToString());  <span class="cm">// ✅ TIn = int (argument se), phir lambda se TOut = string</span>
+<span class="cm">// Pick(null, null);              // ❌ null ka koi type nahi</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Sawal</th><th>Generic <b>class</b> <code>Box&lt;T&gt;</code></th><th>Generic <b>method</b> <code>Swap&lt;T&gt;()</code></th></tr>
+        <tr><td>T kiska hissa hai?</td><td>Object ki state ka (field, property)</td><td>Sirf ek operation ka</td></tr>
+        <tr><td>T kab fix hota hai?</td><td><code>new</code> karte waqt, poori life ke liye</td><td>Har call pe alag ho sakta hai</td></tr>
+        <tr><td>Type inference</td><td>❌ Constructor pe nahi</td><td>✅ Arguments se</td></tr>
+        <tr><td>Static fields</td><td>Har T ke alag</td><td>Method ke apne static nahi hote</td></tr>
+        <tr><td>Example</td><td><code>List&lt;T&gt;</code>, <code>Repository&lt;T&gt;</code></td><td><code>Enumerable.Select</code>, <code>Math.Max</code>-style helpers</td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Rule of thumb:</b> agar T sirf ek method mein kaam aata hai, to <b>method ko generic</b> banao, class ko nahi. Isse caller ko inference milta hai aur class simple rehti hai.</p>
+    <h3 class="step">🎯 <code>default</code> literal (C# 7.1+)</h3>
+<pre class="step"><code><span class="ty">T</span> value = <span class="kw">default</span>;                         <span class="cm">// target type se pata chal gaya</span>
+<span class="kw">void</span> Save(<span class="ty">CancellationToken</span> ct = <span class="kw">default</span>) { } <span class="cm">// optional parameter mein bahut common</span>
+<span class="cm">// var x = default;                            // ❌ CS8716: target type hi nahi pata</span>
+
+<span class="cm">// Generic mein default se compare: == bina constraint ke nahi chalega</span>
+<span class="kw">static bool</span> IsDefault&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> x) =&gt; <span class="ty">EqualityComparer</span>&lt;<span class="ty">T</span>&gt;.Default.Equals(x, <span class="kw">default</span>);
+<span class="cm">// x is null bhi chalta hai unconstrained T pe (value type ke liye hamesha false)</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Advanced constraints aur nullable <code>T?</code></h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Constraint</th><th>Kya karta hai</th><th>Version</th></tr>
+        <tr><td><code>where T : class?</code></td><td>Reference type, nullable bhi chalega (<code>string?</code>)</td><td>C# 8</td></tr>
+        <tr><td><code>where T : notnull</code></td><td>Non-nullable value ya reference type (violation pe warning)</td><td>C# 8</td></tr>
+        <tr><td><code>where T : unmanaged</code></td><td>Koi reference field nahi: <code>sizeof(T)</code>, pointers, <code>stackalloc</code></td><td>C# 7.3</td></tr>
+        <tr><td><code>where T : struct, Enum</code></td><td>Sirf enum types (<code>struct</code> jodo taaki <code>System.Enum</code> khud na aa jaaye)</td><td>C# 7.3</td></tr>
+        <tr><td><code>where T : Delegate</code></td><td>Koi bhi delegate type</td><td>C# 7.3</td></tr>
+        <tr><td><code>where T : default</code></td><td>Sirf override / explicit interface impl mein: "T unconstrained hai, struct nahi"</td><td>C# 9</td></tr>
+        <tr><td><code>where T : allows ref struct</code></td><td><b>Anti-constraint</b>: T ko <code>Span&lt;T&gt;</code> jaisa ref struct bhi banne deta hai</td><td>C# 13 / .NET 9</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Enum helper: bina boxing ke type-safe parse</span>
+<span class="kw">public static</span> <span class="ty">T</span> ParseEnum&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> s) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">struct</span>, <span class="ty">Enum</span> =&gt; <span class="ty">Enum</span>.Parse&lt;<span class="ty">T</span>&gt;(s, ignoreCase: <span class="kw">true</span>);
+
+<span class="cm">// unmanaged: binary size nikaalna (pointer jaisa low-level kaam)</span>
+<span class="kw">public static unsafe int</span> SizeOf&lt;<span class="ty">T</span>&gt;() <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">unmanaged</span> =&gt; <span class="kw">sizeof</span>(<span class="ty">T</span>);   <span class="cm">// unsafe context chahiye (safe code mein Unsafe.SizeOf&lt;T&gt;())</span>
+
+<span class="cm">// Delegate constraint</span>
+<span class="kw">public static</span> <span class="ty">TDel</span>? Join&lt;<span class="ty">TDel</span>&gt;(<span class="ty">TDel</span>? a, <span class="ty">TDel</span>? b) <span class="kw">where</span> <span class="ty">TDel</span> : <span class="ty">Delegate</span>
+    =&gt; (<span class="ty">TDel</span>?)<span class="ty">Delegate</span>.Combine(a, b);
+
+<span class="cm">// C# 13: allows ref struct, ab Span&lt;int&gt; bhi T ban sakta hai</span>
+<span class="kw">public static void</span> Inspect&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> item) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">allows ref struct</span>
+{
+    <span class="cm">// yahan T ko box, field mein store ya object mein cast NAHI kar sakte (ref safety)</span>
+}
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; buf = <span class="kw">stackalloc int</span>[4];
+Inspect(buf);                                   <span class="cm">// ✅ C# 13 se pehle compile error</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Order aur combination ke rules</b><b>1.</b> Primary constraint pehle aur sirf ek: <code>class</code> / <code>class?</code> / <code>struct</code> / <code>unmanaged</code> / <code>notnull</code> / <code>default</code> / base class. <b>2.</b> Phir interfaces (kitne bhi). <b>3.</b> Phir <code>new()</code>. <b>4.</b> <code>allows ref struct</code> sabse last. <code>struct</code> + <code>new()</code> saath nahi (struct already implies). <code>object</code>, <code>ValueType</code>, <code>Array</code> base-class constraint nahi ban sakte; sealed class (<code>string</code>) bhi nahi.</div>
+    <h3 class="step">❓ <code>T?</code> ka matlab constraint pe depend karta hai</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Declaration</th><th>T = <code>int</code> ho to <code>T?</code></th><th>T = <code>string</code> ho to <code>T?</code></th></tr>
+        <tr><td><code>where T : struct</code></td><td><code>int?</code> = <code>Nullable&lt;int&gt;</code></td><td>— (allowed nahi)</td></tr>
+        <tr><td><code>where T : class</code></td><td>— (allowed nahi)</td><td><code>string?</code> (sirf annotation)</td></tr>
+        <tr><td>Unconstrained (C# 9+)</td><td>⚠️ <b><code>int</code></b> hi! Nullable nahi banta</td><td><code>string?</code></td></tr>
+      </table>
+    </div>
+    <p class="step">Unconstrained <code>T?</code> ka matlab hai "<b>ye default ho sakta hai</b>", na ki "Nullable&lt;T&gt;". Isliye <code>FirstOrDefault&lt;int&gt;()</code> khaali list pe <code>0</code> deta hai, <code>null</code> nahi. Try-pattern ke liye attributes use karo:</p>
+<pre class="step"><code><span class="kw">public bool</span> TryGet&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, [<span class="ty">MaybeNullWhen</span>(<span class="kw">false</span>)] <span class="kw">out</span> <span class="ty">T</span> value) { <span class="cm">/* ... */</span> }
+
+<span class="cm">// where T : default ka use: base class unconstrained T? use karti hai</span>
+<span class="kw">abstract class</span> <span class="ty">Base</span> { <span class="kw">public abstract void</span> M&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span>? x); }
+<span class="kw">class</span> <span class="ty">Derived</span> : <span class="ty">Base</span>
+{
+    <span class="kw">public override void</span> M&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span>? x) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">default</span> { }   <span class="cm">// bina iske compiler T? ko Nullable&lt;T&gt; samajh leta</span>
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Generic math, <code>static abstract</code> interface members (C# 11 / .NET 7)</h2>
+    <p class="step">Pehle generic code mein <code>a + b</code> likhna possible nahi tha, kyunki operators <b>static</b> hote hain aur interface static members require nahi kar sakta tha. C# 11 ne <b><code>static abstract</code> interface members</b> diye: ab interface bol sakta hai "T ke paas static <code>+</code> operator aur static <code>Zero</code> hona chahiye".</p>
+    <p class="step">.NET 7 ne saare numeric types (<code>int</code>, <code>double</code>, <code>decimal</code>, <code>Half</code>...) pe <code>INumber&lt;T&gt;</code> jaise interfaces laga diye. Isse <b>ek hi method</b> saare numeric types ke liye kaam karta hai, aur JIT har value type ke liye specialize karta hai, to <b>zero overhead</b>.</p>
+<pre class="step"><code><span class="kw">public static</span> <span class="ty">T</span> Average&lt;<span class="ty">T</span>&gt;(<span class="ty">ReadOnlySpan</span>&lt;<span class="ty">T</span>&gt; xs) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">INumber</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">T</span> sum = <span class="ty">T</span>.Zero;                          <span class="cm">// static abstract property</span>
+    <span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> xs) sum += x;           <span class="cm">// static abstract operator +</span>
+    <span class="kw">return</span> sum / <span class="ty">T</span>.CreateChecked(xs.Length);  <span class="cm">// int ko T mein convert (overflow pe exception)</span>
+}
+Average&lt;<span class="kw">int</span>&gt;([1, 2, 3]);         <span class="cm">// 2</span>
+Average&lt;<span class="kw">double</span>&gt;([1, 2, 4]);      <span class="cm">// 2.333...</span>
+
+<span class="cm">// Apna interface: static factory = "parameter wala constructor" constraint ka workaround</span>
+<span class="kw">public interface</span> <span class="ty">IShape</span>&lt;<span class="ty">TSelf</span>&gt; <span class="kw">where</span> <span class="ty">TSelf</span> : <span class="ty">IShape</span>&lt;<span class="ty">TSelf</span>&gt;   <span class="cm">// CRTP style</span>
+{
+    <span class="kw">static abstract string</span> Name { <span class="kw">get</span>; }
+    <span class="kw">static abstract</span> <span class="ty">TSelf</span> Create(<span class="kw">double</span> size);
+}
+<span class="kw">public record</span> <span class="ty">Square</span>(<span class="kw">double</span> Side) : <span class="ty">IShape</span>&lt;<span class="ty">Square</span>&gt;
+{
+    <span class="kw">public static string</span> Name =&gt; <span class="st">"Square"</span>;
+    <span class="kw">public static</span> <span class="ty">Square</span> Create(<span class="kw">double</span> size) =&gt; <span class="kw">new</span>(size);
+}
+<span class="kw">static</span> <span class="ty">T</span> Make&lt;<span class="ty">T</span>&gt;(<span class="kw">double</span> s) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IShape</span>&lt;<span class="ty">T</span>&gt; =&gt; <span class="ty">T</span>.Create(s);   <span class="cm">// T.Create: type pe call, object pe nahi</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Interface</th><th>Kya deta hai</th></tr>
+        <tr><td><code>INumber&lt;T&gt;</code></td><td>Saare arithmetic + comparison, <code>Zero</code>, <code>One</code> (sabse common choice)</td></tr>
+        <tr><td><code>IAdditionOperators&lt;TSelf,TOther,TResult&gt;</code></td><td>Sirf <code>+</code> (chhota, precise constraint)</td></tr>
+        <tr><td><code>IBinaryInteger&lt;T&gt;</code> / <code>IFloatingPoint&lt;T&gt;</code></td><td>Integer-specific (bit ops) / floating-specific (Round, Floor)</td></tr>
+        <tr><td><code>IMinMaxValue&lt;T&gt;</code></td><td><code>T.MinValue</code>, <code>T.MaxValue</code></td></tr>
+        <tr><td><code>IParsable&lt;T&gt;</code> / <code>ISpanParsable&lt;T&gt;</code></td><td><code>T.Parse(s, provider)</code>: generic parsing (Minimal APIs binding isi se)</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Conversion choose karo</b><code>T.CreateChecked(x)</code> overflow pe exception, <code>CreateSaturating</code> min/max pe clamp, <code>CreateTruncating</code> bits kaat deta hai. Money/financial code mein Checked lo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Variance ke pakke rules + array covariance ka khatra</h2>
+    <ul>
+      <li class="step">📌 Variance sirf <b>generic interfaces aur generic delegates</b> pe. Classes (<code>List&lt;T&gt;</code>) aur structs pe kabhi nahi.</li>
+      <li class="step">📌 Sirf <b>reference type</b> arguments ke liye: conversion ek "reference conversion" honi chahiye (same object, naya view). <code>int</code> → <code>object</code> mein boxing chahiye, isliye <code>IEnumerable&lt;int&gt;</code> → <code>IEnumerable&lt;object&gt;</code> nahi.</li>
+      <li class="step">📌 <code>out T</code> sirf output position mein: return type, get-only property. <b><code>out</code> parameter mein bhi nahi</b> (CLR ke liye wo <code>ref</code> hi hai). <code>in T</code> sirf input position mein.</li>
+      <li class="step">📌 <code>List&lt;T&gt;</code> mein T <code>Add(T)</code> mein andar bhi jaata hai aur indexer se bahar bhi aata hai, isliye <b>invariant</b>. Read-only view chahiye to <code>IReadOnlyList&lt;out T&gt;</code> covariant hai.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Covariant (<code>out T</code>)</th><th>Contravariant (<code>in T</code>)</th><th>Invariant</th></tr>
+        <tr><td><code>IEnumerable&lt;T&gt;</code>, <code>IEnumerator&lt;T&gt;</code>, <code>IReadOnlyList&lt;T&gt;</code>, <code>IReadOnlyCollection&lt;T&gt;</code>, <code>IQueryable&lt;T&gt;</code>, <code>IGrouping&lt;,T&gt;</code>, <code>Func&lt;TResult&gt;</code></td><td><code>Action&lt;T&gt;</code>, <code>IComparer&lt;T&gt;</code>, <code>IEqualityComparer&lt;T&gt;</code>, <code>IComparable&lt;T&gt;</code>, <code>Predicate&lt;T&gt;</code>, <code>Func&lt;T,...&gt;</code> ke input</td><td><code>List&lt;T&gt;</code>, <code>IList&lt;T&gt;</code>, <code>ICollection&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code>, <code>IDictionary&lt;K,V&gt;</code></td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Agar List&lt;T&gt; covariant hoti to ye disaster hota:</span>
+<span class="ty">List</span>&lt;<span class="ty">Dog</span>&gt; dogs = [<span class="kw">new</span> <span class="ty">Dog</span>()];
+<span class="cm">// List&lt;Animal&gt; animals = dogs;   // ❌ compiler rokta hai, warna:</span>
+<span class="cm">// animals.Add(new Cat());        // Dog list mein Cat ghus jaati!</span>
+<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Animal</span>&gt; ro = dogs;  <span class="cm">// ✅ read-only view covariant hai, Add hai hi nahi</span>
+
+<span class="cm">// IComparer contravariance ka real fayda: ek comparer, kai types</span>
+<span class="ty">IComparer</span>&lt;<span class="ty">Animal</span>&gt; byAge = <span class="ty">Comparer</span>&lt;<span class="ty">Animal</span>&gt;.Create((a, b) =&gt; a.Age.CompareTo(b.Age));
+dogs.Sort(byAge);                    <span class="cm">// ✅ IComparer&lt;Animal&gt; → IComparer&lt;Dog&gt;</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Array covariance: C# 1.0 ki purani galti</b>Arrays <b>covariant hain</b> (Java se copy kiya gaya feature), lekin unsafe. Compile ho jaata hai, runtime pe phat-ta hai.</div>
+<pre class="step"><code><span class="kw">object</span>[] arr = <span class="kw">new string</span>[2];   <span class="cm">// ✅ compile: string[] → object[]</span>
+arr[0] = <span class="st">"ok"</span>;                    <span class="cm">// ✅</span>
+arr[1] = 42;                        <span class="cm">// 💥 ArrayTypeMismatchException (runtime!)</span>
+
+<span class="cm">// Side effect: har reference-type array write pe runtime type check (thoda perf cost)</span>
+<span class="cm">// Aur covariant array se Span banaoge to: new Span&lt;object&gt;(arr) → ArrayTypeMismatchException</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"Generic variance compile-time safe hai kyunki compiler in/out positions check karta hai. Array covariance runtime-checked hai, isliye <code>ArrayTypeMismatchException</code> aa sakta hai. Isliye APIs mein arrays ki jagah <code>IReadOnlyList&lt;T&gt;</code> prefer karta hoon."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Ye sawal interviews mein seedhe pooche jaate hain.</p>
+    <div class="step">
+<pre><code><span class="kw">class</span> <span class="ty">Counter</span>&lt;<span class="ty">T</span>&gt; { <span class="kw">public static int</span> Count; <span class="kw">public</span> Counter() =&gt; Count++; }
+
+<span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;(); <span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;(); <span class="kw">new</span> <span class="ty">Counter</span>&lt;<span class="kw">string</span>&gt;();
+Console.WriteLine(<span class="st">$"</span>{<span class="ty">Counter</span>&lt;<span class="kw">int</span>&gt;.Count}<span class="st"> </span>{<span class="ty">Counter</span>&lt;<span class="kw">string</span>&gt;.Count}<span class="st"> </span>{<span class="ty">Counter</span>&lt;<span class="kw">object</span>&gt;.Count}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>2 1 0</code></b><br>Static field har closed type ka alag hai. <code>Counter&lt;object&gt;</code> ka object kabhi bana hi nahi, to uska Count 0. Bahut log "3 3 3" bolte hain.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">static void</span> Print&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> x)  =&gt; Console.WriteLine(<span class="st">"generic"</span>);
+<span class="kw">static void</span> Print(<span class="kw">object</span> x) =&gt; Console.WriteLine(<span class="st">"object"</span>);
+
+Print(5);
+Print(<span class="st">"hi"</span>);
+Print((<span class="kw">object</span>)<span class="st">"hi"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>generic</code>, <code>generic</code>, <code>object</code></b><br><code>Print(5)</code>: <code>Print&lt;int&gt;</code> exact match hai, object wale mein boxing conversion lagta. <code>Print("hi")</code>: <code>Print&lt;string&gt;</code> identity match. Teesre mein dono candidates bilkul same (<code>T = object</code>), to tie-breaker: <b>non-generic method jeetta hai</b>.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">static bool</span> Same&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> a, <span class="ty">T</span> b) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span> =&gt; a == b;
+
+<span class="kw">string</span> s1 = <span class="st">"hello"</span>;
+<span class="kw">string</span> s2 = <span class="kw">new string</span>(<span class="st">"hello"</span>.ToCharArray());
+Console.WriteLine(s1 == s2);
+Console.WriteLine(Same(s1, s2));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>True</code>, <code>False</code></b><br>Generic method compile <b>ek baar</b> hota hai, tab compiler ko sirf pata hai "T class hai", to <code>==</code> <b>reference equality</b> ban jaata hai. String ka overloaded <code>==</code> use hi nahi hota. Fix: <code>EqualityComparer&lt;T&gt;.Default.Equals(a, b)</code> ya <code>IEquatable&lt;T&gt;</code> constraint.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">static</span> <span class="ty">T</span>? FirstOrNone&lt;<span class="ty">T</span>&gt;(<span class="ty">List</span>&lt;<span class="ty">T</span>&gt; list) =&gt; list.Count &gt; 0 ? list[0] : <span class="kw">default</span>;
+
+<span class="kw">var</span> x = FirstOrNone(<span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;());
+Console.WriteLine(x);
+Console.WriteLine(x.GetType().Name);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>0</code>, <code>Int32</code></b><br>Unconstrained <code>T?</code> value type ke liye <code>Nullable&lt;T&gt;</code> <b>nahi</b> banta. <code>x</code> ka type <code>int</code> hai, value <code>default(int)</code> = 0. <code>int?</code> chahiye to <code>where T : struct</code> wala alag overload banao.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">object</span>[] arr = <span class="kw">new string</span>[2];
+arr[0] = <span class="st">"ok"</span>;
+Console.WriteLine(<span class="st">"step 1"</span>);
+arr[1] = 42;
+Console.WriteLine(<span class="st">"step 2"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>step 1</code>, phir 💥 <code>ArrayTypeMismatchException</code></b><br>Code compile ho jaata hai kyunki arrays covariant hain. Lekin asli array <code>string[]</code> hai, to runtime int store karne se mana kar deta hai. "step 2" kabhi print nahi hota.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main jawab ke baad interviewer aise follow-ups maarta hai. Chhote, crisp jawab ready rakho:</p>
+    <ul>
+      <li class="step"><b>"Generic class ka static constructor kitni baar chalega?"</b> → Har closed type ke liye ek baar: <code>Repo&lt;Order&gt;</code> aur <code>Repo&lt;User&gt;</code> ke liye alag-alag.</li>
+      <li class="step"><b>"Kya <code>where T : new(string)</code> jaisa parameter wala constructor constraint hai?"</b> → Nahi. Workaround: <code>Func&lt;string, T&gt;</code> factory pass karo, ya C# 11 static abstract <code>Create()</code> interface.</li>
+      <li class="step"><b>"Kya sirf constraints alag karke method overload kar sakte ho?"</b> → Nahi. Constraints method signature ka hissa nahi hain, <code>CS0111</code> duplicate aayega.</li>
+      <li class="step"><b>"<code>where T : int</code> ya <code>where T : string</code> likh sakte ho?"</b> → Nahi. Constraint mein struct ya sealed class nahi chalti (<code>CS0701</code>); wo type to ek hi ho sakta hai, generic ka matlab hi nahi.</li>
+      <li class="step"><b>"Kya property ya indexer generic ho sakti hai?"</b> → Nahi. Sirf class/struct/interface/delegate/method ke apne type parameters hote hain; property class ka T use kar sakti hai.</li>
+      <li class="step"><b>"<code>List&lt;int&gt;</code> aur <code>List&lt;long&gt;</code> same native code share karte hain?"</b> → Nahi, dono value types hain, dono ka alag specialized code. <code>List&lt;string&gt;</code> aur <code>List&lt;Uri&gt;</code> share karte hain (<code>__Canon</code>).</li>
+      <li class="step"><b>"Generic attributes ban sakte hain?"</b> → Haan, C# 11 se: <code>class ValidateAttribute&lt;T&gt; : Attribute</code> aur use <code>[Validate&lt;OrderValidator&gt;]</code>. Type argument open (<code>T</code>) nahi ho sakta.</li>
+      <li class="step"><b>"C# 11 se pehle generic Sum kaise likhte the?"</b> → <code>dynamic</code> (slow), Expression trees compile karke delegate, ya har type ka alag overload. Ab <code>INumber&lt;T&gt;</code>.</li>
+      <li class="step"><b>"<code>typeof(T)</code> aur <code>obj.GetType()</code> mein fark?"</b> → <code>typeof(T)</code> compile-time ka type argument, <code>GetType()</code> object ka asli runtime type (derived bhi ho sakta hai).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Generics kya hain aur kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Teen fayde ek saath bolo: type safety, performance (no boxing), reuse. Saath mein <code>ArrayList</code> vs <code>List&lt;int&gt;</code> ka contrast do.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generics se hum classes, methods, interfaces aur delegates ko type parameter ke saath likhte hain, jiska actual type use karte waqt decide hota hai. Iske teen bade fayde hain. Pehla, type safety: galat type compile time pe hi pakda jaata hai, runtime <code>InvalidCastException</code> nahi aata. Doosra, performance: <code>List&lt;int&gt;</code> mein int boxing ke bina store hota hai, jabki <code>ArrayList</code> mein har int heap pe box hota tha. Teesra, reuse: ek <code>IRepository&lt;T&gt;</code> saari entities ke liye kaam karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Teen fayde hain" bol ke count karo: structured jawab confident lagta hai. Last mein real example (repository, <code>ILogger&lt;T&gt;</code>) do.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Generic constraints kya hain? Koi 4-5 batao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Constraint = bouncer. Batao ki ye kya allow karta hai (members use karna) aur kya rokta hai (galat type). <code>new()</code> last wala rule bhi bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Constraints <code>where</code> clause se T pe restriction lagate hain, taaki compiler ko pata ho ki T ke paas kaun se members hain. Jaise <code>where T : class</code> reference type ke liye, <code>struct</code> non-nullable value type ke liye, <code>new()</code> taaki hum <code>new T()</code> likh sakein, base class ya interface constraint taaki unke members call ho sakein, <code>notnull</code> non-nullable types ke liye aur <code>unmanaged</code> low-level memory kaam ke liye. <code>new()</code> hamesha last mein aata hai. Mere repository mein <code>where T : BaseEntity</code> lagaya tha taaki <code>Id</code> pe query kar sakun."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>List bolne ke baad ek "kyun use kiya" example zaroor jodo. Sirf list sunana ratta jaisa lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Covariance aur contravariance kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Fruit shop (out, sirf deti hai) vs juicer (in, sirf leta hai). Sirf interfaces aur delegates pe, sirf reference types ke liye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Variance generic interfaces aur delegates mein type compatibility ke baare mein hai. Covariance, jo <code>out</code> keyword se hota hai, allow karta hai ki <code>IEnumerable&lt;string&gt;</code> ko <code>IEnumerable&lt;object&gt;</code> mein assign karein, kyunki T sirf output position mein hai, to safe hai. Contravariance, <code>in</code> keyword se, ulta direction allow karta hai: <code>Action&lt;object&gt;</code> ko <code>Action&lt;string&gt;</code> mein, kyunki T sirf input mein hai. <code>List&lt;T&gt;</code> invariant hai kyunki wo T leta bhi hai aur deta bhi hai. Aur variance value types pe kaam nahi karta, jaise <code>IEnumerable&lt;int&gt;</code> ko <code>IEnumerable&lt;object&gt;</code> nahi bana sakte."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"List invariant kyun hai" khud se bol do (<code>lo.Add(42)</code> wala problem). Isse lagta hai ki concept samjha hai, sirf definition yaad nahi ki.</div>
+    </details>
+
+    <details class="step"><summary>Q4. C# generics runtime pe kaise kaam karte hain? Java se kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Java mein generics compile ke baad mit jaate hain (type erasure). C# mein CLR ko runtime pe bhi pata hota hai ki ye <code>List&lt;int&gt;</code> hai (reified generics).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# mein generics reified hain, yaani type information runtime pe bhi rehti hai. Isliye <code>typeof(T)</code> aur reflection se T ka asli type pata chal jaata hai. JIT har value type argument ke liye alag specialized native code banata hai, jaise <code>List&lt;int&gt;</code> aur <code>List&lt;double&gt;</code> ka alag, isliye boxing nahi hoti aur speed milti hai. Saare reference types ek hi shared code use karte hain kyunki sab pointer size ke hain. Java mein type erasure hota hai, runtime pe sab <code>Object</code> ban jaata hai aur primitives direct use nahi ho sakte."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye senior-level sawal hai. "Value types ke liye specialized code, reference types ke liye shared code" ye ek line bol di to impression strong banta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. default(T) kya hai aur kab use hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Generic code ko nahi pata T kya hai, to "khaali value" ke liye <code>default</code>. Trap: int ke liye 0, jo valid value bhi ho sakti hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>default(T)</code> kisi bhi type ki default value deta hai: reference types ke liye <code>null</code>, numeric types ke liye <code>0</code>, <code>bool</code> ke liye <code>false</code>, aur struct ke liye saare fields zero wala instance. C# 7.1 se sirf <code>default</code> literal bhi likh sakte hain. Generic method mein jab kuch na mile tab return karne ke kaam aata hai, jaise LINQ ka <code>FirstOrDefault</code>. Lekin value types mein 0 aur 'nahi mila' confuse ho sakte hain, isliye main <code>TryGet</code> pattern prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition ke baad <code>FirstOrDefault</code> ka naam lo, sab interviewer roz use karte hain, turant connect hoga.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Generic repository ke fayde aur nuksaan?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Design discussion sawal hai. Fayde (DRY, testability) + nuksaan (EF Core already repository hai, leaky abstraction) dono bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generic repository <code>IRepository&lt;T&gt; where T : BaseEntity</code> se common CRUD ek jagah likha jaata hai aur open generic DI registration se saari entities ko mil jaata hai. Isse duplication kam hota hai aur unit tests mein mock karna aasaan hota hai. Lekin EF Core ka <code>DbContext</code> khud Unit of Work aur <code>DbSet&lt;T&gt;</code> repository hai, to bahut generic repository kabhi extra layer ban jaati hai, aur complex queries ke liye <code>IQueryable</code> expose karna leaky abstraction hai. Isliye main common CRUD generic rakhta hoon aur complex queries ke liye specific repository ya specification pattern use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"It depends" + reason bolna senior soch dikhata hai. Ek side pe mat atko, trade-off batao.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Generic class ke static fields kaise behave karte hain? Generic cache pattern kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har closed type = alag building, har building ka apna water tank (static field). <code>Cache&lt;Order&gt;</code> ka tank <code>Cache&lt;User&gt;</code> se alag.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generic type ke static fields har closed constructed type ke liye alag hote hain, aur static constructor bhi har closed type ke liye ek baar chalta hai. Main isko generic cache ke liye use karta hoon: <code>static class PropCache&lt;T&gt;</code> mein <code>static readonly</code> field mein <code>typeof(T).GetProperties()</code> ek baar compute hota hai. Runtime type initialization thread-safe aur lazy guarantee karta hai, to na lock chahiye na <code>Dictionary&lt;Type, ...&gt;</code> lookup. Framework mein <code>EqualityComparer&lt;T&gt;.Default</code> aur <code>Array.Empty&lt;T&gt;()</code> isi tarah kaam karte hain. Dhyan ye rakhna hai ki agar sabke liye ek shared state chahiye to use generic class mein mat rakho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Rule + pattern + framework example + trap: char parts. Puzzle "2 1 0" wala example bhi bol sakte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q8. List&lt;Dog&gt; ko List&lt;Animal&gt; mein assign kyun nahi kar sakte, jabki Dog[] ko Animal[] mein kar sakte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>List = do-tarfa darwaza (andar bhi, bahar bhi), isliye invariant. Array = purana darwaza jisme guard runtime pe check karta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>List&lt;T&gt;</code> class hai aur variance sirf generic interfaces aur delegates pe hota hai. Logic ke hisaab se bhi agar <code>List&lt;Dog&gt;</code> ko <code>List&lt;Animal&gt;</code> bana dete to <code>Add(new Cat())</code> se dog list mein cat ghus jaati. Isliye wo invariant hai. Arrays historical reason se covariant hain, isliye <code>Animal[] a = new Dog[1]; a[0] = new Cat();</code> compile to hota hai lekin runtime pe <code>ArrayTypeMismatchException</code> aata hai, aur har reference-type array write pe type check ka cost bhi lagta hai. Safe alternative <code>IEnumerable&lt;Animal&gt;</code> ya <code>IReadOnlyList&lt;Animal&gt;</code> hai jo covariant hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Compile-time safe (generic variance) vs runtime-checked (array covariance) ka contrast ek line mein bolo, ye senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Generic math kya hai? static abstract interface members samjhao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle interface sirf "object kya kar sakta hai" bolta tha. Ab wo "type khud kya kar sakta hai" (static operator, static factory) bhi bol sakta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 11 aur .NET 7 se interfaces mein <code>static abstract</code> members declare kar sakte hain, jaise operators ya static properties. .NET ne numeric types pe <code>INumber&lt;T&gt;</code>, <code>IAdditionOperators</code>, <code>IParsable&lt;T&gt;</code> jaise interfaces lagaye. To ab main <code>where T : INumber&lt;T&gt;</code> lagake ek hi <code>Sum</code> ya <code>Average</code> likh sakta hoon jo int, double, decimal sab ke liye chale, <code>T.Zero</code> aur <code>+</code> ke saath. JIT value types ke liye specialize karta hai, to performance hand-written jaisi hai. Isi feature se 'parameter wala constructor' constraint ka workaround bhi milta hai: interface mein <code>static abstract TSelf Create(...)</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehle kya problem thi" (operators static the, dynamic slow tha) se shuru karo, phir solution. Problem-first answer yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Open aur closed generic types kya hain? Reflection se generic type kaise banate ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Open = khaali form (<code>List&lt;&gt;</code>), closed = bhara hua form (<code>List&lt;int&gt;</code>). Form bhar ke hi submit (object) hota hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>typeof(List&lt;&gt;)</code> generic type definition hai, yaani open type, jiska instance nahi ban sakta. <code>List&lt;int&gt;</code> closed constructed type hai. Reflection mein <code>MakeGenericType(typeof(int))</code> se runtime pe closed type banta hai, <code>GetGenericTypeDefinition()</code> se waapas open milta hai, aur <code>MakeGenericMethod</code> methods ke liye. Real use DI ka open generic registration hai, <code>AddScoped(typeof(IRepository&lt;&gt;), typeof(EfRepository&lt;&gt;))</code>, aur assembly scanning jisme <code>IValidator&lt;&gt;</code> implement karne wale types dhoondhte hain. Bas ye yaad rakhna ki constraints runtime pe check hote hain aur NativeAOT mein ye dynamic code issues de sakta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>DI ka example sabse relatable hai. Reflection API naam (<code>MakeGenericType</code>) bolna depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Generic type inference kab fail hoti hai? Generic method vs generic class kab chunoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Compiler jasoos hai jo sirf arguments ke saboot dekhta hai. Return type, constraints ya <code>null</code> se saboot nahi milta.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler type arguments sirf method arguments se infer karta hai. Ye fail hota hai jab T sirf return type mein ho, jab arguments ka koi common type na ho, jab argument <code>null</code> ya untyped lambda ho, aur partial inference allowed nahi hai, ya to saare type arguments likho ya koi nahi. Constructors pe inference hota hi nahi, isliye <code>Tuple.Create</code> jaise factory methods hain. Design mein, agar T object ki state ka hissa hai, jaise collection ka element, to generic class. Agar T sirf ek operation ke liye hai to generic method, kyunki caller ko inference milta hai aur class simple rehti hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>CS0411</code> error code ka naam lena dikhata hai ki aapne ye real mein dekha hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Unconstrained T? ka matlab kya hai? notnull, default aur allows ref struct constraints kab use hote hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>T?</code> ka matlab constraint pe depend karta hai: struct ke saath "Nullable dabba", warna sirf "ho sakta hai default ho" wala sticker.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar T pe <code>struct</code> constraint hai to <code>T?</code> matlab <code>Nullable&lt;T&gt;</code>. <code>class</code> constraint hai to nullable reference annotation. Lekin C# 9 se unconstrained <code>T?</code> ka matlab hai 'ye default ho sakta hai', to T = int ho to wo int hi rehta hai, Nullable nahi banta. <code>notnull</code> constraint batata hai ki T nullable type nahi hona chahiye, jaise dictionary keys, aur violation pe warning aati hai. <code>where T : default</code> sirf overrides mein use hota hai taaki compiler <code>T?</code> ko Nullable&lt;T&gt; na samjhe. Aur C# 13 ka <code>allows ref struct</code> anti-constraint hai jo <code>Span&lt;T&gt;</code> jaise ref structs ko type argument banne deta hai, bas aise T ko box ya heap pe store nahi kar sakte."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye bahut senior sawal hai. Table jaisa structure bolo: struct → Nullable, class → annotation, unconstrained → maybe-default.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">🧬 Generics = type safety + no boxing + reuse. <code>ArrayList</code> → <code>List&lt;T&gt;</code>.</li>
+      <li class="step">🔬 .NET generics <b>reified</b>; Java mein erasure. Value types → alag specialized code; reference types → shared <code>__Canon</code> code.</li>
+      <li class="step">🏢 Static fields + static ctor <b>har closed type ke alag</b> → generic static cache pattern (<code>EqualityComparer&lt;T&gt;.Default</code>).</li>
+      <li class="step">🧩 Open <code>typeof(List&lt;&gt;)</code> vs closed <code>List&lt;int&gt;</code>; reflection: <code>MakeGenericType</code>, <code>GetGenericTypeDefinition</code>.</li>
+      <li class="step">🕵️ Inference sirf arguments se; return type, constraints, null, constructors se nahi; partial nahi (<code>CS0411</code>).</li>
+      <li class="step">🚪 Constraint order: primary → interfaces → <code>new()</code> → <code>allows ref struct</code>. Extra: <code>unmanaged</code>, <code>struct, Enum</code>, <code>Delegate</code>, <code>notnull</code>, <code>default</code>.</li>
+      <li class="step">❓ Unconstrained <code>T?</code> = "maybe default" (int ke liye int hi), <code>struct</code> ke saath = <code>Nullable&lt;T&gt;</code>.</li>
+      <li class="step">➕ Generic math: <code>where T : INumber&lt;T&gt;</code>, <code>T.Zero</code>, <code>T.CreateChecked</code> (C# 11 static abstract).</li>
+      <li class="step">🔀 Variance: sirf interfaces/delegates, sirf reference types; <code>List&lt;T&gt;</code> invariant; array covariance = <code>ArrayTypeMismatchException</code>.</li>
+      <li class="step">⚠️ Generic <code>==</code> with <code>class</code> = reference equality → <code>EqualityComparer&lt;T&gt;.Default</code>. Non-generic overload tie pe jeetta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-collections.html">Agla: 📦 Collections ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Animation 1: object vs generic container ----------
+  let cmpTimers = [];
+  function chip(text, cls) {
+    const c = document.createElement('span');
+    c.className = 'chip ' + cls;
+    c.textContent = text;
+    return c;
+  }
+  function compareContainers() {
+    cmpTimers.forEach(clearTimeout); cmpTimers = [];
+    const so = document.getElementById('slotsObj'), sg = document.getElementById('slotsGen');
+    const lo = document.getElementById('logObj'), lg = document.getElementById('logGen');
+    const lnO = document.getElementById('laneObj'), lnG = document.getElementById('laneGen');
+    so.innerHTML = ''; sg.innerHTML = ''; lo.textContent = ''; lg.textContent = '';
+    lnO.classList.remove('bad', 'good'); lnG.classList.remove('bad', 'good');
+    const steps = [
+      () => { so.appendChild(chip('📦 5', 'boxed')); lo.textContent += 'Add(5)  → int box hua, heap pe object 📦\n';
+              sg.appendChild(chip('5', 'int'));      lg.textContent += 'Add(5)  → int seedha store, no boxing ✅\n'; },
+      () => { so.appendChild(chip('📦 7', 'boxed')); lo.textContent += 'Add(7)  → phir se boxing 📦\n';
+              sg.appendChild(chip('7', 'int'));      lg.textContent += 'Add(7)  → no boxing ✅\n'; },
+      () => { so.appendChild(chip('"abc"', 'str'));  lo.textContent += 'Add("abc") → compiler chup 🤐\n';
+              sg.appendChild(chip('"abc" ✋', 'reject')); lg.textContent += 'Add("abc") → ❌ CS1503: string ko int mein convert nahi kar sakte\n'; },
+      () => { lo.textContent += '(int)list[2] → 💥 InvalidCastException (runtime!)'; lnO.classList.add('bad');
+              lg.textContent += 'nums[1] → 7, koi cast nahi 🎉'; lnG.classList.add('good'); }
+    ];
+    steps.forEach((fn, i) => cmpTimers.push(setTimeout(fn, 300 + i * 900)));
+  }
+
+  // ---------- Animation 2: constraint gate ----------
+  // result: 1 = pass, 0 = fail, 2 = sirf warning
+  const gateRules = {
+    'class':     { label: 'where T : class',               r: [0, 1, 1, 0], why: 'Sirf reference types: string aur Customer pass. int aur int? value types hain.' },
+    'struct':    { label: 'where T : struct',              r: [1, 0, 0, 0], why: 'Sirf non-nullable value type: int pass. int? (Nullable&lt;int&gt;) bhi reject hota hai!' },
+    'new':       { label: 'where T : new()',               r: [1, 0, 1, 1], why: 'Public parameterless ctor chahiye. Value types hamesha pass. string ke paas aisa ctor nahi hai.' },
+    'notnull':   { label: 'where T : notnull',             r: [1, 1, 1, 2], why: 'Non-nullable chahiye. int? pe sirf WARNING aata hai, compile error nahi.' },
+    'unmanaged': { label: 'where T : unmanaged',           r: [1, 0, 0, 0], why: 'Unmanaged value type chahiye (struct imply karta hai). int pass, int? struct constraint fail karta hai.' },
+    'icomp':     { label: 'where T : IComparable&lt;T&gt;', r: [1, 1, 0, 0], why: 'int aur string IComparable&lt;T&gt; implement karte hain. Customer nahi karta, int? bhi nahi.' }
+  };
+  let gateTimers = [];
+  function checkGate(key) {
+    gateTimers.forEach(clearTimeout); gateTimers = [];
+    const rule = gateRules[key];
+    document.getElementById('gateLabel').innerHTML = rule.label;
+    const log = document.getElementById('gateLog');
+    log.innerHTML = '';
+    for (let i = 0; i < 4; i++) document.getElementById('t' + i).classList.remove('ok', 'no', 'warnc');
+    rule.r.forEach((res, i) => gateTimers.push(setTimeout(() => {
+      document.getElementById('t' + i).classList.add(res === 1 ? 'ok' : res === 2 ? 'warnc' : 'no');
+    }, 250 + i * 350)));
+    gateTimers.push(setTimeout(() => { log.innerHTML = '🚪 ' + rule.label + '\n→ ' + rule.why; }, 250 + 4 * 350));
+  }
+  function constraintGate() { checkGate('struct'); }
+
+  // ---------- Animation 3: variance ----------
+  const varCases = [
+    { from: 'IEnumerable&lt;string&gt;', to: 'IEnumerable&lt;object&gt;', ok: true,  msg: '✅ Covariance (out T): string → object safe, kyunki hum sirf PADH rahe hain.' },
+    { from: 'List&lt;string&gt;',        to: 'List&lt;object&gt;',        ok: false, msg: '❌ CS0029: List&lt;T&gt; invariant hai. Warna lo.Add(42) se string list mein int ghus jaata.' },
+    { from: 'Action&lt;object&gt;',      to: 'Action&lt;string&gt;',      ok: true,  msg: '✅ Contravariance (in T): jo koi bhi object le sakta hai, wo string bhi le lega.' },
+    { from: 'IEnumerable&lt;int&gt;',    to: 'IEnumerable&lt;object&gt;', ok: false, msg: '❌ Variance sirf reference types pe. int value type hai (boxing chahiye hoti), isliye nahi.' }
+  ];
+  let varTimers = [];
+  function showVariance(i) {
+    const c = varCases[i];
+    const a = document.getElementById('vArrow');
+    document.getElementById('vFrom').innerHTML = c.from;
+    document.getElementById('vTo').innerHTML = c.to;
+    a.classList.remove('ok', 'no'); a.textContent = '➡️';
+    void a.offsetWidth;
+    a.classList.add(c.ok ? 'ok' : 'no');
+    a.textContent = c.ok ? '✅➡️' : '⛔';
+    document.getElementById('vLog').innerHTML = c.msg;
+  }
+  function playVariance() {
+    varTimers.forEach(clearTimeout); varTimers = [];
+    [0, 1, 2, 3].forEach((i, k) => varTimers.push(setTimeout(() => showVariance(i), k * 1800)));
+  }
+
+  // ---------- Animation 4: JIT specialization vs shared __Canon code ----------
+  let jitTimers = [];
+  function jitSpecialize() {
+    jitTimers.forEach(clearTimeout); jitTimers = [];
+    const tBox = document.getElementById('jitTypes'), cBox = document.getElementById('jitCode'), log = document.getElementById('jitLog');
+    tBox.innerHTML = ''; cBox.innerHTML = ''; log.textContent = '';
+    const cases = [
+      { t: 'List<int>', v: true, msg: 'List<int> → value type: JIT ne int ke liye ALAG native code banaya (no boxing)' },
+      { t: 'List<double>', v: true, msg: 'List<double> → doosra value type: phir se ALAG specialized code' },
+      { t: 'List<string>', v: false, msg: 'List<string> → reference type: shared List<__Canon> code bana (pointer size same)' },
+      { t: 'List<Customer>', v: false, msg: 'List<Customer> → reference type: wahi shared code REUSE, naya JIT nahi!' },
+      { t: 'List<Uri>', v: false, msg: 'List<Uri> → phir reuse. Lekin MethodTable + static fields teeno ke ALAG hain' }
+    ];
+    let shared = null;
+    cases.forEach((c, i) => jitTimers.push(setTimeout(() => {
+      const chipEl = document.createElement('span');
+      chipEl.className = 'jtype ' + (c.v ? 'v' : 'r');
+      chipEl.textContent = c.t;
+      tBox.appendChild(chipEl);
+      cBox.querySelectorAll('.jcode').forEach(x => x.classList.remove('flash'));
+      if (c.v) {
+        const blk = document.createElement('div');
+        blk.className = 'jcode flash';
+        blk.innerHTML = '⚙️ ' + c.t.replace('<', '&lt;').replace('>', '&gt;') + ' native code<small>sirf isi value type ke liye specialized</small>';
+        cBox.appendChild(blk);
+      } else {
+        if (!shared) {
+          shared = document.createElement('div');
+          shared.className = 'jcode shared';
+          shared.dataset.users = '';
+          cBox.appendChild(shared);
+        }
+        shared.dataset.users += (shared.dataset.users ? ', ' : '') + c.t.slice(5, -1);
+        shared.innerHTML = '♻️ List&lt;__Canon&gt; shared code<small>used by: ' + shared.dataset.users + '</small>';
+        void shared.offsetWidth;
+        shared.classList.add('flash');
+      }
+      log.textContent += c.msg + '\n';
+    }, 300 + i * 1100)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "List&lt;int&gt; ka ArrayList pe sabse bada performance fayda kya hai?", o: ["Kam memory code mein", "Value types ki boxing nahi hoti", "Thread-safe hai", "Sorted rehti hai"], a: 1, why: "ArrayList har int ko object mein box karta hai. List&lt;int&gt; seedha int store karti hai." },
+    { q: "Kai constraints mein new() kahan likha jaata hai?", o: ["Sabse pehle", "Kahin bhi", "Sabse last mein", "new() ke saath doosra constraint nahi lag sakta"], a: 2, why: "Order: primary → interfaces → new() last." },
+    { q: "IEnumerable&lt;string&gt; ko IEnumerable&lt;object&gt; mein assign karna kis wajah se chalta hai?", o: ["Contravariance (in)", "Covariance (out)", "Boxing", "Implicit operator"], a: 1, why: "IEnumerable&lt;out T&gt;: T sirf output position mein hai." },
+    { q: "Generic method mein T = int ho to `return default;` kya dega?", o: ["null", "0", "Exception", "int.MinValue"], a: 1, why: "Value types ka default zero hota hai, reference types ka null." },
+    { q: "where T : struct ke saath kaunsa type NAHI chalega?", o: ["int", "DateTime", "int?", "Guid"], a: 2, why: "struct constraint = non-nullable value type. Nullable&lt;int&gt; allowed nahi." },
+    { q: "Counter&lt;int&gt; ke 2 aur Counter&lt;string&gt; ka 1 object banaya. Counter&lt;int&gt;.Count (static) kya hoga?", o: ["3", "2", "1", "0"], a: 1, why: "Static fields har closed generic type ke alag hote hain." },
+    { q: "Unconstrained generic method `T? Find&lt;T&gt;()` mein T = int ho to return type kya hai?", o: ["int?", "int", "object", "Nullable<object>"], a: 1, why: "Unconstrained T? = 'maybe default'. Value type ke liye Nullable&lt;T&gt; nahi banta, sirf where T : struct ke saath banta hai." },
+    { q: "object[] arr = new string[1]; arr[0] = 5; kya hoga?", o: ["Compile error", "arr[0] = \"5\" ban jaata hai", "Runtime ArrayTypeMismatchException", "Boxing ho ke store ho jaata hai"], a: 2, why: "Array covariance compile hone deti hai, lekin runtime type check fail hota hai." }
+  ]);
+</script>
+</body>
+</html>

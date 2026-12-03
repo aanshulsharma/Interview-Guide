@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎭 Abstraction | OOP in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  .car-wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .dashboard, .engine { flex: 1 1 240px; max-width: 320px; min-height: 170px; border-radius: 12px; padding: 14px; }
+  .dashboard { background: #1e3a8a; text-align: center; }
+  .engine { background: #3f1d1d; border: 2px dashed var(--red); filter: blur(6px); transition: filter .6s; font-family: Consolas; font-size: .85rem; }
+  .engine.reveal { filter: none; }
+  .engine .s { opacity: .3; transition: opacity .3s; }
+  .engine .s.on { opacity: 1; color: var(--yellow); }
+  .startbtn { width: 90px; height: 90px; border-radius: 50%; font-size: 1rem; background: var(--red); color: white; }
+  .startbtn.running { animation: pulse 1s infinite; background: var(--green); color: #052e16; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 #4ade80aa} 50%{box-shadow:0 0 0 18px #4ade8000} }
+  .plug { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .socket { background: #0c2a3e; border: 2px solid var(--blue); border-radius: 10px; padding: 10px 16px; font-family: Consolas; text-align: center; }
+  .impl { padding: 8px 14px; border-radius: 10px; font-weight: 700; color: #0f172a; transition: transform .4s, opacity .4s; }
+  .impl.out { opacity: .25; transform: scale(.9); }
+  .impl.in { transform: translateY(-6px) scale(1.08); box-shadow: 0 0 18px #38bdf8; }
+  .layers { display: flex; flex-direction: column; gap: 8px; align-items: stretch; max-width: 520px; margin: 0 auto; }
+  .layer { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px 12px; text-align: center; transition: border-color .3s, transform .3s, box-shadow .3s; }
+  .layer small { display: block; color: var(--muted); font-size: .78rem; }
+  .layer small.knows { color: var(--yellow); font-family: Consolas, monospace; }
+  .layer.down { border-color: var(--blue); box-shadow: 0 0 14px #38bdf888; transform: scale(1.03); }
+  .layer.up { border-color: var(--green); box-shadow: 0 0 14px #4ade8088; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎭 Abstraction</h1>
+  <p>OOP Pillar 2 · "Kya karta hai, wo dikhao. Kaise karta hai, wo chhupao."</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-encapsulation.html">💊 Encapsulation</a>
+    <a href="02-abstraction.html" class="active">🎭 Abstraction</a>
+    <a href="03-inheritance.html">🌳 Inheritance</a>
+    <a href="04-polymorphism.html">🦎 Polymorphism</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Abstraction kya hai?</h2>
+    <p class="step">Abstraction ka matlab hai user ko sirf <b>zaroori cheezein dikhana</b> aur andar ki <b>complexity chhupa dena</b>.</p>
+    <p class="step">Use karne wale ko pata hona chahiye ki object <b>KYA</b> karta hai. Wo <b>KAISE</b> karta hai, ye uska sir-dard nahi hai.</p>
+    <p class="step">C# mein abstraction do tarike se aata hai: <b><code>interface</code></b> aur <b><code>abstract class</code></b>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Car</b>Car chalate waqt aap sirf <b>Start button, steering, brake, accelerator</b> use karte ho. Engine ke andar fuel injection, spark plug, piston kaise kaam karte hain, ye jaanne ki zaroorat nahi. <b>Dashboard = abstraction.</b></div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: TV Remote</b>Remote pe "Volume +" dabaya, aawaz badh gayi. Andar kaunsa signal gaya, kaunsa circuit chala, aapko kya lena-dena? Remote ke buttons = <b>public interface</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: Car Start</h2>
+    <p class="step">Left side driver ka view hai (public API). Right side chhupa hua engine hai (implementation). <b>START dabao</b> aur dekho ki ek button ke peeche kitna kaam ho raha hai.</p>
+    <div class="demo step" data-onshow="startCarAuto">
+      <span class="tag">ANIMATION</span>
+      <div class="car-wrap">
+        <div class="dashboard">
+          <h3 style="margin-top:0">🧑 Driver ka view</h3>
+          <button class="startbtn" id="startBtn" onclick="startCar()">START</button>
+          <p id="carStatus">Engine band hai</p>
+        </div>
+        <div class="engine" id="engine">
+          <b>⚙️ Chhupa hua kaam</b>
+          <div class="s" id="s1">1. CheckBattery()</div>
+          <div class="s" id="s2">2. InjectFuel()</div>
+          <div class="s" id="s3">3. IgniteSparkPlug()</div>
+          <div class="s" id="s4">4. RotateCrankshaft()</div>
+          <div class="s" id="s5">5. EngineRunning = true ✅</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px"><button class="alt" onclick="document.getElementById('engine').classList.toggle('reveal')">👀 Parda hatao / lagao</button></div>
+    </div>
+    <p class="step">Driver ne sirf <b>ek button</b> dabaya. Baaki 5 steps uske liye <b>abstract</b> (chhupe hue) hain. Ye hai abstraction!</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Code: Interface se Abstraction</h2>
+    <p class="step">Maan lo app mein payment lena hai. Business logic ko sirf ye pata hona chahiye ki <b>"payment karna hai"</b>. Razorpay hai ya Stripe, ye detail chhupi rehni chahiye.</p>
+<pre class="step"><code><span class="cm">// KYA karna hai: contract</span>
+<span class="kw">public interface</span> <span class="ty">IPaymentGateway</span>
+{
+    <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; PayAsync(<span class="kw">decimal</span> amount);
+}
+
+<span class="cm">// KAISE karna hai: chhupa hua implementation</span>
+<span class="kw">public class</span> <span class="ty">RazorpayGateway</span> : <span class="ty">IPaymentGateway</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; PayAsync(<span class="kw">decimal</span> amount)
+    {
+        <span class="cm">// signature banao, REST API call karo, response verify karo...</span>
+        <span class="kw">return true</span>;
+    }
+}
+
+<span class="kw">public class</span> <span class="ty">StripeGateway</span> : <span class="ty">IPaymentGateway</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; PayAsync(<span class="kw">decimal</span> amount) { <span class="cm">/* Stripe ka tarika */</span> <span class="kw">return true</span>; }
+}
+
+<span class="cm">// Use karne wala sirf interface jaanta hai</span>
+<span class="kw">public class</span> <span class="ty">CheckoutService</span>(<span class="ty">IPaymentGateway</span> gateway)
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; Checkout(<span class="kw">decimal</span> total) => gateway.PayAsync(total);
+}</code></pre>
+    <div class="demo step" data-onshow="swapAuto">
+      <span class="tag">ANIMATION · implementation badlo</span>
+      <div class="plug">
+        <div class="socket">CheckoutService<br>⬇ sirf <b>IPaymentGateway</b> jaanta hai ⬇</div>
+        <div class="row">
+          <div class="impl in" id="i1" style="background:var(--blue)">Razorpay</div>
+          <div class="impl out" id="i2" style="background:var(--purple)">Stripe</div>
+          <div class="impl out" id="i3" style="background:var(--yellow)">PayPal</div>
+        </div>
+        <div>
+          <button onclick="swap(1)">Razorpay lagao</button>
+          <button class="alt" onclick="swap(2)">Stripe lagao</button>
+          <button onclick="swap(3)" style="background:var(--yellow)">PayPal lagao</button>
+        </div>
+        <div class="log" id="swapLog" style="width:100%">// CheckoutService ka code ek line bhi nahi badla 😎</div>
+      </div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Fayda</b>Gateway badalna hai? Bas nayi class banao aur DI mein register karo. <code>CheckoutService</code> ka code <b>chhoona bhi nahi padega</b>. Testing mein mock gateway laga do.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: Abstract Class se Abstraction</h2>
+    <p class="step">Jab kuch <b>common code bhi share</b> karna ho aur kuch kaam child pe chhodna ho, tab <b>abstract class</b> use karo.</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">ReportGenerator</span>
+{
+    <span class="cm">// Common flow: sab reports ke liye same (Template Method pattern)</span>
+    <span class="kw">public void</span> Generate()
+    {
+        <span class="kw">var</span> data = LoadData();
+        <span class="kw">var</span> file = Format(data);      <span class="cm">// ye har child alag karega</span>
+        Save(file);
+    }
+
+    <span class="kw">protected abstract byte</span>[] Format(<span class="kw">string</span> data);  <span class="cm">// body nahi, child ko banana padega</span>
+
+    <span class="kw">private string</span> LoadData() => <span class="st">"...db se data..."</span>;
+    <span class="kw">private void</span> Save(<span class="kw">byte</span>[] file) { <span class="cm">/* disk/blob pe save */</span> }
+}
+
+<span class="kw">public class</span> <span class="ty">PdfReport</span>   : <span class="ty">ReportGenerator</span> { <span class="kw">protected override byte</span>[] Format(<span class="kw">string</span> d) => <span class="cm">/* PDF */</span> []; }
+<span class="kw">public class</span> <span class="ty">ExcelReport</span> : <span class="ty">ReportGenerator</span> { <span class="kw">protected override byte</span>[] Format(<span class="kw">string</span> d) => <span class="cm">/* Excel */</span> []; }</code></pre>
+    <ul>
+      <li class="step"><code>abstract class</code> ka <b>object nahi ban sakta</b>: <code>new ReportGenerator()</code> pe error aayega.</li>
+      <li class="step"><code>abstract</code> method ki <b>body nahi hoti</b>. Child ko <code>override</code> karna <b>compulsory</b> hai.</li>
+      <li class="step">Abstract class mein <b>normal methods, fields, constructor</b> sab ho sakte hain.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Interface vs Abstract class (short mein)</b><b>Interface</b> = "kya kar sakta hai" (can-do), ek class kai interfaces le sakti hai. <b>Abstract class</b> = "kya hai" (is-a) + common code, sirf ek hi base class. Is pe detail topic 03 mein aayegi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Abstraction vs Encapsulation: sabse confusing jodi</h2>
+    <p class="step">Dono mein "chhupana" hai, isliye log confuse hote hain. Fark ye hai ki <b>kya</b> chhupa rahe ho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th>🎭 Abstraction</th><th>💊 Encapsulation</th></tr>
+        <tr><td>Kya chhupata hai?</td><td><b>Complexity</b> (kaise kaam hota hai)</td><td><b>Data</b> (internal state)</td></tr>
+        <tr><td>Level</td><td>Design level</td><td>Implementation level</td></tr>
+        <tr><td>Sawal</td><td>"User ko kya dikhana hai?"</td><td>"Data ko kaise protect karna hai?"</td></tr>
+        <tr><td>C# tools</td><td><code>interface</code>, <code>abstract class</code></td><td><code>private</code>, properties, access modifiers</td></tr>
+        <tr><td>Car example</td><td>Steering, pedal, start button</td><td>Engine ka band, sealed compartment</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Ek line mein</b>Abstraction <b>"KYA dikhana hai"</b> decide karta hai. Encapsulation <b>"KAISE bachana hai"</b> decide karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Real project mein kahan dikhta hai?</h2>
+    <ul>
+      <li class="step">📦 <b>Repository pattern:</b> <code>IProductRepository</code> se controller ko pata hi nahi ki data SQL se aa raha hai ya Cosmos DB se.</li>
+      <li class="step">💉 <b>Dependency Injection:</b> ASP.NET Core mein hum <code>ILogger&lt;T&gt;</code>, <code>IConfiguration</code>, <code>IHttpClientFactory</code> inject karte hain. Ye sab abstractions hain.</li>
+      <li class="step">☁️ <b>Cloud storage:</b> <code>IFileStorage</code> interface. Aaj local disk, kal Azure Blob. Business code same rahega.</li>
+      <li class="step">🧪 <b>Unit testing:</b> interface hone se Moq/NSubstitute se fake object bana ke test kar sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ Har class ke liye bina zaroorat interface banana ("interface for everything"). Jab ek hi implementation ho aur kabhi badalna na ho, to over-engineering hai.</li>
+      <li class="step">❌ Interface mein bahut saare methods daal dena ("fat interface"). Ye Interface Segregation Principle (SOLID ka "I") todta hai.</li>
+      <li class="step">❌ Abstraction leak karna, jaise interface ke method mein <code>SqlConnection</code> parameter lena. Ab abstraction SQL se bandh gaya!</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Levels of abstraction (layers)</h2>
+    <p class="step">Abstraction sirf ek interface nahi, poore system ka <b>layering</b> bhi hai. Har layer apne neeche wali layer ko sirf uske <b>contract</b> se jaanti hai, andar ki details se nahi.</p>
+    <div class="demo step" data-onshow="layerFlowPlay">
+      <span class="tag">ANIMATION · GET /orders/42 layers se guzarta hai</span>
+      <div class="layers">
+        <div class="layer" id="ly0"><b>🌐 Controller</b><small>HTTP, routing, status code, DTO</small><small class="knows">sirf jaanta hai: IOrderService</small></div>
+        <div class="layer" id="ly1"><b>🧠 Service</b><small>Business rules, validation, transactions</small><small class="knows">sirf jaanta hai: IOrderRepository</small></div>
+        <div class="layer" id="ly2"><b>📦 Repository</b><small>EF Core query, mapping</small><small class="knows">sirf jaanta hai: AppDbContext</small></div>
+        <div class="layer" id="ly3"><b>🗄️ Database</b><small>SQL Server / Cosmos / Postgres</small><small class="knows">kisi ko nahi jaanta</small></div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="layerFlowPlay()">▶ Phir se chalao</button></div>
+      <div class="log" id="layerLog">// Request aa rahi hai...</div>
+    </div>
+<pre class="step"><code>[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"orders"</span>)]
+<span class="kw">public class</span> <span class="ty">OrdersController</span>(<span class="ty">IOrderService</span> svc) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpGet</span>(<span class="st">"{id:int}"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ActionResult</span>&lt;<span class="ty">OrderDto</span>&gt;&gt; Get(<span class="kw">int</span> id)
+        =&gt; <span class="kw">await</span> svc.GetAsync(id) <span class="kw">is</span> { } dto ? Ok(dto) : NotFound(); <span class="cm">// SQL ka naam-o-nishaan nahi</span>
+}
+
+<span class="kw">public interface</span> <span class="ty">IOrderService</span>    { <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>?&gt; GetAsync(<span class="kw">int</span> id); }
+<span class="kw">public interface</span> <span class="ty">IOrderRepository</span> { <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; FindAsync(<span class="kw">int</span> id); }</code></pre>
+    <ul>
+      <li class="step"><b>Upar wali layer = high-level abstraction</b> (kya chahiye), <b>neeche wali = low-level detail</b> (kaise milega).</li>
+      <li class="step">Ek method ke andar bhi <b>ek hi level</b> ki baatein rakho (SLAP: Single Level of Abstraction Principle). <code>PlaceOrder()</code> mein <code>Validate(); Charge(); Notify();</code> theek hai, beech mein raw SQL string nahi.</li>
+      <li class="step">Ye Dependency Inversion (SOLID ka "D") se juda hai: high-level module low-level pe nahi, dono <b>abstraction</b> pe depend karte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Leaky abstraction</h2>
+    <p class="step">Joel Spolsky ka "Law of Leaky Abstractions": <b>har non-trivial abstraction kuch hadd tak leak karti hai</b>. Matlab andar ki detail kabhi na kabhi bahar dikh hi jaati hai, aur tab aapko andar ka samajhna padta hai.</p>
+<pre class="step"><code><span class="cm">// ❌ Repository IQueryable de raha hai: EF Core bahar leak ho gaya</span>
+<span class="kw">public interface</span> <span class="ty">IProductRepository</span> { <span class="ty">IQueryable</span>&lt;<span class="ty">Product</span>&gt; Query(); }
+
+<span class="cm">// Caller (service) ko lagta hai ye normal collection hai...</span>
+<span class="kw">var</span> cheap = repo.Query()
+                 .Where(p =&gt; IsCheap(p))   <span class="cm">// apna C# method: SQL mein translate nahi hoga</span>
+                 .ToList();                <span class="cm">// 💥 InvalidOperationException: could not be translated</span>
+
+<span class="cm">// ✅ Intent wala method: query repository ke andar, bahar sirf result</span>
+<span class="kw">public interface</span> <span class="ty">IProductRepository</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Product</span>&gt;&gt; GetCheapAsync(<span class="kw">decimal</span> maxPrice, <span class="ty">CancellationToken</span> ct);
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Abstraction</th><th>Kaise leak hoti hai?</th></tr>
+        <tr><td><code>IQueryable</code> / ORM</td><td>Translate na hone wale expressions, N+1 queries, lazy loading, DbContext dispose hone ke baad enumerate karna, provider-specific behaviour</td></tr>
+        <tr><td>EF Core entities</td><td>Navigation property <code>null</code> kyunki <code>Include</code> nahi kiya; change tracking ki wajah se unexpected updates</td></tr>
+        <tr><td><code>HttpClient</code> / remote call</td><td>Method call jaisa dikhta hai, par network latency, timeout, retry, partial failure aate hain</td></tr>
+        <tr><td><code>async</code>/<code>await</code></td><td>Sync jaisa dikhta hai, par deadlock (<code>.Result</code>), thread pool starvation</td></tr>
+        <tr><td>Garbage Collector</td><td>Memory "automatic" hai, par LOH fragmentation, GC pauses, events se memory leak</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Kaise kam karein?</b>Interface ko <b>business intent</b> ke naam pe banao (<code>GetCheapAsync</code>), technology ke naam pe nahi. Interface mein <code>SqlConnection</code>, <code>DbSet</code>, <code>HttpResponseMessage</code> jaise types mat aane do. Exceptions ko bhi apni domain exceptions mein wrap karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Abstract members ke saare roop + rules</h2>
+    <p class="step">Sirf methods nahi: <b>properties, indexers aur events</b> bhi abstract ho sakte hain.</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Sensor</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">public abstract string</span> Unit { <span class="kw">get</span>; }                     <span class="cm">// abstract property</span>
+    <span class="kw">public abstract double this</span>[<span class="kw">int</span> index] { <span class="kw">get</span>; }          <span class="cm">// abstract indexer</span>
+    <span class="kw">public abstract event</span> <span class="ty">EventHandler</span>&lt;<span class="kw">double</span>&gt;? Changed;  <span class="cm">// abstract event</span>
+
+    <span class="kw">protected</span> Sensor(<span class="kw">string</span> id) =&gt; Id = id;                   <span class="cm">// constructor: child ke through chalega</span>
+    <span class="kw">public string</span> Id { <span class="kw">get</span>; }
+
+    <span class="kw">public abstract void</span> Dispose();      <span class="cm">// interface ka method abstract chhod diya: child implement karega</span>
+}
+
+<span class="kw">public sealed class</span> <span class="ty">TempSensor</span>(<span class="kw">string</span> id) : <span class="ty">Sensor</span>(id)
+{
+    <span class="kw">private readonly double</span>[] _readings = [21.5, 22.0];
+    <span class="kw">public override string</span> Unit =&gt; <span class="st">"°C"</span>;
+    <span class="kw">public override double this</span>[<span class="kw">int</span> i] =&gt; _readings[i];
+    <span class="kw">public override event</span> <span class="ty">EventHandler</span>&lt;<span class="kw">double</span>&gt;? Changed;
+    <span class="kw">public override void</span> Dispose() { <span class="cm">/* hardware release */</span> }
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Combination</th><th>Allowed?</th><th>Kyun?</th></tr>
+        <tr><td><code>abstract sealed class</code></td><td>❌ CS0418</td><td>Abstract = "inherit karo", sealed = "inherit mat karo". Ulti baatein.</td></tr>
+        <tr><td><code>abstract static class</code></td><td>❌ error</td><td>Static class ka koi instance/child nahi hota. (IL mein static class khud hi <code>abstract sealed</code> hoti hai!)</td></tr>
+        <tr><td><code>private abstract</code> method</td><td>❌ CS0621</td><td>Child dekh hi nahi payega to override kaise karega?</td></tr>
+        <tr><td><code>abstract</code> + <code>virtual</code> saath</td><td>❌ error</td><td>Abstract already implicitly virtual hai.</td></tr>
+        <tr><td>Class mein <code>static abstract</code></td><td>❌</td><td>Sirf <b>interfaces</b> mein allowed (C# 11, generic math).</td></tr>
+        <tr><td>Abstract class bina kisi abstract member ke</td><td>✅</td><td>Sirf instantiation rokne ke liye, base type banane ke liye.</td></tr>
+        <tr><td>Abstract class interface implement kare par body na de</td><td>✅</td><td>Interface members ko <code>public abstract</code> declare karke child pe chhod sakte ho.</td></tr>
+        <tr><td>Abstract class virtual method ko phir se abstract kare</td><td>✅</td><td><code>public abstract override string ToString();</code> child ko force karta hai.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Template Method pattern (andar se)</h2>
+    <p class="step">Template Method = <b>algorithm ka skeleton base class mein fix</b>, kuch steps child bharta hai. Base class control rakhti hai ("Hollywood principle: don't call us, we'll call you").</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">DataImporter</span>
+{
+    <span class="cm">// Template method: NON-virtual, taaki koi child order na tod sake</span>
+    <span class="kw">public async</span> <span class="ty">Task</span> ImportAsync(<span class="kw">string</span> path)
+    {
+        <span class="kw">var</span> raw  = <span class="kw">await</span> <span class="ty">File</span>.ReadAllTextAsync(path);   <span class="cm">// fixed step</span>
+        <span class="kw">var</span> rows = Parse(raw);                          <span class="cm">// abstract step: child ko dena hi padega</span>
+        <span class="kw">if</span> (ShouldValidate) Validate(rows);             <span class="cm">// hook: optional override</span>
+        <span class="kw">await</span> SaveAsync(rows);                          <span class="cm">// fixed step</span>
+    }
+
+    <span class="kw">protected abstract</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">Row</span>&gt; Parse(<span class="kw">string</span> raw);
+    <span class="kw">protected virtual bool</span> ShouldValidate =&gt; <span class="kw">true</span>;     <span class="cm">// default behaviour wala hook</span>
+    <span class="kw">protected virtual void</span> Validate(<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Row</span>&gt; rows) { }
+    <span class="kw">private</span> <span class="ty">Task</span> SaveAsync(<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Row</span>&gt; rows) =&gt; <span class="ty">Task</span>.CompletedTask;
+}
+
+<span class="kw">public sealed class</span> <span class="ty">CsvImporter</span> : <span class="ty">DataImporter</span>
+{
+    <span class="kw">protected override</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">Row</span>&gt; Parse(<span class="kw">string</span> raw) =&gt; <span class="cm">/* split by comma */</span> [];
+    <span class="kw">protected override bool</span> ShouldValidate =&gt; <span class="kw">false</span>;    <span class="cm">// hook override</span>
+}</code></pre>
+    <ul>
+      <li class="step"><b>Template method non-virtual</b> rakho, steps <code>protected</code> rakho: public API chhota rehta hai aur flow safe.</li>
+      <li class="step">.NET mein real examples: <code>Stream</code> (<code>Read</code> vs <code>ReadAsync</code>), <code>BackgroundService.ExecuteAsync</code>, <code>DelegatingHandler.SendAsync</code>, ASP.NET Core <code>AuthenticationHandler&lt;T&gt;.HandleAuthenticateAsync</code>.</li>
+      <li class="step"><b>Template Method vs Strategy:</b> Template = inheritance se steps badlo (compile time). Strategy = composition se poora algorithm object inject karo (runtime). Modern code mein Strategy (interface + DI) zyada flexible maana jaata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Abstraction se testing/mocking + abstraction vs encapsulation aur examples</h2>
+    <p class="step">Unit test ko slow, flaky cheezon (DB, HTTP, clock, file) se door rakhna hai. Agar code <b>interface pe depend</b> karta hai, to test mein fake laga sakte ho. Is jagah ko <b>"seam"</b> kehte hain.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">CheckoutService</span>(<span class="ty">IPaymentGateway</span> gateway, <span class="ty">TimeProvider</span> clock)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; Checkout(<span class="kw">decimal</span> total)
+    {
+        <span class="kw">if</span> (clock.GetUtcNow().Hour <span class="kw">is</span> 3) <span class="kw">return false</span>;   <span class="cm">// maintenance window</span>
+        <span class="kw">return await</span> gateway.PayAsync(total);
+    }
+}
+
+<span class="cm">// xUnit + Moq: asli Razorpay call nahi hogi</span>
+[<span class="ty">Fact</span>]
+<span class="kw">public async</span> <span class="ty">Task</span> Checkout_calls_gateway()
+{
+    <span class="kw">var</span> gw = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">IPaymentGateway</span>&gt;();
+    gw.Setup(g =&gt; g.PayAsync(500)).ReturnsAsync(<span class="kw">true</span>);
+    <span class="kw">var</span> clock = <span class="kw">new</span> <span class="ty">FakeTimeProvider</span>(<span class="kw">new</span> <span class="ty">DateTimeOffset</span>(2025, 1, 1, 10, 0, 0, <span class="ty">TimeSpan</span>.Zero));
+
+    <span class="kw">var</span> ok = <span class="kw">await new</span> <span class="ty">CheckoutService</span>(gw.Object, clock).Checkout(500);
+
+    <span class="ty">Assert</span>.True(ok);
+    gw.Verify(g =&gt; g.PayAsync(500), <span class="ty">Times</span>.Once);
+}</code></pre>
+    <ul>
+      <li class="step"><code>DateTime.Now</code> seedha use karna = hidden dependency. .NET 8 ka <code>TimeProvider</code> abstraction (aur test mein <code>FakeTimeProvider</code>) time ko testable banata hai.</li>
+      <li class="step">Moq/NSubstitute sirf <b>interfaces</b> aur <b>virtual/abstract</b> members ko mock kar sakte hain. Non-virtual concrete method ko nahi. Ye ek aur reason hai abstraction ka.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Example</th><th>🎭 Abstraction part</th><th>💊 Encapsulation part</th></tr>
+        <tr><td><code>List&lt;T&gt;</code></td><td><code>Add</code>, <code>Remove</code>, indexer dikhate hain</td><td>Andar ka <code>_items</code> array aur <code>_size</code> private hain, resize logic chhupa</td></tr>
+        <tr><td><code>HttpClient</code></td><td><code>GetAsync(url)</code></td><td>Connection pool, sockets, handlers private</td></tr>
+        <tr><td><code>ILogger</code></td><td><code>LogInformation()</code></td><td>Provider kaunse hain, buffering kaise hoti hai</td></tr>
+        <tr><td>Smartphone</td><td>Touch screen icons</td><td>Battery, chip sealed body mein</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Ek line mein</b>Abstraction <b>outside view</b> design karta hai (contract). Encapsulation <b>inside</b> ko enforce karta hai (private). Achhi class mein dono saath hote hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Default interface methods (C# 8) ka asar</h2>
+    <p class="step">C# 8 se interface mein <b>method ki body</b> (default implementation) de sakte ho. Main reason: <b>API evolution</b>. Library interface mein naya method jodo, purani implementing classes na tootein.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">INotifier</span>
+{
+    <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> msg);
+
+    <span class="cm">// v2 mein add kiya: purani classes bina change ke compile hongi</span>
+    <span class="ty">Task</span> SendBulkAsync(<span class="ty">IEnumerable</span>&lt;<span class="kw">string</span>&gt; to, <span class="kw">string</span> msg)
+        =&gt; <span class="ty">Task</span>.WhenAll(to.Select(t =&gt; SendAsync(t, msg)));
+}
+
+<span class="kw">public class</span> <span class="ty">SmsNotifier</span> : <span class="ty">INotifier</span> { <span class="kw">public</span> <span class="ty">Task</span> SendAsync(<span class="kw">string</span> t, <span class="kw">string</span> m) =&gt; <span class="ty">Task</span>.CompletedTask; }
+
+<span class="kw">var</span> sms = <span class="kw">new</span> <span class="ty">SmsNotifier</span>();
+<span class="cm">// sms.SendBulkAsync(...)              ❌ CS1061: class reference se default method nahi dikhta</span>
+((<span class="ty">INotifier</span>)sms).SendBulkAsync([<span class="st">"a"</span>], <span class="st">"hi"</span>); <span class="cm">// ✅ interface reference se</span></code></pre>
+    <ul>
+      <li class="step">Default method sirf <b>interface reference</b> se call hota hai; class use <b>inherit nahi karti</b>.</li>
+      <li class="step">Interface mein ab <b>static fields, static methods, private methods, static abstract/virtual members</b> (C# 11) ho sakte hain. Lekin <b>instance fields (state) aur constructors</b> abhi bhi nahi.</li>
+      <li class="step">Isliye abstract class ki zaroorat khatam nahi hui: <b>shared state + constructor + protected members</b> ke liye abstract class hi chahiye.</li>
+      <li class="step">Diamond case: do interfaces same default method dein to class ko explicitly implement karna padega, warna ambiguity error.</li>
+      <li class="step">Static abstract members wala interface (jaise <code>INumber&lt;T&gt;</code>) sirf <b>generic constraint</b> mein use hota hai, variable type ki tarah nahi (CS8920).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle socho, phir jawab kholo.</p>
+    <div class="step"><h3>Puzzle 1: abstract class constructor</h3>
+<pre><code><span class="kw">abstract class</span> <span class="ty">Shape</span>
+{
+    <span class="kw">protected</span> Shape() =&gt; <span class="ty">Console</span>.Write(<span class="st">"S "</span>);
+    <span class="kw">public abstract double</span> Area();
+}
+<span class="kw">class</span> <span class="ty">Sq</span> : <span class="ty">Shape</span>
+{
+    <span class="kw">public</span> Sq() =&gt; <span class="ty">Console</span>.Write(<span class="st">"Q "</span>);
+    <span class="kw">public override double</span> Area() =&gt; 4;
+}
+<span class="ty">Shape</span> s = <span class="kw">new</span> <span class="ty">Sq</span>();
+<span class="ty">Console</span>.Write(s.Area());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>S Q 4</b>. Abstract class ka object nahi banta, par uska constructor child ke object banate waqt <b>pehle</b> chalta hai. <code>s.Area()</code> runtime type (<code>Sq</code>) ka method chalata hai.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 2: default interface method</h3>
+<pre><code><span class="kw">interface</span> <span class="ty">ILog</span>
+{
+    <span class="kw">void</span> Log(<span class="kw">string</span> m);
+    <span class="kw">void</span> Error(<span class="kw">string</span> m) =&gt; Log(<span class="st">"ERR: "</span> + m);
+}
+<span class="kw">class</span> <span class="ty">ConsoleLog</span> : <span class="ty">ILog</span> { <span class="kw">public void</span> Log(<span class="kw">string</span> m) =&gt; <span class="ty">Console</span>.WriteLine(m); }
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">ConsoleLog</span>();
+c.Error(<span class="st">"disk full"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Compile error CS1061</b>: <code>ConsoleLog</code> mein <code>Error</code> nahi hai. Default method class inherit nahi karti. <code>ILog c = new ConsoleLog();</code> likhte to output aata: <b>ERR: disk full</b>.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 3: abstract + sealed</h3>
+<pre><code><span class="kw">public abstract sealed class</span> <span class="ty">Helper</span>
+{
+    <span class="kw">public static int</span> Twice(<span class="kw">int</span> x) =&gt; x * 2;
+}
+<span class="ty">Console</span>.WriteLine(<span class="ty">Helper</span>.Twice(5));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Compile error CS0418</b>: an abstract class cannot be sealed or static. Aisa helper chahiye to <code>public static class Helper</code> likho (jo IL mein khud abstract sealed hi banti hai, par C# mein aap ye combination nahi likh sakte).</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 4: leaky IQueryable (EF Core)</h3>
+<pre><code><span class="kw">static bool</span> IsCheap(<span class="ty">Product</span> p) =&gt; p.Price &lt; 100;
+
+<span class="kw">var</span> q = db.Products.Where(p =&gt; IsCheap(p));   <span class="cm">// line A</span>
+<span class="ty">Console</span>.WriteLine(<span class="st">"Query bani"</span>);                <span class="cm">// line B</span>
+<span class="kw">var</span> list = q.ToList();                          <span class="cm">// line C</span>
+<span class="ty">Console</span>.WriteLine(list.Count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">"<b>Query bani</b>" print hoga, phir line C pe <b>InvalidOperationException</b> ("could not be translated"). Line A sirf expression tree banata hai (deferred). EF Core 3+ apne C# method ko SQL mein convert nahi kar sakta. Yahi leaky abstraction hai: <code>IQueryable</code> collection jaisa dikhta hai par andar SQL hai.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 5: template method + hook</h3>
+<pre><code><span class="kw">abstract class</span> <span class="ty">Brew</span>
+{
+    <span class="kw">public void</span> Make() { Boil(); Add(); <span class="kw">if</span> (Sugar()) <span class="ty">Console</span>.Write(<span class="st">"Sugar "</span>); }
+    <span class="kw">void</span> Boil() =&gt; <span class="ty">Console</span>.Write(<span class="st">"Boil "</span>);
+    <span class="kw">protected abstract void</span> Add();
+    <span class="kw">protected virtual bool</span> Sugar() =&gt; <span class="kw">true</span>;
+}
+<span class="kw">class</span> <span class="ty">Coffee</span> : <span class="ty">Brew</span>
+{
+    <span class="kw">protected override void</span> Add() =&gt; <span class="ty">Console</span>.Write(<span class="st">"Coffee "</span>);
+    <span class="kw">protected override bool</span> Sugar() =&gt; <span class="kw">false</span>;
+}
+<span class="kw">new</span> <span class="ty">Coffee</span>().Make();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Boil Coffee</b>. Flow base class ka hai (<code>Make</code>), abstract step <code>Add</code> child ne bhara, aur hook <code>Sugar()</code> ko child ne <code>false</code> karke sugar step skip kar diya.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Abstract class ka constructor public ho sakta hai?</b> Haan, par effectively protected hi hai (koi <code>new</code> nahi kar sakta). Convention: <code>protected</code> likho.</li>
+      <li class="step"><b>Abstract method private ho sakta hai?</b> Nahi (CS0621). Child ko dikhna chahiye tabhi override karega.</li>
+      <li class="step"><b>Abstract class bina abstract method ke?</b> Haan, valid hai. Sirf instantiation rokne ke liye.</li>
+      <li class="step"><b>Interface mein fields?</b> Instance fields nahi. <code>const</code> aur static fields (C# 8+) haan.</li>
+      <li class="step"><b>Abstract class interface implement kare to saare methods likhne padenge?</b> Nahi, unhe <code>public abstract</code> declare karke child pe chhod sakte ho.</li>
+      <li class="step"><b>Abstract method static ho sakta hai?</b> Class mein nahi. Interface mein <code>static abstract</code> (C# 11) haan, generic math ke liye.</li>
+      <li class="step"><b>Interface call slow hai?</b> Ek extra indirection hai, par negligible. .NET 8 ka Dynamic PGO "guarded devirtualization" se hot paths ko inline bhi kar deta hai.</li>
+      <li class="step"><b>Delegates bhi abstraction hain?</b> Haan. <code>Func&lt;decimal, bool&gt;</code> ek single-method contract hai, chhoti strategy ke liye interface se halka.</li>
+      <li class="step"><b>Abstraction ka nuksaan?</b> Zyada layers = indirection, code navigate karna mushkil, debugging lambi. YAGNI yaad rakho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo.</p>
+
+    <details class="step"><summary>Q1. Abstraction kya hai? Real example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition → car/remote ka example → code example (interface) → benefit (loose coupling, testing).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Abstraction ka matlab hai sirf essential features expose karna aur implementation details chhupana, taaki consumer ko pata ho ki object kya karta hai, kaise nahi. C# mein ye interfaces aur abstract classes se hota hai. Jaise mere project mein <code>IPaymentGateway</code> interface tha, jiske Razorpay aur Stripe implementations the. <code>CheckoutService</code> sirf interface pe depend karti thi, to gateway badalne pe business code nahi badla, aur unit testing mein hum mock inject kar paaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>"Loose coupling"</b> aur <b>"testability"</b>: ye do keywords zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Abstraction aur Encapsulation mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Abstraction = complexity chhupao (design level). Encapsulation = data chhupao/protect karo (implementation level).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono mein hiding hai, lekin alag level pe. Abstraction design level ka concept hai. Ye complexity chhupata hai aur sirf zaroori behaviour dikhata hai, usually interface ya abstract class se. Encapsulation implementation level ka concept hai. Ye data ko private rakh ke aur controlled access deke internal state protect karta hai. Car ka example lo: steering aur pedal abstraction hain, aur engine ka sealed compartment encapsulation hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Design level vs implementation level" bolo aur sirf <b>ek</b> analogy do. Zyada examples se jawab bhatakta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Kya abstract class ka object bana sakte hain? Constructor ho sakta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Object: <b>nahi</b>. Constructor: <b>haan</b>! Wo child ka object bante waqt chalta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, abstract class ko directly instantiate nahi kar sakte. Wo sirf base class banne ke liye hoti hai. Lekin usme constructor ho sakta hai, usually <code>protected</code>, jo derived class ka object bante waqt chalta hai aur common state initialize karta hai. Abstract class mein fields, normal methods aur abstract methods, teeno ho sakte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"<code>protected</code> constructor" wali detail extra marks dilati hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Kab interface use karoge aur kab abstract class?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Common code share karna hai → abstract class. Sirf contract chahiye, ya multiple inherit karna hai → interface.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar alag-alag unrelated classes ko ek capability deni hai, jaise <code>IComparable</code> ya <code>IDisposable</code>, ya multiple contracts chahiye, to main interface use karta hoon. Agar related classes ki family hai jo common state ya common code share karti hai, jaise <code>ReportGenerator</code> ka common flow, to abstract class better hai. Default choice ke liye main interface prefer karta hoon kyunki wo zyada flexible hai aur DI ke saath achha kaam karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Apni <b>personal rule of thumb</b> batao ("main default mein interface prefer karta hoon kyunki…"). Ye judgement dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Kya har class ke liye interface banana chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Nahi! Balanced jawab do. Interface tab banao jab multiple implementations ho sakte hain, ya testing mein mock karna ho, ya boundary (DB, API, file) ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, har class ke liye interface banana over-engineering ho sakta hai. Main interface tab banata hoon jab koi external dependency ho jaise database, HTTP API ya file system, jab multiple implementations expected hon, ya jab unit test mein mock karna ho. Simple DTOs, value objects ya pure helper classes ke liye interface ki zaroorat nahi hoti."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Senior log "it depends" bolte hain, lekin <b>criteria ke saath</b>. Sirf "depends" bol ke mat ruko.</div>
+    </details>
+
+          <details class="step"><summary>Q6. Leaky abstraction kya hai? Real example do.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Car ka dashboard abstraction hai, par jab tyre puncture hota hai to aapko gaadi ke neeche jhaankna hi padta hai. Andar ki detail "leak" ho gayi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Leaky abstraction wo hai jahan andar ki implementation detail consumer tak pahunch jaati hai aur use samajhni padti hai. Classic example EF Core ka <code>IQueryable</code> hai: dikhta collection jaisa hai, par aap koi custom C# method <code>Where</code> mein daalo to translation exception aata hai, N+1 queries aati hain, ya DbContext dispose ke baad enumerate karne pe error. Doosra example <code>HttpClient</code> hai jo method call jaisa lagta hai par network failures leak karta hai. Main isko kam karne ke liye interfaces ko business intent ke naam pe banata hoon aur technology types expose nahi karta."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Joel Spolsky ka "Law of Leaky Abstractions" naam lo, aur bolo "leak zero nahi hota, hum use minimize karte hain".</div>
+          </details>
+
+          <details class="step"><summary>Q7. (Senior) Repository se IQueryable return karna chahiye ya IEnumerable / list?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>IQueryable</code> = kitchen ki chaabi de dena (jo chahe banao). List = taiyaar thaali de dena. Chaabi flexible hai, par kitchen ka control chala gaya.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Trade-off hai. <code>IQueryable</code> return karne se caller filtering, paging, projection DB pe compose kar sakta hai, jo flexible hai. Lekin isse persistence ki details har layer mein leak hoti hain, query kahan execute hogi ye control nahi rehta, aur testing mushkil hoti hai. Isliye domain/service boundary pe main intent-based methods prefer karta hoon jo <code>IReadOnlyList</code> ya paged result return karein, ya Specification pattern use karta hoon. Andar ke infrastructure layer mein <code>IQueryable</code> theek hai. Kai teams repository hata ke seedha <code>DbContext</code> use karti hain, kyunki DbContext khud hi unit-of-work + repository hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Dono sides + apna default + "kab exception" batao. Senior answer mein ek opinion hona chahiye, dogma nahi.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Template Method pattern kya hai? Strategy se kaise alag hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Template = recipe ka fixed order (ubaalo → masala → serve), sirf masala aap choose karo. Strategy = poora chef hi badal do.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Template Method mein base class ek non-virtual method mein algorithm ka skeleton fix karti hai, aur kuch steps ko abstract ya virtual hooks bana ke derived classes pe chhodti hai. .NET mein <code>BackgroundService.ExecuteAsync</code> iska example hai. Strategy pattern mein poora algorithm ek interface ke peeche hota hai aur composition/DI se inject hota hai, to runtime pe badal sakte ho. Template inheritance-based hai aur tight coupling laata hai; Strategy composition-based hai aur zyada flexible. Isliye main zyada tar Strategy prefer karta hoon, jab tak fixed flow enforce karna zaroori na ho."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Inheritance vs composition" pe le jao. Ye "composition over inheritance" wale follow-up ke liye pull karta hai, jo aapko aata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Kya abstract class sealed ya static ho sakti hai? Kyun nahi?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>"Ye ghar adhoora hai, aage koi banayega" (abstract) aur "is ghar pe aage koi manzil nahi banegi" (sealed): dono ek saath bolna contradiction hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, compiler CS0418 deta hai. Abstract class ka poora matlab hi hai ki wo inherit ho aur child uske abstract members implement kare. Sealed inheritance rokta hai, to abstract members kabhi implement hi nahi honge. Static class ka bhi koi instance ya derived class nahi hoti. Interesting baat ye hai ki IL level pe C# ki static class khud <code>abstract sealed</code> mark hoti hai, taaki na instance bane na inherit ho; lekin C# mein ye combination likhne ki permission nahi hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>IL wala fact (static class = abstract sealed) bolna depth dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Default interface methods aane ke baad abstract class ki zaroorat hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interface ko ab thoda "code" mil gaya, par "yaaddasht" (state) nahi mili. State chahiye to abstract class.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, abhi bhi zaroorat hai. Default interface methods mainly API evolution ke liye aaye, taaki interface mein naya member jodne se existing implementations na tootein. Lekin interface mein instance fields, constructors aur protected-style shared state nahi ho sakti, aur default method sirf interface reference se call hota hai, class inherit nahi karti. Isliye jab common state, constructor logic, ya template method chahiye, tab abstract class hi sahi tool hai. Interface multiple inheritance deta hai, abstract class shared implementation."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"DIM ka purpose = versioning" ye line pehle bolo. Phir limitations list karo.</div>
+          </details>
+
+          <details class="step"><summary>Q11. Abstraction unit testing mein kaise help karti hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Car crash test mein asli insaan nahi, dummy bithate hain. Interface = seat, mock = dummy.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab class concrete dependency ki jagah interface pe depend karti hai aur use constructor injection se leti hai, to test mein hum asli DB, HTTP ya clock ki jagah mock ya fake de sakte hain. Isse tests fast, deterministic aur isolated hote hain. Jaise <code>IPaymentGateway</code> ko Moq se mock karke verify karte hain ki <code>PayAsync</code> ek baar call hua. Time ke liye .NET 8 ka <code>TimeProvider</code> aur <code>FakeTimeProvider</code> use karta hoon. Mocking frameworks sirf interface ya virtual members mock kar sakte hain, isliye boundaries pe abstraction zaroori hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"fast, deterministic, isolated" teen words bolo, aur <code>TimeProvider</code> mention karo: modern .NET knowledge dikhta hai.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Design) Email, SMS, Push notifications ka system design karo. Abstraction kahan lagaoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Post office: aap sirf "chitthi bhejo" bolte ho. Wo speed post se jaaye ya courier se, counter ke peeche ka kaam hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main <code>INotificationChannel</code> interface banaunga jisme <code>Channel</code> property aur <code>SendAsync(Notification n, CancellationToken ct)</code> hoga. <code>EmailChannel</code>, <code>SmsChannel</code>, <code>PushChannel</code> iske implementations honge, aur provider-specific detail (SendGrid, Twilio, FCM) unke andar chhupi rahegi. Upar ek <code>NotificationService</code> hoga jo user preference ke hisaab se DI se mile <code>IEnumerable&lt;INotificationChannel&gt;</code> mein se sahi channel choose karega. Retry/logging decorator pattern se lagaunga. Naya channel jaise WhatsApp chahiye to sirf nayi class + DI registration, existing code nahi badlega: Open/Closed principle. Load zyada ho to service queue (Azure Service Bus) mein daal ke background worker se bhejegi."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Design answer ka order: <b>contract → implementations → orchestrator → extensibility (OCP) → scale</b>. Ye structure har design question pe kaam karta hai.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Abstraction = KYA dikhao, KAISE chhupao. Tools: <code>interface</code>, <code>abstract class</code> (aur delegates bhi).</li>
+            <li class="step">Layers: Controller → Service → Repository, har layer neeche wale ke contract ko jaanti hai. SLAP + DIP.</li>
+            <li class="step">Leaky abstraction: <code>IQueryable</code> (translation error, N+1), HttpClient (network). Intent-based interface banao.</li>
+            <li class="step">Abstract properties, indexers, events bhi hote hain. Abstract class interface ke members ko abstract chhod sakti hai.</li>
+            <li class="step"><code>abstract sealed</code> / <code>abstract static</code> ❌ (CS0418); <code>private abstract</code> ❌. Static class IL mein abstract sealed hoti hai.</li>
+            <li class="step">Template Method: non-virtual skeleton + abstract steps + virtual hooks. Strategy = composition alternative.</li>
+            <li class="step">Testing: interface + constructor injection = mockable seam. <code>TimeProvider</code> for time.</li>
+            <li class="step">DIM (C# 8): API evolution ke liye; sirf interface reference se call; state/constructor nahi, isliye abstract class abhi bhi zaroori.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-encapsulation.html">◀ Pichla: 💊 Encapsulation</a>
+    <a href="03-inheritance.html">Agla: 🌳 Inheritance ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function startCar() {
+    const btn = document.getElementById('startBtn'), st = document.getElementById('carStatus');
+    if (btn.classList.contains('running')) { btn.classList.remove('running'); btn.textContent = 'START'; st.textContent = 'Engine band hai'; document.querySelectorAll('.engine .s').forEach(s => s.classList.remove('on')); return; }
+    st.textContent = 'Start ho rahi hai...';
+    [1,2,3,4,5].forEach(i => setTimeout(() => document.getElementById('s' + i).classList.add('on'), i * 400));
+    setTimeout(() => { btn.classList.add('running'); btn.textContent = 'STOP'; st.textContent = '🚗 Vroom! Aapne sirf EK button dabaya.'; }, 2200);
+  }
+  function startCarAuto() { if (!document.getElementById('startBtn').classList.contains('running')) startCar(); }
+  const names = { 1: 'RazorpayGateway', 2: 'StripeGateway', 3: 'PayPalGateway' };
+  function swap(n) {
+    [1,2,3].forEach(i => { const e = document.getElementById('i' + i); e.classList.toggle('in', i === n); e.classList.toggle('out', i !== n); });
+    document.getElementById('swapLog').textContent = `builder.Services.AddScoped<IPaymentGateway, ${names[n]}>();\n→ CheckoutService ka code ek line bhi nahi badla 😎`;
+  }
+  function swapAuto() { [2, 3, 1].forEach((n, i) => setTimeout(() => swap(n), i * 900)); }
+
+  let layerTimers = [];
+  function layerFlowPlay() {
+    layerTimers.forEach(clearTimeout); layerTimers = [];
+    const log = document.getElementById('layerLog');
+    const ids = ['ly0', 'ly1', 'ly2', 'ly3'];
+    ids.forEach(id => document.getElementById(id).classList.remove('down', 'up'));
+    log.textContent = '⬇ GET /orders/42';
+    const downMsg = ['Controller: svc.GetAsync(42) — SQL ka pata nahi', 'Service: rules check, repo.FindAsync(42) — EF ka pata nahi', 'Repository: db.Orders.FindAsync(42) — SQL EF banayega', 'Database: SELECT ... WHERE Id = 42'];
+    const upMsg = ['Database → row mili', 'Repository → Order entity', 'Service → OrderDto (mapping)', 'Controller → 200 OK + JSON ✅'];
+    ids.forEach((id, i) => layerTimers.push(setTimeout(() => {
+      document.getElementById(id).classList.add('down'); log.textContent += '\n⬇ ' + downMsg[i];
+    }, 300 + i * 800)));
+    [...ids].reverse().forEach((id, i) => layerTimers.push(setTimeout(() => {
+      const el = document.getElementById(id); el.classList.remove('down'); el.classList.add('up'); log.textContent += '\n⬆ ' + upMsg[i];
+    }, 3700 + i * 700)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Abstraction mainly kya chhupata hai?", o: ["Data", "Complexity / implementation details", "Constructor", "Variables ke naam"], a: 1 },
+    { q: "C# mein abstraction kin cheezon se achieve hota hai?", o: ["private aur public", "interface aur abstract class", "static aur sealed", "struct aur enum"], a: 1 },
+    { q: "new ReportGenerator() (jahan ReportGenerator abstract hai) karne pe kya hoga?", o: ["Object ban jayega", "Compile error", "Runtime error", "null milega"], a: 1, why: "Abstract class ko instantiate nahi kar sakte, sirf inherit kar sakte ho." },
+    { q: "Abstract method ke baare mein kya sahi hai?",     o: ["Uski body hoti hai", "Child ko override karna compulsory hai", "Wo private hota hai", "Wo static hota hai"], a: 1 },
+        { q: "public abstract sealed class X {} likhne pe kya hoga?", o: ["Static class ban jayegi", "Compile error CS0418", "Warning aayegi", "Sirf runtime error"], a: 1, why: "Abstract (inherit karo) aur sealed (inherit mat karo) ek saath contradiction hai." },
+        { q: "Default interface method ko kaise call kar sakte ho?", o: ["Class reference se", "Sirf interface reference se", "Static call se", "Base keyword se hi"], a: 1, why: "Class default implementation inherit nahi karti; interface type ke variable se call karo." },
+        { q: "Repository se IQueryable return karne ka sabse bada nuksaan?", o: ["Slow compile", "Persistence (EF) details leak hoti hain", "Memory kam use hoti hai", "Async nahi ho sakta"], a: 1, why: "Leaky abstraction: translation errors, N+1, execution location ka control nahi." }
+  ]);
+</script>
+</body>
+</html>

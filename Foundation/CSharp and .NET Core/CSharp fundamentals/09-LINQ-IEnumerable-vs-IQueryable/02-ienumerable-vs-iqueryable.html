@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚖️ IEnumerable vs IQueryable | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  /* DB vs App demo */
+  .stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .panel { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; min-height: 150px; transition: border-color .3s, box-shadow .3s; }
+  .panel h4 { margin: 0 0 8px; font-size: .9rem; }
+  .panel.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1555; }
+  .rows { display: flex; flex-wrap: wrap; gap: 5px; }
+  .r { font-family: Consolas, monospace; font-size: .74rem; padding: 3px 7px; border-radius: 6px; background: #273449; border: 1px solid #475569; transition: background .3s, opacity .3s; }
+  .r.match { background: var(--green); color: #052e16; font-weight: 700; }
+  .r.used { opacity: .35; }
+  .r.drop { background: #7f1d1d; color: #fecaca; text-decoration: line-through; opacity: .55; }
+  .r.arrive { animation: arrive .45s cubic-bezier(.2,.8,.2,1); }
+  @keyframes arrive { from { opacity: 0; transform: translateX(-40px) scale(.6); } to { opacity: 1; transform: none; } }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .stat { background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 110px; }
+  .stat b { display: block; font-size: 1.3rem; color: var(--yellow); }
+  .log.sql { color: #fcd34d; }
+  /* Expression tree demo */
+  .twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+  .blackbox { background: #000; border-radius: 10px; padding: 16px; text-align: center; font-family: Consolas, monospace; font-size: .8rem; opacity: 0; transform: scale(.7); transition: opacity .5s, transform .5s; }
+  .blackbox.on { opacity: 1; transform: none; }
+  .tree { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tree .lvl { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .node { font-family: Consolas, monospace; font-size: .74rem; padding: 5px 9px; border-radius: 8px; background: #2a1a3f; border: 1px solid var(--purple); opacity: 0; transform: translateY(-10px); transition: opacity .4s, transform .4s; text-align: center; }
+  .node.on { opacity: 1; transform: none; }
+  .node.sqln { background: #3b2f0b; border-color: var(--yellow); color: #fde68a; }
+  /* Trap demo */
+  .pipe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 8px 0; }
+  .op { font-family: Consolas, monospace; font-size: clamp(.68rem, 2.2vw, .82rem); padding: 5px 9px; border-radius: 8px; background: #273449; border: 1px solid #475569; transition: background .35s, color .35s; }
+  .op.db { background: var(--purple); color: #1e1b2e; font-weight: 700; }
+  .op.mem { background: var(--blue); color: #0f172a; font-weight: 700; }
+  .op.cut { background: var(--red); color: #450a0a; font-weight: 700; }
+  .legend { font-size: .8rem; color: var(--muted); text-align: center; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin: 0 4px 0 10px; }
+  /* Expression node tree + visitor */
+  .et-tree { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .et-lvl { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; position: relative; }
+  .et-lvl + .et-lvl::before { content: "↓"; position: absolute; top: -14px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: .8rem; }
+  .et-node { font-family: Consolas, monospace; font-size: .74rem; padding: 6px 10px; border-radius: 8px; background: #2a1a3f; border: 1px solid var(--purple); text-align: center; max-width: 100%; opacity: .15; transform: scale(.85); transition: opacity .4s, transform .4s, background .3s, box-shadow .3s; }
+  .et-node small { color: var(--muted); }
+  .et-node.on { opacity: 1; transform: none; }
+  .et-node.visit { background: var(--yellow); color: #0f172a; box-shadow: 0 0 14px #facc1588; }
+  .et-node.visit small { color: #3b2f0b; }
+  .et-node.done { border-color: var(--green); }
+  .et-sql { margin-top: 12px; font-family: Consolas, monospace; background: #3b2f0b; color: #fde68a; border-radius: 8px; padding: 8px 12px; min-height: 36px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚖️ IEnumerable vs IQueryable</h1>
+  <p>Topic 09 · Part 2 · "Filter kahan chalega: app mein ya database mein?"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-linq-basics.html">🧮 LINQ Basics</a>
+    <a href="02-ienumerable-vs-iqueryable.html" class="active">⚖️ IEnumerable vs IQueryable</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Dono kya hain?</h2>
+    <p class="step"><b><code>IEnumerable&lt;T&gt;</code></b> (namespace <code>System.Collections.Generic</code>) ek aisi sequence hai jise <b>ek-ek item karke iterate</b> kar sakte ho. Iske LINQ operators <code>System.Linq.Enumerable</code> class mein hain aur ye <b>app ki memory mein</b> chalte hain (LINQ to Objects).</p>
+    <p class="step"><b><code>IQueryable&lt;T&gt;</code></b> (namespace <code>System.Linq</code>) ek aisi query hai jo <b>abhi chali nahi</b>, sirf ek <b>expression tree</b> ke roop mein record ho rahi hai. Iske operators <code>System.Linq.Queryable</code> class mein hain.</p>
+    <p class="step">Jab aap enumerate karte ho, <code>IQueryable</code> ka <b>provider</b> (jaise EF Core) us expression tree ko padhkar <b>SQL mein translate</b> karta hai aur database pe bhejta hai.</p>
+    <p class="step">Rishta: <code>IQueryable&lt;T&gt; : IEnumerable&lt;T&gt;</code>. Yaani har IQueryable ek IEnumerable bhi hai, lekin ulta nahi. IQueryable ke paas 3 extra cheezein hain: <code>Expression</code>, <code>ElementType</code>, <code>Provider</code>.</p>
+    <p class="step">Ek line mein: <b>IEnumerable = data laao, phir C# mein filter karo.</b> <b>IQueryable = filter ko SQL bana ke DB ko bhejo, sirf result laao.</b></p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Kirana store</b><b>IEnumerable</b>: dukaandaar se bolo "poori dukaan ka saaman ghar bhej do", phir ghar pe chhaanto ki sirf aata aur doodh chahiye. Truck bhar ke saaman aaya, 98% waste. <b>IQueryable</b>: dukaandaar ko <b>list</b> bhejo, wo wahin chhaant ke sirf 2 cheezein bhejta hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Translator</b>Database sirf <b>SQL</b> bhasha samajhta hai. <code>IQueryable</code> aapki C# lambda ko ek <b>chitthi (expression tree)</b> ki tarah rakhta hai, aur EF Core ek <b>translator</b> ki tarah us chitthi ko SQL mein likh ke bhejta hai. <code>Func</code> delegate toh "seal band" compiled code hai, translator usse padh hi nahi sakta.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant</b>IEnumerable = buffet: saara khana aapki table pe, aap khud chunte ho. IQueryable = à la carte: aap order batate ho, kitchen (DB) sirf wahi bana ke bhejta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: DB se kitna data aaya?</h2>
+    <p class="step">Query: "<b>₹50,000 se mehenge products</b> chahiye". Table mein 12 rows hain (real life mein 10 lakh bhi ho sakti hain). Dono buttons dabake fark dekho.</p>
+<pre class="step"><code><span class="cm">// ❌ Variable ka static type IEnumerable hai → Enumerable.Where (C# memory mein)</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">Product</span>&gt; src1 = db.Products;
+<span class="kw">var</span> r1 = src1.Where(p =&gt; p.Price &gt; 50000).ToList();
+
+<span class="cm">// ✅ Static type IQueryable hai → Queryable.Where (SQL WHERE ban jaata hai)</span>
+<span class="ty">IQueryable</span>&lt;<span class="ty">Product</span>&gt; src2 = db.Products;
+<span class="kw">var</span> r2 = src2.Where(p =&gt; p.Price &gt; 50000).ToList();</code></pre>
+    <div class="demo step" data-onshow="playEnumerable">
+      <span class="tag">ANIMATION · SQL Server ⇄ App</span>
+      <div class="stage">
+        <div class="panel" id="pDb"><h4>🗄️ SQL Server · Products table</h4><div class="rows" id="dbRows"></div></div>
+        <div class="panel" id="pApp"><h4>🧠 App memory (ASP.NET Core)</h4><div class="rows" id="appRows"></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Rows network pe</small><b id="stRows">0</b></div>
+        <div class="stat"><small>Filter kahan chala</small><b id="stWhere" style="font-size:1rem">-</b></div>
+        <div class="stat"><small>Final result</small><b id="stRes">0</b></div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="playEnumerable()">▶ IEnumerable (r1)</button>
+        <button class="ok" onclick="playQueryable()">▶ IQueryable (r2)</button>
+      </div>
+      <div class="log sql" id="sqlLog">-- Generated SQL yahan dikhega</div>
+    </div>
+    <ul>
+      <li class="step"><b>IEnumerable</b>: EF Core ne <code>WHERE</code> ke bina <b>poori table</b> uthayi, 12 ki 12 rows network pe aayi, objects bane, aur phir C# ne 9 rows phenk di.</li>
+      <li class="step"><b>IQueryable</b>: filter SQL ke <code>WHERE</code> mein gaya. DB ne index use kiya aur <b>sirf 3 rows</b> bheji. Kam network, kam memory, kam CPU.</li>
+      <li class="step">Dhyan do: dono ka C# code <b>bilkul same</b> dikhta hai. Fark sirf <b>variable ke static type</b> ka hai, jo decide karta hai ki kaunsa <code>Where</code> extension method call hoga.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Andar ka raaz: Func vs Expression tree</h2>
+    <p class="step">Dono classes ke <code>Where</code> ka signature dekho. Fark sirf parameter type ka hai, lekin asar bahut bada hai:</p>
+<pre class="step"><code><span class="cm">// System.Linq.Enumerable: delegate leta hai (compiled code, sirf chala sakte ho)</span>
+<span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;T&gt; Where&lt;T&gt;(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;T&gt; source, <span class="ty">Func</span>&lt;T, <span class="kw">bool</span>&gt; predicate);
+
+<span class="cm">// System.Linq.Queryable: expression tree leta hai (code as DATA, padh sakte ho)</span>
+<span class="kw">public static</span> <span class="ty">IQueryable</span>&lt;T&gt; Where&lt;T&gt;(<span class="kw">this</span> <span class="ty">IQueryable</span>&lt;T&gt; source, <span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;T, <span class="kw">bool</span>&gt;&gt; predicate);</code></pre>
+<pre class="step"><code><span class="ty">Func</span>&lt;<span class="ty">Product</span>, <span class="kw">bool</span>&gt; f = p =&gt; p.Price &gt; 50000;              <span class="cm">// IL code ban gaya</span>
+<span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">Product</span>, <span class="kw">bool</span>&gt;&gt; e = p =&gt; p.Price &gt; 50000;  <span class="cm">// same lambda, lekin tree bana</span>
+
+Console.WriteLine(e.Body);           <span class="cm">// (p.Price &gt; 50000)  ← andar jhaank sakte ho!</span>
+Console.WriteLine(e.Body.NodeType);  <span class="cm">// GreaterThan</span>
+<span class="kw">bool</span> ok = e.Compile()(product);       <span class="cm">// zaroorat ho to tree ko Func mein compile bhi kar sakte ho</span></code></pre>
+    <div class="demo step" data-onshow="playExprTree">
+      <span class="tag">ANIMATION · same lambda, do roop</span>
+      <div class="twocol">
+        <div>
+          <p class="center"><b>Func&lt;Product,bool&gt;</b></p>
+          <div class="blackbox" id="bb">⚙️ 0x02 0x6F 0x1A 0x20 ...<br>🔒 Compiled IL<br><small style="color:var(--muted)">Sirf call kar sakte ho.<br>EF Core ise SQL nahi bana sakta.</small></div>
+        </div>
+        <div>
+          <p class="center"><b>Expression&lt;Func&lt;Product,bool&gt;&gt;</b></p>
+          <div class="tree">
+            <div class="lvl"><span class="node" id="n1">Lambda (p)</span></div>
+            <div class="lvl"><span class="node" id="n2">GreaterThan ( &gt; )</span></div>
+            <div class="lvl"><span class="node" id="n3">MemberAccess<br>p.Price</span><span class="node" id="n4">Constant<br>50000</span></div>
+            <div class="lvl"><span class="node sqln" id="n5">⬇ EF Core provider<br>WHERE [p].[Price] &gt; 50000.0</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="center"><button onclick="playExprTree()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Isliye</b>EF Core sirf wahi C# translate kar sakta hai jo uske provider ko samajh aaye. Apna custom C# method (<code>IsPremium(p)</code>) Where mein daaloge to EF Core 3+ <b>exception</b> dega: "The LINQ expression ... could not be translated". (Sirf aakhri <code>Select</code> projection mein client-side evaluation allowed hai.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Animation: AsEnumerable() / ToList() kahan lagaya?</h2>
+    <p class="step"><code>ToList()</code>, <code>ToArray()</code>, <code>AsEnumerable()</code> ek <b>boundary</b> hain. Inke <b>pehle</b> wale operators SQL banenge, inke <b>baad</b> wale C# memory mein chalenge.</p>
+    <div class="demo step" data-onshow="playTrapBad">
+      <span class="tag">ANIMATION · boundary ki jagah</span>
+      <div class="pipe" id="pipe"></div>
+      <p class="legend"><span style="background:var(--purple)"></span>SQL mein chala <span style="background:var(--red)"></span>boundary <span style="background:var(--blue)"></span>memory mein chala</p>
+      <div class="stats">
+        <div class="stat"><small>Rows DB se aayi</small><b id="tRows">0</b></div>
+        <div class="stat"><small>Final result</small><b id="tRes">0</b></div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="playTrapBad()">❌ ToList() shuru mein</button>
+        <button class="ok" onclick="playTrapGood()">✅ ToList() end mein</button>
+        <button class="alt" onclick="playTrapMixed()">🤔 AsEnumerable() jaan-boojh ke</button>
+      </div>
+      <div class="log sql" id="trapLog">-- Generated SQL yahan dikhega</div>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Galat: ToList() ne poori 1 lakh rows memory mein la di, baaki sab C# mein</span>
+<span class="kw">var</span> bad = db.Products.ToList()
+             .Where(p =&gt; p.IsActive).OrderBy(p =&gt; p.Price).Take(10);
+
+<span class="cm">// ✅ Sahi: pehle sab compose karo, ToListAsync() sabse end mein</span>
+<span class="kw">var</span> good = <span class="kw">await</span> db.Products
+             .Where(p =&gt; p.IsActive).OrderBy(p =&gt; p.Price).Take(10)
+             .ToListAsync();
+
+<span class="cm">// 🤔 Jaan-boojh ke: jo SQL ho sakta hai wo SQL mein, jo translate nahi hota wo memory mein</span>
+<span class="kw">var</span> mixed = db.Products
+             .Where(p =&gt; p.IsActive)                  <span class="cm">// SQL WHERE</span>
+             .AsEnumerable()                           <span class="cm">// 🚧 yahan se aage LINQ to Objects</span>
+             .Where(p =&gt; _pricing.IsPremium(p));       <span class="cm">// custom C# logic, memory mein</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Chhupa hua trap: method parameter ka type</b>Agar repository method <code>IEnumerable&lt;Product&gt;</code> return karta hai, ya helper method <code>IEnumerable&lt;T&gt;</code> parameter leta hai, to caller ka <code>.Where()</code> automatically <b>Enumerable.Where</b> ban jaata hai. Koi error nahi, koi warning nahi, bas chupke se poori table load!</div>
+<pre class="step"><code><span class="cm">// ❌ Return type IEnumerable → caller ki filtering memory mein hogi</span>
+<span class="kw">public</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">Product</span>&gt; GetAll() =&gt; _db.Products;
+
+<span class="kw">var</span> cheap = repo.GetAll().Where(p =&gt; p.Price &lt; 100).Take(5);   <span class="cm">// SELECT * FROM Products 😱</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Comparison table</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>IEnumerable&lt;T&gt;</th><th>IQueryable&lt;T&gt;</th></tr>
+        <tr><td>Namespace</td><td><code>System.Collections.Generic</code></td><td><code>System.Linq</code></td></tr>
+        <tr><td>LINQ methods kahan</td><td><code>System.Linq.Enumerable</code></td><td><code>System.Linq.Queryable</code></td></tr>
+        <tr><td>Lambda kis roop mein</td><td><code>Func&lt;T,bool&gt;</code> (compiled delegate)</td><td><code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> (expression tree)</td></tr>
+        <tr><td>Query kahan chalti hai</td><td>App ki memory (CLR)</td><td>Data source pe (SQL Server, Cosmos, etc.)</td></tr>
+        <tr><td>Kaun execute karta hai</td><td>C# code khud</td><td><code>IQueryProvider</code> (EF Core) translate karke</td></tr>
+        <tr><td>Best for</td><td>List, array, already-loaded data</td><td>Database / remote data, bade tables</td></tr>
+        <tr><td>Deferred?</td><td>Haan</td><td>Haan</td></tr>
+        <tr><td>Custom C# methods filter mein</td><td>✅ Kuch bhi chala sakte ho</td><td>❌ Sirf translatable expressions</td></tr>
+        <tr><td>Inheritance</td><td>Base interface</td><td><code>IQueryable&lt;T&gt; : IEnumerable&lt;T&gt;</code></td></tr>
+        <tr><td>Async</td><td><code>IAsyncEnumerable&lt;T&gt;</code> alag cheez hai</td><td>EF Core: <code>ToListAsync</code>, <code>FirstOrDefaultAsync</code>...</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Kab kaunsa use karein?</h2>
+    <ul>
+      <li class="step">🗄️ <b>IQueryable</b>: jab data DB mein hai aur aap <b>filter, sort, page, project</b> kar rahe ho. Saara composition IQueryable pe karo, materialize (<code>ToListAsync</code>) end mein.</li>
+      <li class="step">🧠 <b>IEnumerable</b>: data already memory mein hai (List, cache, file se padha), ya aapko aisa C# logic chahiye jo SQL mein translate nahi ho sakta.</li>
+      <li class="step">📤 <b>Service/API layer se bahar</b>: materialized result do (<code>List&lt;T&gt;</code>, <code>IReadOnlyList&lt;T&gt;</code>), live <code>IQueryable</code> nahi. DbContext dispose hone ke baad IQueryable enumerate karoge to <code>ObjectDisposedException</code>.</li>
+      <li class="step">🧩 <b>Dynamic filters</b> (search page, optional query params): IQueryable pe <code>if</code> ke saath step-by-step <code>Where</code> jodo. Sab milke ek hi SQL banega.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Real project mein (ASP.NET Core + EF Core 8)</h2>
+    <p class="step">Product search API: optional filters, sorting, paging, DTO projection, sab <b>ek hi SQL query</b> mein.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">ProductDto</span>(<span class="kw">int</span> Id, <span class="kw">string</span> Name, <span class="kw">decimal</span> Price, <span class="kw">string</span> Category);
+
+app.MapGet(<span class="st">"/api/products"</span>, <span class="kw">async</span> (<span class="ty">AppDbContext</span> db, <span class="kw">string</span>? search, <span class="kw">decimal</span>? minPrice,
+                               <span class="kw">int</span> page = 1, <span class="kw">int</span> size = 20, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>) =&gt;
+{
+    <span class="ty">IQueryable</span>&lt;<span class="ty">Product</span>&gt; q = db.Products.AsNoTracking();   <span class="cm">// read-only, tracking ki zaroorat nahi</span>
+
+    <span class="kw">if</span> (!<span class="kw">string</span>.IsNullOrWhiteSpace(search))
+        q = q.Where(p =&gt; p.Name.Contains(search));           <span class="cm">// → LIKE N'%...%'</span>
+    <span class="kw">if</span> (minPrice <span class="kw">is not null</span>)
+        q = q.Where(p =&gt; p.Price &gt;= minPrice);               <span class="cm">// → AND [p].[Price] &gt;= @__minPrice_1</span>
+
+    <span class="kw">var</span> total = <span class="kw">await</span> q.CountAsync(ct);                     <span class="cm">// → SELECT COUNT(*) ...</span>
+
+    <span class="kw">var</span> items = <span class="kw">await</span> q
+        .OrderBy(p =&gt; p.Name)
+        .Skip((page - 1) * size).Take(size)                   <span class="cm">// → OFFSET ... FETCH NEXT ...</span>
+        .Select(p =&gt; <span class="kw">new</span> <span class="ty">ProductDto</span>(p.Id, p.Name, p.Price, p.Category.Name))  <span class="cm">// sirf 4 columns + JOIN</span>
+        .ToListAsync(ct);                                     <span class="cm">// ⚡ yahan DB hit</span>
+
+    <span class="kw">return</span> <span class="ty">Results</span>.Ok(<span class="kw">new</span> { total, items });
+});</code></pre>
+    <p class="step">EF Core roughly ye SQL banata hai (SQL Server, logging on karke dekh sakte ho: <code>optionsBuilder.LogTo(Console.WriteLine)</code> ya <code>q.ToQueryString()</code>):</p>
+<pre class="step"><code><span class="kw">SELECT</span> [p].[Id], [p].[Name], [p].[Price], [c].[Name]
+<span class="kw">FROM</span> [Products] <span class="kw">AS</span> [p]
+<span class="kw">INNER JOIN</span> [Categories] <span class="kw">AS</span> [c] <span class="kw">ON</span> [p].[CategoryId] = [c].[Id]
+<span class="kw">WHERE</span> [p].[Name] <span class="kw">LIKE</span> @__search_0_contains <span class="kw">ESCAPE</span> N<span class="st">'\'</span> <span class="kw">AND</span> [p].[Price] &gt;= @__minPrice_1
+<span class="kw">ORDER BY</span> [p].[Name]
+<span class="kw">OFFSET</span> @__p_2 <span class="kw">ROWS FETCH NEXT</span> @__p_3 <span class="kw">ROWS ONLY</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Debugging trick</b><code>q.ToQueryString()</code> (EF Core 5+) bina DB hit kiye generated SQL string de deta hai. Code review aur unit test mein bahut kaam aata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Repository se IQueryable return karna: sahi ya galat?</h2>
+    <p class="step">Ye ek famous debate hai. Interview mein dono side bolna aana chahiye.</p>
+<pre class="step"><code><span class="cm">// Option A: IQueryable expose karo (flexible, lekin "leaky")</span>
+<span class="kw">public</span> <span class="ty">IQueryable</span>&lt;<span class="ty">Order</span>&gt; Query() =&gt; _db.Orders;
+
+<span class="cm">// Option B: specific, materialized methods (encapsulated, testable)</span>
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">List</span>&lt;<span class="ty">OrderSummaryDto</span>&gt;&gt; GetRecentAsync(<span class="kw">int</span> customerId, <span class="kw">int</span> take, <span class="ty">CancellationToken</span> ct) =&gt;
+    _db.Orders.AsNoTracking()
+       .Where(o =&gt; o.CustomerId == customerId)
+       .OrderByDescending(o =&gt; o.CreatedAt)
+       .Take(take)
+       .Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderSummaryDto</span>(o.Id, o.Total, o.CreatedAt))
+       .ToListAsync(ct);</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th>✅ IQueryable return karne ke fayde</th><th>❌ Nuksaan</th></tr>
+        <tr><td>Flexibility</td><td>Caller apna filter/paging/projection jod sakta hai, ek SQL banega</td><td>Query logic poore app (controllers, UI) mein bikhar jaata hai</td></tr>
+        <tr><td>Abstraction</td><td>Kam boilerplate methods</td><td>"Leaky abstraction": caller ko EF Core ke rules pata hone chahiye (kya translate hoga, kya nahi)</td></tr>
+        <tr><td>Lifetime</td><td>-</td><td>DbContext dispose ke baad enumerate = <code>ObjectDisposedException</code></td></tr>
+        <tr><td>Testing</td><td>In-memory list <code>.AsQueryable()</code> se mock</td><td>Mock LINQ to Objects chalata hai, asli SQL translation test nahi hoti</td></tr>
+      </table>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Balanced jawab</b>"Repository/service ke andar IQueryable use karo, bahar <b>materialized DTOs</b> do. Agar reusable filtering chahiye to <b>Specification pattern</b> ya <code>IQueryable</code> extension methods (<code>.ActiveOnly()</code>) banao. Aur bahut log kehte hain ki <code>DbContext</code> khud hi Unit of Work + Repository hai, uske upar generic repository zaroori nahi."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 N+1 problem aur AsNoTracking (short mein)</h2>
+    <p class="step"><b>N+1 problem</b>: 1 query parent list laane ke liye, phir har parent ke liye 1-1 extra query. 100 orders = 101 queries! 🐌</p>
+<pre class="step"><code><span class="cm">// ❌ N+1: lazy loading ON hai to har o.Customer pe alag SELECT</span>
+<span class="kw">var</span> orders = <span class="kw">await</span> db.Orders.ToListAsync();                 <span class="cm">// 1 query</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    Console.WriteLine(o.Customer.Name);                        <span class="cm">// + N queries 😱</span>
+
+<span class="cm">// ❌ Ye bhi N+1: loop ke andar await DB call</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    o.CustomerName = (<span class="kw">await</span> db.Customers.FindAsync(o.CustomerId))!.Name;
+
+<span class="cm">// ✅ Fix 1: Include → ek JOIN query</span>
+<span class="kw">var</span> withCust = <span class="kw">await</span> db.Orders.Include(o =&gt; o.Customer).ToListAsync();
+
+<span class="cm">// ✅ Fix 2 (best for read APIs): projection, sirf zaroori columns</span>
+<span class="kw">var</span> rows = <span class="kw">await</span> db.Orders
+    .Select(o =&gt; <span class="kw">new</span> { o.Id, o.Total, CustomerName = o.Customer.Name })
+    .ToListAsync();
+
+<span class="cm">// Bahut saare collection Include? .AsSplitQuery() se "cartesian explosion" bacho</span></code></pre>
+    <p class="step"><b>AsNoTracking()</b>: EF Core by default har loaded entity ko <b>Change Tracker</b> mein rakhta hai (taaki <code>SaveChanges</code> pe changes pata chalein). Read-only query mein ye extra memory aur CPU hai.</p>
+<pre class="step"><code><span class="cm">// ✅ Sirf padhna hai (GET API, report) → tracking band</span>
+<span class="kw">var</span> list = <span class="kw">await</span> db.Products.AsNoTracking().Where(p =&gt; p.IsActive).ToListAsync();
+
+<span class="cm">// ❌ Update karna hai to tracking chahiye</span>
+<span class="kw">var</span> prod = <span class="kw">await</span> db.Products.FirstAsync(p =&gt; p.Id == id);  <span class="cm">// tracked</span>
+prod.Price = 999;
+<span class="kw">await</span> db.SaveChangesAsync();                                <span class="cm">// UPDATE chalega</span>
+
+<span class="cm">// Poore context ka default badalna ho:</span>
+<span class="cm">// options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>DTO mein <code>Select</code> projection karoge (entity type nahi) to wo waise bhi track nahi hota. Bulk update/delete ke liye EF Core 7+ mein <code>ExecuteUpdateAsync</code> / <code>ExecuteDeleteAsync</code> hai: entity load hi nahi karni padti.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ <b>Jaldi ToList()</b>: <code>db.Orders.ToList().Where(...)</code>. Poori table memory mein. ToList hamesha <b>end mein</b>.</li>
+      <li class="step">❌ Repository/helper ka return ya parameter type <code>IEnumerable&lt;T&gt;</code> rakhna, jabki andar DbSet hai. Caller ki filtering silently memory mein chali jaati hai.</li>
+      <li class="step">❌ <code>Where</code> mein custom C# method ya translate na hone wala code: runtime pe "could not be translated" exception. Logic ko expression mein likho ya jaan-boojh ke <code>AsEnumerable()</code> ke baad lagao.</li>
+      <li class="step">❌ Same <code>IQueryable</code> ko do baar enumerate karna (<code>q.Count()</code> phir <code>foreach</code>) bina soche: <b>do DB round-trips</b>. Kabhi zaroori hai (paging total), lekin jaan ke karo.</li>
+      <li class="step">❌ API se live <code>IQueryable</code> ya entity return karna: DbContext dispose issue, serialization mein lazy loading ka N+1, aur extra columns leak.</li>
+      <li class="step">❌ Read-only queries pe <code>AsNoTracking()</code> bhool jaana: bade lists pe memory aur speed dono ka nuksaan.</li>
+      <li class="step">❌ Web API mein sync <code>ToList()</code>/<code>First()</code> use karna. Thread block hota hai. <code>ToListAsync</code>, <code>FirstOrDefaultAsync</code> use karo aur <code>CancellationToken</code> pass karo.</li>
+      <li class="step">❌ <code>Count() &gt; 0</code> se existence check: <code>AnyAsync()</code> sasta <code>EXISTS</code> query banata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Expression tree ke andar kya hota hai?</h2>
+    <p class="step">Jab lambda <code>Expression&lt;Func&lt;...&gt;&gt;</code> mein assign hota hai, compiler IL nahi, balki <b>objects ka ek tree</b> banane wala code likhta hai. Har node <code>System.Linq.Expressions.Expression</code> ki subclass hai.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Item</span>(<span class="kw">string</span> Name, <span class="kw">int</span> Price);   <span class="cm">// simple rakhne ke liye Price int</span>
+
+<span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">Item</span>, <span class="kw">bool</span>&gt;&gt; e = x =&gt; x.Price &gt; 100;
+
+<span class="cm">// 👆 compiler andar se lagbhag ye likhta hai 👇</span>
+<span class="ty">ParameterExpression</span> x     = <span class="ty">Expression</span>.Parameter(<span class="kw">typeof</span>(<span class="ty">Item</span>), <span class="st">"x"</span>);
+<span class="ty">MemberExpression</span>    price = <span class="ty">Expression</span>.Property(x, <span class="st">"Price"</span>);        <span class="cm">// x.Price</span>
+<span class="ty">ConstantExpression</span>  c100  = <span class="ty">Expression</span>.Constant(100);                <span class="cm">// 100</span>
+<span class="ty">BinaryExpression</span>    body  = <span class="ty">Expression</span>.GreaterThan(price, c100);     <span class="cm">// x.Price &gt; 100</span>
+<span class="kw">var</span> lambda = <span class="ty">Expression</span>.Lambda&lt;<span class="ty">Func</span>&lt;<span class="ty">Item</span>, <span class="kw">bool</span>&gt;&gt;(body, x);           <span class="cm">// x =&gt; ...</span>
+
+Console.WriteLine(body.NodeType);                    <span class="cm">// GreaterThan</span>
+Console.WriteLine(((<span class="ty">MemberExpression</span>)body.Left).Member.Name);   <span class="cm">// Price</span>
+Console.WriteLine(((<span class="ty">ConstantExpression</span>)body.Right).Value);     <span class="cm">// 100</span></code></pre>
+    <div class="demo step" data-onshow="playExprNodes">
+      <span class="tag">ANIMATION · tree build + ExpressionVisitor walk</span>
+      <div class="et-tree">
+        <div class="et-lvl"><span class="et-node" id="et1">LambdaExpression<br><small>Parameters: [x]</small></span></div>
+        <div class="et-lvl"><span class="et-node" id="et2">BinaryExpression<br><small>NodeType: GreaterThan</small></span></div>
+        <div class="et-lvl"><span class="et-node" id="et3">MemberExpression<br><small>Left · Member: Price</small></span><span class="et-node" id="et4">ConstantExpression<br><small>Right · Value: 100</small></span></div>
+        <div class="et-lvl"><span class="et-node" id="et5">ParameterExpression<br><small>x : Item</small></span></div>
+      </div>
+      <div class="et-sql" id="etSql">SQL: </div>
+      <div class="center"><button onclick="playExprNodes()">▶ Tree banao + SQL translate karo</button></div>
+      <div class="log" id="etLog">// Pehle compiler tree banayega, phir provider ka visitor usse padhega...</div>
+    </div>
+    <ul>
+      <li class="step">Captured variable (<code>p =&gt; p.Price &gt; minPrice</code>) tree mein <b>closure object pe MemberExpression</b> banta hai, constant nahi. EF Core ise pehchaan ke <b>SQL parameter</b> (<code>@__minPrice_0</code> jaisa) banata hai: SQL injection safe + query plan reuse.</li>
+      <li class="step">Expression trees <b>immutable</b> hain. Badalna ho to <code>ExpressionVisitor</code> se naya tree banao.</li>
+      <li class="step"><code>e.Compile()</code> tree ko runtime pe IL mein badalta hai. Ye <b>mehenga</b> hai, isliye compiled delegate ko cache karo, loop mein Compile mat karo.</li>
+      <li class="step">Limitation: expression lambda mein <b>statement body</b> (<code>{ ... }</code>), <code>?.</code> operator, <code>throw</code>, assignment allowed nahi (compile error CS0834 / CS8072 type).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: IQueryProvider aur ExpressionVisitor: SQL kaise banta hai</h2>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IQueryable</span> : <span class="ty">IEnumerable</span>
+{
+    <span class="ty">Type</span> ElementType { <span class="kw">get</span>; }
+    <span class="ty">Expression</span> Expression { <span class="kw">get</span>; }      <span class="cm">// ab tak ki poori query ka tree</span>
+    <span class="ty">IQueryProvider</span> Provider { <span class="kw">get</span>; }    <span class="cm">// jo tree ko execute/translate karega</span>
+}
+<span class="kw">public interface</span> <span class="ty">IQueryProvider</span>
+{
+    <span class="ty">IQueryable</span>&lt;T&gt; CreateQuery&lt;T&gt;(<span class="ty">Expression</span> expression);   <span class="cm">// Where/Select pe: tree bada karo</span>
+    T Execute&lt;T&gt;(<span class="ty">Expression</span> expression);                 <span class="cm">// Count/First pe: abhi chalao</span>
+    <span class="cm">// (+ non-generic overloads)</span>
+}</code></pre>
+    <ul>
+      <li class="step"><code>Queryable.Where(source, pred)</code> khud filter nahi karta. Wo bas ek <code>MethodCallExpression</code> (<code>Where(source.Expression, pred)</code>) banata hai aur <code>source.Provider.CreateQuery(...)</code> ko de deta hai. Har operator tree mein ek layer jodta hai.</li>
+      <li class="step">Enumerate (<code>foreach</code>/<code>ToListAsync</code>) pe provider poora tree <b>visit</b> karta hai, SQL banata hai, DB pe bhejta hai, aur rows ko objects mein <b>materialize</b> karta hai.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Mini translator: sirf samajhne ke liye (EF Core ka asli pipeline kaafi bada hai)</span>
+<span class="kw">public class</span> <span class="ty">MiniSqlVisitor</span> : <span class="ty">ExpressionVisitor</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">StringBuilder</span> _sql = <span class="kw">new</span>();
+    <span class="kw">public string</span> Translate(<span class="ty">Expression</span> e) { Visit(e); <span class="kw">return</span> <span class="st">"WHERE "</span> + _sql; }
+
+    <span class="kw">protected override</span> <span class="ty">Expression</span> VisitBinary(<span class="ty">BinaryExpression</span> b)
+    {
+        Visit(b.Left);
+        _sql.Append(b.NodeType <span class="kw">switch</span>
+        {
+            <span class="ty">ExpressionType</span>.GreaterThan =&gt; <span class="st">" &gt; "</span>,
+            <span class="ty">ExpressionType</span>.Equal       =&gt; <span class="st">" = "</span>,
+            <span class="ty">ExpressionType</span>.AndAlso     =&gt; <span class="st">" AND "</span>,
+            _ =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"</span>{b.NodeType} translate nahi hota<span class="st">"</span>)  <span class="cm">// 👈 "could not be translated" ka chhota roop</span>
+        });
+        Visit(b.Right);
+        <span class="kw">return</span> b;
+    }
+    <span class="kw">protected override</span> <span class="ty">Expression</span> VisitMember(<span class="ty">MemberExpression</span> m)
+    { _sql.Append(<span class="st">$"[</span>{m.Member.Name}<span class="st">]"</span>); <span class="kw">return</span> m; }
+    <span class="kw">protected override</span> <span class="ty">Expression</span> VisitConstant(<span class="ty">ConstantExpression</span> c)
+    { _sql.Append(c.Value); <span class="kw">return</span> c; }   <span class="cm">// asli provider yahan parameter banata hai</span>
+}
+
+<span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">Item</span>, <span class="kw">bool</span>&gt;&gt; f = x =&gt; x.Price &gt; 100;
+Console.WriteLine(<span class="kw">new</span> <span class="ty">MiniSqlVisitor</span>().Translate(f.Body));   <span class="cm">// WHERE [Price] &gt; 100</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>EF Core pipeline step</th><th>Kya hota hai</th></tr>
+        <tr><td>1. Query cache lookup</td><td>Tree ke <b>shape</b> se cache key. Same shape (sirf parameter alag) = translation reuse, fast.</td></tr>
+        <tr><td>2. Preprocessing</td><td>Captured variables → parameters, navigation expansion (<code>p.Category.Name</code> → JOIN).</td></tr>
+        <tr><td>3. Translation</td><td>Visitors LINQ tree ko SQL expression tree mein badalte hain. Na ho sake → exception.</td></tr>
+        <tr><td>4. SQL generation</td><td>Provider (SqlServer, Npgsql, Sqlite) apni dialect mein SQL text banata hai.</td></tr>
+        <tr><td>5. Execute + materialize</td><td><code>DbDataReader</code> se rows padh ke entities/DTOs banata hai, tracking ho to change tracker mein daalta hai.</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Cache killer</b>Har request pe naya tree shape banana (jaise string concatenation se dynamic <code>Expression</code>, ya <code>Contains</code> ki list ka size badalna purane EF versions mein) cache ko bekaar kar deta hai. Variables use karo taaki values <b>parameter</b> banein, tree ka shape same rahe.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Client evaluation aur raw SQL safety</h2>
+    <p class="step">EF Core 2.x chupke se untranslatable part ko <b>memory mein chala deta tha</b> (client evaluation), sirf warning ke saath. Production mein poori table aa jaati thi. <b>EF Core 3.0+</b> mein ye band: ab <b>exception</b> aata hai. Bas ek exception: <b>aakhri (top-level) Select projection</b> mein client code allowed hai.</p>
+<pre class="step"><code><span class="kw">static bool</span> IsPremium(<span class="ty">Product</span> p) =&gt; p.Price &gt; 50000 &amp;&amp; p.Rating &gt; 4;
+<span class="kw">static string</span> Badge(<span class="kw">decimal</span> price) =&gt; price &gt; 50000 ? <span class="st">"💎"</span> : <span class="st">"🟢"</span>;
+
+<span class="cm">// ❌ Where mein custom method → InvalidOperationException: "could not be translated..."</span>
+<span class="kw">var</span> bad = <span class="kw">await</span> db.Products.Where(p =&gt; IsPremium(p)).ToListAsync();
+
+<span class="cm">// ✅ Top-level Select mein OK: SQL sirf Name, Price laata hai, Badge() memory mein chalta hai</span>
+<span class="kw">var</span> ok = <span class="kw">await</span> db.Products
+    .Select(p =&gt; <span class="kw">new</span> { p.Name, Tag = Badge(p.Price) })
+    .ToListAsync();
+
+<span class="cm">// ❌ Lekin projection ke BAAD filter/sort us client value pe → phir exception</span>
+<span class="cm">// .Select(p =&gt; new { p.Name, Tag = Badge(p.Price) }).Where(x =&gt; x.Tag == "💎")</span>
+
+<span class="cm">// ✅ Fix 1: logic ko translatable expression mein likho</span>
+<span class="kw">var</span> fix1 = <span class="kw">await</span> db.Products.Where(p =&gt; p.Price &gt; 50000 &amp;&amp; p.Rating &gt; 4).ToListAsync();
+
+<span class="cm">// ✅ Fix 2: reusable Expression rakho (method nahi)</span>
+<span class="kw">static readonly</span> <span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">Product</span>, <span class="kw">bool</span>&gt;&gt; Premium = p =&gt; p.Price &gt; 50000 &amp;&amp; p.Rating &gt; 4;
+<span class="kw">var</span> fix2 = <span class="kw">await</span> db.Products.Where(Premium).ToListAsync();
+
+<span class="cm">// ✅ Fix 3: pehle DB filter, phir jaan-boojh ke AsAsyncEnumerable/AsEnumerable</span></code></pre>
+    <h3 class="step">🛡️ Raw SQL: FromSql aur SQL injection</h3>
+<pre class="step"><code><span class="kw">string</span> city = userInput;   <span class="cm">// ⚠️ user se aaya, kuch bhi ho sakta hai: "x'; DROP TABLE Users;--"</span>
+
+<span class="cm">// ✅ FromSql (EF Core 7+): interpolated string → har {value} ek DbParameter ban jaata hai</span>
+<span class="kw">var</span> safe = <span class="kw">await</span> db.Customers
+    .FromSql(<span class="st">$"SELECT * FROM Customers WHERE City = </span>{city}<span class="st">"</span>)
+    .Where(c =&gt; c.IsActive)          <span class="cm">// composable: EF ise subquery bana ke aage WHERE jodta hai</span>
+    .ToListAsync();
+
+<span class="cm">// ✅ FromSqlRaw + explicit parameter bhi safe hai</span>
+<span class="kw">var</span> safe2 = db.Customers.FromSqlRaw(<span class="st">"SELECT * FROM Customers WHERE City = {0}"</span>, city);
+
+<span class="cm">// ❌ KHATARNAAK: string khud jod ke Raw mein diya → seedha SQL injection</span>
+<span class="kw">var</span> hack = db.Customers.FromSqlRaw(<span class="st">"SELECT * FROM Customers WHERE City = '"</span> + city + <span class="st">"'"</span>);
+<span class="kw">var</span> hack2 = db.Customers.FromSqlRaw(<span class="st">$"SELECT * FROM Customers WHERE City = '</span>{city}<span class="st">'"</span>);  <span class="cm">// $ ho kar bhi unsafe!</span>
+
+<span class="cm">// EF Core 8+: unmapped types / scalar ke liye</span>
+<span class="kw">var</span> names = <span class="kw">await</span> db.Database.SqlQuery&lt;<span class="kw">string</span>&gt;(<span class="st">$"SELECT Name AS Value FROM Customers WHERE City = </span>{city}<span class="st">"</span>).ToListAsync();
+<span class="kw">await</span> db.Database.ExecuteSqlAsync(<span class="st">$"UPDATE Orders SET Archived = 1 WHERE Year &lt; </span>{year}<span class="st">"</span>);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ka rule</b><code>FromSql</code> / <code>SqlQuery</code> / <code>ExecuteSql</code> = <code>FormattableString</code> leta hai → safe. <code>...Raw</code> = plain <code>string</code> leta hai → values hamesha <code>{0}</code> placeholders ya <code>SqlParameter</code> se do. Table/column naam parameter nahi ban sakte: unhe <b>whitelist</b> se validate karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Related data: Include, Split query, N+1 aur DTO projection</h2>
+<pre class="step"><code><span class="cm">// Include / ThenInclude: entity graph eager load</span>
+<span class="kw">var</span> orders = <span class="kw">await</span> db.Orders
+    .Include(o =&gt; o.Customer)                         <span class="cm">// reference nav → JOIN</span>
+    .Include(o =&gt; o.Lines)                            <span class="cm">// collection nav</span>
+        .ThenInclude(l =&gt; l.Product)                   <span class="cm">// Lines ke andar Product</span>
+    .Include(o =&gt; o.Payments.Where(p =&gt; p.Success))   <span class="cm">// filtered include (EF Core 5+)</span>
+    .ToListAsync();</code></pre>
+    <p class="step"><b>Cartesian explosion</b>: ek single SQL mein do collections (<code>Lines</code> × <code>Payments</code>) JOIN hoti hain. 1 order ki 50 lines aur 10 payments = <b>500 rows</b> sirf ek order ke liye, aur order/customer ke columns har row mein repeat!</p>
+<pre class="step"><code><span class="cm">// ✅ AsSplitQuery: har collection ke liye alag SQL (yahan 3 queries), rows multiply nahi hoti</span>
+<span class="kw">var</span> split = <span class="kw">await</span> db.Orders
+    .Include(o =&gt; o.Lines).Include(o =&gt; o.Payments)
+    .AsSplitQuery()
+    .ToListAsync();
+
+<span class="cm">// Global default bhi set kar sakte ho, aur zaroorat pe .AsSingleQuery()</span>
+<span class="cm">// options.UseSqlServer(cs, o =&gt; o.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th>Single query (default)</th><th>Split query</th></tr>
+        <tr><td>Round-trips</td><td>1</td><td>1 + har collection Include</td></tr>
+        <tr><td>Data duplication</td><td>Bahut (cartesian)</td><td>Nahi</td></tr>
+        <tr><td>Consistency</td><td>Ek snapshot</td><td>Queries ke beech data badal sakta hai (zaroorat ho to transaction / snapshot isolation)</td></tr>
+        <tr><td>Kab</td><td>Sirf reference navs ya 1 chhoti collection</td><td>2+ collections ya badi collection</td></tr>
+        <tr><td>Paging</td><td>-</td><td><code>Skip/Take</code> ke saath unique <code>OrderBy</code> zaroori</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// 🐌 N+1 deeper: serializer + lazy loading = chhupa hua N+1</span>
+<span class="cm">// Lazy loading proxies ON + API entity return kare → JSON serializer har navigation touch karega</span>
+app.MapGet(<span class="st">"/orders"</span>, (<span class="ty">AppDbContext</span> db) =&gt; db.Orders.Take(100).ToList());   <span class="cm">// 1 + 100 (Customer) + 100 (Lines)...</span>
+
+<span class="cm">// 🐌 Loop ke andar query: 1 + N</span>
+<span class="kw">var</span> custs = <span class="kw">await</span> db.Customers.Take(50).ToListAsync();
+<span class="kw">foreach</span> (<span class="kw">var</span> c <span class="kw">in</span> custs)
+    c.OrderCount = <span class="kw">await</span> db.Orders.CountAsync(o =&gt; o.CustomerId == c.Id);   <span class="cm">// 50 extra COUNT queries</span>
+
+<span class="cm">// ✅ Fix: ek query, aggregation SQL mein (correlated subquery ban jaata hai)</span>
+<span class="kw">var</span> rows = <span class="kw">await</span> db.Customers.Take(50)
+    .Select(c =&gt; <span class="kw">new</span> <span class="ty">CustomerRowDto</span>(c.Id, c.Name, c.Orders.Count(), c.Orders.Sum(o =&gt; (<span class="kw">decimal</span>?)o.Total) ?? 0))
+    .ToListAsync();
+
+<span class="cm">// ✅ Fix 2: IDs ki list se ek baar laao, phir dictionary</span>
+<span class="kw">var</span> ids = custs.Select(c =&gt; c.Id).ToList();
+<span class="kw">var</span> counts = <span class="kw">await</span> db.Orders.Where(o =&gt; ids.Contains(o.CustomerId))   <span class="cm">// → WHERE CustomerId IN (...)</span>
+    .GroupBy(o =&gt; o.CustomerId)
+    .Select(g =&gt; <span class="kw">new</span> { g.Key, Count = g.Count() })
+    .ToDictionaryAsync(x =&gt; x.Key, x =&gt; x.Count);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Projection = best default for read APIs</b><code>Select</code> into DTO: (1) sirf zaroori columns (no over-fetching, <code>SELECT *</code> nahi), (2) navigations automatically JOIN ban jaate hain, <b>Include ki zaroorat nahi</b> (projection mein Include ignore hota hai), (3) change tracking nahi, (4) entity ka internal shape API contract mein leak nahi hota.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Async streaming, compiled queries aur tracking modes</h2>
+<pre class="step"><code><span class="cm">// ToListAsync: saari rows memory mein (buffered), phir return</span>
+<span class="ty">List</span>&lt;<span class="ty">Order</span>&gt; all = <span class="kw">await</span> db.Orders.Where(o =&gt; o.Year == 2024).ToListAsync(ct);
+
+<span class="cm">// AsAsyncEnumerable: IAsyncEnumerable&lt;T&gt;, row-by-row streaming (DataReader khula rehta hai)</span>
+<span class="kw">await foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> db.Orders.AsNoTracking().Where(o =&gt; o.Year == 2024)
+                                    .AsAsyncEnumerable().WithCancellation(ct))
+{
+    <span class="kw">await</span> csvWriter.WriteRowAsync(o);   <span class="cm">// 10 lakh rows export, memory flat 📉</span>
+}
+
+<span class="cm">// ASP.NET Core 6+: IAsyncEnumerable return karo, System.Text.Json stream karke likhega</span>
+app.MapGet(<span class="st">"/export"</span>, (<span class="ty">AppDbContext</span> db) =&gt;
+    db.Orders.AsNoTracking().Select(o =&gt; <span class="kw">new</span> { o.Id, o.Total }).AsAsyncEnumerable());</code></pre>
+    <ul>
+      <li class="step"><code>ToListAsync</code> = chhota/medium result, jaldi connection free. <code>AsAsyncEnumerable</code> = bada export/stream, kam memory, lekin connection poore loop tak busy (aur us DbContext pe doosri query nahi chala sakte jab tak loop chal raha hai).</li>
+      <li class="step"><code>ToListAsync</code> sirf EF ke <code>IQueryable</code> (async provider) pe chalta hai. Plain <code>List.AsQueryable()</code> pe <code>InvalidOperationException</code>: "source IQueryable doesn't implement IAsyncEnumerable".</li>
+    </ul>
+<pre class="step"><code><span class="cm">// ⚡ Compiled query: LINQ → SQL translation ek hi baar, hot path pe overhead kam</span>
+<span class="kw">private static readonly</span> <span class="ty">Func</span>&lt;<span class="ty">AppDbContext</span>, <span class="kw">int</span>, <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt;&gt; GetById =
+    <span class="ty">EF</span>.CompileAsyncQuery((<span class="ty">AppDbContext</span> db, <span class="kw">int</span> id) =&gt;
+        db.Products.AsNoTracking().FirstOrDefault(p =&gt; p.Id == id));
+
+<span class="kw">private static readonly</span> <span class="ty">Func</span>&lt;<span class="ty">AppDbContext</span>, <span class="kw">decimal</span>, <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">Product</span>&gt;&gt; Costly =
+    <span class="ty">EF</span>.CompileAsyncQuery((<span class="ty">AppDbContext</span> db, <span class="kw">decimal</span> min) =&gt;
+        db.Products.Where(p =&gt; p.Price &gt; min));
+
+<span class="kw">var</span> p = <span class="kw">await</span> GetById(db, 42);
+<span class="kw">await foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> Costly(db, 5000)) { }</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Compiled query kab?</b>EF Core waise bhi query cache karta hai, lekin har call pe tree banana + cache lookup ka cost hota hai. Bahut high-throughput endpoint (hazaron calls/sec) pe <code>EF.CompileAsyncQuery</code> measurable fayda deta hai. Normal CRUD mein zaroorat nahi. (EF Core 9 mein NativeAOT ke liye precompiled queries experimental hain.)</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Mode</th><th>Change tracker</th><th>Same row 2 baar result mein</th><th>Kab</th></tr>
+        <tr><td>Tracking (default)</td><td>✅ snapshot rakhta hai</td><td>Ek hi instance (identity map)</td><td>Load → modify → <code>SaveChanges</code></td></tr>
+        <tr><td><code>AsNoTracking()</code></td><td>❌</td><td><b>Alag-alag instances</b> (duplicate objects)</td><td>Read-only, sabse fast</td></tr>
+        <tr><td><code>AsNoTrackingWithIdentityResolution()</code></td><td>❌ (sirf query ke dauraan temporary)</td><td>Ek hi instance</td><td>Read-only graph jisme same entity baar-baar aati hai (jaise 1000 orders, 5 customers)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Pagination, ToQueryString aur AsEnumerable trap recap</h2>
+<pre class="step"><code><span class="cm">// 📄 Offset pagination: simple, page number jump kar sakte ho</span>
+<span class="kw">var</span> page = <span class="kw">await</span> db.Posts.OrderBy(p =&gt; p.Id)
+    .Skip((pageNo - 1) * size).Take(size).ToListAsync();
+<span class="cm">// SQL: ORDER BY [Id] OFFSET @p0 ROWS FETCH NEXT @p1 ROWS ONLY</span>
+<span class="cm">// ⚠️ Page 5000 pe DB ko pehle 99,980 rows scan karke phenkni padti hain → slow</span>
+<span class="cm">// ⚠️ Beech mein naya row insert hua to item repeat / skip ho sakta hai</span>
+
+<span class="cm">// 🔑 Keyset (seek) pagination: "last seen" key ke aage se</span>
+<span class="kw">var</span> next = <span class="kw">await</span> db.Posts
+    .Where(p =&gt; p.Id &gt; lastId)               <span class="cm">// index seek, chahe page 1 ho ya 5000</span>
+    .OrderBy(p =&gt; p.Id)
+    .Take(size).ToListAsync();
+
+<span class="cm">// Composite key (date + id tie-breaker)</span>
+<span class="kw">var</span> next2 = <span class="kw">await</span> db.Posts
+    .Where(p =&gt; p.CreatedAt &gt; lastDate || (p.CreatedAt == lastDate &amp;&amp; p.Id &gt; lastId))
+    .OrderBy(p =&gt; p.CreatedAt).ThenBy(p =&gt; p.Id)
+    .Take(size).ToListAsync();</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th>Offset (Skip/Take)</th><th>Keyset (Where key &gt; last)</th></tr>
+        <tr><td>Deep page speed</td><td>Slow (O(offset))</td><td>Constant, index seek</td></tr>
+        <tr><td>Page number jump</td><td>✅</td><td>❌ sirf next/prev</td></tr>
+        <tr><td>Insert/delete ke dauraan</td><td>Duplicate/missing items</td><td>Stable</td></tr>
+        <tr><td>Best for</td><td>Admin grid, chhota data</td><td>Infinite scroll, feeds, APIs, bada data</td></tr>
+        <tr><td>Zaroori</td><td>Deterministic <code>OrderBy</code></td><td>Unique + indexed sort key</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// 🔍 SQL dekhna: bina DB hit kiye</span>
+<span class="kw">var</span> q = db.Products.Where(p =&gt; p.Price &gt; min).OrderBy(p =&gt; p.Name);
+Console.WriteLine(q.ToQueryString());
+<span class="cm">// DECLARE @__min_0 decimal(18,2) = 500.0;</span>
+<span class="cm">// SELECT ... FROM [Products] AS [p] WHERE [p].[Price] &gt; @__min_0 ORDER BY [p].[Name]</span>
+
+<span class="cm">// Ya poora logging (dev only: sensitive data!)</span>
+<span class="cm">// options.LogTo(Console.WriteLine, LogLevel.Information).EnableSensitiveDataLogging();</span>
+
+<span class="cm">// 🚨 AsEnumerable trap recap: ye teeno SELECT * FROM Products karte hain</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">Product</span>&gt; a = db.Products;            a.Where(p =&gt; p.Price &gt; 100).ToList();
+db.Products.AsEnumerable().Where(p =&gt; p.Price &gt; 100).ToList();
+Helper(db.Products);   <span class="cm">// void Helper(IEnumerable&lt;Product&gt; src) =&gt; src.Where(...).Count();</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Kaise pakdoge?</b>Code mein <code>IEnumerable</code> dekh ke koi error nahi aata. Signs: logs mein bina <code>WHERE</code>/<code>TOP</code> wala SQL, endpoint ki memory/latency data ke saath badhti hai, Application Insights mein bada "rows read". Code review rule: DB se aane wala data jab tak filter na ho, uska type <code>IQueryable</code> hi rahe.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: API/method return types: kya return karein?</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Return type</th><th>Caller kya kar sakta hai</th><th>Kab use karo</th></tr>
+        <tr><td><code>IQueryable&lt;T&gt;</code></td><td>Aur query compose (SQL mein)</td><td>Sirf data layer ke andar / OData type scenarios</td></tr>
+        <tr><td><code>IEnumerable&lt;T&gt;</code></td><td>Sirf iterate (lazy ho sakta hai!)</td><td>Streaming/lazy sequence ya bahut flexible input parameter</td></tr>
+        <tr><td><code>IAsyncEnumerable&lt;T&gt;</code></td><td><code>await foreach</code> streaming</td><td>Bada export, server-side streaming</td></tr>
+        <tr><td><code>IReadOnlyCollection&lt;T&gt;</code> / <code>IReadOnlyList&lt;T&gt;</code></td><td>Count + (index) + iterate, modify nahi</td><td>✅ Service/API se materialized result (best default)</td></tr>
+        <tr><td><code>ICollection&lt;T&gt;</code></td><td>Count, Add, Remove, Contains</td><td>Caller ko add/remove karne dena ho (EF navigation properties)</td></tr>
+        <tr><td><code>IList&lt;T&gt;</code></td><td>Upar sab + index se get/set, Insert</td><td>Caller ko position-based modify chahiye</td></tr>
+        <tr><td><code>List&lt;T&gt;</code> / <code>T[]</code></td><td>Sab kuch (concrete)</td><td>Private/internal code, ya jab concrete type chahiye</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Rule: <b>input parameters mein generous</b> (jitna general ho sake: <code>IEnumerable&lt;T&gt;</code>), <b>return mein specific aur honest</b> (<code>IReadOnlyList&lt;T&gt;</code>: "ye already materialized hai, count sasta hai, multiple enumeration safe").</li>
+      <li class="step">Service se <code>IEnumerable&lt;T&gt;</code> return kiya aur andar lazy query thi → caller ke har <code>foreach</code>/<code>Count()</code> pe DB hit, ya DbContext dispose ke baad <code>ObjectDisposedException</code>.</li>
+      <li class="step">EF entity mein collection navigation ko <code>ICollection&lt;T&gt;</code> rakhte hain (EF ko Add karna hota hai), lekin API DTO mein <code>IReadOnlyList&lt;T&gt;</code> ya array.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IProductService</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">ProductDto</span>&gt;&gt; SearchAsync(<span class="ty">ProductFilter</span> f, <span class="ty">CancellationToken</span> ct);  <span class="cm">// ✅ materialized</span>
+    <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">ProductDto</span>&gt; ExportAsync(<span class="ty">CancellationToken</span> ct);                       <span class="cm">// ✅ streaming, intent clear</span>
+    <span class="cm">// ❌ IQueryable&lt;Product&gt; GetAll();  → EF leak, entity leak, lifetime issue</span>
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Repository mein IQueryable</th><th>👍 Pros</th><th>👎 Cons</th></tr>
+        <tr><td>Performance</td><td>Caller ke filter/paging bhi SQL mein</td><td>Caller untranslatable code likh de to runtime exception</td></tr>
+        <tr><td>Maintainability</td><td>Kam methods, DRY</td><td>Query logic controllers/UI mein bikhar jaata hai, N+1 kahin bhi</td></tr>
+        <tr><td>Testing</td><td>In-memory <code>AsQueryable()</code> se easy fake</td><td>Fake LINQ to Objects chalata hai: translation bugs production mein milte hain (Testcontainers / SQLite se integration test karo)</td></tr>
+        <tr><td>Security</td><td>-</td><td>Caller kisi bhi column/row tak pahunch sakta hai (tenant filter bhool gaye to data leak; Global Query Filters madad karte hain)</td></tr>
+        <tr><td>Alternative</td><td colspan="2">Specification pattern, <code>IQueryable</code> extension methods (<code>.ActiveOnly()</code>, <code>.ForTenant(id)</code>), ya query objects / CQRS read handlers</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Har puzzle mein socho: "SQL kya banega aur kitni baar DB hit hoga?"</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: static type ka khel</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">Product</span>&gt; q = db.Products;
+<span class="kw">int</span> cnt = q.Count(p =&gt; p.Price &gt; 100);
+<span class="cm">// Kaunsa SQL chala?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><code>SELECT [p].[Id], [p].[Name], [p].[Price], ... FROM [Products] AS [p]</code>: <b>bina WHERE, bina COUNT</b>. <code>Enumerable.Count</code> chala, saari rows memory mein aayi, ginti C# ne ki. <code>IQueryable</code> hota to <code>SELECT COUNT(*) ... WHERE [p].[Price] &gt; 100</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: kitne round-trips?</span>
+<span class="kw">var</span> q = db.Products.Where(p =&gt; p.Price &gt; 100);
+<span class="kw">var</span> total = <span class="kw">await</span> q.CountAsync();
+<span class="kw">var</span> items = <span class="kw">await</span> q.OrderBy(p =&gt; p.Id).Take(10).ToListAsync();
+<span class="kw">var</span> any   = <span class="kw">await</span> q.AnyAsync();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>3 round-trips</b>: <code>COUNT(*)</code>, <code>SELECT TOP(10) ... ORDER BY</code>, aur <code>EXISTS</code> (<code>CASE WHEN EXISTS(...)</code>). <code>q</code> sirf query hai, result nahi. Har terminal operator nayi SQL bhejta hai. (Yahan <code>any</code> ki zaroorat hi nahi thi: <code>total &gt; 0</code> se pata chal jaata.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: captured variable + IQueryable</span>
+<span class="kw">decimal</span> min = 100;
+<span class="kw">var</span> q = db.Products.Where(p =&gt; p.Price &gt; min);
+min = 500;
+<span class="kw">var</span> list = <span class="kw">await</span> q.ToListAsync();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Price &gt; 500</b> wale products. Tree mein <code>min</code> closure field ka reference hai; execution ke waqt EF uski current value padh ke parameter <code>@__min_0 = 500</code> bhejta hai. SQL mein literal 100/500 nahi, parameter hota hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: client evaluation</span>
+<span class="kw">var</span> a = <span class="kw">await</span> db.Products.Select(p =&gt; <span class="kw">new</span> { p.Name, Tag = Badge(p.Price) }).ToListAsync();
+<span class="kw">var</span> b = <span class="kw">await</span> db.Products.Where(p =&gt; Badge(p.Price) == <span class="st">"💎"</span>).ToListAsync();
+<span class="cm">// Badge() ek normal C# static method hai</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>a chalega, b 💥 InvalidOperationException</b> ("could not be translated"). EF Core 3+ sirf <b>top-level Select</b> mein client method allow karta hai (SQL <code>Name, Price</code> laata hai, Badge memory mein). <code>Where</code> mein translate karna zaroori hai, warna poori table laani padti, isliye EF mana kar deta hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: tracking aur identity</span>
+<span class="kw">var</span> a = <span class="kw">await</span> db.Products.AsNoTracking().FirstAsync(p =&gt; p.Id == 1);
+<span class="kw">var</span> b = <span class="kw">await</span> db.Products.AsNoTracking().FirstAsync(p =&gt; p.Id == 1);
+<span class="kw">var</span> c = <span class="kw">await</span> db.Products.FirstAsync(p =&gt; p.Id == 1);
+<span class="kw">var</span> d = <span class="kw">await</span> db.Products.FirstAsync(p =&gt; p.Id == 1);
+Console.WriteLine(<span class="st">$"</span>{ReferenceEquals(a, b)} {ReferenceEquals(c, d)}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>False True</b>. NoTracking har baar naya object banata hai. Tracking query mein bhi DB pe <b>dono baar SQL jaata hai</b>, lekin EF identity map mein Id=1 pehle se tracked paata hai to wahi instance return karta hai (DB ki nayi values se overwrite bhi nahi karta). Sirf <code>FindAsync</code> tracked entity mile to DB hit skip karta hai.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: IQueryable bhi deferred hai?</b> → Haan. Terminal operator (<code>ToListAsync</code>, <code>CountAsync</code>, <code>foreach</code>) pe hi SQL jaata hai.</li>
+      <li class="step"><b>Q: <code>list.AsQueryable()</code> kya karta hai?</b> → <code>EnumerableQuery&lt;T&gt;</code> wrapper: expression tree banta hai, lekin execute LINQ to Objects se hota hai. DB nahi, translation test bhi nahi.</li>
+      <li class="step"><b>Q: Include ke baad Select kiya to?</b> → Projection mein Include <b>ignore</b> hota hai. Select mein jo navigation use kiya, wahi JOIN banta hai.</li>
+      <li class="step"><b>Q: <code>ids.Contains(x.Id)</code> SQL mein kya banta hai?</b> → <code>IN (...)</code>. EF Core 8/9 SQL Server pe list ko ek JSON parameter (<code>OPENJSON</code>) bana deta hai taaki plan cache reuse ho (EF 10 mein default phir se multiple parameters hai).</li>
+      <li class="step"><b>Q: Find vs FirstOrDefault?</b> → <code>Find</code> primary key se, pehle change tracker check karta hai (mila to DB hit nahi). <code>FirstOrDefault</code> hamesha query chalata hai, kisi bhi condition pe.</li>
+      <li class="step"><b>Q: Ek DbContext pe do queries parallel (<code>Task.WhenAll</code>)?</b> → ❌ <code>InvalidOperationException</code>: DbContext thread-safe nahi. Alag context (<code>IDbContextFactory</code>) lo.</li>
+      <li class="step"><b>Q: Bulk update ke liye entities load karna zaroori hai?</b> → Nahi. EF Core 7+ <code>ExecuteUpdateAsync</code>/<code>ExecuteDeleteAsync</code> seedha SQL UPDATE/DELETE (change tracker bypass).</li>
+      <li class="step"><b>Q: Expression lambda mein <code>?.</code> kyun nahi likh sakte?</b> → Expression trees C# ke naye operators (null-propagating, statement bodies) support nahi karte. EF mein navigation null-safe waise bhi hai (LEFT JOIN null deta hai).</li>
+      <li class="step"><b>Q: Skip/Take bina OrderBy?</b> → EF warning deta hai: result order non-deterministic, pages mein duplicate/missing rows. Hamesha unique key pe sort karo.</li>
+      <li class="step"><b>Q: Global Query Filter kya hai?</b> → <code>modelBuilder.Entity&lt;T&gt;().HasQueryFilter(x =&gt; !x.IsDeleted)</code>: har IQueryable pe automatic WHERE (soft delete, multi-tenant). <code>IgnoreQueryFilters()</code> se bypass.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. IEnumerable aur IQueryable mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kirana store: poori dukaan mangwana vs list bhejna. 3 points: kahan chalta hai, lambda kis form mein, provider kaun.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono deferred execution support karte hain, lekin fark ye hai ki query kahan execute hoti hai. <code>IEnumerable&lt;T&gt;</code> ke operators <code>Enumerable</code> class se aate hain, <code>Func</code> delegates lete hain aur app ki memory mein chalte hain, isliye ye in-memory collections ke liye hai. <code>IQueryable&lt;T&gt;</code> <code>IEnumerable</code> ko inherit karta hai, uske operators <code>Expression&lt;Func&gt;</code> yaani expression trees lete hain, aur ek query provider, jaise EF Core, us tree ko SQL mein translate karke database pe chalata hai. Practical impact ye hai ki agar maine DbSet ko IEnumerable treat kar diya, to filter SQL mein nahi jaayega, poori table load hogi. Isliye DB queries main IQueryable pe compose karta hoon aur end mein <code>ToListAsync</code> karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition ke baad turant <b>practical impact</b> ("poori table load ho jaayegi") bolo. Interviewer yahi sunna chahta hai ki aapne real mein ye galti dekhi/bachayi hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Expression tree kya hai? Func aur Expression&lt;Func&gt; mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Func = seal band dabba (sirf chala sakte ho). Expression = khuli chitthi (padh ke translate kar sakte ho).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Same lambda do roop mein compile ho sakta hai. Agar target type <code>Func&lt;T,bool&gt;</code> hai, to compiler IL code banata hai jo sirf execute ho sakta hai. Agar target <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> hai, to compiler ek data structure banata hai, yaani expression tree, jisme nodes hote hain jaise parameter, member access, constant, binary operator. Kyunki ye data hai, EF Core jaise provider use runtime pe padh ke SQL bana sakte hain. Zaroorat ho to <code>Compile()</code> karke tree ko delegate mein bhi badal sakte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Code as data" phrase use karo. Bonus: "isliye custom C# methods SQL mein translate nahi hote".</div>
+    </details>
+
+    <details class="step"><summary>Q3. db.Products.ToList().Where(...) aur db.Products.Where(...).ToList() mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ToList ek deewar hai. Deewar se pehle = SQL. Deewar ke baad = memory.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle wale mein <code>ToList()</code> turant execute ho jaata hai, to bina WHERE ke poori Products table memory mein load hoti hai, aur phir <code>Where</code> LINQ to Objects se C# mein filter karta hai. Doosre mein <code>Where</code> IQueryable pe laga, to filter SQL ke WHERE clause mein gaya aur DB ne sirf matching rows bheji. Badi table pe pehla approach network, memory aur GC pressure teeno badha deta hai. Rule ye hai ki materialization, yaani ToList, ToArray, AsEnumerable, jitna late ho sake utna late karo. Sirf tab jaan-boojh ke AsEnumerable lagao jab aage ka logic SQL mein translate na ho sake."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye code-review type sawal hai. Answer ko "rule of thumb" pe khatam karo: "materialize as late as possible".</div>
+    </details>
+
+    <details class="step"><summary>Q4. Kya repository se IQueryable return karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Opinion question hai. Dono side bolo, phir apni preference reason ke saath.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Iske dono side hain. IQueryable return karne se caller flexible tareeke se filtering, paging aur projection jod sakta hai aur sab ek efficient SQL banta hai. Lekin ye leaky abstraction hai: caller ko EF Core ke translation rules pata hone chahiye, query logic poore app mein bikhar jaata hai, aur DbContext dispose ke baad enumerate karne pe error aata hai. Mera approach ye hai ki repository ya service ke andar IQueryable use karta hoon, lekin bahar specific methods se materialized DTOs return karta hoon. Reusable filters ke liye Specification pattern ya IQueryable extension methods use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"It depends" pe mat ruko. "Dono side + meri preference + kyun" = senior answer.</div>
+    </details>
+
+    <details class="step"><summary>Q5. N+1 problem kya hai aur EF Core mein kaise fix karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dukaan pe 100 cheezein ek-ek trip mein laana vs ek hi trip mein list le jaana.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"N+1 tab hota hai jab ek query se N parent records aate hain aur phir har parent ke related data ke liye ek alag query chalti hai, total N+1 round-trips. Ye mostly lazy loading se, ya loop ke andar DB call karne se hota hai. Fix ke liye main eager loading yaani <code>Include</code> use karta hoon, ya better, <code>Select</code> projection se sirf zaroori columns ek JOIN query mein laata hoon. Multiple collection includes hon to <code>AsSplitQuery</code> se cartesian explosion avoid karta hoon. Detect karne ke liye EF Core logging ya Application Insights mein query count dekhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Cause + 2 fixes + "kaise detect kiya" bolo. Detection wali line experience dikhati hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. AsNoTracking() kab use karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Library se kitaab sirf padhne ke liye li to register mein entry kyun? Tracking = register.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"EF Core by default query ki gayi entities ko change tracker mein snapshot ke saath rakhta hai taaki <code>SaveChanges</code> pe changes detect ho sakein. Read-only scenarios, jaise GET APIs, reports ya dashboards, mein ye unnecessary memory aur CPU cost hai. Wahan main <code>AsNoTracking()</code> lagata hoon, ya context level pe default NoTracking set karta hoon. Jab entity update karni ho, tab tracking chahiye. Aur agar main DTO mein projection kar raha hoon to wo waise bhi track nahi hota."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kab use karo" ke saath "kab mat karo" (update scenario) bhi bolo. Balanced lagta hai.</div>
+    </details>
+
+          <details class="step"><summary>Q7. EF Core ek LINQ query ko SQL mein kaise badalta hai? IQueryProvider aur ExpressionVisitor ka role?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>IQueryable = chitthi (Expression) + daakiya (Provider). Har Where/Select chitthi mein ek line jodta hai. foreach pe daakiya chitthi padh ke (Visitor) SQL bhasha mein likhta hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>IQueryable</code> ke paas teen cheezein hain: <code>Expression</code>, <code>ElementType</code> aur <code>Provider</code>. <code>Queryable.Where</code> jaise operators kuch execute nahi karte, bas current expression ko ek <code>MethodCallExpression</code> mein wrap karke <code>Provider.CreateQuery</code> se naya IQueryable dete hain. Jab enumerate hota hai, provider, yahan EF Core, poore expression tree ko <code>ExpressionVisitor</code> based pipeline se walk karta hai: captured variables ko parameters banata hai, navigations ko joins mein expand karta hai, phir provider-specific SQL generate karta hai. Translation shape ke basis pe cache hoti hai. Jo node translate na ho, jaise custom C# method, wahan EF exception deta hai. Main ise samjhane ke liye ek mini visitor bhi likh sakta hoon jo <code>VisitBinary</code>, <code>VisitMember</code>, <code>VisitConstant</code> override karke WHERE clause banata hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"CreateQuery vs Execute" ka fark bolo (Where vs Count). Ye depth bahut kam candidates dikhate hain.</div>
+          </details>
+
+          <details class="step"><summary>Q8. EF Core mein client evaluation kya hai? EF Core 3 ke baad kya badla?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle translator chupchaap "ye line samajh nahi aayi, poori file ghar le chalo" kar deta tha. Ab wo seedha bolta hai "ye nahi hoga, khud decide karo".</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Client evaluation matlab query ka wo hissa jo SQL mein translate nahi hota, use app memory mein chalana. EF Core 2.x ye silently karta tha, sirf warning deta tha, jisse production mein poori tables load ho jaati thi. EF Core 3.0 se ye breaking change aaya: ab untranslatable expression pe <code>InvalidOperationException</code> aata hai. Sirf top-level, yaani aakhri <code>Select</code> projection mein client methods allowed hain, kyunki wahan data already filtered aa chuka hota hai. Fix ke liye ya to logic ko translatable expression mein likhta hoon, reusable <code>Expression&lt;Func&gt;</code> banata hoon, ya pehle DB-side filter laga ke jaan-boojh ke <code>AsEnumerable</code>/<code>AsAsyncEnumerable</code> karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Breaking change in 3.0" aur "top-level projection exception" dono bolo. Version-specific detail credibility badhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. (Coding, EF Core) Second highest salary aur department-wise employee count aisi query mein likho jo poori SQL mein chale.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Same LINQ jo memory mein chalta hai, IQueryable pe SQL banega. Bas translatable operators use karo aur materialize end mein.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Second highest ke liye: <code>await db.Employees.Select(e =&gt; (decimal?)e.Salary).Distinct().OrderByDescending(s =&gt; s).Skip(1).FirstOrDefaultAsync()</code>. Ye SQL mein <code>DISTINCT</code>, <code>ORDER BY DESC</code> aur <code>OFFSET 1 ROWS FETCH NEXT 1</code> ban jaata hai, aur nullable cast se agar second salary na ho to null aata hai. Department count ke liye: <code>db.Employees.GroupBy(e =&gt; e.DeptId).Select(g =&gt; new { DeptId = g.Key, Count = g.Count(), Max = g.Max(e =&gt; e.Salary) }).ToListAsync()</code>, jo <code>GROUP BY</code> with aggregates banta hai. Agar dept name chahiye aur zero-employee wale dept bhi, to main <code>db.Departments.Select(d =&gt; new { d.Name, Count = d.Employees.Count() })</code> likhta hoon, jo correlated subquery ya LEFT JOIN banata hai. Verify karne ke liye <code>ToQueryString()</code> dekhta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Zero-employee departments" wala twist khud bolo: ye dikhata hai ki aap GROUP BY (inner) vs navigation count (outer) ka fark samajhte ho.</div>
+          </details>
+
+          <details class="step"><summary>Q10. (Coding, EF Core) Left join likho (har customer + uske orders ka total, chahe order na ho), aur duplicate emails dhoondho.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Left join = GroupJoin + DefaultIfEmpty, ya navigation property (EF khud LEFT JOIN banata hai). Duplicates = GROUP BY + HAVING COUNT &gt; 1.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Navigation property ho to sabse clean: <code>db.Customers.Select(c =&gt; new { c.Name, Total = c.Orders.Sum(o =&gt; (decimal?)o.Total) ?? 0 })</code>. Bina navigation ke query syntax: <code>from c in db.Customers join o in db.Orders on c.Id equals o.CustomerId into og from o in og.DefaultIfEmpty() select new { c.Name, OrderId = (int?)o.Id }</code>, jo SQL <code>LEFT JOIN</code> banata hai; nullable cast zaroori hai kyunki unmatched row mein value null hogi. Duplicate emails ke liye: <code>db.Users.GroupBy(u =&gt; u.Email).Where(g =&gt; g.Count() &gt; 1).Select(g =&gt; new { Email = g.Key, Count = g.Count() })</code>, jo <code>GROUP BY Email HAVING COUNT(*) &gt; 1</code> mein translate hota hai. Real fix ke liye Email pe unique index lagata hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein "root cause fix: unique index" bolna aapko sirf coder nahi, engineer dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q11. Include vs projection, cartesian explosion aur AsSplitQuery samjhao.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek order ki 50 lines × 10 payments = 500 rows, ek hi order ke liye. Split query = teen alag chhoti lists mangwao, ek badi multiplied list nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Include</code>/<code>ThenInclude</code> poore entity graph ko eager load karta hai, tracking ke saath, jo update scenarios ke liye theek hai. Lekin by default EF ek single SQL banata hai, aur do ya zyada collection navigations include karne pe JOINs ki wajah se rows multiply ho jaati hain, ise cartesian explosion kehte hain. <code>AsSplitQuery()</code> har collection ke liye alag SQL bhejta hai: zyada round-trips, lekin duplication nahi; trade-off ye hai ki queries ke beech data consistency guarantee nahi, aur paging ke saath unique ordering chahiye. Read-only APIs ke liye main <code>Select</code> projection prefer karta hoon: sirf zaroori columns, no tracking, no over-fetching, aur Include ki zaroorat hi nahi."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen options ko use-case se jodo: update → Include, multiple collections → Split, read API → projection.</div>
+          </details>
+
+          <details class="step"><summary>Q12. Pagination kaise implement karoge? Skip/Take aur keyset pagination mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Offset = kitaab ke page 500 pe jaane ke liye 499 page palto. Keyset = bookmark se seedha wahin kholo.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Offset pagination <code>OrderBy(...).Skip((page-1)*size).Take(size)</code> hai jo SQL <code>OFFSET FETCH</code> banata hai. Simple hai aur page number jump support karta hai, lekin deep pages pe DB ko saari skipped rows scan karni padti hain, aur beech mein insert hone pe items repeat ya miss ho sakte hain. Keyset ya seek pagination mein last seen key yaad rakhte hain aur <code>Where(p =&gt; p.Id &gt; lastId).OrderBy(p =&gt; p.Id).Take(size)</code> karte hain, jo index seek use karta hai aur har page pe constant speed deta hai. Composite sort ke liye tie-breaker (Id) zaroori hai. Main admin grids ke liye offset aur feeds, infinite scroll ya bade APIs ke liye keyset use karta hoon. Dono mein deterministic <code>OrderBy</code> mandatory hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Deep page O(offset)" aur "unstable under inserts" dono problems bolo, phir use-case wise choice. Ye system-design flavour deta hai.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step"><code>IQueryable</code> = <code>Expression</code> + <code>Provider</code>. Operators tree banate hain (<code>CreateQuery</code>), terminal operators <code>Execute</code> karte hain. Visitor tree → SQL.</li>
+            <li class="step">Tree nodes: <code>x =&gt; x.Price &gt; 100</code> = Lambda → Binary(GreaterThan) → Member(Price) + Constant(100). Captured variable → SQL parameter.</li>
+            <li class="step">EF Core 3+: untranslatable = exception. Client code sirf top-level <code>Select</code> mein.</li>
+            <li class="step">Read API = <code>Select</code> DTO projection + <code>AsNoTracking</code>. Multiple collection Include = <code>AsSplitQuery</code>. N+1 = loop/lazy loading → projection ya ek batch query.</li>
+            <li class="step"><code>ToListAsync</code> = buffer, <code>AsAsyncEnumerable</code> + <code>await foreach</code> = stream. Hot path = <code>EF.CompileAsyncQuery</code>.</li>
+            <li class="step"><code>AsNoTracking</code> = duplicates instances; <code>AsNoTrackingWithIdentityResolution</code> = no tracking + same instance.</li>
+            <li class="step">Paging: Skip/Take (simple, deep pages slow) vs keyset (<code>Where Id &gt; last</code>, fast + stable). <code>ToQueryString()</code> se SQL dekho.</li>
+            <li class="step">Raw SQL: <code>FromSql($"...{x}")</code> safe (parameters). <code>FromSqlRaw</code> + string concat = SQL injection.</li>
+            <li class="step">Return types: andar <code>IQueryable</code>, bahar <code>IReadOnlyList&lt;Dto&gt;</code> ya <code>IAsyncEnumerable&lt;Dto&gt;</code>. <code>IEnumerable</code> over DbSet = silent full table load.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-linq-basics.html">◀ Pichla: 🧮 LINQ Basics</a>
+    <a href="../10-Extension-Methods/index.html">Agla topic: Extension Methods ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const dbData = [
+    ['Pen', 20], ['Laptop', 85000], ['Mouse', 600], ['Phone', 72000], ['Bag', 1500], ['Cable', 300],
+    ['Camera', 55000], ['Book', 450], ['Chair', 7000], ['Lamp', 900], ['Desk', 12000], ['Mug', 250]
+  ];
+  let dbRun = 0;
+  function resetDbStage() {
+    const $ = id => document.getElementById(id);
+    $('dbRows').innerHTML = dbData.map((r, i) => '<span class="r" id="dr' + i + '">' + r[0] + ' ₹' + r[1] + '</span>').join('');
+    $('appRows').innerHTML = '';
+    ['stRows','stRes'].forEach(id => $(id).textContent = '0');
+    $('stWhere').textContent = '-';
+    ['pDb','pApp'].forEach(id => $(id).classList.remove('busy'));
+  }
+  function playDb(mode) {
+    const run = ++dbRun;
+    const $ = id => document.getElementById(id);
+    const log = $('sqlLog');
+    resetDbStage();
+    const later = (fn, ms) => setTimeout(() => { if (run === dbRun) fn(); }, ms);
+    const matches = dbData.map((r, i) => r[1] > 50000 ? i : -1).filter(i => i >= 0);
+    if (mode === 'enum') {
+      log.textContent = '-- IEnumerable: Enumerable.Where (Func) → EF ko filter pata hi nahi\nSELECT [p].[Id], [p].[Name], [p].[Price]\nFROM [Products] AS [p]\n-- ⚠️ koi WHERE nahi! Poori table aa rahi hai...';
+      $('pDb').classList.add('busy');
+      dbData.forEach((r, i) => later(() => {
+        $('pApp').classList.add('busy');
+        $('appRows').insertAdjacentHTML('beforeend', '<span class="r arrive" id="ar' + i + '">' + r[0] + ' ₹' + r[1] + '</span>');
+        $('stRows').textContent = i + 1;
+      }, 500 + i * 220));
+      const t = 500 + dbData.length * 220 + 400;
+      later(() => {
+        $('pDb').classList.remove('busy');
+        $('stWhere').textContent = '🧠 App';
+        dbData.forEach((r, i) => $('ar' + i).classList.add(r[1] > 50000 ? 'match' : 'drop'));
+        $('stRes').textContent = matches.length;
+        log.textContent += '\n\n-- C# memory mein filter: ' + dbData.length + ' rows aayi, ' + (dbData.length - matches.length) + ' phenk di, ' + matches.length + ' bachi. 😓 Waste!';
+      }, t);
+    } else {
+      log.textContent = '-- IQueryable: Queryable.Where (Expression) → EF Core ne SQL banaya\nSELECT [p].[Id], [p].[Name], [p].[Price]\nFROM [Products] AS [p]\nWHERE [p].[Price] > 50000.0';
+      $('pDb').classList.add('busy');
+      later(() => { $('stWhere').textContent = '🗄️ SQL'; dbData.forEach((r, i) => $('dr' + i).classList.add(r[1] > 50000 ? 'match' : 'used')); }, 600);
+      matches.forEach((i, k) => later(() => {
+        $('pApp').classList.add('busy');
+        $('appRows').insertAdjacentHTML('beforeend', '<span class="r match arrive">' + dbData[i][0] + ' ₹' + dbData[i][1] + '</span>');
+        $('stRows').textContent = k + 1; $('stRes').textContent = k + 1;
+      }, 1300 + k * 350));
+      later(() => { $('pDb').classList.remove('busy'); log.textContent += '\n\n-- DB ne khud filter kiya (index bhi use kar sakta hai). Sirf ' + matches.length + ' rows network pe aayi. 🚀'; }, 1300 + matches.length * 350 + 300);
+    }
+  }
+  function playEnumerable() { playDb('enum'); }
+  function playQueryable() { playDb('query'); }
+
+  let treeRun = 0;
+  function playExprTree() {
+    const run = ++treeRun;
+    const bb = document.getElementById('bb');
+    const ids = ['n1','n2','n3','n4','n5'];
+    bb.classList.remove('on');
+    ids.forEach(id => document.getElementById(id).classList.remove('on'));
+    setTimeout(() => { if (run === treeRun) bb.classList.add('on'); }, 200);
+    ids.forEach((id, i) => setTimeout(() => { if (run === treeRun) document.getElementById(id).classList.add('on'); }, 700 + i * 550));
+  }
+
+  let trapRun = 0;
+  function playTrap(ops, cutIndex, sql, rows, res) {
+    const run = ++trapRun;
+    const pipe = document.getElementById('pipe'), log = document.getElementById('trapLog');
+    pipe.innerHTML = ops.map((o, i) => (i ? '<span>→</span>' : '') + '<span class="op" id="op' + i + '">' + o + '</span>').join('');
+    document.getElementById('tRows').textContent = '0';
+    document.getElementById('tRes').textContent = '0';
+    log.textContent = '-- Pipeline chal rahi hai...';
+    ops.forEach((o, i) => setTimeout(() => {
+      if (run !== trapRun) return;
+      document.getElementById('op' + i).classList.add(i < cutIndex ? 'db' : (i === cutIndex ? 'cut' : 'mem'));
+      if (i === cutIndex) { log.textContent = sql; document.getElementById('tRows').textContent = rows; }
+    }, 300 + i * 600));
+    setTimeout(() => { if (run === trapRun) document.getElementById('tRes').textContent = res; }, 300 + ops.length * 600);
+  }
+  function playTrapBad() {
+    playTrap(['db.Products', '.ToList()', '.Where(p =&gt; p.IsActive)', '.OrderBy(p =&gt; p.Price)', '.Take(10)'], 1,
+      '-- ❌ ToList() pehle hi aa gaya → baaki sab memory mein\nSELECT [p].[Id], [p].[IsActive], [p].[Name], [p].[Price]\nFROM [Products] AS [p]\n-- 1,00,000 rows aa gayi! Where/OrderBy/Take C# mein chalenge.', '1,00,000', '10');
+  }
+  function playTrapGood() {
+    playTrap(['db.Products', '.Where(p =&gt; p.IsActive)', '.OrderBy(p =&gt; p.Price)', '.Take(10)', '.ToListAsync()'], 4,
+      '-- ✅ Saara composition SQL mein\nSELECT TOP(@__p_0) [p].[Id], [p].[IsActive], [p].[Name], [p].[Price]\nFROM [Products] AS [p]\nWHERE [p].[IsActive] = CAST(1 AS bit)\nORDER BY [p].[Price]\n-- Sirf 10 rows network pe. 🚀', '10', '10');
+  }
+  function playTrapMixed() {
+    playTrap(['db.Products', '.Where(p =&gt; p.IsActive)', '.AsEnumerable()', '.Where(p =&gt; IsPremium(p))', '.ToList()'], 2,
+      '-- 🤔 Jo translate ho sakta tha wo SQL mein, custom logic memory mein\nSELECT [p].[Id], [p].[IsActive], [p].[Name], [p].[Price]\nFROM [Products] AS [p]\nWHERE [p].[IsActive] = CAST(1 AS bit)\n-- 8,000 active rows aayi, IsPremium() C# mein chala.', '8,000', '1,200');
+  }
+
+  let etToken = 0;
+  function playExprNodes() {
+    const run = ++etToken;
+    const $ = id => document.getElementById(id);
+    const log = $('etLog'), sql = $('etSql');
+    if (!log) return;
+    const ids = ['et1','et2','et3','et4','et5'];
+    ids.forEach(id => $(id).classList.remove('on', 'visit', 'done'));
+    sql.textContent = 'SQL: ';
+    log.textContent = '// Phase 1: compiler tree banata hai (leaf se root tak)';
+    const visit = id => { ids.forEach(i => $(i).classList.remove('visit')); if (id) $(id).classList.add('visit'); };
+    const ev = [
+      () => { $('et5').classList.add('on'); log.textContent += '\n🧱 Expression.Parameter(typeof(Item), "x")'; },
+      () => { $('et3').classList.add('on'); log.textContent += '\n🧱 Expression.Property(x, "Price")  → MemberExpression'; },
+      () => { $('et4').classList.add('on'); log.textContent += '\n🧱 Expression.Constant(100)  → ConstantExpression'; },
+      () => { $('et2').classList.add('on'); log.textContent += '\n🧱 Expression.GreaterThan(left, right)  → BinaryExpression'; },
+      () => { $('et1').classList.add('on'); log.textContent += '\n🧱 Expression.Lambda(body, x)  ✅ tree ready (ye DATA hai, code nahi)'; },
+      () => { log.textContent += '\n\n// Phase 2: provider ka ExpressionVisitor tree walk karta hai'; visit('et1'); log.textContent += '\n👣 VisitLambda → body pe jao'; },
+      () => { visit('et2'); log.textContent += '\n👣 VisitBinary (GreaterThan) → pehle Left visit karo'; },
+      () => { visit('et3'); log.textContent += '\n👣 VisitMember: Price'; },
+      () => { visit('et5'); log.textContent += '\n👣 VisitParameter: x → table alias [x]'; sql.textContent = 'SQL: [x].[Price]'; $('et5').classList.add('done'); $('et3').classList.add('done'); },
+      () => { visit('et2'); log.textContent += '\n👣 wapas Binary: GreaterThan → " > "'; sql.textContent = 'SQL: [x].[Price] >'; },
+      () => { visit('et4'); log.textContent += '\n👣 VisitConstant: 100 (captured variable hota to @__p_0 parameter)'; sql.textContent = 'SQL: [x].[Price] > 100'; $('et4').classList.add('done'); },
+      () => { visit(null); ids.forEach(i => $(i).classList.add('done')); sql.textContent = 'SQL: SELECT ... FROM [Items] AS [x] WHERE [x].[Price] > 100'; log.textContent += '\n🏁 Translation complete. Koi node samajh na aata (jaise IsPremium(x)) to yahin "could not be translated" exception.'; }
+    ];
+    ev.forEach((fn, k) => setTimeout(() => { if (run === etToken) fn(); }, 300 + k * 700));
+  }
+
+  renderQuiz('quiz', [
+    { q: "IQueryable&lt;T&gt; ke Where method ka predicate parameter kis type ka hota hai?", o: ["Func<T, bool>", "Expression<Func<T, bool>>", "Predicate<T>", "Action<T>"], a: 1, why: "Expression tree data hai, jise provider (EF Core) SQL mein translate karta hai." },
+    { q: "IEnumerable&lt;Product&gt; src = db.Products; src.Where(p =&gt; p.Price &gt; 100).ToList(); Kya SQL banega?", o: ["SELECT ... WHERE Price > 100", "SELECT ... FROM Products (bina WHERE)", "Compile error", "Koi SQL nahi chalega"], a: 1, why: "Static type IEnumerable hai, to Enumerable.Where chala. EF ko filter pata hi nahi chala." },
+    { q: "Read-only GET API mein list laate waqt kya lagana accha hai?", o: ["AsTracking()", "AsNoTracking()", "Include() har jagah", "ToList() sabse pehle"], a: 1, why: "Change tracker ka overhead bachta hai." },
+    { q: "100 orders laaye aur loop mein har order ka Customer lazy load hua. Ise kya kehte hain?", o: ["Cartesian explosion", "N+1 problem", "Deadlock", "Client evaluation"], a: 1, why: "1 + N queries. Fix: Include ya Select projection." },
+    { q: "AsEnumerable() kab jaan-boojh ke lagana theek hai?", o: ["Hamesha query ke shuru mein", "Jab aage ka logic SQL mein translate na ho sake, aur pehle DB-side filter laga ho", "Kabhi nahi", "Sirf Count() ke pehle"], a: 1, why: "Pehle jitna ho sake SQL mein filter, phir custom C# logic memory mein." },
+    { q: "EF Core 8 mein db.Products.Where(p =&gt; MyCSharpMethod(p)).ToListAsync() chalane pe kya hoga?", o: ["Poori table load hogi aur memory mein filter hoga", "InvalidOperationException: could not be translated", "Compile error", "Method SQL function ban jaayega"], a: 1, why: "EF Core 3+ client evaluation sirf top-level Select mein allow karta hai." },
+    { q: "Page 5000 tak jaane wale infinite-scroll API ke liye best pagination?", o: ["Skip/Take (offset)", "Keyset: Where(p => p.Id > lastId).OrderBy(p => p.Id).Take(n)", "Poori table ToList karke memory mein page", "Random order + Take"], a: 1, why: "Keyset index seek use karta hai: har page constant speed, inserts ke dauraan stable." },
+    { q: "Order ke saath Lines aur Payments (2 collections) Include karne pe rows multiply ho rahi hain. Fix?", o: ["AsNoTracking()", "AsSplitQuery()", "ToQueryString()", "AsQueryable()"], a: 1, why: "Cartesian explosion: split query har collection ke liye alag SQL bhejta hai." }
+  ]);
+</script>
+</body>
+</html>

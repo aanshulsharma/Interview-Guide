@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧵 Task vs Thread | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  header { background: linear-gradient(135deg, #065f46, #6d28d9); }
+  .muted { color: var(--muted); font-size: .8rem; }
+  .item { display: inline-block; margin: 3px; padding: 3px 8px; border-radius: 14px; font-size: .78rem; background: #273449; border: 1px solid #475569; transition: background .3s; }
+  .item.cur { background: var(--yellow); color: #0f172a; font-weight: 700; animation: pop .35s; }
+  .item.ok { background: var(--green); color: #052e16; font-weight: 700; }
+  .item.bad { background: var(--red); color: #450a0a; font-weight: 700; }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  /* ThreadPool queues */
+  .gqbox { background: #0b1120; border: 2px solid var(--blue); border-radius: 10px; padding: 8px; margin-bottom: 10px; min-height: 52px; }
+  .gqbox h4, .worker h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .8rem; color: var(--blue); }
+  .pool { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+  .worker { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 130px; transition: border-color .3s, box-shadow .3s; }
+  .worker.busy { border-color: var(--yellow); box-shadow: 0 0 12px #facc1555; }
+  .worker.steal { border-color: var(--purple); box-shadow: 0 0 14px #c084fc77; }
+  .worker .slot { min-height: 30px; }
+  .worker .lq { min-height: 32px; border: 1px dashed #475569; border-radius: 8px; padding: 3px; margin-top: 6px; }
+  .worker .lq::before { content: "local queue"; display: block; font-size: .68rem; color: var(--muted); }
+  /* Starvation sim */
+  .threads { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 40px; }
+  .th { width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: .9rem; background: #334155; border: 1px solid #475569; transition: background .25s; }
+  .th.blk { background: #7f1d1d; border-color: var(--red); }
+  .th.cpu { background: #14532d; border-color: var(--green); }
+  .th.cont { background: #1e3a8a; border-color: var(--blue); }
+  .th.new { animation: pop .4s; outline: 2px solid var(--yellow); }
+  .qline { min-height: 30px; text-align: center; margin: 8px 0; }
+  .qdot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); margin: 2px; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 96px; border: 1px solid #334155; font-size: .8rem; }
+  .meter b { display: block; font-size: 1.3rem; color: var(--yellow); }
+  .meter.hot b { color: var(--red); }
+  /* Lifecycle */
+  .states { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .st8 { padding: 6px 10px; border-radius: 20px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .78rem; transition: all .3s; }
+  .st8.past { border-color: #64748b; color: #cbd5e1; }
+  .st8.now { border-color: var(--yellow); background: #3b2f0b; color: var(--yellow); transform: scale(1.08); }
+  .st8.okend { border-color: var(--green); background: #14532d; color: #dcfce7; }
+  .st8.badend { border-color: var(--red); background: #7f1d1d; color: #fee2e2; }
+  .st8.cancelend { border-color: var(--orange); background: #431407; color: #ffedd5; }
+  .lcode { font-family: Consolas, monospace; font-size: .82rem; background: #0b1120; border-radius: 8px; padding: 8px; margin: 10px 0; border: 1px solid #334155; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧵 Task vs Thread</h1>
+  <p>Advanced C# · Topic 02 · "Thread = mazdoor, Task = kaam ka wada"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../01-Async-Await/index.html">◀ 01 Async</a>
+    <a href="index.html" class="active">🧵 Task vs Thread</a>
+    <a href="../03-Task-WhenAll/index.html">03 WhenAll ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Thread kya hai?</h2>
+    <p class="step"><b>Thread = OS ka execution unit.</b> CPU pe asal mein thread hi schedule hota hai. Har thread ka apna <b>stack</b>, apne <b>registers</b> (instruction pointer, etc.) aur apna thread-local storage hota hai.</p>
+    <p class="step">.NET mein <code>System.Threading.Thread</code> ek managed wrapper hai jo normally ek <b>OS thread se 1:1 map</b> hota hai. Yaani <code>new Thread(...).Start()</code> = OS se ek asli naya thread maangna.</p>
+    <p class="step">Ek process ke saare threads <b>ek hi managed heap share</b> karte hain. Isi liye do threads ek hi object ko chhu sakte hain aur race condition paida hoti hai (Topic 05/06 mein detail).</p>
+    <p class="step">Thread <b>mehnga resource</b> hai: stack memory reserve hoti hai, kernel object banta hai, aur zyada threads = zyada <b>context switching</b>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant ka chef</b>Thread ek chef hai. Har chef ka apna chopping board aur apni notebook (stack). Naya chef hire karna mehnga aur slow hai (thread creation). Agar 4 chulhe (CPU cores) hain aur 40 chef, to chef baari-baari chulha chhodte-pakadte rahenge. Ye handover ka time = <b>context switch</b>, jisme khana nahi banta.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway ticket counter</b>Har counter pe ek clerk (thread). Agar clerk ek passenger ke liye phone pe 10 minute "hold" pe hai (blocking I/O), to wo counter poora bekaar. Line lambi hoti jaati hai, chahe clerk kuch kar hi nahi raha.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Thread chalana: Start, Join, ThreadStart, ParameterizedThreadStart</h2>
+    <p class="step"><code>Thread</code> ke constructor ko ek delegate chahiye: <code>ThreadStart</code> (koi parameter nahi) ya <code>ParameterizedThreadStart</code> (ek <code>object?</code> parameter). Dono <b>void</b> return karte hain.</p>
+<pre class="step"><code><span class="cm">// 🅰️ ThreadStart: na parameter, na return</span>
+<span class="kw">var</span> t1 = <span class="kw">new</span> <span class="ty">Thread</span>(PrintNumbers);        <span class="cm">// method group → ThreadStart</span>
+t1.Name = <span class="st">"Printer-1"</span>;                       <span class="cm">// debugger, logs, dumps mein dikhega</span>
+t1.Priority = <span class="ty">ThreadPriority</span>.BelowNormal;    <span class="cm">// OS ko sirf hint hai, guarantee nahi</span>
+t1.Start();                                   <span class="cm">// ab OS thread asal mein chalu</span>
+
+<span class="cm">// 🅱️ ParameterizedThreadStart: ek object? milta hai</span>
+<span class="kw">var</span> t2 = <span class="kw">new</span> <span class="ty">Thread</span>(obj =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">$"Hello {obj}"</span>));
+t2.Start(<span class="st">"Anshul"</span>);                           <span class="cm">// object hai, type-safety nahi, cast khud karo</span>
+
+t1.Join();                                    <span class="cm">// current thread BLOCK: t1 khatam hone tak ruko</span>
+<span class="kw">bool</span> finished = t2.Join(<span class="ty">TimeSpan</span>.FromSeconds(2)); <span class="cm">// timeout ke saath, bool milta hai</span>
+
+<span class="kw">static void</span> PrintNumbers()
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = 1; i &lt;= 3; i++)
+        <span class="ty">Console</span>.WriteLine(<span class="st">$"{Thread.CurrentThread.Name}: {i}"</span>);
+}</code></pre>
+    <p class="step">Thread <b>koi return value nahi deta</b>. Result chahiye to closure/shared variable use karo aur <code>Join()</code> ke baad padho. Ye clunky hai, aur exception bahar nikalne ka bhi koi raasta nahi.</p>
+<pre class="step"><code><span class="kw">int</span> result = 0;
+<span class="kw">var</span> worker = <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; result = HeavyCalc()); <span class="cm">// closure se result bahar</span>
+worker.Start();
+worker.Join();                    <span class="cm">// Join ke baad hi safe hai padhna</span>
+<span class="ty">Console</span>.WriteLine(result);
+
+<span class="cm">// Typed parameter chahiye? ParameterizedThreadStart ki jagah closure better:</span>
+<span class="kw">var</span> id = 42;
+<span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; Process(id)).Start(); <span class="cm">// int seedha, koi cast nahi</span></code></pre>
+    <ul>
+      <li class="step"><b>Priority</b>: <code>Lowest, BelowNormal, Normal, AboveNormal, Highest</code>. OS scheduler ko hint hai. Linux pe bina extra privileges ke aksar koi asar nahi. Highest priority wale busy thread se doosre threads starve ho sakte hain (priority inversion bhi).</li>
+      <li class="step"><b>Name</b>: production debugging mein bahut kaam ka. VS Threads window, <code>dotnet-dump</code> aur logs mein naam dikhta hai.</li>
+      <li class="step"><b>Thread.Abort()</b>: .NET Core / .NET 5+ mein <code>PlatformNotSupportedException</code> deta hai. Thread ko rokne ka sahi tarika <b>cooperative cancellation</b> hai (<code>CancellationToken</code>).</li>
+      <li class="step"><code>Thread.Sleep(ms)</code> thread ko block karta hai (CPU nahi khaata, lekin thread pakda rehta hai). <code>Thread.Sleep(0)</code>/<code>Thread.Yield()</code> = time slice chhod do.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Foreground vs Background threads</h2>
+    <p class="step"><code>new Thread(...)</code> by default <b>foreground</b> hota hai (<code>IsBackground = false</code>). Process tab tak <b>zinda rehta hai jab tak ek bhi foreground thread chal raha hai</b>, chahe <code>Main</code> return ho chuka ho.</p>
+    <p class="step"><b>Background</b> thread process ko zinda nahi rakhta. Saare foreground threads khatam hote hi runtime background threads ko beech mein hi rok deta hai. Unke <code>finally</code> blocks bhi <b>nahi chalte</b>.</p>
+    <p class="step"><b>ThreadPool ke saare threads background hain.</b> Isliye console app mein <code>Task.Run(...)</code> karke bina await kiye <code>Main</code> khatam kiya, to wo kaam adhoora reh sakta hai.</p>
+<pre class="step"><code><span class="kw">var</span> fg = <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; { <span class="ty">Thread</span>.Sleep(3000); <span class="ty">Console</span>.WriteLine(<span class="st">"FG done"</span>); });
+fg.Start();                          <span class="cm">// foreground: process 3 sec ruk ke "FG done" print karega</span>
+
+<span class="kw">var</span> bg = <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; { <span class="ty">Thread</span>.Sleep(3000); <span class="ty">Console</span>.WriteLine(<span class="st">"BG done"</span>); })
+{
+    IsBackground = <span class="kw">true</span>                <span class="cm">// background: Main + fg khatam → ye bhi khatam</span>
+};
+bg.Start();
+<span class="ty">Console</span>.WriteLine(<span class="st">"Main done"</span>);</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Foreground thread</th><th>Background thread</th></tr>
+        <tr><td>Default kiska</td><td><code>new Thread()</code></td><td>ThreadPool threads, <code>Task.Run</code>, timers</td></tr>
+        <tr><td>Process ko zinda rakhta hai?</td><td>Haan</td><td>Nahi</td></tr>
+        <tr><td>Process exit pe</td><td>Process uske khatam hone ka wait karta hai</td><td>Turant rok diya jaata hai, <code>finally</code> nahi chalta</td></tr>
+        <tr><td>Kab use karein</td><td>Jo kaam adhoora nahi chhodna (flush, save)</td><td>Helper/monitoring jiska adhoora rehna chalega</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Dukaan ka shutter</b>Foreground thread = permanent staff, jab tak uska kaam khatam nahi, shutter nahi girega. Background thread = part-time helper, maalik ne shutter giraya to helper bhi beech kaam chhod ke ghar.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Production trap</b>Console/worker app shutdown pe "hang" ho rahi hai? Aksar koi bhoola hua <b>foreground thread</b> infinite loop mein hai. Dump lo aur dekho kaun sa non-background thread zinda hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Thread mehnga kyun hai? Stack + context switch</h2>
+    <ul>
+      <li class="step"><b>Stack memory</b>: Windows pe har thread ka default stack <b>1 MB reserve</b> hota hai (commit zarurat ke hisaab se). Linux/macOS pe .NET runtime secondary threads ke liye ~1.5 MB default leta hai. 1000 threads = ~1 GB virtual address space reserve.</li>
+      <li class="step"><b>Creation/destroy cost</b>: kernel call, stack setup, OS thread structures, runtime ka managed <code>Thread</code> object. Har baar naya thread banana tens-to-hundreds of microseconds kha sakta hai.</li>
+      <li class="step"><b>Context switching</b>: OS ek thread rok ke doosra chalata hai. Registers save/restore + scheduler ka kaam + CPU cache/TLB "thanda" ho jaata hai. Cores se bahut zyada runnable threads = CPU ka time switching mein jaata hai, kaam mein nahi.</li>
+      <li class="step"><b>GC pe bojh</b>: GC ko har thread ko suspend karke uska stack roots ke liye scan karna padta hai. Hazaron threads = lamba GC pause.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cheez</th><th>Rough cost (order of magnitude)</th><th>Matlab</th></tr>
+        <tr><td>Naya OS thread banana</td><td>~10-100+ µs + ~1 MB reserve</td><td>Per request thread = bekaar idea</td></tr>
+        <tr><td>Context switch</td><td>~1-10 µs + cache misses</td><td>Threads &gt; cores (CPU work) = waste</td></tr>
+        <tr><td>ThreadPool pe work item queue karna</td><td>~sub-microsecond, koi naya thread nahi</td><td>Chhote kaam ke liye perfect</td></tr>
+        <tr><td>I/O await (socket/file)</td><td>Koi thread block nahi</td><td>10k concurrent requests, thode threads</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Rule of thumb</b>CPU-bound kaam: threads ≈ cores. I/O-bound kaam: wait ke dauran <b>thread chahiye hi nahi</b> (async). Isliye modern .NET mein hum seedha threads kam hi banate hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Task kya hai? (Promise hai, thread nahi)</h2>
+    <p class="step"><b>Task = ek operation ka representation</b>: "ye kaam future mein complete hoga, ya fail hoga, ya cancel hoga". JavaScript ka <code>Promise</code>, Java ka <code>Future</code>: wahi concept.</p>
+    <p class="step"><code>Task&lt;T&gt;</code> = wada + result. Kaam poora hone pe <code>T</code> milega. <code>Task</code> (non-generic) = sirf "poora hua ya nahi".</p>
+    <p class="step"><b>Task khud thread nahi hai.</b> Task ek chhota sa heap object hai (status, result, exception, continuations). Kaam <b>kahan</b> chalega, ye <code>TaskScheduler</code> decide karta hai. Default scheduler = <b>ThreadPool</b>.</p>
+    <p class="step"><b>I/O Task ko koi thread chahiye hi nahi.</b> <code>HttpClient.GetAsync</code> request OS ko de deta hai (Windows pe IOCP, Linux pe epoll). Jab tak network se jawab nahi aata, <b>koi bhi thread wait nahi kar raha</b>. Jawab aane pe continuation ThreadPool pe chal jaata hai.</p>
+    <p class="step"><code>TaskCompletionSource&lt;T&gt;</code> se aisa Task bhi bana sakte ho jiske peeche <b>koi code hi nahi</b>: tum khud baad mein <code>SetResult</code> karoge. Pure promise.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Swiggy order ID</b>Order place kiya, order ID mila (Task). Order ID khana nahi banati. Kaun sa chef banayega, kab banayega, wo restaurant decide karega (scheduler). Tum order ID se status dekh sakte ho, cancel kar sakte ho, aur "jab aaye tab mujhe bata dena" (continuation/await) bol sakte ho.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Chai stall ka token</b>Bhaiya ne token de diya aur agle customer ki taraf mud gaye. Wo tumhare liye khade hoke wait nahi kar rahe (no thread blocked). Chai bani, token number pukara, tum aa gaye (continuation). Ek hi bhaiya 30 log sambhal leta hai.</div>
+<pre class="step"><code><span class="cm">// 1️⃣ CPU kaam → ThreadPool ka koi worker thread chalayega</span>
+<span class="ty">Task</span>&lt;<span class="kw">long</span>&gt; cpu = <span class="ty">Task</span>.Run(() =&gt; SumPrimes(5_000_000));
+
+<span class="cm">// 2️⃣ I/O kaam → wait ke dauran KOI thread nahi</span>
+<span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; io = http.GetStringAsync(<span class="st">"https://api.example.com/rates"</span>);
+
+<span class="cm">// 3️⃣ Timer → Task.Delay bhi koi thread block nahi karta (timer queue)</span>
+<span class="ty">Task</span> wait = <span class="ty">Task</span>.Delay(1000);
+
+<span class="cm">// 4️⃣ Pure promise → koi code nahi, koi thread nahi</span>
+<span class="kw">var</span> tcs = <span class="kw">new</span> <span class="ty">TaskCompletionSource</span>&lt;<span class="kw">int</span>&gt;(<span class="ty">TaskCreationOptions</span>.RunContinuationsAsynchronously);
+<span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; promise = tcs.Task;
+<span class="cm">// ... kahin aur, event aane pe:</span>
+tcs.SetResult(7);
+
+<span class="kw">long</span> primes = <span class="kw">await</span> cpu;   <span class="cm">// sab Tasks ko ek hi tarike se await karo</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"Thread ek <b>worker</b> hai, Task ek <b>unit of work / promise</b> hai. Task ko thread pe chalaya ja sakta hai, lekin har Task ko thread ki zarurat nahi."</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ ThreadPool: shared mazdooron ki team</h2>
+    <p class="step"><b>ThreadPool</b> = process-wide, pehle se bane aur <b>reuse</b> hone wale background threads ka pool. Thread baar-baar banane/todne ka kharcha bach jaata hai.</p>
+    <p class="step">Yahan chalta hai: <code>Task.Run</code>, <code>ThreadPool.QueueUserWorkItem</code>, <code>System.Threading.Timer</code> callbacks, <code>await</code> ke continuations (jab SynchronizationContext nahi hai), aur <b>ASP.NET Core ke saare requests</b>.</p>
+    <p class="step">Do tarah ke threads: <b>worker threads</b> (CPU kaam, continuations) aur <b>I/O completion threads</b> (Windows IOCP se aane wale completions). Linux pe sockets ke liye .NET apna epoll-based engine use karta hai.</p>
+<pre class="step"><code><span class="ty">ThreadPool</span>.GetMinThreads(<span class="kw">out int</span> minWorker, <span class="kw">out int</span> minIo);
+<span class="ty">ThreadPool</span>.GetMaxThreads(<span class="kw">out int</span> maxWorker, <span class="kw">out int</span> maxIo);
+<span class="ty">ThreadPool</span>.GetAvailableThreads(<span class="kw">out int</span> freeWorker, <span class="kw">out int</span> freeIo);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"Min {minWorker}/{minIo}, Max {maxWorker}/{maxIo}"</span>);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"Abhi threads: {ThreadPool.ThreadCount}, queue: {ThreadPool.PendingWorkItemCount}"</span>);
+<span class="cm">// Min ka default = Environment.ProcessorCount (8 core machine → 8)</span></code></pre>
+    <ul>
+      <li class="step"><b>Min threads tak</b>: demand aate hi pool turant naye threads de deta hai.</li>
+      <li class="step"><b>Min ke upar</b>: pool <b>jaan-boojh ke dheere</b> threads inject karta hai (roughly 1-2 thread per second, starvation detection ke through). Wajah: zyada threads = context switching, to pool "sach mein zarurat hai?" check karta hai.</li>
+      <li class="step"><b>Hill-climbing algorithm</b>: pool throughput (completed items/sec) measure karta hai, thread count thoda upar-neeche karke dekhta hai ki kis count pe throughput sabse zyada hai. Pahadi chadhne jaisa: jidhar upar ja rahe, udhar chalo.</li>
+      <li class="step">.NET 6 se ThreadPool ka implementation <b>managed C# mein</b> (portable thread pool) hai. .NET 6+ mein <code>Task.Wait()/.Result</code> jaisi sync-over-async blocking detect karke pool thoda tez inject karta hai, lekin ye band-aid hai, ilaaj nahi.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Burst traffic se pehle min badhana (Program.cs mein, startup pe)</span>
+<span class="ty">ThreadPool</span>.SetMinThreads(workerThreads: 100, completionPortThreads: 100); <span class="cm">// bool return</span>
+
+<span class="cm">// Ya bina code ke: .csproj (runtimeconfig.json mein jaata hai)</span>
+<span class="cm">// &lt;ItemGroup&gt;&lt;RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.MinThreads" Value="100" /&gt;&lt;/ItemGroup&gt;</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway reservation office</b>Subah 8 counter khule (min threads). Line badhi to manager turant 50 counter nahi kholta, har thodi der mein ek naya counter kholta hai aur dekhta hai line chhoti hui ya nahi (hill climbing). Agar clerks phone pe "hold" karke baithe hain (blocking), to naye counter bhi wahi karenge, line phir bhi nahi ghategi.</div>
+    <div class="box warn step"><b class="lbl">⚠️ ThreadPool starvation ke symptoms</b>CPU kam (10-20%) lekin latency bahut zyada; <code>threadpool-thread-count</code> dheere-dheere badhta hua; <code>threadpool-queue-length</code> bada; health checks timeout; HttpClient timeouts "bina wajah"; app restart karne pe kuch der theek. Root cause almost hamesha: <b>sync-over-async</b> (<code>.Result</code>, <code>.Wait()</code>, <code>Thread.Sleep</code>) ya blocking I/O.</div>
+    <div class="box tip step"><b class="lbl">💡 SetMinThreads ka sahi use</b>Ye temporary relief hai (burst ke liye warm threads). Asli fix: blocking code hatao, poori chain async karo. Bahut bada min = zyada memory + context switching.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ 🎬 Animation: ThreadPool queues + work stealing</h2>
+    <p class="step">Pool mein ek <b>global queue</b> (FIFO) hai aur har worker thread ki apni <b>local queue</b>. Dekho 3 workers kaise kaam uthate hain, aur khali worker doosre ki queue se kaam <b>chura leta hai</b>.</p>
+    <div class="demo step" data-onshow="playPool">
+      <span class="tag">ANIMATION · global + local queues</span>
+      <div class="gqbox"><h4>🌐 Global queue (FIFO)</h4><div id="gq"></div></div>
+      <div class="pool">
+        <div class="worker" id="w0"><h4>👷 Worker 1</h4><div class="slot" id="w0cur"></div><div class="lq" id="w0lq"></div></div>
+        <div class="worker" id="w1"><h4>👷 Worker 2</h4><div class="slot" id="w1cur"></div><div class="lq" id="w1lq"></div></div>
+        <div class="worker" id="w2"><h4>👷 Worker 3</h4><div class="slot" id="w2cur"></div><div class="lq" id="w2lq"></div></div>
+      </div>
+      <div class="center"><button onclick="playPool()">▶ Phir se chalao</button></div>
+      <div class="log" id="poolLog">// Pool ready...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Bahar se aaya kaam</b> (non-pool thread se, ya naya request) → <b>global queue</b>.</li>
+      <li class="step"><b>Pool thread ke andar se</b> <code>Task.Run</code>/child task → us thread ki <b>local queue</b> (contention kam, cache garam). <code>TaskCreationOptions.PreferFairness</code> do to global queue mein jaata hai.</li>
+      <li class="step">Worker apni local queue se <b>LIFO</b> uthata hai (sabse naya kaam, data abhi cache mein hai). Order: apni local queue → global queue → doosron se chori.</li>
+      <li class="step"><b>Work stealing</b>: khali worker doosre worker ki local queue ke <b>doosre end</b> (FIFO side, sabse purana item) se uthata hai, taaki owner se takraav kam ho aur load balance rahe.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ 🎬 Animation: Blocking vs async, starvation live</h2>
+    <p class="step">Har 250 ms ek request aati hai. Har request ko ek DB call (I/O, ~1.5 s) chahiye. <b>Mode 1</b>: DB call <code>.Result</code> se (thread block). <b>Mode 2</b>: <code>await</code> (thread free). Pool 4 threads se start hota hai aur hill-climbing ki tarah dheere naye threads jodta hai.</p>
+    <div class="demo step" data-onshow="playStarvation">
+      <span class="tag">ANIMATION · starvation simulator</span>
+      <div class="center"><b id="stMode">Mode: ⛔ .Result (blocking)</b></div>
+      <div class="threads" id="stThreads"></div>
+      <div class="qline" id="stQueue"></div>
+      <div class="meters">
+        <div class="meter" id="mTh"><b id="vTh">4</b>threads</div>
+        <div class="meter" id="mQ"><b id="vQ">0</b>queue length</div>
+        <div class="meter"><b id="vIo">0</b>I/O pending (0 thread)</div>
+        <div class="meter"><b id="vDone">0</b>completed</div>
+        <div class="meter" id="mLat"><b id="vLat">-</b>avg latency</div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="playStarvation('block')">⛔ Blocking (.Result)</button>
+        <button class="ok" onclick="playStarvation('async')">✅ async/await</button>
+      </div>
+      <div class="log" id="stLog">// Legend: ⛔ lal = thread blocked wait mein, 🟢 hara = CPU kaam, 🔵 neela = continuation, 🟠 dots = queue</div>
+    </div>
+    <ul>
+      <li class="step">Blocking mode mein har thread 2 s pakda rehta hai, jisme 1.5 s wo <b>kuch nahi kar raha</b>. 4 threads kam padte hain, queue badhti hai, pool dheere thread jodta hai, latency aasmaan chhooti hai, aur CPU phir bhi idle hai.</li>
+      <li class="step">Async mode mein thread sirf asli CPU kaam ke liye pakda jaata hai. DB wait ke dauran request "I/O pending" mein hai, <b>bina thread ke</b>. Wahi 4 threads poora load sambhal lete hain.</li>
+      <li class="step">Moral: starvation ka ilaaj zyada threads nahi, <b>threads ko block na karna</b> hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Task.Run vs Task.Factory.StartNew vs new Thread</h2>
+    <p class="step"><code>Task.Run</code> (.NET 4.5 mein aaya) asal mein <code>StartNew</code> ka <b>safe shortcut</b> hai. Andar se ye lagbhag yahi hai:</p>
+<pre class="step"><code><span class="cm">// Task.Run(action) ≈</span>
+<span class="ty">Task</span>.Factory.StartNew(action,
+    <span class="ty">CancellationToken</span>.None,
+    <span class="ty">TaskCreationOptions</span>.DenyChildAttach,  <span class="cm">// koi child attach nahi ho sakta</span>
+    <span class="ty">TaskScheduler</span>.Default);               <span class="cm">// HAMESHA ThreadPool</span>
+<span class="cm">// + Task.Run async lambdas (Func&lt;Task&gt;) ko automatically UNWRAP karta hai</span></code></pre>
+    <p class="step"><b>Trap 1: Unwrap problem.</b> <code>StartNew</code> ko async lambda do to wo use <code>Func&lt;Task&gt;</code> samajhta hai aur <b><code>Task&lt;Task&gt;</code></b> lautata hai. Outer task tab hi complete ho jaata hai jab lambda <b>pehle await</b> pe pahunchta hai.</p>
+<pre class="step"><code><span class="cm">// ❌ Bug: outer task turant complete, andar ka kaam abhi chal raha hai</span>
+<span class="ty">Task</span>&lt;<span class="ty">Task</span>&gt; outer = <span class="ty">Task</span>.Factory.StartNew(<span class="kw">async</span> () =&gt;
+{
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(2000);
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Inner done"</span>);
+});
+<span class="kw">await</span> outer;                 <span class="cm">// ~turant laut aaya! "Inner done" abhi nahi hua</span>
+
+<span class="cm">// ✅ Fix 1: Unwrap</span>
+<span class="kw">await</span> <span class="ty">Task</span>.Factory.StartNew(<span class="kw">async</span> () =&gt; { ... }).Unwrap();
+<span class="cm">// ✅ Fix 2: double await (outer se inner nikla, phir inner ka wait)</span>
+<span class="kw">await</span> <span class="kw">await</span> <span class="ty">Task</span>.Factory.StartNew(<span class="kw">async</span> () =&gt; { ... });
+<span class="cm">// ✅ Fix 3 (best): Task.Run, jo khud unwrap karta hai → Task</span>
+<span class="kw">await</span> <span class="ty">Task</span>.Run(<span class="kw">async</span> () =&gt; { ... });</code></pre>
+    <p class="step"><b>Trap 2: TaskScheduler.Current.</b> <code>StartNew</code> ka default scheduler <code>TaskScheduler.Current</code> hai, <code>Default</code> nahi. Agar aap kisi custom scheduler ya UI scheduler (<code>FromCurrentSynchronizationContext</code>) wale task ke andar ho, to "background" kaam chupke se <b>UI thread pe</b> chal sakta hai. Isliye StartNew use karo to scheduler hamesha <b>explicitly</b> do.</p>
+    <p class="step"><b>StartNew kab sahi hai?</b> Jab aapko options chahiye jo Task.Run nahi deta: <code>LongRunning</code>, <code>AttachedToParent</code>, custom <code>TaskScheduler</code>, ya <code>state</code> object (closure allocation bachane ke liye).</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>Task.Run</code></th><th><code>Task.Factory.StartNew</code></th><th><code>new Thread</code></th></tr>
+        <tr><td>Kahan chalta hai</td><td>Hamesha ThreadPool</td><td><code>TaskScheduler.Current</code> (default!)</td><td>Naya dedicated OS thread</td></tr>
+        <tr><td>Async lambda</td><td>Auto-unwrap → <code>Task</code></td><td><code>Task&lt;Task&gt;</code>, Unwrap chahiye</td><td><code>async void</code> ban jaata hai 😱</td></tr>
+        <tr><td>Options</td><td>Sirf token</td><td>Saare <code>TaskCreationOptions</code>, scheduler, state</td><td>Priority, IsBackground, ApartmentState, stack size</td></tr>
+        <tr><td>Result / exception</td><td>Task mein</td><td>Task mein</td><td>Khud sambhalo, unhandled = crash</td></tr>
+        <tr><td>Recommendation</td><td>✅ Default choice</td><td>Advanced cases, explicit scheduler ke saath</td><td>Sirf special cases</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Auto vs ride app</b><code>new Thread</code> = khud ki gaadi khareedna (mehnga, poora control). <code>Task.Run</code> = ride app: gaadi pool se aayegi, simple, safe defaults. <code>StartNew</code> = ride app ka "advanced booking" screen: zyada options, lekin galat option chuna to galat jagah pahunch jaoge.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 TaskCreationOptions.LongRunning: dedicated thread</h2>
+    <p class="step">Agar koi kaam <b>minutes/hours</b> tak thread pakad ke rakhega (blocking queue consumer loop, legacy sync library), to use pool worker pe chalana pool ka ek thread chheen lena hai. <code>LongRunning</code> default scheduler ko <b>hint</b> deta hai: is task ke liye <b>alag dedicated thread</b> banao (background thread).</p>
+<pre class="step"><code><span class="cm">// ✅ Sahi use: SYNCHRONOUS blocking loop</span>
+<span class="kw">var</span> consumer = <span class="ty">Task</span>.Factory.StartNew(() =&gt;
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> msg <span class="kw">in</span> blockingCollection.GetConsumingEnumerable(token))
+        Handle(msg);                            <span class="cm">// sync, ghanton chalega</span>
+}, token, <span class="ty">TaskCreationOptions</span>.LongRunning, <span class="ty">TaskScheduler</span>.Default);
+
+<span class="cm">// ❌ Bekaar use: async lambda + LongRunning</span>
+<span class="ty">Task</span>.Factory.StartNew(<span class="kw">async</span> () =&gt;
+{
+    <span class="kw">while</span> (!token.IsCancellationRequested)
+        <span class="kw">await</span> ProcessAsync();   <span class="cm">// pehle await pe dedicated thread khatam,</span>
+}, <span class="ty">TaskCreationOptions</span>.LongRunning);  <span class="cm">// baaki loop pool pe chalta hai. Upar se Task&lt;Task&gt;!</span></code></pre>
+    <ul>
+      <li class="step">Async loop ko dedicated thread ki zarurat hi nahi: <code>await</code> ke dauran koi thread nahi pakda jaata. Bas <code>Task.Run(async () =&gt; ...)</code> ya <code>BackgroundService</code>.</li>
+      <li class="step">LongRunning ek <b>hint</b> hai. Custom scheduler ise ignore kar sakta hai. Default scheduler pe ye naya thread banata hai, pool count mein nahi aata.</li>
+      <li class="step">Chhote kaam pe LongRunning lagana = har baar naya thread = mehnga. Ye sirf genuinely lambe <b>blocking</b> kaam ke liye hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ Continuations: ContinueWith vs await</h2>
+    <p class="step"><b>Continuation</b> = "jab ye task khatam ho, tab ye code chalao". <code>await</code> bhi andar se continuation hi register karta hai, lekin bahut saari samajhdari ke saath.</p>
+<pre class="step"><code><span class="cm">// Purana style (TPL, .NET 4.0)</span>
+GetPriceAsync().ContinueWith(t =&gt;
+{
+    <span class="kw">if</span> (t.IsFaulted) Log(t.Exception!);       <span class="cm">// khud check karna padta hai</span>
+    <span class="kw">else</span> Show(t.Result);                     <span class="cm">// faulted pe .Result → AggregateException</span>
+}, <span class="ty">TaskScheduler</span>.Default);                    <span class="cm">// scheduler explicit do, warna Current</span>
+
+<span class="cm">// Modern style</span>
+<span class="kw">try</span>
+{
+    <span class="kw">var</span> price = <span class="kw">await</span> GetPriceAsync();      <span class="cm">// asli exception, AggregateException nahi</span>
+    Show(price);
+}
+<span class="kw">catch</span> (<span class="ty">HttpRequestException</span> ex) { Log(ex); }</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>ContinueWith</code></th><th><code>await</code></th></tr>
+        <tr><td>Kab chalta hai</td><td>Default: har case (success, fault, cancel). <code>OnlyOnRanToCompletion</code> jaise options se control</td><td>Hamesha; fault/cancel pe exception throw hota hai</td></tr>
+        <tr><td>Exception</td><td><code>t.Exception</code> (AggregateException) khud check karo</td><td>Original exception, normal <code>try/catch</code></td></tr>
+        <tr><td>Context</td><td>Default <code>TaskScheduler.Current</code>, SynchronizationContext capture nahi</td><td>SynchronizationContext/TaskScheduler capture (<code>ConfigureAwait(false)</code> se band)</td></tr>
+        <tr><td>Readability</td><td>Callback nesting, "pyramid"</td><td>Sequential dikhta hai</td></tr>
+        <tr><td>Return</td><td>Naya Task (continuation ka)</td><td>Value seedha</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 ContinueWith aaj kab?</b>Library/infrastructure code jahan aap state machine allocation bachana chahte ho, ya ek task ke complete hone pe fire-and-forget logging lagani hai (<code>TaskContinuationOptions.OnlyOnFaulted</code>). App code mein 99% <code>await</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ 🎬 Animation: Task status lifecycle</h2>
+    <p class="step"><code>Task.Status</code> ek <code>TaskStatus</code> enum hai. Har button alag scenario chalata hai. Dekho kaun si states aati hain aur kaun si kabhi nahi aati.</p>
+    <div class="demo step" data-onshow="playLifecycle">
+      <span class="tag">ANIMATION · TaskStatus</span>
+      <div class="lcode" id="lifeCode">var t = new Task(Work);</div>
+      <div class="states" id="lifeStates"></div>
+      <div class="center">
+        <button onclick="playLifecycle('newtask')">🧊 new Task + Start</button>
+        <button onclick="playLifecycle('run')">✅ Task.Run</button>
+        <button class="danger" onclick="playLifecycle('fault')">💥 Exception</button>
+        <button class="alt" onclick="playLifecycle('cancel')">🛑 Cancel</button>
+        <button class="ghost" onclick="playLifecycle('asyncm')">⏳ async method</button>
+      </div>
+      <div class="log" id="lifeLog">// Status yahan dikhega...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Status</th><th>Matlab</th><th>Kab dikhta hai</th></tr>
+        <tr><td><code>Created</code></td><td>Bana, schedule nahi hua (cold)</td><td>Sirf <code>new Task(...)</code>, <code>Start()</code> se pehle</td></tr>
+        <tr><td><code>WaitingForActivation</code></td><td>Promise-style, kisi event ka wait</td><td>async method ka task, TCS task, ContinueWith ka task (antecedent ka wait)</td></tr>
+        <tr><td><code>WaitingToRun</code></td><td>Scheduler ki queue mein</td><td><code>Task.Run</code> ke turant baad</td></tr>
+        <tr><td><code>Running</code></td><td>Kisi thread pe chal raha</td><td>Sirf delegate-based tasks</td></tr>
+        <tr><td><code>WaitingForChildrenToComplete</code></td><td>Khud done, attached children baaki</td><td><code>AttachedToParent</code> ke saath (rare)</td></tr>
+        <tr><td><code>RanToCompletion</code></td><td>Success ✅</td><td><code>IsCompletedSuccessfully == true</code></td></tr>
+        <tr><td><code>Faulted</code></td><td>Unhandled exception 💥</td><td><code>t.Exception</code> mein AggregateException</td></tr>
+        <tr><td><code>Canceled</code></td><td>Cancel hua 🛑</td><td>Token start se pehle cancel, ya same token wala <code>OperationCanceledException</code></td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step"><code>IsCompleted</code> = teeno final states (RanToCompletion, Faulted, Canceled) mein <b>true</b>. Success check karna hai to <code>IsCompletedSuccessfully</code> use karo.</li>
+      <li class="step"><code>new Task(...)</code> bana ke <code>Start()</code> bhool gaye aur await kiya = <b>hamesha ke liye hang</b>. Isliye cold tasks app code mein almost kabhi nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ Task&lt;T&gt;.Result blocking + Cancellation</h2>
+    <p class="step"><code>.Result</code>, <code>.Wait()</code>, <code>Task.WaitAll</code> = <b>current thread ko block</b> karna jab tak task khatam na ho. Ye "sync-over-async" hai.</p>
+    <ul>
+      <li class="step"><b>UI app / purana ASP.NET</b> (SynchronizationContext wala): deadlock. UI thread <code>.Result</code> pe ruka hai, aur task ka continuation usi UI thread pe wapas aana chahta hai. Dono ek-doosre ka wait. (Topic 01 mein detail.)</li>
+      <li class="step"><b>ASP.NET Core</b> (koi SynchronizationContext nahi): deadlock nahi, lekin har blocked call ek pool thread pakad leta hai → load pe <b>ThreadPool starvation</b>.</li>
+      <li class="step"><b>Exception wrapping</b>: <code>.Result</code>/<code>.Wait()</code> <code>AggregateException</code> phenkte hain. <code>GetAwaiter().GetResult()</code> original exception deta hai (phir bhi blocking hai!).</li>
+      <li class="step">Task already complete hai (<code>IsCompletedSuccessfully</code>) to <code>.Result</code> padhna safe aur turant hai. Ye common pattern hai <code>WhenAll</code> ke baad.</li>
+    </ul>
+    <p class="step"><b>Cancellation cooperative hai</b>: koi bhi Task ko zabardasti "maar" nahi sakta. Caller <code>CancellationTokenSource.Cancel()</code> bolta hai, kaam karne wala code token check karke khud rukta hai.</p>
+<pre class="step"><code><span class="kw">using</span> <span class="kw">var</span> cts = <span class="kw">new</span> <span class="ty">CancellationTokenSource</span>(<span class="ty">TimeSpan</span>.FromSeconds(5)); <span class="cm">// 5s timeout</span>
+<span class="ty">CancellationToken</span> token = cts.Token;
+
+<span class="kw">var</span> t = <span class="ty">Task</span>.Run(() =&gt;
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1_000_000; i++)
+    {
+        token.ThrowIfCancellationRequested();  <span class="cm">// CPU loop mein khud check</span>
+        Crunch(i);
+    }
+}, token);   <span class="cm">// ye token: start se pehle cancel → task chalega hi nahi, seedha Canceled</span>
+
+<span class="kw">try</span> { <span class="kw">await</span> t; }
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) { <span class="ty">Console</span>.WriteLine(<span class="st">$"Cancel hua, status = {t.Status}"</span>); } <span class="cm">// Canceled</span>
+
+<span class="cm">// I/O APIs token khud lete hain: await http.GetAsync(url, token);</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Thread vs Task cancellation</b>Thread ke liye koi built-in cancellation model nahi (Abort gaya). Volatile flag ya token khud pass karna padta hai. Task mein token + <code>Canceled</code> status + <code>OperationCanceledException</code> poora standard model hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣4️⃣ Exceptions: Thread mein crash, Task mein capture</h2>
+    <p class="step"><b>Thread</b>: thread ke andar unhandled exception = <b>poora process crash</b> (.NET 2.0 se). Thread start karne wale ke <code>try/catch</code> se ye <b>nahi pakda jaata</b>, kyunki exception doosre thread ke stack pe hai.</p>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"boom"</span>)).Start();
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span>) { <span class="cm">/* ❌ yahan kabhi nahi aayega */</span> }
+<span class="cm">// 💀 Process crash. AppDomain.CurrentDomain.UnhandledException fire hoga (sirf log karne ke liye, rok nahi sakte)</span>
+
+<span class="cm">// ✅ Thread ke andar hi try/catch lagana padta hai</span>
+<span class="kw">new</span> <span class="ty">Thread</span>(() =&gt;
+{
+    <span class="kw">try</span> { DoWork(); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { logger.LogError(ex, <span class="st">"Worker failed"</span>); }
+}).Start();</code></pre>
+    <p class="step"><b>Task</b>: exception <b>capture</b> hokar Task mein store hota hai. Status <code>Faulted</code>. Jab aap <code>await</code> (ya <code>.Result</code>/<code>.Wait()</code>) karoge, tab rethrow hoga, original stack trace ke saath.</p>
+<pre class="step"><code><span class="kw">var</span> t = <span class="ty">Task</span>.Run(() =&gt; <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"boom"</span>));
+<span class="cm">// Kuch nahi hua! Process zinda. t.Status == Faulted</span>
+
+<span class="kw">try</span> { <span class="kw">await</span> t; }
+<span class="kw">catch</span> (<span class="ty">InvalidOperationException</span> ex) { <span class="cm">/* ✅ yahan pakda gaya, asli type */</span> }
+
+<span class="cm">// Kabhi await hi nahi kiya? → "unobserved" exception.</span>
+<span class="cm">// GC jab task finalize kare: TaskScheduler.UnobservedTaskException event.</span>
+<span class="cm">// .NET 4.5+ mein process crash NAHI hota (4.0 mein hota tha).</span>
+<span class="ty">TaskScheduler</span>.UnobservedTaskException += (s, e) =&gt;
+{
+    logger.LogError(e.Exception, <span class="st">"Unobserved task exception"</span>);
+    e.SetObserved();
+};</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Scenario</th><th>Kya hota hai</th></tr>
+        <tr><td><code>new Thread</code> mein throw</td><td>💀 Process crash</td></tr>
+        <tr><td><code>Task.Run</code> mein throw, await kiya</td><td>✅ Caller ke catch mein original exception</td></tr>
+        <tr><td><code>Task.Run</code> mein throw, kabhi observe nahi kiya</td><td>😶 Chupchaap gayab (sirf UnobservedTaskException event, GC ke baad)</td></tr>
+        <tr><td><code>.Result</code>/<code>.Wait()</code> on faulted</td><td><code>AggregateException</code> (InnerExceptions mein asli)</td></tr>
+        <tr><td><code>async void</code> mein throw</td><td>💀 SynchronizationContext/ThreadPool pe rethrow → aksar process crash</td></tr>
+        <tr><td><code>WhenAll</code> mein kai fail</td><td><code>await</code> pehla deta hai; saare <code>task.Exception.InnerExceptions</code> mein</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Fire-and-forget ka khatra</b><code>_ = Task.Run(...)</code> mein exception kabhi kisi ko pata nahi chalega. Ya to await karo, ya andar try/catch + logging lagao, ya proper background queue (Channel + BackgroundService) use karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣5️⃣ ⚖️ Thread vs Task: final comparison</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>🧵 Thread</th><th>📋 Task</th></tr>
+        <tr><td>Kya hai</td><td>OS execution unit (worker)</td><td>Operation ka promise/future (kaam)</td></tr>
+        <tr><td>Creation cost</td><td>Mehnga: kernel call, ~1 MB stack reserve</td><td>Sasta: chhota heap object; pool threads reuse</td></tr>
+        <tr><td>Return value</td><td>Nahi (closure/shared variable ka jugaad)</td><td><code>Task&lt;T&gt;</code> se seedha</td></tr>
+        <tr><td>Exceptions</td><td>Unhandled = process crash</td><td>Capture, await pe rethrow</td></tr>
+        <tr><td>Cancellation</td><td>Built-in nahi (Abort obsolete/unsupported)</td><td><code>CancellationToken</code> + <code>Canceled</code> status</td></tr>
+        <tr><td>Composition</td><td>Join, manual signaling</td><td><code>await</code>, <code>WhenAll</code>, <code>WhenAny</code>, continuations</td></tr>
+        <tr><td>Pooling</td><td>Nahi (har baar naya)</td><td>Default ThreadPool pe, work stealing</td></tr>
+        <tr><td>Async I/O</td><td>Wait ke dauran thread block</td><td>Wait ke dauran koi thread nahi</td></tr>
+        <tr><td>Control</td><td>Priority, IsBackground, ApartmentState, stack size, Name</td><td>Scheduler/options; thread choose nahi karte</td></tr>
+        <tr><td>Foreground/Background</td><td>Default foreground</td><td>Pool threads background</td></tr>
+        <tr><td>Modern use</td><td>Rare, special cases</td><td>✅ Default</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Ek line mein</b>Thread = kaun kaam karega (mazdoor). Task = kya kaam hona hai aur uska status (work order). Aap work order banao, mazdooron ka manager (ThreadPool/scheduler) sambhal lega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣6️⃣ Aaj bhi Thread kab chahiye?</h2>
+    <ul>
+      <li class="step"><b>STA / COM interop</b>: kuch COM components (Office automation, purane ActiveX, clipboard, WinForms/WPF UI) ko <b>STA thread</b> chahiye. Pool threads MTA hote hain. <code>thread.SetApartmentState(ApartmentState.STA)</code> sirf <code>Start()</code> se pehle, aur sirf Windows pe.</li>
+      <li class="step"><b>Dedicated long-running loop with specific priority</b>: jaise audio processing, hardware polling, game loop, jahan thread ka <b>priority</b>, naam, ya stack size control chahiye. Pool threads ki priority badalna galat hai (wo reuse hote hain).</li>
+      <li class="step"><b>Thread-affine APIs</b>: jo cheez "jis thread ne liya wahi chhode" maangti hai: <code>Mutex</code> (owning thread hi release kare), <code>Monitor</code>/<code>lock</code>, <code>ReaderWriterLockSlim</code>, thread-local state (<code>[ThreadStatic]</code>, <code>ThreadLocal&lt;T&gt;</code>), UI controls. Inke beech <code>await</code> mat daalo, thread badal sakta hai.</li>
+      <li class="step"><b>Bade stack ki zarurat</b>: deep recursion ke liye <code>new Thread(work, maxStackSize: 16 * 1024 * 1024)</code>.</li>
+      <li class="step"><b>Sync blocking legacy library</b> ka permanent consumer: dedicated thread (ya <code>LongRunning</code>) taaki pool na phase.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// STA thread pe COM/clipboard kaam (Windows only)</span>
+<span class="kw">var</span> sta = <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; <span class="ty">Clipboard</span>.SetText(<span class="st">"Hello"</span>));
+sta.SetApartmentState(<span class="ty">ApartmentState</span>.STA);   <span class="cm">// Start se PEHLE</span>
+sta.Start();
+sta.Join();</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview mein bolo</b>"Default Task. Thread sirf tab jab mujhe thread ki <b>identity ya properties</b> chahiye: apartment state, priority, dedicated lifetime, ya thread-affinity."</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣7️⃣ Parallel / PLINQ: ek teaser</h2>
+    <p class="step">Task ek kaam ka wada hai. Jab <b>bahut saare CPU-bound items</b> parallel process karne ho, to TPL ki higher-level APIs hain jo andar se ThreadPool + partitioning use karti hain:</p>
+<pre class="step"><code><span class="ty">Parallel</span>.For(0, images.Length, i =&gt; Resize(images[i]));         <span class="cm">// CPU-bound, sync</span>
+
+<span class="kw">await</span> <span class="ty">Parallel</span>.ForEachAsync(urls,                                <span class="cm">// .NET 6+, async + throttling</span>
+    <span class="kw">new</span> <span class="ty">ParallelOptions</span> { MaxDegreeOfParallelism = 8, CancellationToken = ct },
+    <span class="kw">async</span> (url, token) =&gt; <span class="kw">await</span> DownloadAsync(url, token));
+
+<span class="kw">var</span> primes = numbers.AsParallel().Where(IsPrime).ToList();       <span class="cm">// PLINQ</span></code></pre>
+    <p class="step"><code>Parallel.For</code> calling thread ko bhi kaam mein lagata hai aur <b>block</b> karta hai jab tak sab khatam na ho. ASP.NET Core request mein bade Parallel loops pool threads kha jaate hain. Poori kahani <b>Topic 04: Parallel Programming</b> mein.</p>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣8️⃣ Timers: kaunsa kab?</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Timer</th><th>Callback kahan</th><th>Overlap?</th><th>Kab use</th></tr>
+        <tr><td><code>System.Threading.Timer</code></td><td>ThreadPool thread</td><td>Haan, callback lamba hua to agla tick parallel chal sakta hai</td><td>Low-level, lightweight periodic kaam</td></tr>
+        <tr><td><code>System.Timers.Timer</code></td><td>ThreadPool (ya <code>SynchronizingObject</code>)</td><td>Haan</td><td>Purana event-based code (<code>Elapsed</code>)</td></tr>
+        <tr><td><code>PeriodicTimer</code> (.NET 6+)</td><td>Jahan aap <code>await</code> karte ho</td><td>❌ Nahi, ek tick ek baar</td><td>✅ Modern async loops, BackgroundService</td></tr>
+        <tr><td>WinForms/WPF timers</td><td>UI thread</td><td>Nahi (UI thread busy to tick late)</td><td>UI update</td></tr>
+        <tr><td><code>Task.Delay</code> loop</td><td>Continuation pool pe</td><td>Nahi</td><td>Simple, lekin drift hota hai</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// ⚠️ System.Threading.Timer: reference rakhna zaroori, warna GC timer ko collect kar sakta hai</span>
+<span class="kw">private readonly</span> <span class="ty">Timer</span> _timer = <span class="kw">new</span>(_ =&gt; Ping(), <span class="kw">null</span>, dueTime: 0, period: 5000);
+
+<span class="cm">// ✅ PeriodicTimer (.NET 6+): async-friendly, overlap nahi, cancellation built-in</span>
+<span class="kw">using</span> <span class="kw">var</span> timer = <span class="kw">new</span> <span class="ty">PeriodicTimer</span>(<span class="ty">TimeSpan</span>.FromSeconds(5));
+<span class="kw">while</span> (<span class="kw">await</span> timer.WaitForNextTickAsync(ct))   <span class="cm">// cancel/dispose pe false ya OperationCanceledException</span>
+{
+    <span class="kw">await</span> SyncInventoryAsync(ct);               <span class="cm">// 7s laga? agla tick isi ke baad, overlap nahi</span>
+}</code></pre>
+    <ul>
+      <li class="step"><code>PeriodicTimer</code>: ek waqt mein sirf <b>ek</b> <code>WaitForNextTickAsync</code> pending ho sakta hai. Kaam ke dauran missed ticks <b>jama nahi hote</b>: zyada se zyada ek tick turant mil jaata hai.</li>
+      <li class="step">.NET 8 mein <code>PeriodicTimer</code> ka <code>Period</code> runtime pe badal sakte ho aur <code>TimeProvider</code> constructor aaya (unit tests mein <code>FakeTimeProvider</code> se time control).</li>
+      <li class="step"><code>System.Threading.Timer</code> callback mein exception = pool thread pe unhandled = <b>process crash</b>. Callback ke andar try/catch zaroori.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣9️⃣ 🏭 Production example: BackgroundService (ASP.NET Core)</h2>
+    <p class="step">Scenario: e-commerce API. Har 30 second pending payments ko gateway se reconcile karna hai. Na naya Thread, na controller mein <code>Task.Run</code>. Sahi jagah: <b>hosted service</b>.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">PaymentReconciler</span>(
+    <span class="ty">IServiceScopeFactory</span> scopes,
+    <span class="ty">ILogger</span>&lt;<span class="ty">PaymentReconciler</span>&gt; log) : <span class="ty">BackgroundService</span>
+{
+    <span class="kw">protected override async</span> <span class="ty">Task</span> ExecuteAsync(<span class="ty">CancellationToken</span> stoppingToken)
+    {
+        <span class="kw">await</span> <span class="ty">Task</span>.Yield();   <span class="cm">// sync part se app startup block na ho (.NET 8/9 tak zaroori trick)</span>
+        <span class="kw">using</span> <span class="kw">var</span> timer = <span class="kw">new</span> <span class="ty">PeriodicTimer</span>(<span class="ty">TimeSpan</span>.FromSeconds(30));
+        <span class="kw">try</span>
+        {
+            <span class="kw">while</span> (<span class="kw">await</span> timer.WaitForNextTickAsync(stoppingToken))
+            {
+                <span class="kw">try</span>
+                {
+                    <span class="kw">await using</span> <span class="kw">var</span> scope = scopes.CreateAsyncScope();   <span class="cm">// DbContext scoped hai</span>
+                    <span class="kw">var</span> svc = scope.ServiceProvider.GetRequiredService&lt;<span class="ty">IReconcileService</span>&gt;();
+                    <span class="kw">await</span> svc.RunAsync(stoppingToken);                     <span class="cm">// poora async, koi .Result nahi</span>
+                }
+                <span class="kw">catch</span> (<span class="ty">Exception</span> ex) <span class="kw">when</span> (ex <span class="kw">is not</span> <span class="ty">OperationCanceledException</span>)
+                {
+                    log.LogError(ex, <span class="st">"Reconcile failed, agle tick pe retry"</span>);   <span class="cm">// loop zinda rahe</span>
+                }
+            }
+        }
+        <span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) { <span class="cm">/* graceful shutdown */</span> }
+    }
+}
+
+<span class="cm">// Program.cs</span>
+builder.Services.AddHostedService&lt;<span class="ty">PaymentReconciler</span>&gt;();</code></pre>
+    <ul>
+      <li class="step"><b>Koi dedicated thread nahi</b>: 30 s ke wait mein koi thread block nahi, sirf timer. Kaam ke time pool thread aata hai.</li>
+      <li class="step"><b>Lifecycle</b>: host stop hone pe <code>stoppingToken</code> cancel hota hai, graceful shutdown (default 30 s timeout, <code>HostOptions.ShutdownTimeout</code>).</li>
+      <li class="step"><b>Exception</b>: .NET 6+ mein <code>ExecuteAsync</code> se unhandled exception = by default <b>host stop</b> (<code>BackgroundServiceExceptionBehavior.StopHost</code>). Isliye loop ke andar try/catch.</li>
+      <li class="step"><b>Startup gotcha</b>: .NET 8/9 tak <code>ExecuteAsync</code> ka pehle <code>await</code> tak ka sync hissa startup ko block karta hai, isliye <code>await Task.Yield()</code> trick. .NET 10 se poora ExecuteAsync background mein start hota hai.</li>
+      <li class="step"><b>Scoped services</b>: BackgroundService singleton hai; DbContext ke liye har iteration mein naya scope banao.</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Anti-pattern: controller mein fire-and-forget</b><code>_ = Task.Run(() =&gt; SendEmail(order));</code> request khatam, DI scope dispose (DbContext gaya!), exception kisi ko nahi dikhta, app restart pe kaam lost. Fix: <code>Channel&lt;T&gt;</code> queue + BackgroundService consumer, ya durable queue (Azure Service Bus / Storage Queue).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: ThreadPool andar se</h2>
+    <ul>
+      <li class="step"><b>Queues</b>: ek global <code>ConcurrentQueue</code>-jaisi FIFO queue + har worker ki work-stealing local queue (owner LIFO push/pop, thieves FIFO end se steal). Isse lock contention kam aur cache locality achhi.</li>
+      <li class="step"><b>Dispatch order</b> (worker ka loop): apni local queue → global queue → random doosre workers se steal. Kuch nahi mila to thoda spin, phir semaphore pe so jaata hai.</li>
+      <li class="step"><b>Injection</b>: <code>MinThreads</code> tak turant. Uske upar <b>hill-climbing</b> (throughput feedback loop) + <b>starvation detection</b> (gate thread dekhta hai ki queue mein kaam pada hai lekin koi progress nahi, to naya thread add). Isliye burst pe pool "sust" lagta hai.</li>
+      <li class="step"><b>Retirement</b>: idle threads kuch der (~20 s) baad khud exit ho jaate hain, pool sikud jaata hai.</li>
+      <li class="step"><b>.NET 6+</b>: portable managed thread pool default bana (pehle native CLR code tha). Windows pe .NET 7 se I/O completions bhi isi managed pool ke IOCP pollers se handle hote hain. Linux pe sockets <code>SocketAsyncEngine</code> (epoll) threads se.</li>
+      <li class="step"><b>Blocking compensation</b>: .NET 6+ mein jab pool thread <code>Task.Wait</code>/<code>.Result</code> pe block hota hai, pool ise notice karke replacement threads jaldi inject karta hai. Throughput bachaata hai, lekin memory aur context switching badhti hai. Code theek karo, runtime ke bharose mat raho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Task object andar se</h2>
+    <ul>
+      <li class="step"><code>Task</code> ek class hai (heap allocation). Andar: <code>m_stateFlags</code> (status bits), <code>m_action</code> (delegate, agar hai), <code>m_continuationObject</code> (ek continuation ya list), result field (<code>Task&lt;T&gt;</code> mein), aur lazily bana contingent properties object (exception holder, cancellation registration, parent).</li>
+      <li class="step"><b>Continuation registration race</b>: await karte waqt agar task already complete hai, to continuation turant inline chalta hai (fast path, koi suspension nahi). Warna continuation task mein store hota hai aur completion pe invoke.</li>
+      <li class="step"><b>Inline continuations ka khatra</b>: <code>TaskCompletionSource.SetResult</code> by default continuations ko <b>usi thread pe synchronously</b> chala sakta hai jo SetResult bula raha hai. Lock ke andar SetResult = deadlock ya lamba hold. Fix: <code>TaskCreationOptions.RunContinuationsAsynchronously</code>.</li>
+      <li class="step"><b>Cached tasks</b>: <code>Task.CompletedTask</code>, aur runtime chhote common results (jaise <code>Task&lt;bool&gt;</code> true/false) cache karta hai, taaki sync-complete async methods allocation na karein. Hot paths ke liye <code>ValueTask&lt;T&gt;</code> (Topic 10).</li>
+      <li class="step"><b>Task.Id</b> lazily assign hota hai, sirf debugging ke liye. Task ka thread se koi permanent rishta nahi: ek async method ke alag hisse alag threads pe chal sakte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Thread memory, GC aur thread-local state</h2>
+    <ul>
+      <li class="step"><b>Reserve vs commit</b>: 1 MB stack "reserve" hota hai (virtual address), physical memory sirf jitna stack use hua utna commit. Phir bhi 64-bit pe bhi hazaron threads = scheduling + GC cost asli problem hai.</li>
+      <li class="step"><b>GC suspension</b>: blocking GC ke liye runtime saare managed threads ko safe point pe rokta hai aur har stack scan karta hai. 2000 threads wali app mein GC pause noticeably lamba.</li>
+      <li class="step"><b>[ThreadStatic] / ThreadLocal&lt;T&gt;</b>: data thread se bandha. Pool threads reuse hote hain, to pichle request ka data agle request mein "leak" ho sakta hai. <code>await</code> ke baad thread badal gaya to value gayab.</li>
+      <li class="step"><b>AsyncLocal&lt;T&gt;</b>: async flow ke saath chalta hai (ExecutionContext ke through), thread ke saath nahi. Logging scopes, <code>Activity.Current</code>, <code>HttpContextAccessor</code> isi pe based hain.</li>
+      <li class="step"><b>ExecutionContext flow</b>: <code>Task.Run</code>, <code>await</code>, <code>ThreadPool.QueueUserWorkItem</code> sab ExecutionContext (AsyncLocal values) ko aage le jaate hain. <code>UnsafeQueueUserWorkItem</code> nahi le jaata (thoda fast, rare use).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: dotnet-counters se diagnose karna</h2>
+    <p class="step">Production API slow hai, CPU kam hai? Sabse pehle live counters dekho:</p>
+<pre class="step"><code><span class="cm"># Install (ek baar)</span>
+dotnet tool install --global dotnet-counters
+
+<span class="cm"># Process dhoondo aur monitor karo</span>
+dotnet-counters ps
+dotnet-counters monitor --process-id 12345 --counters System.Runtime
+
+<span class="cm"># Kaam ke counters (System.Runtime EventCounters):</span>
+<span class="cm">#   threadpool-thread-count         → badhta ja raha? starvation ka shak</span>
+<span class="cm">#   threadpool-queue-length         → 0 se upar tikka hua = kaam wait kar raha</span>
+<span class="cm">#   threadpool-completed-items-count→ throughput</span>
+<span class="cm">#   monitor-lock-contention-count   → lock pe ladai</span>
+<span class="cm"># .NET 9+ System.Runtime Meter names: dotnet.thread_pool.thread.count, dotnet.thread_pool.queue.length</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Pattern</th><th>Diagnosis</th></tr>
+        <tr><td>Thread count dheere badh raha (≈1-2/sec), queue length high, CPU low</td><td>🔥 ThreadPool starvation (sync-over-async)</td></tr>
+        <tr><td>CPU 100%, queue high, threads ≈ cores</td><td>Genuinely CPU-bound, scale out ya optimize</td></tr>
+        <tr><td>Lock contention count high</td><td>Hot lock, threads ek-doosre ka wait (Topic 06)</td></tr>
+        <tr><td>Threads hazaron mein, memory badhti</td><td>Koi code <code>new Thread</code> ya LongRunning spam kar raha</td></tr>
+      </table>
+    </div>
+    <p class="step">Root cause ke liye <b>stacks</b> dekho: kaun sa code threads ko block kar raha hai.</p>
+<pre class="step"><code>dotnet-stack report --process-id 12345      <span class="cm"># saare threads ke managed stacks</span>
+dotnet-dump collect --process-id 12345      <span class="cm"># full dump</span>
+dotnet-dump analyze core_xxx.dmp
+&gt; threadpool                                <span class="cm"># pool stats, queue</span>
+&gt; clrstack -all                              <span class="cm"># har thread ka stack</span>
+&gt; dumpasync                                  <span class="cm"># async state machines ki chain</span>
+<span class="cm"># Kai threads same frame pe: Task.Wait / TaskAwaiter.GetResult / Monitor.Wait → culprit mil gaya</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Visual Studio Parallel Stacks / Tasks windows</h2>
+    <ul>
+      <li class="step"><b>Debug → Windows → Threads</b>: saare threads, naam (<code>Thread.Name</code> yahan kaam aata hai), location, freeze/thaw.</li>
+      <li class="step"><b>Debug → Windows → Parallel Stacks</b>: saare threads ke call stacks ek graph mein, same stack wale threads merge hokar dikhte hain. "50 threads <code>Task.Wait</code> pe khade" ek nazar mein dikh jaata hai. <b>Tasks view</b> mein async call chains (logical stacks) bhi.</li>
+      <li class="step"><b>Debug → Windows → Tasks</b>: har Task ka status (Active, Scheduled, Awaiting, Blocked, Deadlocked), ID, aur wo kis cheez ka wait kar raha hai. Deadlock detect karke batata hai.</li>
+      <li class="step"><b>Dump bhi khol sakte ho</b>: production ka <code>.dmp</code> VS mein kholo → "Debug with Managed Only" → wahi Parallel Stacks dekh lo. Linux dumps bhi VS open kar sakta hai.</li>
+      <li class="step"><b>Parallel Watch</b>: ek variable ki value saare threads pe ek saath.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Exceptions ka poora map</h2>
+    <ul>
+      <li class="step"><b>AggregateException</b>: Task ek se zyada exceptions hold kar sakta hai (child tasks, WhenAll). <code>.Flatten()</code> nested aggregates khol deta hai, <code>.Handle(ex =&gt; ...)</code> selectively handle karta hai.</li>
+      <li class="step"><b>await kyun pehla hi deta hai?</b> Design decision: <code>try/catch</code> natural lage. Saare chahiye to <code>task.Exception!.InnerExceptions</code> padho.</li>
+      <li class="step"><b>ExceptionDispatchInfo</b>: await original stack trace preserve karke rethrow karta hai (<code>ExceptionDispatchInfo.Capture(ex).Throw()</code>). Stack trace mein "--- End of stack trace from previous location ---" isi ka nishaan hai.</li>
+      <li class="step"><b>AppDomain.CurrentDomain.UnhandledException</b>: last-chance logging. Process phir bhi marega. Thread, Timer callbacks, async void ke crash yahan dikhte hain.</li>
+      <li class="step"><b>TaskScheduler.UnobservedTaskException</b>: sirf GC + finalizer ke baad fire hota hai, timing non-deterministic. <code>&lt;ThrowUnobservedTaskExceptions enabled="true"/&gt;</code> .NET Framework ka purana 4.0 behavior wapas laata tha; modern .NET mein default "crash nahi".</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ Har request/kaam ke liye <code>new Thread()</code>. ✅ <code>Task.Run</code> (CPU) ya seedha <code>await</code> (I/O).</li>
+      <li class="step">❌ I/O ko <code>Task.Run(() =&gt; httpClient.GetAsync(url).Result)</code> mein lapetna ("fake async"). Thread phir bhi block! ✅ <code>await httpClient.GetAsync(url)</code>.</li>
+      <li class="step">❌ ASP.NET Core mein <code>await Task.Run(...)</code> har controller action mein. Ek pool thread se doosre pool thread pe jump, fayda zero, overhead extra. ✅ Request already pool thread pe hai; CPU kaam seedha karo.</li>
+      <li class="step">❌ <code>Task.Factory.StartNew(async () =&gt; ...)</code> bina Unwrap. ✅ <code>Task.Run</code>.</li>
+      <li class="step">❌ <code>LongRunning</code> + async lambda. ✅ Sync blocking loop ke liye hi LongRunning.</li>
+      <li class="step">❌ <code>.Result</code>/<code>.Wait()</code> library ya request path mein. ✅ async all the way.</li>
+      <li class="step">❌ Starvation ka "fix" sirf <code>SetMinThreads(1000, ...)</code>. ✅ Blocking call dhoondo aur hatao; SetMinThreads sirf temporary relief.</li>
+      <li class="step">❌ <code>new Thread</code> mein try/catch nahi, ya <code>Timer</code> callback mein exception. ✅ Andar hi catch + log, warna process crash.</li>
+      <li class="step">❌ Fire-and-forget <code>_ = Task.Run(...)</code> scoped services ke saath. ✅ Channel + BackgroundService ya durable queue.</li>
+      <li class="step">❌ Pool thread ki <code>Priority</code> ya <code>Name</code> badalna. Wo thread reuse hoga aur doosre kaam bhi us setting ke saath chalenge. ✅ Special needs = dedicated Thread.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: Task.Run(async) vs StartNew(async)</span>
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+<span class="kw">await</span> <span class="ty">Task</span>.Factory.StartNew(<span class="kw">async</span> () =&gt; <span class="kw">await</span> <span class="ty">Task</span>.Delay(2000));
+<span class="ty">Console</span>.WriteLine(<span class="st">$"A: {sw.ElapsedMilliseconds}"</span>);
+
+sw.Restart();
+<span class="kw">await</span> <span class="ty">Task</span>.Run(<span class="kw">async</span> () =&gt; <span class="kw">await</span> <span class="ty">Task</span>.Delay(2000));
+<span class="ty">Console</span>.WriteLine(<span class="st">$"B: {sw.ElapsedMilliseconds}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A: ~0-few ms, B: ~2000</b>. <code>StartNew</code> ne <code>Task&lt;Task&gt;</code> diya; <code>await</code> ne sirf outer task ka wait kiya, jo lambda ke pehle <code>await</code> pe hi complete ho gaya. Inner delay chal hi raha hai. <code>Task.Run</code> ka <code>Func&lt;Task&gt;</code> overload khud unwrap karta hai, isliye poore 2 second. Fix A: <code>.Unwrap()</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: Result on faulted task</span>
+<span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; t = <span class="ty">Task</span>.Run(() =&gt; <span class="kw">int</span>.Parse(<span class="st">"abc"</span>));
+<span class="kw">try</span> { <span class="ty">Console</span>.WriteLine(t.Result); }
+<span class="kw">catch</span> (<span class="ty">FormatException</span>) { <span class="ty">Console</span>.WriteLine(<span class="st">"Format"</span>); }
+<span class="kw">catch</span> (<span class="ty">AggregateException</span> ae) { <span class="ty">Console</span>.WriteLine(<span class="st">$"Aggregate: {ae.InnerException!.GetType().Name}"</span>); }
+<span class="ty">Console</span>.WriteLine(t.Status);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Aggregate: FormatException</b> phir <b>Faulted</b>. <code>.Result</code> exception ko <code>AggregateException</code> mein wrap karta hai, isliye <code>FormatException</code> wala catch skip. <code>await t</code> ya <code>t.GetAwaiter().GetResult()</code> hota to "Format" print hota.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: thread vs task exception</span>
+<span class="kw">try</span>
+{
+    <span class="ty">Task</span>.Run(() =&gt; <span class="kw">throw new</span> <span class="ty">Exception</span>(<span class="st">"T"</span>));
+    <span class="ty">Console</span>.WriteLine(<span class="st">"1"</span>);
+    <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; <span class="kw">throw new</span> <span class="ty">Exception</span>(<span class="st">"X"</span>)).Start();
+    <span class="ty">Thread</span>.Sleep(500);
+    <span class="ty">Console</span>.WriteLine(<span class="st">"2"</span>);
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex) { <span class="ty">Console</span>.WriteLine(<span class="st">"Caught "</span> + ex.Message); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"1"</b> print hota hai, phir <b>process crash</b> (unhandled exception "X"). "2" aur "Caught" kabhi nahi. Task ka exception "T" chupchaap Task mein capture (koi await nahi, unobserved). Thread ka exception doosre stack pe hai, outer <code>try/catch</code> use pakad hi nahi sakta → process gir jaata hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: Task.Run bina await, console app</span>
+<span class="kw">static void</span> Main()
+{
+    <span class="ty">Task</span>.Run(() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"A"</span>));
+    <span class="ty">Console</span>.WriteLine(<span class="st">"B"</span>);
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"B" pakka print hoga. "A" non-deterministic</b>: kabhi B ke pehle, kabhi baad, aur aksar <b>bilkul nahi</b>. Main khatam → koi foreground thread nahi bacha → process exit, pool thread (background) beech mein mar jaata hai. Order ki guarantee chahiye to <code>await</code>/<code>Wait</code> karo.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: foreground thread process ko zinda rakhta hai</span>
+<span class="kw">static void</span> Main()
+{
+    <span class="kw">var</span> t = <span class="kw">new</span> <span class="ty">Thread</span>(() =&gt; { <span class="ty">Thread</span>.Sleep(2000); <span class="ty">Console</span>.WriteLine(<span class="st">"Worker done"</span>); });
+    t.Start();
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Main done"</span>);
+}   <span class="cm">// Aur agar t.IsBackground = true hota?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"Main done"</b>, phir 2 s baad <b>"Worker done"</b>, tab process exit. <code>new Thread</code> default foreground hai, process uska wait karta hai. <code>IsBackground = true</code> hota to sirf "Main done" aur process turant khatam.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: ContinueWith on a faulted task</span>
+<span class="kw">var</span> t = <span class="ty">Task</span>.Run(() =&gt; <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>());
+<span class="kw">var</span> c = t.ContinueWith(x =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">$"Cont: {x.Status}"</span>));
+<span class="kw">await</span> c;
+<span class="ty">Console</span>.WriteLine(<span class="st">$"c: {c.Status}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"Cont: Faulted"</b> phir <b>"c: RanToCompletion"</b>. ContinueWith default mein har outcome pe chalta hai, aur continuation khud successfully khatam hua. <code>await c</code> koi exception nahi deta, original exception "observe" hi nahi hua. Isi liye ContinueWith se errors chhup jaate hain.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: async method naya thread banata hai?</b> → Nahi. <code>async</code> sirf state machine banata hai. Thread tab hi lagta hai jab koi kaam schedule ho (continuation pool pe).</li>
+      <li class="step"><b>Q: Task.Run ASP.NET Core mein response fast karta hai?</b> → Nahi, request already pool thread pe hai. <code>await Task.Run</code> se ek thread chhoda, doosra pakda. Sirf overhead.</li>
+      <li class="step"><b>Q: Thread pool ke threads kitne hote hain?</b> → Min default = core count; max bahut bada (64-bit pe hazaron). Beech ka count hill-climbing dynamically decide karta hai.</li>
+      <li class="step"><b>Q: Task.Delay vs Thread.Sleep?</b> → Sleep thread block karta hai; Delay timer-based Task hai, koi thread nahi pakadta. Async code mein hamesha Delay.</li>
+      <li class="step"><b>Q: Task ka exception kabhi lost ho sakta hai?</b> → Haan, agar task kabhi observe na ho (fire-and-forget). Sirf <code>UnobservedTaskException</code> event, wo bhi GC ke baad.</li>
+      <li class="step"><b>Q: Thread ko kaise rokoge?</b> → Cooperative: <code>CancellationToken</code>/flag check. <code>Thread.Abort</code> modern .NET mein supported nahi. <code>Interrupt</code> sirf blocked state se nikalta hai, risky.</li>
+      <li class="step"><b>Q: WaitingForActivation kya hai?</b> → Promise-style task ka status (async method, TCS). Ye Running kabhi nahi hota, seedha final state mein jaata hai.</li>
+      <li class="step"><b>Q: Pool thread pe [ThreadStatic] safe hai?</b> → Risky. Thread reuse hota hai to purana data leak, aur await ke baad thread badal jaata hai. <code>AsyncLocal&lt;T&gt;</code> use karo.</li>
+      <li class="step"><b>Q: ValueTask kab?</b> → Hot path jahan method aksar synchronously complete hota hai (cache hit). Ek hi baar await karo, store mat karo. Detail Topic 10 mein.</li>
+      <li class="step"><b>Q: CPU-bound kaam ASP.NET Core mein kaise karoge?</b> → Chhota ho to seedha inline. Bhaari/long ho to background queue (Channel + BackgroundService) ya alag worker service, taaki request threads free rahein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Thread aur Task mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Mazdoor vs work order. Thread = kaun kaam karega. Task = kya kaam hai, uska status, result aur error.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Thread OS level ka execution unit hai: uska apna stack hota hai, roughly 1 MB, aur banana-chalana mehnga hai. Task ek higher-level abstraction hai jo ek asynchronous operation ko represent karta hai, ek promise ki tarah. Task default mein ThreadPool pe schedule hota hai, to threads reuse hote hain, aur I/O wale tasks ko wait ke dauran koi thread chahiye hi nahi. Task mein return value, exception capture, cancellation aur composition jaise await, WhenAll built-in hain, jo raw thread mein khud banana padta. Isliye modern .NET mein default Task hai, aur Thread sirf special cases mein jaise STA ya dedicated priority wala loop."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Task is not a thread" line zaroor bolo, aur I/O example do. Yahi senior aur junior jawab ka fark hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Kya Task.Run naya thread banata hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ride app se gaadi bulana: nayi gaadi nahi banti, fleet se aati hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi. Task.Run work item ko ThreadPool ki queue mein daalta hai, aur pool ka koi existing worker thread use uthata hai. Naya thread tab hi banta hai jab pool decide kare ki demand ke liye zyada threads chahiye: min threads tak turant, uske baad hill-climbing ke through dheere-dheere. Andar se ye StartNew hai DenyChildAttach aur TaskScheduler.Default ke saath, aur async lambdas ko automatically unwrap bhi karta hai. Agar sach mein dedicated thread chahiye to LongRunning option ya new Thread."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Queue mein jaata hai, thread reuse hota hai" + "LongRunning exception" bolo. Interviewer ka follow-up (LongRunning) pehle hi cover.</div>
+    </details>
+
+    <details class="step"><summary>Q3. ThreadPool kaise kaam karta hai? Work stealing kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kitchen mein common order rail (global queue) + har chef ki apni tray (local queue). Khali chef doosre ki tray se purana order utha leta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ThreadPool mein ek global FIFO queue hoti hai aur har worker thread ki apni local queue. Bahar se aaya kaam global queue mein jaata hai, lekin pool thread ke andar se create hua task usi thread ki local queue mein, jisse contention kam aur cache locality achhi rehti hai. Worker pehle apni local queue LIFO order mein dekhta hai, phir global, aur dono khali hon to doosre workers ki local queue ke purane end se kaam churata hai, ise work stealing kehte hain. Thread count hill-climbing algorithm manage karta hai: min threads tak turant, uske upar throughput dekh kar dheere inject."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen cheezein naam lo: global + local queues, work stealing, hill climbing. Phir starvation se jodo, ye natural next sawal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Task.Run aur Task.Factory.StartNew mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Task.Run = safe defaults wala shortcut. StartNew = full control panel, galat setting ka risk.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Task.Run StartNew ka simplified version hai jo hamesha TaskScheduler.Default, yaani ThreadPool, use karta hai, DenyChildAttach lagata hai, aur async lambdas ko unwrap karta hai. StartNew ka default scheduler TaskScheduler.Current hai, jo UI ya custom scheduler context mein surprise de sakta hai. Doosra bada trap: StartNew ko async lambda doge to Task of Task milta hai, aur outer task pehle await pe hi complete ho jaata hai, to bina Unwrap ke aap galat cheez ka wait karte ho. Main StartNew sirf tab use karta hoon jab LongRunning, AttachedToParent ya custom scheduler chahiye, aur scheduler explicitly pass karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do traps bolo: Current scheduler + Task&lt;Task&gt;. Code example ka offer do: "main likh ke dikha sakta hoon".</div>
+    </details>
+
+    <details class="step"><summary>Q5. TaskCreationOptions.LongRunning kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Shared auto ko poore din ke liye book mat karo, apni gaadi lo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LongRunning scheduler ko hint hai ki ye kaam bahut der tak thread block karega, to default scheduler iske liye ThreadPool se bahar ek dedicated thread bana deta hai, taaki pool ka worker phas na jaye aur starvation na ho. Main ise sirf synchronous long blocking loops ke liye use karta hoon, jaise BlockingCollection consumer ya legacy sync library ka poller. Async lambda ke saath ye bekaar hai, kyunki pehle await pe hi wo dedicated thread chhoot jaata hai aur baaki kaam pool pe chalta hai. Chhote kaam pe lagana ulta mehnga hai kyunki har baar naya thread banega."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Sync blocking ke liye haan, async ke liye na" ek line mein clear karo.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Production: API slow hai, CPU 15% hai, latency 10 seconds. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Counter pe clerk hain, line lambi hai, lekin clerk kaam nahi kar rahe, phone pe hold pe hain. Classic ThreadPool starvation.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CPU kam aur latency zyada ka pattern mujhe pehle ThreadPool starvation ka shak dilata hai. Main dotnet-counters se threadpool-thread-count aur threadpool-queue-length dekhunga; agar thread count dheere-dheere badh raha hai aur queue bhari hai to confirm. Phir dotnet-stack ya dotnet-dump lekar clrstack -all ya VS Parallel Stacks mein dekhunga ki kaun sa frame sabse zyada threads pe hai, aksar Task.Wait, .Result ya GetResult kisi sync-over-async call pe. Turant relief ke liye SetMinThreads badha sakta hoon, lekin asli fix us call chain ko async all the way banana hai. Fix ke baad load test karke counters dobara verify karunga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Story format: symptom → hypothesis → tool → evidence → quick mitigation → root fix → verify. Tools ke naam bolna senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Thread mein exception aur Task mein exception ka behavior kaise alag hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Thread ka exception = bina net ke trapeze se girna (process khatam). Task ka exception = net mein pakda gaya, baad mein dikhaya jayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Thread mein unhandled exception poore process ko crash kar deta hai, aur thread start karne wale ka try-catch use pakad nahi sakta kyunki exception doosre stack pe hai. Task mein exception capture hokar Task object mein store hota hai, status Faulted ho jaata hai, aur jab hum await karte hain tab original exception rethrow hota hai. Result ya Wait use karein to AggregateException milta hai. Agar task ko kabhi observe hi na karein to exception chupchaap kho jaata hai, sirf GC ke baad UnobservedTaskException event aata hai. Isliye fire-and-forget mein andar try-catch aur logging zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>async void ko bhi mention karo: "async void Thread jaisa behave karta hai, crash karta hai". Bonus points.</div>
+    </details>
+
+    <details class="step"><summary>Q8. .Result ya .Wait() kyun avoid karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chai ka token leke counter pe hi khade rehna, aur peeche ki line rok dena.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Result aur Wait current thread ko block karte hain, jo async ka poora fayda khatam kar deta hai. UI apps aur purane ASP.NET mein jahan SynchronizationContext hai, isse classic deadlock hota hai, kyunki continuation usi blocked thread pe wapas aana chahta hai. ASP.NET Core mein deadlock nahi hota, lekin har blocked call ek pool thread pakad leti hai aur load pe ThreadPool starvation ho jaata hai. Saath hi exceptions AggregateException mein wrap ho jaate hain. Agar task already complete hai, jaise WhenAll ke baad, to Result padhna theek hai; warna async all the way."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do environments alag karke bolo: "UI mein deadlock, ASP.NET Core mein starvation". Ye nuance impress karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Aaj ke .NET mein aap kab explicitly new Thread banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ride app 99% kaam ke liye. Apni gaadi sirf tab jab special modification chahiye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab mujhe thread ki identity ya properties control karni ho. Jaise COM ya clipboard ke liye STA apartment state, jo pool threads nahi dete. Ya ek dedicated long-running loop jise specific priority, naam ya bada stack size chahiye, jaise hardware polling ya audio processing. Ya thread-affine APIs jaise Mutex, jahan same thread ko acquire aur release karna hota hai. In cases ke alawa main Task, async-await ya BackgroundService use karta hoon, kyunki wo pooling, exceptions aur cancellation sambhalte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen concrete examples do (STA, priority loop, thread-affinity). "Kabhi nahi" mat bolo, wo naive lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. ContinueWith aur await mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ContinueWith = manual gear. await = automatic gear jo context, exceptions sab sambhalta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono task ke complete hone ke baad code chalate hain, lekin await bahut zyada safe hai. ContinueWith default mein har outcome pe chalta hai, faulted ho ya canceled, aur exception aapko t.Exception se AggregateException ke roop mein khud check karna padta hai, warna error chhup jaata hai. Uska default scheduler TaskScheduler.Current hai. Await original exception ko normal try-catch mein deta hai, SynchronizationContext capture karta hai, aur code sequential readable rehta hai. Main ContinueWith sirf low-level library code ya specific options jaise OnlyOnFaulted logging ke liye use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"ContinueWith silently errors chhupa sakta hai" wala point bolo, ye practical experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. ASP.NET Core mein periodic background job kaise implement karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dukaan ka permanent chowkidar (hosted service) jo har aadhe ghante round lagata hai, na ki kisi customer ke saath bheja gaya helper.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main BackgroundService inherit karke ExecuteAsync mein PeriodicTimer ka loop likhta hoon, stoppingToken ke saath, taaki host shutdown pe graceful stop ho. PeriodicTimer async-friendly hai aur ticks overlap nahi karta, System.Threading.Timer ke ulat. Har iteration mein IServiceScopeFactory se naya scope banata hoon kyunki DbContext scoped hai aur BackgroundService singleton. Loop ke andar try-catch lagata hoon, kyunki .NET 6+ mein ExecuteAsync se unhandled exception host ko stop kar deta hai. Multiple instances mein chalne wale jobs ke liye distributed lock ya Hangfire/Quartz jaisa scheduler consider karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Multi-instance (scale-out) ka point khud uthao: "3 pods pe ye job 3 baar chalega". Ye production thinking dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Production: worker service deploy ke baad shutdown pe hang hoti hai, ya kuch messages process hi nahi hote. Kya check karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ya to koi permanent staff shutter girne nahi de raha (foreground thread), ya part-time helper beech mein ghar chala gaya (background/fire-and-forget kaam lost).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Hang ke case mein main dump leke dekhunga ki kaun sa foreground thread zinda hai, kyunki new Thread default foreground hota hai aur jab tak wo khatam na ho process exit nahi karta, aksar koi loop jo cancellation token check nahi karta. Fix: thread ko token se cooperative stop karna, ya IsBackground set karna agar adhoora kaam chalega. Messages lost hone ke case mein suspect fire-and-forget Task.Run hai: pool threads background hote hain, shutdown pe beech mein mar jaate hain, aur exceptions unobserved reh jaate hain. Fix: kaam ko hosted service ke andar track karna, StopAsync mein pending tasks ka wait, aur ShutdownTimeout sahi set karna."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Foreground/background concept ko real bug se jodo. Interviewer ko theory se zyada "maine ye dekha hai" pasand aata hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Thread = OS worker, ~1 MB stack (Windows), mehnga create, context switch cost. Task = promise/future, ThreadPool pe chalta hai, I/O mein koi thread nahi.</li>
+      <li class="step"><code>new Thread</code> default foreground (process zinda rakhta hai). Pool threads background. Abort supported nahi, cancellation cooperative.</li>
+      <li class="step">ThreadPool: global FIFO + per-worker local LIFO queues + work stealing. Min = cores tak turant, upar hill-climbing (~1-2/sec). Starvation = CPU low + latency high + threads dheere badhte.</li>
+      <li class="step"><code>Task.Run</code> = StartNew(DenyChildAttach, TaskScheduler.Default) + unwrap. StartNew(async) = <code>Task&lt;Task&gt;</code>, default scheduler Current.</li>
+      <li class="step">LongRunning = dedicated thread, sirf sync blocking loops ke liye. Async lambda ke saath bekaar.</li>
+      <li class="step">Status: Created (cold) / WaitingForActivation (promise) / WaitingToRun / Running / RanToCompletion / Faulted / Canceled. IsCompleted teeno final pe true.</li>
+      <li class="step">Exceptions: Thread = process crash. Task = capture, await pe original, Result pe AggregateException, unobserved = chupchaap.</li>
+      <li class="step">Thread kab: STA/COM, priority/dedicated loop, thread-affine APIs, bada stack.</li>
+      <li class="step">Timers: Threading.Timer (pool, overlap), PeriodicTimer (.NET 6, async, no overlap). Jobs = BackgroundService + PeriodicTimer + scope per iteration.</li>
+      <li class="step">Diagnose: <code>dotnet-counters</code> (threadpool-thread-count, queue-length), <code>dotnet-stack</code>/<code>dotnet-dump</code>, VS Parallel Stacks + Tasks window.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../01-Async-Await/02-async-internals-pitfalls.html">◀ Pichla topic: Async internals &amp; pitfalls</a>
+    <a href="../03-Task-WhenAll/index.html">Agla topic: 🤝 Task.WhenAll() ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function chip(text, cls) { return '<span class="item ' + (cls || '') + '">' + text + '</span>'; }
+
+  /* ---------- Animation 1: ThreadPool global + local queues + work stealing ---------- */
+  const poolTimers = [];
+  function playPool() {
+    poolTimers.forEach(clearTimeout); poolTimers.length = 0;
+    const $ = id => document.getElementById(id);
+    const log = $('poolLog');
+    if (!log || !$('gq')) return;
+    const st = { gq: [], w: [0, 1, 2].map(() => ({ cur: null, lq: [], mode: '' })) };
+    const empty = '<span class="muted">(khali)</span>';
+    function render() {
+      $('gq').innerHTML = st.gq.length ? st.gq.map(x => chip(x)).join('') : empty;
+      st.w.forEach((w, i) => {
+        $('w' + i).className = 'worker ' + w.mode;
+        $('w' + i + 'cur').innerHTML = w.cur ? chip('▶ ' + w.cur, 'cur') : '<span class="muted">😴 idle</span>';
+        $('w' + i + 'lq').innerHTML = w.lq.map(x => chip(x)).join('');
+      });
+    }
+    const W = st.w;
+    const ev = [
+      [() => { st.gq = ['R1', 'R2', 'R3', 'R4']; }, '🌐 4 HTTP requests aayi → GLOBAL queue (FIFO) mein lagi.'],
+      [() => { W[0].cur = st.gq.shift(); W[0].mode = 'busy'; }, '👷 W1: apni local queue khali → global se R1 uthaya.'],
+      [() => { W[1].cur = st.gq.shift(); W[1].mode = 'busy'; W[2].cur = st.gq.shift(); W[2].mode = 'busy'; }, '👷 W2 → R2, W3 → R3 (global queue se, FIFO order).'],
+      [() => { W[0].lq = ['a', 'b', 'c']; }, '🧩 R1 ke code ne 3 baar Task.Run kiya (a, b, c) → ye W1 ki LOCAL queue mein gaye, global mein nahi.'],
+      [() => { W[1].cur = st.gq.shift(); }, '✅ W2: R2 done. Local queue khali → global se R4 liya.'],
+      [() => { W[2].cur = W[0].lq.shift(); W[2].mode = 'steal'; }, '✅ W3: R3 done. Local khali, global khali → W1 ki local queue se "a" CHURAYA 🕵️ (purane wale end se).'],
+      [() => { W[0].cur = W[0].lq.pop(); }, '✅ W1: R1 done → apni local queue se LIFO: "c" (sabse naya, cache abhi garam 🔥).'],
+      [() => { W[1].cur = W[0].lq.shift(); W[1].mode = 'steal'; }, '✅ W2: R4 done → W1 ki queue se "b" chura liya. Load khud balance ho gaya.'],
+      [() => { W[0].cur = null; W[0].mode = ''; W[2].cur = null; W[2].mode = ''; }, '✅ c done, a done.'],
+      [() => { W[1].cur = null; W[1].mode = ''; }, '🎉 b done. Saara kaam khatam: koi worker bekaar nahi baitha, aur koi NAYA thread nahi bana.']
+    ];
+    render();
+    log.textContent = '// Pool mein 3 worker threads ready...';
+    ev.forEach((e, k) => poolTimers.push(setTimeout(() => { e[0](); render(); log.textContent += '\n' + e[1]; }, 400 + k * 1200)));
+  }
+
+  /* ---------- Animation 2: starvation simulator ---------- */
+  const starvTimers = [];
+  function playStarvation(mode) {
+    starvTimers.forEach(clearTimeout); starvTimers.length = 0;
+    mode = mode === 'async' ? 'async' : 'block';
+    const $ = id => document.getElementById(id);
+    if (!$('stThreads') || !$('stLog')) return;
+    const TICKS = 44, ARRIVALS = 28, MAXT = 16;
+    let threads = [null, null, null, null];
+    let queue = [], io = [], done = 0, latSum = 0, sinceInject = 0;
+    const frames = [];
+    for (let t = 0; t < TICKS; t++) {
+      if (t < ARRIVALS) queue.push({ arr: t, phase: 1 });
+      io = io.filter(x => { x.left--; if (x.left <= 0) { queue.push({ arr: x.arr, phase: 2 }); return false; } return true; });
+      for (let i = 0; i < threads.length; i++) {
+        if (!threads[i] && queue.length) { const q = queue.shift(); threads[i] = { arr: q.arr, phase: q.phase, left: mode === 'block' ? 8 : 1 }; }
+      }
+      frames.push({
+        th: threads.map(x => x ? (mode === 'block' ? 'blk' : (x.phase === 1 ? 'cpu' : 'cont')) : 'idle'),
+        q: queue.length, io: io.length, done: done, lat: done ? Math.round(latSum / done * 250) : 0
+      });
+      for (let i = 0; i < threads.length; i++) {
+        const x = threads[i]; if (!x) continue;
+        x.left--;
+        if (x.left <= 0) {
+          threads[i] = null;
+          if (mode === 'async' && x.phase === 1) io.push({ arr: x.arr, left: 6 });
+          else { done++; latSum += (t + 1 - x.arr); }
+        }
+      }
+      if (queue.length > 0 && threads.every(Boolean)) {
+        if (++sinceInject >= 4 && threads.length < MAXT) { threads.push(null); sinceInject = 0; }
+      } else sinceInject = 0;
+    }
+    frames.push({ th: threads.map(() => 'idle'), q: queue.length, io: io.length, done: done, lat: done ? Math.round(latSum / done * 250) : 0 });
+    $('stMode').textContent = mode === 'block' ? 'Mode: ⛔ .Result (blocking)' : 'Mode: ✅ async/await';
+    $('stLog').textContent = mode === 'block'
+      ? '// DB call = db.QueryAsync(...).Result → thread 2 s tak pakda rahega'
+      : '// DB call = await db.QueryAsync(...) → wait ke dauran thread free';
+    let prevN = 4, maxQ = 0;
+    frames.forEach((f, k) => starvTimers.push(setTimeout(() => {
+      const icon = { blk: '⛔', cpu: '🟢', cont: '🔵', idle: '·' };
+      $('stThreads').innerHTML = f.th.map((s, i) => '<span class="th ' + s + (i >= prevN ? ' new' : '') + '">' + icon[s] + '</span>').join('');
+      if (f.th.length > prevN) $('stLog').textContent += '\n➕ Pool ne naya thread inject kiya (ab ' + f.th.length + '). Hill-climbing dheere-dheere...';
+      prevN = f.th.length;
+      const shown = Math.min(f.q, 24);
+      $('stQueue').innerHTML = f.q ? '<span class="qdot"></span>'.repeat(shown) + (f.q > shown ? ' +' + (f.q - shown) : '') : '<span class="muted">queue khali 👌</span>';
+      $('vTh').textContent = f.th.length; $('vQ').textContent = f.q; $('vIo').textContent = f.io;
+      $('vDone').textContent = f.done; $('vLat').textContent = f.lat ? f.lat + ' ms' : '-';
+      maxQ = Math.max(maxQ, f.q);
+      $('mQ').classList.toggle('hot', f.q > 4);
+      $('mLat').classList.toggle('hot', f.lat > 3000);
+      if (k === frames.length - 1) {
+        $('stLog').textContent += mode === 'block'
+          ? '\n🔥 Result: ' + f.th.length + ' threads tak gaye, max queue ' + maxQ + ', avg latency ' + f.lat + ' ms. CPU idle tha, threads bas wait kar rahe the = STARVATION.'
+          : '\n🎉 Result: sirf ' + f.th.length + ' threads, max queue ' + maxQ + ', avg latency ' + f.lat + ' ms (lagbhag sirf DB ka time). Koi naya thread nahi chahiye tha.';
+      }
+    }, 200 + k * 260)));
+  }
+
+  /* ---------- Animation 3: Task status lifecycle ---------- */
+  const lifeTimers = [];
+  const LIFE_STATES = ['Created', 'WaitingForActivation', 'WaitingToRun', 'Running', 'RanToCompletion', 'Faulted', 'Canceled'];
+  const LIFE_MODES = {
+    newtask: { code: 'var t = new Task(Work);   // cold task\nt.Start();                // ab scheduler ko diya', path: ['Created', 'WaitingToRun', 'Running', 'RanToCompletion'],
+      notes: ['new Task() = "cold" task. Abhi kisi scheduler ko nahi diya. Status = Created.', 'Start() → ThreadPool ki queue mein. Status = WaitingToRun.', 'Ek worker ne uthaya. Status = Running.', 'Kaam poora, koi exception nahi. IsCompletedSuccessfully = true.'] },
+    run: { code: 'var t = Task.Run(Work);   // "hot" task, turant scheduled', path: ['WaitingToRun', 'Running', 'RanToCompletion'],
+      notes: ['Task.Run se aaya task kabhi Created nahi dikhata: seedha queue mein, WaitingToRun.', 'Worker thread pe chal raha hai: Running.', 'Done ✅ RanToCompletion. await/Result ab turant value dega.'] },
+    fault: { code: 'var t = Task.Run(() => int.Parse("abc"));', path: ['WaitingToRun', 'Running', 'Faulted'],
+      notes: ['Queue mein: WaitingToRun.', 'Running... int.Parse("abc") ne FormatException phenka.', 'Exception CAPTURE hua, process crash nahi! Status = Faulted, t.Exception = AggregateException(FormatException).'] },
+    cancel: { code: 'var t = Task.Run(() => {\n    while (true) token.ThrowIfCancellationRequested();\n}, token);\ncts.Cancel();', path: ['WaitingToRun', 'Running', 'Canceled'],
+      notes: ['Queue mein: WaitingToRun.', 'Running... loop har baar token check kar raha hai.', 'cts.Cancel() → OperationCanceledException (SAME token ke saath) → Status = Canceled (Faulted nahi). await karoge to OperationCanceledException/TaskCanceledException aayega.'] },
+    asyncm: { code: 'Task t = DownloadAsync();  // async method\n// andar: await http.GetStringAsync(url);', path: ['WaitingForActivation', 'RanToCompletion'],
+      notes: ['async method / TaskCompletionSource ka task = "promise-style". Ye Running kabhi nahi dikhata. Pura time WaitingForActivation, chahe andar kuch bhi ho raha ho.', 'State machine ne aakhri line poori ki → RanToCompletion. (Exception hota to Faulted.)'] }
+  };
+  function playLifecycle(mode) {
+    lifeTimers.forEach(clearTimeout); lifeTimers.length = 0;
+    const m = LIFE_MODES[mode] || LIFE_MODES.newtask;
+    const $ = id => document.getElementById(id);
+    if (!$('lifeStates') || !$('lifeLog') || !$('lifeCode')) return;
+    $('lifeCode').textContent = m.code;
+    $('lifeStates').innerHTML = LIFE_STATES.map(s => '<span class="st8" id="ls_' + s + '">' + s + '</span>').join('');
+    $('lifeLog').textContent = '// t.Status dekhte raho...';
+    m.path.forEach((s, k) => lifeTimers.push(setTimeout(() => {
+      LIFE_STATES.forEach(x => { const el = $('ls_' + x); if (el && el.classList.contains('now')) { el.classList.remove('now'); el.classList.add('past'); } });
+      const el = $('ls_' + s);
+      if (!el) return;
+      const last = k === m.path.length - 1;
+      el.classList.add(last ? (s === 'RanToCompletion' ? 'okend' : s === 'Faulted' ? 'badend' : s === 'Canceled' ? 'cancelend' : 'now') : 'now');
+      const completed = ['RanToCompletion', 'Faulted', 'Canceled'].includes(s);
+      $('lifeLog').textContent += '\n▶ t.Status = ' + s + ' | IsCompleted = ' + completed + ' | ' + m.notes[k];
+    }, 300 + k * 1400)));
+  }
+
+  /* ---------- Quiz ---------- */
+  renderQuiz('quiz', [
+    { q: '<code>Task.Run(() =&gt; Work())</code> ke baare mein kya sach hai?', o: ['Har call pe naya OS thread banta hai', 'Work item ThreadPool queue mein jaata hai, pool ka worker chalata hai', 'Kaam caller thread pe hi chalta hai', 'Task.Run foreground thread banata hai'], a: 1, why: 'Task.Run = <code>StartNew(..., DenyChildAttach, TaskScheduler.Default)</code>. Default scheduler = ThreadPool. Pool threads reuse hote hain aur background hote hain.' },
+    { q: '<code>Task.Factory.StartNew(async () =&gt; { await Task.Delay(1000); })</code> ka return type kya hai?', o: ['Task', 'Task<Task>', 'ValueTask', 'void'], a: 1, why: 'StartNew async lambda ko <code>Func&lt;Task&gt;</code> samajhta hai aur <code>Task&lt;Task&gt;</code> deta hai. Outer task pehle await pe hi complete. Fix: <code>.Unwrap()</code> ya <code>Task.Run</code>.' },
+    { q: 'Faulted <code>Task&lt;int&gt;</code> pe <code>.Result</code> kya phenkega?', o: ['Original exception (FormatException)', 'AggregateException', 'Kuch nahi, 0 dega', 'TaskCanceledException hamesha'], a: 1, why: '<code>.Result</code>/<code>.Wait()</code> AggregateException mein wrap karte hain. <code>await</code> aur <code>GetAwaiter().GetResult()</code> original (pehla) exception dete hain.' },
+    { q: '<code>new Thread</code> ke andar unhandled exception aaya to?', o: ['Thread.Join pe rethrow hoga', 'Task.Exception mein store hoga', 'Poora process crash ho jaayega', 'Silently ignore'], a: 2, why: 'Thread ka unhandled exception process ko gira deta hai (<code>AppDomain.UnhandledException</code> fire hota hai, rok nahi sakta). Task mein exception capture hota hai.' },
+    { q: 'Kaun sa kaam I/O ke wait ke dauran KOI thread block nahi karta?', o: ['Thread.Sleep(1000)', 'httpClient.GetAsync(url).Result', 'await httpClient.GetAsync(url)', 'task.Wait()'], a: 2, why: 'True async I/O OS (IOCP/epoll) ko diya jaata hai. <code>await</code> thread ko pool mein wapas bhej deta hai. Baaki teeno thread block karte hain.' },
+    { q: '<code>TaskCreationOptions.LongRunning</code> default scheduler pe kya karta hai?', o: ['Task ko high priority deta hai', 'Dedicated naya thread banata hai (pool se bahar)', 'Timeout hata deta hai', 'Task ko cancel hone se bachata hai'], a: 1, why: 'LongRunning hint pe default scheduler ek dedicated thread banata hai, taaki pool ka worker lambe time ke liye na phase. Async lambda ke saath bekaar: pehle await pe thread chhoot jaata hai.' },
+    { q: 'ASP.NET Core mein har 5 minute cleanup job ka best modern tarika?', o: ['Controller mein Task.Run + while(true)', 'BackgroundService + PeriodicTimer', 'new Thread + Thread.Sleep', 'System.Windows.Forms.Timer'], a: 1, why: '<code>BackgroundService</code> host lifecycle (start/stop, cancellation token) ke saath integrate hai. <code>PeriodicTimer</code> (.NET 6+) async-friendly hai aur ticks overlap nahi karta.' },
+    { q: 'Console app: <code>Task.Run(() =&gt; Console.WriteLine("A")); Console.WriteLine("B");</code> aur Main khatam. Kya guaranteed hai?', o: ['A phir B', 'B print hoga; A ho bhi sakta hai, nahi bhi', 'Dono hamesha print', 'Compile error'], a: 1, why: 'B sync hai, pakka. A pool (background) thread pe hai; process exit pe background threads rok diye jaate hain, to A ki koi guarantee nahi.' }
+  ]);
+</script>
+</body>
+</html>

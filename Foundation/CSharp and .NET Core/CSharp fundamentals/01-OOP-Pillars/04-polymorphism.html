@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🦎 Polymorphism | OOP in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .animals { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; padding-top: 20px; }
+  .animal { width: clamp(100px, 26vw, 140px); text-align: center; background: #0b1120; border-radius: 12px; padding: 12px; position: relative; }
+  .animal .emoji { font-size: clamp(2.2rem, 7vw, 3rem); display: block; }
+  .bubble { position: absolute; top: -16px; left: 50%; transform: translateX(-50%) scale(0); background: white; color: #111; padding: 3px 10px; border-radius: 12px; font-weight: 700; transition: transform .3s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; font-size: .85rem; }
+  .bubble.pop { transform: translateX(-50%) scale(1); }
+  .animal.bounce .emoji { animation: bounce .6s; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-18px)} }
+  .chameleon { font-size: 3.5rem; display: inline-block; transition: filter .5s; }
+  .sig { display: flex; flex-direction: column; gap: 6px; max-width: 420px; margin: 10px auto; }
+  .sig div { font-family: Consolas, monospace; padding: 6px 10px; border-radius: 6px; background: #0b1120; border: 2px solid transparent; transition: all .3s; font-size: .85rem; }
+  .sig div.hit { border-color: var(--green); background: #14532d; transform: scale(1.03); }
+  .vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .vs > div { background: #0b1120; border-radius: 10px; padding: 12px; }
+  .refbox { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; font-family: Consolas, monospace; }
+  .pill { padding: 6px 12px; border-radius: 20px; font-weight: 700; color: #0f172a; transition: transform .3s, box-shadow .3s; }
+  .pill.win { transform: scale(1.15); box-shadow: 0 0 18px var(--yellow); }
+  .vtWrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; align-items: start; }
+  .vtCol { display: flex; flex-direction: column; gap: 6px; }
+  .vtHead { font-weight: 700; color: var(--yellow); text-align: center; font-size: .9rem; }
+  .vtBox, .vtSlot { background: #0b1120; border: 2px solid #334155; border-radius: 8px; padding: 8px 10px; font-family: Consolas, monospace; font-size: .8rem; transition: border-color .3s, box-shadow .3s, transform .3s; overflow-wrap: anywhere; }
+  .vtBox { text-align: center; }
+  .vtBox small { color: var(--muted); }
+  .vtBox.hot, .vtSlot.hot { border-color: var(--orange); box-shadow: 0 0 14px #fb923c88; transform: scale(1.03); }
+  .vtSlot.jump { border-color: var(--green); background: #14532d; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🦎 Polymorphism</h1>
+  <p>OOP Pillar 4 · "Ek naam, kai roop"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-encapsulation.html">💊 Encapsulation</a>
+    <a href="02-abstraction.html">🎭 Abstraction</a>
+    <a href="03-inheritance.html">🌳 Inheritance</a>
+    <a href="04-polymorphism.html" class="active">🦎 Polymorphism</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Polymorphism kya hai?</h2>
+    <p class="step"><b>Poly</b> = kai, <b>Morph</b> = roop. Polymorphism = <b>"kai roop"</b>.</p>
+    <p class="step">Matlab: <b>ek hi method ka naam</b>, lekin object ke hisaab se <b>alag-alag kaam</b>.</p>
+    <div class="demo step" data-onshow="chameleon">
+      <div class="center"><span class="chameleon" id="cham">🦎</span><br><small>Girgit ek hi hai, rang alag-alag 🎨</small></div>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Aap ek hi insaan ho, lekin <b>ghar pe beta</b>, <b>office mein employee</b>, <b>dosto ke saath dost</b>. Insaan ek, role (roop) alag. Bas, ye hai polymorphism!</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Polymorphism ke 2 types</h2>
+    <div class="vs step">
+      <div><h3 style="margin-top:0">⏱️ Compile-time (Static)</h3>
+        <ul><li><b>Method Overloading</b> (operator overloading bhi)</li><li>Same naam, <b>alag parameters</b></li><li>Compiler decide karta hai ki kaunsa method chalega</li><li>Early binding</li></ul></div>
+      <div><h3 style="margin-top:0">🏃 Runtime (Dynamic)</h3>
+        <ul><li><b>Method Overriding</b></li><li>Parent mein <code>virtual</code>/<code>abstract</code>, child mein <code>override</code></li><li>Runtime pe <b>asli object ka type</b> decide karta hai</li><li>Late binding (v-table se)</li></ul></div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Runtime Polymorphism (Overriding)</h2>
+    <p class="step">Ek list hai <code>List&lt;Animal&gt;</code>. Hum sab pe <b>ek hi method</b> <code>Speak()</code> call karte hain, lekin har animal apni aawaz nikaalta hai.</p>
+    <div class="demo step" data-onshow="speakAll">
+      <span class="tag">ANIMATION</span>
+      <div class="animals">
+        <div class="animal" id="a1"><span class="bubble">Bhow! 🐶</span><span class="emoji">🐶</span>Dog</div>
+        <div class="animal" id="a2"><span class="bubble">Meow! 🐱</span><span class="emoji">🐱</span>Cat</div>
+        <div class="animal" id="a3"><span class="bubble">Moo! 🐮</span><span class="emoji">🐮</span>Cow</div>
+        <div class="animal" id="a4"><span class="bubble">Quack! 🦆</span><span class="emoji">🦆</span>Duck</div>
+      </div>
+      <div class="center" style="margin-top:14px"><code>foreach (Animal a in animals) a.Speak();</code><br><button onclick="speakAll()">▶ Sab pe Speak() call karo</button></div>
+    </div>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Animal</span>
+{
+    <span class="kw">public abstract string</span> Speak();             <span class="cm">// body nahi, child ko banana HI padega</span>
+    <span class="kw">public virtual string</span> Move() => <span class="st">"Chalta hai"</span>; <span class="cm">// default hai, child CHAHE to badle</span>
+}
+<span class="kw">public class</span> <span class="ty">Dog</span>  : <span class="ty">Animal</span> { <span class="kw">public override string</span> Speak() => <span class="st">"Bhow!"</span>; }
+<span class="kw">public class</span> <span class="ty">Cat</span>  : <span class="ty">Animal</span> { <span class="kw">public override string</span> Speak() => <span class="st">"Meow!"</span>; }
+<span class="kw">public class</span> <span class="ty">Duck</span> : <span class="ty">Animal</span>
+{
+    <span class="kw">public override string</span> Speak() => <span class="st">"Quack!"</span>;
+    <span class="kw">public override string</span> Move()  => <span class="st">"Tairta hai"</span>;   <span class="cm">// virtual ko badal diya</span>
+}
+
+<span class="ty">List</span>&lt;<span class="ty">Animal</span>&gt; animals = [<span class="kw">new</span> <span class="ty">Dog</span>(), <span class="kw">new</span> <span class="ty">Cat</span>(), <span class="kw">new</span> <span class="ty">Duck</span>()];
+<span class="kw">foreach</span> (<span class="kw">var</span> a <span class="kw">in</span> animals)
+    Console.WriteLine(a.Speak());   <span class="cm">// Bhow!  Meow!  Quack!  (runtime pe decide)</span></code></pre>
+    <ul>
+      <li class="step"><code>abstract</code> = child ko override <b>karna hi padega</b>.</li>
+      <li class="step"><code>virtual</code> = default body hai, child <b>chahe to</b> override kare.</li>
+      <li class="step">Variable ka type <code>Animal</code> hai, lekin chalta <b>asli object (Dog/Cat)</b> ka method hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ 🎬 Compile-time Polymorphism (Overloading)</h2>
+    <p class="step">Ek hi class mein <b>same naam ke kai methods</b>, bas <b>parameters alag</b> (count, type ya order).</p>
+    <div class="demo step" data-onshow="autoAdd">
+      <span class="tag">ANIMATION · compiler matching</span>
+      <div class="center">
+        <button onclick="callAdd(0)">Add(2, 3)</button>
+        <button onclick="callAdd(1)">Add(2, 3, 4)</button>
+        <button onclick="callAdd(2)">Add(2.5, 1.5)</button>
+        <button onclick="callAdd(3)">Add("Hello ", "Duniya")</button>
+      </div>
+      <div class="sig">
+        <div id="g0">int Add(int a, int b)</div>
+        <div id="g1">int Add(int a, int b, int c)</div>
+        <div id="g2">double Add(double a, double b)</div>
+        <div id="g3">string Add(string a, string b)</div>
+      </div>
+      <div class="log" id="addLog">// Button dabao. Compiler dekhega ki kaunsa signature match hota hai.</div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Calculator</span>
+{
+    <span class="kw">public int</span>    Add(<span class="kw">int</span> a, <span class="kw">int</span> b)              => a + b;
+    <span class="kw">public int</span>    Add(<span class="kw">int</span> a, <span class="kw">int</span> b, <span class="kw">int</span> c)       => a + b + c;
+    <span class="kw">public double</span> Add(<span class="kw">double</span> a, <span class="kw">double</span> b)        => a + b;
+    <span class="kw">public string</span> Add(<span class="kw">string</span> a, <span class="kw">string</span> b)        => a + b;
+
+    <span class="cm">// ❌ Error! Sirf return type alag hone se overload NAHI hota</span>
+    <span class="cm">// public long Add(int a, int b) => a + b;</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Trick yaad rakho</b>Overloading ke liye <b>parameters</b> alag hone chahiye. <b>Sirf return type</b> badalne se overload nahi hota, compile error aayega.</div>
+    <div class="box tip step"><b class="lbl">💡 Framework example</b><code>Console.WriteLine()</code> ke <b>17+ overloads</b> hain: int, string, bool, object... Isliye aap kuch bhi pass karo, chal jaata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 override vs new: interview ka favourite trick</h2>
+    <p class="step">Code: <code>Base obj = new Derived(); obj.Show();</code>. Kya print hoga? Ye <b>keyword pe depend</b> karta hai!</p>
+    <div class="demo step" data-onshow="autoHide">
+      <span class="tag">ANIMATION</span>
+      <div class="refbox">
+        <span>Reference type:</span><span class="pill" id="pRef" style="background:var(--blue)">Base</span>
+        <span>Object type:</span><span class="pill" id="pObj" style="background:var(--green)">Derived</span>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="hideDemo('override')">Derived mein <code>override</code></button>
+        <button class="alt" onclick="hideDemo('new')">Derived mein <code>new</code></button>
+      </div>
+      <div class="log" id="hideLog">// Ek button choose karo</div>
+    </div>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Base</span>
+{
+    <span class="kw">public virtual void</span> Show() => Console.WriteLine(<span class="st">"Base"</span>);
+}
+
+<span class="kw">class</span> <span class="ty">WithOverride</span> : <span class="ty">Base</span>
+{
+    <span class="kw">public override void</span> Show() => Console.WriteLine(<span class="st">"Derived"</span>);
+}
+
+<span class="kw">class</span> <span class="ty">WithNew</span> : <span class="ty">Base</span>
+{
+    <span class="kw">public new void</span> Show() => Console.WriteLine(<span class="st">"Derived"</span>);
+}
+
+<span class="ty">Base</span> b1 = <span class="kw">new</span> <span class="ty">WithOverride</span>(); b1.Show();   <span class="cm">// "Derived": object type jeeta</span>
+<span class="ty">Base</span> b2 = <span class="kw">new</span> <span class="ty">WithNew</span>();      b2.Show();   <span class="cm">// "Base": reference type jeeta</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b><code>override</code> = papa ki method ko <b>replace</b> kar diya. Reference kuch bhi ho, asli object jeetega. <code>new</code> = papa ki method ko sirf <b>parde ke peeche chhupa</b> diya. Base reference se dekhoge to papa wali hi dikhegi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Real project mein: Notification system 📲</h2>
+    <p class="step">Interview mein <b>ye story</b> sunaoge to bahut impact padega.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">INotificationSender</span>
+{
+    <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> message);
+}
+<span class="kw">public class</span> <span class="ty">EmailSender</span> : <span class="ty">INotificationSender</span> { <span class="cm">/* SMTP / SendGrid */</span> }
+<span class="kw">public class</span> <span class="ty">SmsSender</span>   : <span class="ty">INotificationSender</span> { <span class="cm">/* Twilio */</span> }
+<span class="kw">public class</span> <span class="ty">PushSender</span>  : <span class="ty">INotificationSender</span> { <span class="cm">/* Firebase */</span> }
+
+<span class="cm">// Program.cs</span>
+builder.Services.AddScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">EmailSender</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">SmsSender</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">PushSender</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">AlertService</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">INotificationSender</span>&gt; senders)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> NotifyAll(<span class="kw">string</span> to, <span class="kw">string</span> msg)
+    {
+        <span class="kw">foreach</span> (<span class="kw">var</span> s <span class="kw">in</span> senders)
+            <span class="kw">await</span> s.SendAsync(to, msg);    <span class="cm">// 🦎 ek call, teen alag roop</span>
+    }
+}</code></pre>
+    <ul>
+      <li class="step">✅ Kal <b>WhatsApp</b> add karna hai? Nayi class banao, register karo. <code>AlertService</code> ka code nahi badlega.</li>
+      <li class="step">✅ Ye <b>Open/Closed Principle</b> (SOLID ka "O") hai: extension ke liye open, modification ke liye closed.</li>
+      <li class="step">✅ Unit testing mein fake sender laga do.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Overriding ke rules 📏</h2>
+    <ul>
+      <li class="step">Parent method <code>virtual</code>, <code>abstract</code> ya <code>override</code> hona chahiye. Tabhi override kar sakte ho.</li>
+      <li class="step">Signature (naam + parameters + return type) <b>same</b> hona chahiye. C# 9+ mein covariant return type allowed hai.</li>
+      <li class="step">Access modifier <b>same</b> rehna chahiye (public ko protected nahi bana sakte).</li>
+      <li class="step"><code>static</code> aur <code>private</code> methods override <b>nahi</b> hote.</li>
+      <li class="step"><code>base.Method()</code> se parent ka original code bhi chala sakte ho.</li>
+      <li class="step"><code>sealed override</code> se aage ke bachchon ke liye overriding band kar sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Virtual dispatch andar se (v-table, simplified)</h2>
+    <p class="step">CLR mein har type ka ek <b>MethodTable</b> hota hai. Usme ek <b>v-table</b> (virtual method table) hoti hai: har virtual method ka ek <b>slot</b>, aur slot mein us type ke liye <b>sahi implementation ka address</b>.</p>
+    <p class="step">Har object ke header ke baad pehla pointer usi <b>MethodTable</b> ko point karta hai. To <code>a.Speak()</code> ka matlab hai: object ka MethodTable lo → Speak ka slot number dekho (compile time pe fix) → wahan jo address hai, wahan jump karo.</p>
+    <div class="demo step" data-onshow="vtablePlay">
+      <span class="tag">ANIMATION · a.Speak() ka safar (simplified)</span>
+      <div class="vtWrap">
+        <div class="vtCol"><div class="vtHead">📌 Stack</div><div class="vtBox" id="vtRef"><code>Animal a</code><br><small>sirf ek reference</small></div></div>
+        <div class="vtCol"><div class="vtHead">🧱 Heap object</div><div class="vtBox" id="vtObj">Object header<br><b>MethodTable* → <span id="vtObjType">Dog</span></b><br><small>fields...</small></div></div>
+        <div class="vtCol"><div class="vtHead">📋 <span id="vtTblName">Dog</span> ki v-table</div>
+          <div class="vtSlot" id="vs0">[0] ToString → Object.ToString</div>
+          <div class="vtSlot" id="vs1">[1] Equals → Object.Equals</div>
+          <div class="vtSlot" id="vs2">[2] GetHashCode → Object.GetHashCode</div>
+          <div class="vtSlot" id="vs3">[3] Speak → <span id="vs3t">Dog.Speak</span></div>
+          <div class="vtSlot" id="vs4">[4] Move → <span id="vs4t">Animal.Move</span></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="vtablePlay('dog')">🐶 a = new Dog()</button>
+        <button class="alt" onclick="vtablePlay('duck')">🦆 a = new Duck()</button>
+      </div>
+      <div class="log" id="vtLog">// a.Speak() call hone wala hai...</div>
+    </div>
+    <ul>
+      <li class="step"><b>override</b> = child ki v-table mein <b>same slot</b> ka address badal do. Isliye base reference se bhi child ka code chalta hai.</li>
+      <li class="step"><b>new</b> (hiding) = child ki v-table mein <b>naya slot</b> banta hai. Base reference purane slot ko dekhta hai, isliye base ka method chalta hai.</li>
+      <li class="step">IL mein virtual call <code>callvirt</code> instruction se hoti hai. C# non-virtual instance methods ke liye bhi aksar <code>callvirt</code> use karta hai, sirf <b>null check</b> free mein paane ke liye.</li>
+      <li class="step"><b>Interface</b> calls ke liye CLR "virtual stub dispatch" use karta hai (thoda alag mechanism, lekin idea same: runtime type se resolve).</li>
+      <li class="step"><b>sealed</b> class/method pe JIT jaanta hai ki aage koi override nahi, to v-table lookup hata ke <b>direct call / inline</b> kar sakta hai (devirtualization). .NET 8+ ka Dynamic PGO hot paths pe "guarded devirtualization" bhi karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Covariant return, abstract override, sealed override</h2>
+    <h3 class="step">🎁 Covariant return types (C# 9)</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Document</span>
+{
+    <span class="kw">public abstract</span> <span class="ty">Document</span> Clone();
+}
+<span class="kw">public class</span> <span class="ty">Invoice</span> : <span class="ty">Document</span>
+{
+    <span class="kw">public override</span> <span class="ty">Invoice</span> Clone() =&gt; <span class="kw">new</span>();   <span class="cm">// ✅ C# 9+: zyada specific return type</span>
+}
+
+<span class="ty">Invoice</span> copy = <span class="kw">new</span> <span class="ty">Invoice</span>().Clone();            <span class="cm">// cast ki zaroorat nahi</span></code></pre>
+    <ul>
+      <li class="step">Override ka return type base ke return type ka <b>derived reference type</b> ho sakta hai. Pehle iske liye <code>new</code> hiding ya cast karna padta tha.</li>
+      <li class="step">Sirf <b>methods aur read-only properties</b> pe, aur sirf <b>reference types</b> (value types/void pe nahi). Parameters covariant nahi ho sakte. Runtime support .NET 5+ chahiye.</li>
+    </ul>
+    <h3 class="step">🔁 abstract override: virtual ko phir se "adhoora" banana</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Entity</span>
+{
+    <span class="kw">public abstract override string</span> ToString();   <span class="cm">// Object.ToString virtual tha, ab har child ko likhna HI padega</span>
+}
+<span class="kw">public class</span> <span class="ty">User</span> : <span class="ty">Entity</span>
+{
+    <span class="kw">public override string</span> ToString() =&gt; <span class="st">"User#1"</span>;   <span class="cm">// na likha to CS0534</span>
+}</code></pre>
+    <h3 class="step">🔒 sealed override: chain yahin khatam</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Payment</span>        { <span class="kw">public virtual decimal</span> Fee() =&gt; 10; }
+<span class="kw">public class</span> <span class="ty">CardPayment</span> : <span class="ty">Payment</span> { <span class="kw">public sealed override decimal</span> Fee() =&gt; 15; }
+<span class="kw">public class</span> <span class="ty">VisaPayment</span> : <span class="ty">CardPayment</span>
+{
+    <span class="cm">// public override decimal Fee() =&gt; 5;   ❌ CS0239: sealed hai, override nahi kar sakte</span>
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Performance angle</b><code>sealed</code> lagane se JIT devirtualize kar sakta hai, aur type checks (<code>is</code>/cast) bhi sasta hota hai kyunki aage koi subclass ho hi nahi sakti. .NET team ki guidance: jo class inheritance ke liye design nahi hui, use <code>sealed</code> rakho (internal types ke liye analyzer CA1852 yahi suggest karta hai).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Operator overloading + implicit/explicit conversions</h2>
+    <p class="step">Operators bhi ek tarah ka <b>compile-time (ad-hoc) polymorphism</b> hain: <code>+</code> int pe jodta hai, string pe concat, aur aapke type pe jo aap define karo.</p>
+<pre class="step"><code><span class="kw">public readonly record struct</span> <span class="ty">Money</span>(<span class="kw">decimal</span> Amount, <span class="kw">string</span> Currency)
+{
+    <span class="kw">public static</span> <span class="ty">Money</span> <span class="kw">operator</span> +(<span class="ty">Money</span> a, <span class="ty">Money</span> b) =&gt;
+        a.Currency == b.Currency
+            ? <span class="kw">new</span>(a.Amount + b.Amount, a.Currency)
+            : <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Currency alag hai"</span>);
+
+    <span class="kw">public static</span> <span class="ty">Money</span> <span class="kw">operator</span> *(<span class="ty">Money</span> a, <span class="kw">decimal</span> k) =&gt; a <span class="kw">with</span> { Amount = a.Amount * k };
+
+    <span class="cm">// implicit: data loss nahi, exception nahi → automatic</span>
+    <span class="kw">public static implicit operator</span> <span class="ty">Money</span>(<span class="kw">decimal</span> inr) =&gt; <span class="kw">new</span>(inr, <span class="st">"INR"</span>);
+
+    <span class="cm">// explicit: info lose hoti hai (currency) → cast likhna padega</span>
+    <span class="kw">public static explicit operator</span> <span class="kw">decimal</span>(<span class="ty">Money</span> m) =&gt; m.Amount;
+}
+
+<span class="ty">Money</span> a = 100m;                 <span class="cm">// implicit chala</span>
+<span class="ty">Money</span> b = a + 50m;              <span class="cm">// 50m → Money (implicit), phir operator +</span>
+<span class="kw">decimal</span> raw = (<span class="kw">decimal</span>)(b * 2);  <span class="cm">// explicit cast zaroori</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Rule</th><th>Detail</th></tr>
+        <tr><td>Hamesha <code>public static</code></td><td>Operators virtual nahi hote; <b>compile-time</b> pe static type se resolve hote hain</td></tr>
+        <tr><td>Pairs zaroori</td><td><code>==</code> ke saath <code>!=</code>, <code>&lt;</code> ke saath <code>&gt;</code>, <code>true</code> ke saath <code>false</code>. <code>==</code> diya to Equals/GetHashCode bhi override karo</td></tr>
+        <tr><td>Overload nahi ho sakte</td><td><code>=</code>, <code>&amp;&amp;</code>, <code>||</code> (directly), <code>?:</code>, <code>new</code>, <code>is</code>, <code>as</code>, <code>=&gt;</code></td></tr>
+        <tr><td>Compound assignment</td><td><code>+=</code> apne aap <code>+</code> se banta hai (C# 14 mein user-defined <code>+=</code> bhi aaya)</td></tr>
+        <tr><td>implicit vs explicit</td><td>implicit sirf tab jab kabhi fail na ho aur data loss na ho; warna explicit</td></tr>
+        <tr><td>Checked operators (C# 11)</td><td><code>operator checked +</code> overflow pe exception wala version</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Operators polymorphic nahi hain</b><code>object x = "hi"; object y = new string("hi".ToCharArray());</code> → <code>x == y</code> <b>False</b> (object ka reference ==), jabki <code>(string)x == (string)y</code> <b>True</b>. Static type decide karta hai kaunsa operator chalega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Overload resolution ke rules (jahan log fail hote hain)</h2>
+    <p class="step">Compiler pehle <b>applicable</b> methods ki list banata hai (jinme arguments convert ho sakte hain), phir unme se <b>"better"</b> chunta hai. Agar koi ek best nahi mila to <b>CS0121 ambiguous call</b>.</p>
+<pre class="step"><code><span class="cm">// (Ye sab ek class ke methods maano: top-level local functions overload nahi ho sakte)</span>
+<span class="kw">void</span> F(<span class="kw">long</span> x)   =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"long"</span>);
+<span class="kw">void</span> F(<span class="kw">double</span> x) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"double"</span>);
+F(5);              <span class="cm">// long: int→long "better" hai kyunki long→double implicit hai, ulta nahi</span>
+
+<span class="kw">void</span> G(<span class="kw">object</span> o) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"object"</span>);
+<span class="kw">void</span> G(<span class="kw">string</span> s) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"string"</span>);
+G(<span class="kw">null</span>);           <span class="cm">// string: zyada specific type jeeta</span>
+<span class="cm">// agar G(StringBuilder sb) bhi hota → CS0121 ambiguous (string vs StringBuilder, koi kisi se better nahi)</span>
+G((<span class="kw">string</span>?)<span class="kw">null</span>);  <span class="cm">// fix: cast karke batao</span>
+
+<span class="kw">void</span> H(<span class="kw">int</span> a)              =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"one"</span>);
+<span class="kw">void</span> H(<span class="kw">int</span> a, <span class="kw">int</span> b = 0)   =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"optional"</span>);
+H(1);              <span class="cm">// one: jisme optional fill na karna pade, wo better</span>
+
+<span class="kw">void</span> P(<span class="kw">int</span> a, <span class="kw">int</span> b)          =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"fixed"</span>);
+<span class="kw">void</span> P(<span class="kw">params int</span>[] a)       =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"params"</span>);
+P(1, 2);           <span class="cm">// fixed: normal form, params (expanded form) se better</span>
+P(1, 2, 3);        <span class="cm">// params</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Situation</th><th>Kaun jeetta hai</th></tr>
+        <tr><td>Exact match vs conversion</td><td>Exact (identity) match</td></tr>
+        <tr><td>Do implicit conversions</td><td>Zyada specific target (jisse doosre mein implicit jaa sake)</td></tr>
+        <tr><td><code>null</code> argument</td><td>Most specific reference type; do unrelated types → ambiguous</td></tr>
+        <tr><td>Generic vs non-generic same fit</td><td>Non-generic</td></tr>
+        <tr><td><code>params</code> vs fixed</td><td>Fixed (normal form), lekin sirf jab conversions barabar hon; exact match wala params bhi widening wale fixed se jeet jaata hai</td></tr>
+        <tr><td>Optional params bharne pade vs na pade</td><td>Jisme default fill na karna pade</td></tr>
+        <tr><td>Base class ka better match vs derived class ka applicable match</td><td><b>Derived class wala!</b> Compiler pehle most-derived type ke applicable methods dekhta hai</td></tr>
+        <tr><td>Instance method vs extension method</td><td>Instance method (extension sirf tab jab instance applicable na ho)</td></tr>
+        <tr><td><code>ref</code>/<code>out</code>/<code>in</code></td><td>Sirf ref-kind se overload ho sakta hai (<code>M(int)</code> vs <code>M(ref int)</code>), lekin <code>ref</code> vs <code>out</code> alone nahi</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Optional parameters ka versioning trap</b>Default value bhi <code>const</code> ki tarah <b>caller ki DLL mein bake</b> hoti hai. Library mein default badla aur caller recompile nahi hua to purana default use hoga. Public APIs mein overloads safer hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Polymorphism ke 3 roop: subtype, ad-hoc, parametric (generics)</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th>C# mein</th><th>Binding</th></tr>
+        <tr><td><b>Subtype</b> (inclusion)</td><td><code>virtual</code>/<code>override</code>, interfaces</td><td>Runtime</td></tr>
+        <tr><td><b>Ad-hoc</b></td><td>Method overloading, operator overloading, conversions</td><td>Compile time</td></tr>
+        <tr><td><b>Parametric</b></td><td>Generics: <code>List&lt;T&gt;</code>, <code>Max&lt;T&gt;</code></td><td>Compile time + JIT (value types ke liye alag native code)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Parametric: ek hi code, kisi bhi T ke liye</span>
+<span class="kw">static</span> <span class="ty">T</span> Max&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span> a, <span class="ty">T</span> b) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IComparable</span>&lt;<span class="ty">T</span>&gt; =&gt; a.CompareTo(b) &gt;= 0 ? a : b;
+Max(3, 7);           <span class="cm">// 7</span>
+Max(<span class="st">"aam"</span>, <span class="st">"kela"</span>);  <span class="cm">// "kela"</span>
+
+<span class="cm">// Generic math (C# 11): interface ke static abstract operators</span>
+<span class="kw">static</span> <span class="ty">T</span> Sum&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; xs) <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">INumber</span>&lt;<span class="ty">T</span>&gt;
+{
+    <span class="ty">T</span> total = <span class="ty">T</span>.Zero;
+    <span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> xs) total += x;      <span class="cm">// T ka + operator: static polymorphism</span>
+    <span class="kw">return</span> total;
+}
+Sum(<span class="kw">new</span>[] { 1, 2, 3 });       <span class="cm">// 6 (int)</span>
+Sum(<span class="kw">new</span>[] { 1.5m, 2.5m });    <span class="cm">// 4.0 (decimal)</span></code></pre>
+    <ul>
+      <li class="step"><b>Interface-based polymorphism</b>: unrelated classes (<code>FileLogger</code>, <code>Order</code>, <code>Stream</code>) bhi ek contract share kar sakti hain, jaise <code>IDisposable</code>. Class hierarchy ki zaroorat nahi; ye inheritance-based se zyada flexible hai.</li>
+      <li class="step">Generic constraint wala call (<code>where T : IShape</code>) value types pe <b>boxing nahi</b> karta, jabki <code>IShape s = myStruct;</code> boxing karta hai. Performance-sensitive code mein generics better.</li>
+      <li class="step">Variance bhi polymorphism hai: <code>IEnumerable&lt;Dog&gt;</code> ko <code>IEnumerable&lt;Animal&gt;</code> mein de sakte ho (<code>out T</code>, covariance); <code>Action&lt;Animal&gt;</code> ko <code>Action&lt;Dog&gt;</code> mein (<code>in T</code>, contravariance).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Pattern matching switch vs polymorphism + dynamic</h2>
+<pre class="step"><code><span class="cm">// Option A: polymorphism (behaviour type ke andar)</span>
+<span class="kw">abstract record</span> <span class="ty">Shape</span> { <span class="kw">public abstract double</span> Area(); }
+<span class="kw">record</span> <span class="ty">Circle</span>(<span class="kw">double</span> R) : <span class="ty">Shape</span> { <span class="kw">public override double</span> Area() =&gt; <span class="ty">Math</span>.PI * R * R; }
+<span class="kw">record</span> <span class="ty">Rect</span>(<span class="kw">double</span> W, <span class="kw">double</span> H) : <span class="ty">Shape</span> { <span class="kw">public override double</span> Area() =&gt; W * H; }
+
+<span class="cm">// Option B: pattern matching (behaviour bahar, ek jagah)</span>
+<span class="kw">static decimal</span> ShippingCost(<span class="ty">Shape</span> s) =&gt; s <span class="kw">switch</span>
+{
+    <span class="ty">Circle</span> { R: &gt; 10 }      =&gt; 500,
+    <span class="ty">Circle</span>                  =&gt; 200,
+    <span class="ty">Rect</span> { W: <span class="kw">var</span> w, H: <span class="kw">var</span> h } <span class="kw">when</span> w == h =&gt; 250,
+    <span class="ty">Rect</span>                    =&gt; 300,
+    _ =&gt; <span class="kw">throw new</span> <span class="ty">ArgumentOutOfRangeException</span>(<span class="kw">nameof</span>(s))
+};</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Sawal</th><th>Polymorphism (virtual)</th><th>Pattern matching (switch)</th></tr>
+        <tr><td>Naya <b>type</b> add karna</td><td>✅ Aasaan: nayi class, purana code untouched (OCP)</td><td>❌ Har switch update karna padega</td></tr>
+        <tr><td>Naya <b>operation</b> add karna</td><td>❌ Har class mein method jodna padega</td><td>✅ Aasaan: ek naya function</td></tr>
+        <tr><td>Behaviour kiska hai?</td><td>Type ka core behaviour (Area)</td><td>Bahar ki concern (shipping, UI, serialization)</td></tr>
+        <tr><td>Types aapke control mein?</td><td>Haan chahiye</td><td>Library types pe bhi chalta hai</td></tr>
+        <tr><td>Data shape pe condition</td><td>Mushkil</td><td>✅ property/relational patterns</td></tr>
+      </table>
+    </div>
+    <p class="step">Isko <b>"Expression Problem"</b> kehte hain. Rule of thumb: <b>types badhte rehte hain</b> → polymorphism; <b>operations badhte rehte hain</b> aur types fixed hain → pattern matching (ya Visitor pattern).</p>
+    <h3 class="step">🌀 dynamic: runtime late binding</h3>
+<pre class="step"><code><span class="kw">dynamic</span> d = <span class="st">"hello"</span>;
+<span class="ty">Console</span>.WriteLine(d.Length);   <span class="cm">// 5: compile time pe koi check nahi, runtime pe DLR resolve karta hai</span>
+d.Fly();                         <span class="cm">// 💥 RuntimeBinderException (compile ho jaata hai!)</span>
+
+<span class="cm">// (Ye sab ek class ke methods maano: top-level local functions overload nahi ho sakte)</span>
+<span class="kw">void</span> Show(<span class="kw">int</span> x) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"int"</span>);
+<span class="kw">void</span> Show(<span class="kw">string</span> x) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"string"</span>);
+<span class="kw">object</span> o = <span class="st">"hi"</span>;
+Show((<span class="kw">dynamic</span>)o);              <span class="cm">// "string": overload bhi RUNTIME type se chuna gaya (multiple dispatch)</span></code></pre>
+    <ul>
+      <li class="step"><code>var</code> = compile-time type inference (strongly typed). <code>object</code> = compile-time object, cast chahiye. <code>dynamic</code> = saari binding runtime pe (DLR), IntelliSense nahi, slow aur risky.</li>
+      <li class="step">Use cases: COM interop (Office), dynamic languages (IronPython), kabhi-kabhi JSON/ExpandoObject. Normal business code mein avoid karo; generics, interfaces ya pattern matching use karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle socho, phir jawab kholo.</p>
+    <div class="step"><h3>Puzzle 1: null argument</h3>
+<pre><code><span class="cm">// (Ye sab ek class ke methods maano: top-level local functions overload nahi ho sakte)</span>
+<span class="kw">static void</span> M(<span class="kw">object</span> o) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"object"</span>);
+<span class="kw">static void</span> M(<span class="kw">string</span> s) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"string"</span>);
+
+M(<span class="kw">null</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>string</b>. <code>null</code> dono mein convert ho sakta hai, lekin <code>string</code> zyada specific hai (string → object implicit hai, ulta nahi). Agar teesra <code>M(StringBuilder)</code> hota to <b>CS0121 ambiguous</b>.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 2: base ka better overload vs derived ka</h3>
+<pre><code><span class="kw">class</span> <span class="ty">B</span> { <span class="kw">public void</span> F(<span class="kw">int</span> x) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"B.F(int)"</span>); }
+<span class="kw">class</span> <span class="ty">D</span> : <span class="ty">B</span> { <span class="kw">public void</span> F(<span class="kw">double</span> x) =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"D.F(double)"</span>); }
+
+<span class="kw">new</span> <span class="ty">D</span>().F(5);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>D.F(double)</b> 😮. <code>B.F(int)</code> exact match hai, phir bhi compiler pehle <b>most-derived class</b> ke applicable methods dekhta hai. <code>D.F(double)</code> applicable hai (int → double), to base wale consider hi nahi hote. Ye rule "brittle base class" problems se bachane ke liye hai.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 3: override + new ka mix</h3>
+<pre><code><span class="kw">class</span> <span class="ty">A</span> { <span class="kw">public virtual string</span> Who() =&gt; <span class="st">"A"</span>; <span class="kw">public string</span> Call() =&gt; Who(); }
+<span class="kw">class</span> <span class="ty">B</span> : <span class="ty">A</span> { <span class="kw">public override string</span> Who() =&gt; <span class="st">"B"</span>; }
+<span class="kw">class</span> <span class="ty">C</span> : <span class="ty">B</span> { <span class="kw">public new virtual string</span> Who() =&gt; <span class="st">"C"</span>; }
+
+<span class="ty">A</span> x = <span class="kw">new</span> <span class="ty">C</span>();
+<span class="ty">Console</span>.WriteLine(x.Call() + ((<span class="ty">B</span>)x).Who() + ((<span class="ty">C</span>)x).Who());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>BBC</b>. <code>C</code> ne <code>new virtual</code> se <b>naya slot</b> banaya, A wale slot ko nahi chhua. A ke slot mein abhi bhi B ka override hai, to <code>x.Call()</code> aur <code>((B)x).Who()</code> dono "B". Sirf <code>C</code> reference naya slot dekhta hai: "C".</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 4: int literal, long ya double?</h3>
+<pre><code><span class="cm">// (Ye sab ek class ke methods maano: top-level local functions overload nahi ho sakte)</span>
+<span class="kw">static void</span> F(<span class="kw">long</span> x)   =&gt; <span class="ty">Console</span>.Write(<span class="st">"long "</span>);
+<span class="kw">static void</span> F(<span class="kw">double</span> x) =&gt; <span class="ty">Console</span>.Write(<span class="st">"double "</span>);
+<span class="kw">static void</span> F(<span class="kw">params int</span>[] x) =&gt; <span class="ty">Console</span>.Write(<span class="st">"params "</span>);
+
+F(5); F(5f); F(5, 6);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>params double params</b> 😮. <code>F(5)</code>: params ka expanded form <code>F(int)</code> jaisa hai, yaani <b>identity (exact) conversion</b>, jo int→long ya int→double se better hai. "Normal form better" wala tie-breaker sirf tab lagta hai jab conversions barabar hon. <code>5f</code> (float): sirf double applicable. <code>F(5, 6)</code>: do argument wala sirf params hai.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 5: operator == static hai</h3>
+<pre><code><span class="kw">string</span> s1 = <span class="st">"hello"</span>;
+<span class="kw">string</span> s2 = <span class="kw">new</span> <span class="kw">string</span>(<span class="st">"hello"</span>.ToCharArray());
+<span class="kw">object</span> o1 = s1, o2 = s2;
+
+<span class="ty">Console</span>.WriteLine(s1 == s2);
+<span class="ty">Console</span>.WriteLine(o1 == o2);
+<span class="ty">Console</span>.WriteLine(o1.Equals(o2));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True, False, True</b>. <code>==</code> operator static hai aur <b>compile-time type</b> se chuna jaata hai: string ka <code>==</code> value compare karta hai, object ka <code>==</code> reference. <code>Equals</code> virtual hai, to runtime type (string) ka override chala: True.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Constructor virtual ho sakta hai?</b> Nahi. "Virtual constructor" chahiye to factory method / abstract factory use karo.</li>
+      <li class="step"><b>Properties, indexers, events virtual ho sakte hain?</b> Haan, teeno <code>virtual</code>/<code>abstract</code>/<code>override</code> ho sakte hain.</li>
+      <li class="step"><b>Operators override hote hain?</b> Nahi, wo static hain. Overload hote hain, compile-time pe resolve.</li>
+      <li class="step"><b>Extension methods polymorphic hain?</b> Nahi. Static hain, compile-time binding. Same naam ka instance method hamesha jeetega.</li>
+      <li class="step"><b>Override mein return type badal sakte ho?</b> Sirf covariant (zyada derived reference type), C# 9+ mein.</li>
+      <li class="step"><b>Overloading sach mein polymorphism hai?</b> Haan, ad-hoc polymorphism. Kuch log sirf runtime wale ko "true" polymorphism maante hain; dono bata do.</li>
+      <li class="step"><b>Interface implementation methods virtual hote hain?</b> IL mein haan (<code>virtual sealed</code>), jab tak aap <code>virtual</code> na likho. Derived class interface re-implement karke mapping badal sakti hai.</li>
+      <li class="step"><b>Struct polymorphism?</b> Struct interfaces implement aur Object members override kar sakta hai. Interface variable mein daalne se boxing; generic constraint se nahi.</li>
+      <li class="step"><b>Virtual call slow hai?</b> Ek indirection, nanoseconds. Hot path mein <code>sealed</code> + PGO devirtualization help karta hai. Premature optimisation mat karo.</li>
+      <li class="step"><b>.NET 8 keyed services polymorphism mein kaise help karti hain?</b> Same interface ke multiple implementations ko key se resolve: <code>[FromKeyedServices("sms")] INotificationSender s</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo.</p>
+
+    <details class="step"><summary>Q1. Polymorphism kya hai? Types batao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition (kai roop) → 2 types (compile-time, runtime) → har type ka ek example → benefit.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Polymorphism ka matlab hai 'many forms': same method call object ke hisaab se alag behave karta hai. C# mein do types hain. Compile-time polymorphism method overloading se hota hai, jahan same naam ke methods alag parameters ke saath hote hain aur compiler decide karta hai. Runtime polymorphism overriding se hota hai, jahan base class ka <code>virtual</code> ya <code>abstract</code> method derived class <code>override</code> karti hai, aur CLR runtime pe actual object type dekh ke method chalata hai. Isse code extensible banta hai aur Open/Closed Principle follow hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein <b>SOLID ke Open/Closed</b> se jodo. Isse OOP aur design dono ki samajh dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Overloading aur Overriding mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Overloading = same class, same naam, alag parameters (compile-time). Overriding = parent-child, same signature, naya behaviour (runtime).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Overloading compile-time polymorphism hai: ek hi class mein same naam ke multiple methods, jinke parameters number, type ya order mein alag hon. Sirf return type alag hone se overload nahi hota. Overriding runtime polymorphism hai: derived class base ke <code>virtual</code> ya <code>abstract</code> method ka naya implementation deti hai, same signature ke saath, <code>override</code> keyword se. Jaise <code>Console.WriteLine</code> ke kai overloads hain, aur <code>ToString()</code> ko hum aksar override karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Framework ke examples (<code>WriteLine</code>, <code>ToString</code>) 5 second mein practical knowledge prove kar dete hain.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Base b = new Derived(); b.Show(); kya print hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle pucho ya batao: "Derived mein <code>override</code> hai ya <code>new</code>?" Override → Derived. New → Base. Keyword hi nahi likha → warning CS0114, aur behaviour <code>new</code> jaisa.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye depend karta hai ki Derived mein method kaise declare hai. Agar <code>override</code> hai, to 'Derived' print hoga, kyunki virtual dispatch actual object type dekhta hai. Agar <code>new</code> hai, ya koi keyword nahi hai, to ye method hiding hai, aur call reference type se resolve hoti hai, to 'Base' print hoga. Keyword na likhne pe compiler warning bhi deta hai (CS0114 agar base virtual hai, CS0108 agar non-virtual hai). Isliye main hiding avoid karta hoon. Wo confusing bugs laata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Seedha answer mat do. Pehle <b>"depends on override vs new"</b> bolo. Isse lagta hai ki aap trick samajh gaye.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Real project mein polymorphism kahan use kiya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Notification / payment / report exporter: koi ek story STAR format mein ready rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ek project mein humein users ko Email, SMS aur Push teeno se alert bhejna tha. Maine <code>INotificationSender</code> interface banaya aur teen implementations banaye. <code>AlertService</code> ko DI se <code>IEnumerable&lt;INotificationSender&gt;</code> mila, aur wo bina concrete type jaane sab pe <code>SendAsync</code> call karta tha. Jab business ne WhatsApp maanga, maine sirf ek nayi class banayi aur register ki. Existing code ek line bhi nahi badla, aur testing mein humne mock sender use kiya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>Result</b> pe zor do: "existing code nahi badla", "test aasaan hua". Numbers ho to aur achha ("release time 2 din se 2 ghante").</div>
+    </details>
+
+    <details class="step"><summary>Q5. Kya static ya private method override ho sakta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Nahi. Static object se nahi, class se juda hota hai (runtime dispatch nahi). Private child ko dikhta hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi. Static methods type se bound hote hain, instance se nahi, to unpe virtual dispatch nahi hota. Unhe override nahi, sirf hide kiya ja sakta hai. Private methods derived class ko visible hi nahi hote, to override ka sawal hi nahi uthta. Override ke liye method <code>virtual</code>, <code>abstract</code> ya <code>override</code> hona chahiye aur accessible hona chahiye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kyun nahi" ka <b>reason</b> bolo (virtual dispatch instance pe hota hai). Sirf "nahi" bolna kaafi nahi.</div>
+    </details>
+
+          <details class="step"><summary>Q6. Runtime pe virtual method call andar se kaise resolve hoti hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har object ki jeb mein ek "phone directory" (v-table) ka pata hai. Call aayi "Speak" ki: directory kholo, Speak wali line (slot) dekho, wahan jo number likha hai wahi dial karo.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CLR mein har type ka ek MethodTable hota hai jisme v-table hoti hai, yaani har virtual method ka ek slot aur us type ke liye actual implementation ka address. Har object ke header ke baad MethodTable pointer hota hai. Compiler <code>callvirt</code> emit karta hai aur slot number compile time pe fix hota hai; runtime pe object ke MethodTable se us slot ka address lekar jump hota hai. Override same slot ka address replace karta hai, isliye base reference se bhi derived code chalta hai; <code>new</code> naya slot banata hai. Interface calls virtual stub dispatch se hoti hain. Sealed types pe JIT devirtualize karke direct call ya inline bhi kar sakta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Slot compile time pe, address runtime pe" ye ek line yaad rakho. Senior interviewer isi ko sunna chahta hai.</div>
+          </details>
+
+          <details class="step"><summary>Q7. Covariant return types kya hain? (C# 9)</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Papa ne bola "ek gaadi laake do". Beta "Swift" laaya. Swift bhi gaadi hi hai, to vaada nahi toota, balki zyada specific cheez mili.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 9 se override method base ke return type ki jagah uska derived reference type return kar sakta hai. Jaise base mein <code>Document Clone()</code> hai to <code>Invoice</code> mein <code>override Invoice Clone()</code> likh sakte hain. Isse caller ko cast nahi karna padta aur type safety badhti hai. Ye methods aur read-only properties pe kaam karta hai, sirf reference types ke liye, aur .NET 5+ runtime chahiye. Parameters ke liye covariance allowed nahi hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehle hum new hiding ya cast karte the" bolke purani problem batao. Feature ka <b>kyun</b> clear hota hai.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Operator overloading aur implicit/explicit conversion operators kab use karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Implicit = note ko chillar mein badalna (kuch lose nahi). Explicit = dollar ko rupaye mein round karke (kuch lose ho sakta hai, isliye jaan-boojh ke karo).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Operator overloading main sirf value-like types ke liye karta hoon jahan meaning natural ho, jaise <code>Money</code>, <code>Vector</code>, <code>Matrix</code>. Operators <code>public static</code> hote hain, virtual nahi, aur compile-time type se resolve hote hain. <code>==</code> ke saath <code>!=</code> aur Equals/GetHashCode bhi consistent rakhne padte hain. Conversion operators mein implicit tabhi jab conversion kabhi fail na ho aur data lose na ho; agar precision ya info lose ho sakti hai ya exception aa sakta hai to explicit. Misleading operators, jaise <code>+</code> se database save karna, kabhi nahi."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Principle of least surprise" bolo. Ye design maturity dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Overload resolution tricky cases batao (null, params, optional, base vs derived).</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Compiler ek interview panel hai: pehle eligible candidates (applicable), phir "sabse best fit". Do barabar nikle to "ambiguous", koi select nahi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler pehle applicable overloads chunta hai, phir better conversion ke basis pe best. Exact match sabse better; do conversions mein zyada specific target, jaise int argument pe <code>long</code> <code>double</code> se better. <code>null</code> pe most specific reference type jeetta hai, aur do unrelated types hon to CS0121 ambiguous. Barabar conversions pe normal form <code>params</code> se better, aur bina optional fill kiye wala better. Ek gotcha ye hai ki derived class mein applicable method mil gaya to base class ke better match consider hi nahi hote. Instance methods extension methods se pehle aate hain. Aur optional parameters ki default value caller mein bake hoti hai, to public API mein overloads safer hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek-do cases code ke saath bolo (<code>M(null)</code>, derived class wala). Poori list mat ratna; "process" samjhao.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Generics ko polymorphism kyun kehte hain? Polymorphism ke types kya hain?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi tiffin box (generic) jisme roti, chawal, kuch bhi rakh lo. Box ka design ek, content alag.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Theory mein polymorphism ke teen main roop hain. Subtype polymorphism: virtual/override aur interfaces, runtime binding. Ad-hoc polymorphism: method aur operator overloading, compile-time. Parametric polymorphism: generics, jahan ek hi code kisi bhi type T ke liye kaam karta hai, jaise <code>List&lt;T&gt;</code> ya <code>Max&lt;T&gt; where T : IComparable&lt;T&gt;</code>. C# 11 ke static abstract interface members se generic math bhi possible hai, jaise <code>INumber&lt;T&gt;</code>. Generics ka fayda type safety aur value types pe boxing na hona hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Zyada log sirf 2 types (compile/runtime) bolte hain. Teen academic types bolna aapko alag karta hai, phir C# mapping do.</div>
+          </details>
+
+          <details class="step"><summary>Q11. (Senior) Switch pattern matching ya virtual methods: kab kya use karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Naye kirdaar (types) aate rehte hain → har kirdaar ko apna kaam sikhao (polymorphism). Naye kaam (operations) aate rehte hain, kirdaar wahi → ek manager har kaam ke liye list rakhe (switch).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye Expression Problem hai. Agar naye types frequently add hote hain aur behaviour type ka core hissa hai, jaise <code>Shape.Area()</code>, to virtual methods better hain kyunki naya type add karne se existing code nahi badalta, OCP follow hota hai. Agar types fixed hain lekin naye operations aate rehte hain, ya logic type ki core responsibility nahi hai, jaise shipping cost, UI rendering, serialization, ya types library ke hain jo main badal nahi sakta, to switch expression pattern matching cleaner hai. Records ke saath property patterns data-oriented code mein bahut achhe hain. Main mix karta hoon: core behaviour polymorphic, cross-cutting decisions pattern matching se."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Expression Problem" ka naam + ek-ek example dono side ka. Ye pure senior-level jawab hai.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Scenario) Payment fee calculation mein bada switch-case hai (UPI, Card, NetBanking, Wallet). Kaise refactor karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek aadmi sab counters sambhal raha hai (switch). Har counter pe apna specialist bitha do (strategy), aur receptionist sirf sahi counter pe bheje (DI).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main <code>IFeePolicy</code> interface banaunga jisme <code>PaymentMethod Method</code> aur <code>decimal Calculate(Payment p)</code> hoga. Har payment method ki alag sealed class hogi: <code>UpiFee</code>, <code>CardFee</code>, waghera. DI mein sab register karunga aur ek <code>FeeCalculator</code> constructor mein <code>IEnumerable&lt;IFeePolicy&gt;</code> lekar unhe dictionary mein map karega, ya .NET 8 keyed services se <code>GetRequiredKeyedService&lt;IFeePolicy&gt;(method)</code>. Ab naya method, jaise BNPL, add karna sirf ek nayi class hai: OCP. Har policy alag se unit test hoti hai. Agar logic bahut simple aur stable hota to main switch expression hi rehne deta; refactor tab karunga jab branches mein real logic aur change frequency ho."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line ("kab refactor nahi karunga") zaroor bolo. Over-engineering se bachna bhi seniority hai.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Polymorphism ke roop: subtype (virtual/override, runtime), ad-hoc (overloading/operators, compile-time), parametric (generics).</li>
+            <li class="step">V-table: slot compile time pe fix, address runtime pe object ke MethodTable se. override = same slot, new = naya slot.</li>
+            <li class="step"><code>sealed</code> → devirtualization; <code>sealed override</code> chain rokta hai; <code>abstract override</code> virtual ko phir abstract banata hai.</li>
+            <li class="step">Covariant return (C# 9): override zyada derived reference type return kar sakta hai.</li>
+            <li class="step">Operators static hain, polymorphic nahi; <code>==</code> compile-time type se. implicit = safe/lossless, explicit = lossy.</li>
+            <li class="step">Overload resolution: exact &gt; specific conversion; <code>null</code> → most specific; derived class ke methods pehle; instance &gt; extension; optional default caller mein bake.</li>
+            <li class="step">Pattern matching vs virtual: types badhte hain → virtual; operations badhte hain → switch (Expression Problem).</li>
+            <li class="step"><code>dynamic</code> = runtime binding (DLR), overload bhi runtime type se; normal code mein avoid.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="card step">
+    <h2>🏁 4 pillars poore! Final revision</h2>
+    <div class="tbl">
+      <table>
+        <tr><th>Pillar</th><th>Ek line</th><th>Tools</th></tr>
+        <tr><td>💊 Encapsulation</td><td>Data chhupao, control se badlo</td><td><code>private</code>, properties</td></tr>
+        <tr><td>🎭 Abstraction</td><td>Kya dikhao, kaise chhupao</td><td><code>interface</code>, <code>abstract</code></td></tr>
+        <tr><td>🌳 Inheritance</td><td>Parent se reuse, "is-a"</td><td><code>: Base</code>, <code>base</code>, <code>sealed</code></td></tr>
+        <tr><td>🦎 Polymorphism</td><td>Ek call, kai roop</td><td>overload, <code>virtual</code>/<code>override</code></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="pager step">
+    <a href="03-inheritance.html">◀ Pichla: 🌳 Inheritance</a>
+    <a href="../02-Classes-Objects-Structs-Interfaces/index.html">Agla topic: 🏗️ Classes, Structs &amp; Interfaces ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  function chameleon() {
+    const c = document.getElementById('cham'); const hues = [0, 90, 180, 270, 0];
+    hues.forEach((h, i) => setTimeout(() => c.style.filter = `hue-rotate(${h}deg)`, i * 450));
+  }
+  function speakAll() {
+    const ids = ['a1','a2','a3','a4'];
+    ids.forEach(id => { const a = document.getElementById(id); a.classList.remove('bounce'); a.querySelector('.bubble').classList.remove('pop'); });
+    ids.forEach((id, i) => setTimeout(() => { const a = document.getElementById(id); a.classList.add('bounce'); a.querySelector('.bubble').classList.add('pop'); }, i * 550));
+  }
+  const addMsgs = [
+    "Add(2, 3)            → (int, int) match ✅ → 5",
+    "Add(2, 3, 4)         → (int, int, int) match ✅ → 9",
+    "Add(2.5, 1.5)        → (double, double) match ✅ → 4.0",
+    "Add(\"Hello \", \"Duniya\") → (string, string) match ✅ → \"Hello Duniya\""
+  ];
+  function callAdd(n) {
+    [0,1,2,3].forEach(i => document.getElementById('g' + i).classList.remove('hit'));
+    const log = document.getElementById('addLog'); log.textContent = '🔍 Compiler signatures check kar raha hai...';
+    setTimeout(() => { document.getElementById('g' + n).classList.add('hit'); log.textContent = addMsgs[n] + '\n(COMPILE time pe decide hua = static polymorphism)'; }, 500);
+  }
+  function autoAdd() { [0, 1, 2, 3].forEach((n, i) => setTimeout(() => callAdd(n), i * 1200)); }
+  function hideDemo(kind) {
+    const ref = document.getElementById('pRef'), obj = document.getElementById('pObj');
+    ref.classList.toggle('win', kind === 'new'); obj.classList.toggle('win', kind === 'override');
+    document.getElementById('hideLog').textContent = kind === 'override'
+      ? "Output: \"Derived\" ✅\n→ override ne v-table mein method replace kar diya. Asli object (Derived) jeeta. 🏆"
+      : "Output: \"Base\" 😮\n→ 'new' ne sirf method HIDE kiya. Reference type (Base) jeeta, to Base.Show() chala.\n⚠️ Keyword na likho to compiler warning CS0114 deta hai.";
+  }
+  function autoHide() { hideDemo('override'); setTimeout(() => hideDemo('new'), 2200); }
+
+  let vtTimers = [];
+  function vtablePlay(kind) {
+    vtTimers.forEach(clearTimeout); vtTimers = [];
+    const isDuck = kind === 'duck';
+    const type = isDuck ? 'Duck' : 'Dog';
+    const ref = document.getElementById('vtRef'), obj = document.getElementById('vtObj');
+    const slots = [0, 1, 2, 3, 4].map(i => document.getElementById('vs' + i));
+    const log = document.getElementById('vtLog');
+    [ref, obj, ...slots].forEach(e => e.classList.remove('hot', 'jump'));
+    document.getElementById('vtObjType').textContent = type;
+    document.getElementById('vtTblName').textContent = type;
+    document.getElementById('vs3t').textContent = type + '.Speak';
+    document.getElementById('vs4t').textContent = isDuck ? 'Duck.Move (override)' : 'Animal.Move (inherited)';
+    log.textContent = `// Animal a = new ${type}(); a.Speak();`;
+    const steps = [
+      () => { ref.classList.add('hot'); log.textContent += '\n1️⃣ callvirt Animal::Speak → pehle reference se object tak (null check bhi)'; },
+      () => { ref.classList.remove('hot'); obj.classList.add('hot'); log.textContent += `\n2️⃣ Object header ke baad MethodTable* padha → ${type} ki table`; },
+      () => { obj.classList.remove('hot'); slots[3].classList.add('hot'); log.textContent += '\n3️⃣ Speak ka slot [3] (compile time pe fix) dekha'; },
+      () => { slots[3].classList.remove('hot'); slots[3].classList.add('jump'); log.textContent += `\n4️⃣ Slot mein address: ${type}.Speak → jump! Output: ${isDuck ? '"Quack!"' : '"Bhow!"'} ✅`; }
+    ];
+    steps.forEach((fn, i) => vtTimers.push(setTimeout(fn, 400 + i * 900)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Method overloading kaunsa polymorphism hai?", o: ["Runtime", "Compile-time", "Dono", "Koi nahi"], a: 1 },
+    { q: "Sirf return type alag ho to kya overload banega?", o: ["Haan", "Nahi, compile error", "Sirf static mein", "Sirf virtual mein"], a: 1 },
+    { q: "Base b = new Derived(); b.Show(); jahan Derived mein 'new' hai. Output?", o: ["Derived", "Base", "Error", "Dono"], a: 1, why: "'new' hiding karta hai, to reference type (Base) decide karta hai." },
+    { q: "Runtime polymorphism ke liye parent method kaisa hona chahiye?", o: ["static", "private", "virtual ya abstract", "sealed"], a: 2 },
+    { q: "Naya notification type add karne pe existing code na badalna: ye SOLID ka kaunsa principle hai?",     o: ["Single Responsibility", "Open/Closed", "Liskov", "Dependency Inversion"], a: 1 },
+        { q: "M(object) aur M(string) dono hain. M(null) kaunsa chalega?", o: ["M(object)", "M(string)", "CS0121 ambiguous", "Runtime decide karega"], a: 1, why: "null ke liye most specific reference type (string) jeetta hai." },
+        { q: "C# 9 covariant return types kya allow karta hai?", o: ["Override mein zyada derived return type", "Parameters ka type badalna", "Static method override", "Value type return badalna"], a: 0, why: "Jaise base Document Clone() → override Invoice Clone(). Sirf reference types." },
+        { q: "object o1 = s1, o2 = s2; (dono 'hello', alag objects) o1 == o2 ?", o: ["True", "False", "Compile error", "Exception"], a: 1, why: "Operators static hain; object ka == reference compare karta hai. Equals() True deta." }
+  ]);
+</script>
+</body>
+</html>

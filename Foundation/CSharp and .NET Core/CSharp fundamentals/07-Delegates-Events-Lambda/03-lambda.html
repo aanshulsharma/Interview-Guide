@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>➡️ Lambda Expressions | C# Delegates, Events &amp; Lambda</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .stg { padding: 4px 10px; border-radius: 16px; background: #0b1120; border: 1px solid #334155; font-size: .8rem; opacity: .5; transition: all .3s; }
+  .stg.on { opacity: 1; background: #14532d; border-color: var(--green); }
+  .codeview { font-family: Consolas, monospace; background: #0b1120; border: 1px solid #334155; border-radius: 8px; padding: 12px; min-height: 92px; white-space: pre-wrap; word-break: break-word; font-size: clamp(.75rem, 1.8vw, .9rem); transition: opacity .3s, transform .3s; }
+  .codeview.fade { opacity: 0; transform: translateY(6px); }
+  .meter { height: 12px; background: #0b1120; border-radius: 8px; overflow: hidden; margin-top: 8px; }
+  .meter div { height: 100%; background: var(--green); width: 100%; transition: width .6s; }
+  .vars { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: flex-start; }
+  .vbox { width: min(130px, 40vw); padding: 10px; border-radius: 10px; text-align: center; background: #0c2a3e; border: 2px solid var(--blue); font-family: Consolas, monospace; transition: transform .3s, box-shadow .3s; }
+  .vbox .val { font-size: 1.8rem; display: block; color: var(--yellow); }
+  .vbox.bump { animation: bump .4s; }
+  @keyframes bump { 50% { transform: scale(1.15); box-shadow: 0 0 18px var(--blue); } }
+  .lam { width: min(130px, 40vw); padding: 8px; border-radius: 10px; text-align: center; background: #052e16; border: 2px solid var(--green); font-family: Consolas, monospace; font-size: .8rem; opacity: 0; transform: scale(.6); transition: opacity .35s, transform .35s, box-shadow .3s, border-color .3s; }
+  .lam.show { opacity: 1; transform: scale(1); }
+  .lam.run { box-shadow: 0 0 18px var(--green); }
+  .lam.bad { border-color: var(--red); box-shadow: 0 0 18px var(--red); }
+  .lam .out { display: block; font-size: 1.4rem; color: var(--yellow); min-height: 1.4em; }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+  .lane { background: #0b1120; border-radius: 10px; padding: 12px; border: 2px solid #334155; text-align: center; }
+  .lane h4 { margin: 0 0 8px; font-family: Consolas, monospace; font-size: .85rem; color: var(--yellow); word-break: break-word; }
+  .tn { display: inline-block; padding: 5px 10px; margin: 4px; border-radius: 8px; background: #2a1a3f; border: 1px solid var(--purple); font-family: Consolas, monospace; font-size: .78rem; opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  .tn.on { opacity: 1; transform: none; }
+  .tn.box2 { background: #3b2f0b; border-color: var(--yellow); }
+  .tn.sql { background: #0c2a3e; border-color: var(--blue); }
+  .tn.ok { background: #14532d; border-color: var(--green); }
+  .ch-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .ch-area { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; min-height: 130px; transition: opacity .5s, border-color .3s; }
+  .ch-area h4 { margin: 0 0 8px; font-size: .85rem; color: var(--yellow); }
+  .ch-area.gone { opacity: .25; border-style: dashed; }
+  .ch-items { display: flex; flex-direction: column; gap: 8px; }
+  .ch-item { padding: 6px 10px; border-radius: 8px; font-family: Consolas, monospace; font-size: .78rem; background: #0c2a3e; border: 2px solid var(--blue); animation: chIn .4s ease-out; word-break: break-word; transition: opacity .5s, transform .5s, box-shadow .3s; }
+  .ch-item.dc { background: #3b2f0b; border-color: var(--yellow); }
+  .ch-item.dl { background: #052e16; border-color: var(--green); }
+  .ch-item.bump { box-shadow: 0 0 16px var(--yellow); }
+  .ch-item.alive { box-shadow: 0 0 16px var(--green); }
+  .ch-item.dead { opacity: 0; transform: scale(.6); }
+  @keyframes chIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>➡️ Lambda Expressions</h1>
+  <p>Topic 07 · Part 3 · "Chhota sa inline function, bada sa kaam"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-delegates.html">🎯 Delegates</a>
+    <a href="02-events.html">📢 Events</a>
+    <a href="03-lambda.html" class="active">➡️ Lambda</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Lambda expression kya hai?</h2>
+    <p class="step"><b>Lambda</b> ek <b>anonymous (bina naam ka) function</b> hai jo hum wahin inline likh dete hain jahan uski zaroorat hai. Syntax: <code>(parameters) =&gt; body</code>.</p>
+    <p class="step"><code>=&gt;</code> ko <b>"goes to"</b> padhte hain: <code>x =&gt; x * 2</code> matlab "x jaata hai x * 2 mein".</p>
+    <p class="step">Lambda ka khud ka koi type nahi hota (C# 10 se pehle). Compiler use ya to ek <b>delegate</b> (<code>Func</code>, <code>Action</code>...) mein convert karta hai, ya ek <b>expression tree</b> (<code>Expression&lt;Func&lt;...&gt;&gt;</code>) mein.</p>
+    <p class="step">Do tarah ke lambdas hote hain:</p>
+    <ul>
+      <li class="step"><b>Expression lambda</b>: body ek single expression, result apne aap return: <code>n =&gt; n % 2 == 0</code></li>
+      <li class="step"><b>Statement lambda</b>: body <code>{ }</code> block mein, kai lines, <code>return</code> khud likhna padta hai: <code>n =&gt; { var r = n % 2; return r == 0; }</code></li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Official letter vs sticky note</b>Named method = <b>official letter</b>: letterhead, naam, address, signature. Lambda = <b>sticky note</b>: "Doodh le aana 🥛". Kaam same, lekin jab chhoti si baat ek hi jagah kehni hai, to sticky note kaafi hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Chef ko recipe dena</b><code>orders.Where(o =&gt; o.Total &gt; 500)</code> mein aap LINQ (chef) ko ek chhoti recipe de rahe ho: "har order dekho, jiska total 500 se zyada ho, wahi rakho". Chef kaise loop chalayega, wo uska kaam. Aapne sirf <b>rule</b> diya.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: <code>=&gt;</code> ka safar (named method → lambda)</h2>
+    <p class="step">C# mein same kaam ka syntax version-dar-version chhota hota gaya. Dekho kaise 5 lines ek line ban gayi:</p>
+    <div class="demo step" data-onshow="evolveDemo">
+      <span class="tag">ANIMATION · C# history</span>
+      <div class="stages">
+        <span class="stg" id="st0">C# 1: named method</span>
+        <span class="stg" id="st1">C# 2: anonymous method</span>
+        <span class="stg" id="st2">C# 3: statement lambda</span>
+        <span class="stg" id="st3">C# 3: expression lambda</span>
+      </div>
+      <div class="codeview" id="cv"></div>
+      <div class="meter"><div id="meter"></div></div>
+      <div class="center" style="color:var(--muted);font-size:.8rem" id="mlabel">code ki lambai</div>
+      <div class="center">
+        <button class="ghost" onclick="evoStep(-1)">◀ Pichla roop</button>
+        <button onclick="evoStep(1)">Agla roop ▶</button>
+        <button class="alt" onclick="evolveDemo()">↺ Auto replay</button>
+      </div>
+    </div>
+    <p class="step">Chaaro versions ka <b>result bilkul same</b> hai: ek <code>Predicate&lt;int&gt;</code> delegate. Lambda bas compiler ko kam likh ke zyada samjhane ka tarika hai. Andar se compiler lambda ke liye ek <b>hidden method</b> generate karta hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Lambda syntax: saare roop ek jagah</h2>
+<pre class="step"><code><span class="ty">Action</span> hello            = () =&gt; Console.WriteLine(<span class="st">"Hello"</span>);     <span class="cm">// 0 param: khaali ()</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; square   = x =&gt; x * x;                         <span class="cm">// 1 param: () optional</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>, <span class="kw">int</span>&gt; add = (a, b) =&gt; a + b;                    <span class="cm">// 2+ params: () zaroori</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">bool</span>&gt; isAdult = (<span class="kw">int</span> age) =&gt; age &gt;= 18;             <span class="cm">// explicit type bhi de sakte ho</span>
+
+<span class="cm">// Statement lambda: kai lines, return khud likho</span>
+<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; tax = amount =&gt;
+{
+    <span class="kw">if</span> (amount &lt;= 0) <span class="kw">return</span> 0;
+    <span class="kw">var</span> rate = amount &gt; 10_000 ? 0.18m : 0.12m;
+    <span class="kw">return</span> amount * rate;
+};
+
+<span class="cm">// Async lambda</span>
+<span class="ty">Func</span>&lt;<span class="kw">string</span>, <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt;&gt; fetch = <span class="kw">async</span> url =&gt; <span class="kw">await</span> http.GetStringAsync(url);
+
+<span class="cm">// Discards (C# 9): jo parameter use nahi karna</span>
+button.Click += (_, _) =&gt; Console.WriteLine(<span class="st">"Click hua"</span>);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kab kaunsa?</b>Ek line ka logic → <b>expression lambda</b>. 3-4 lines se zyada ho gaya → statement lambda bhi chalega, lekin <b>10+ lines? Named method banao</b>. Readability aur unit testing dono better.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Closures: lambda bahar ke variable ko "pakad" leta hai</h2>
+    <p class="step">Lambda apne bahar ke <b>local variables aur parameters ko use</b> kar sakta hai. Ise <b>capture</b> karna kehte hain, aur aise lambda ko <b>closure</b>.</p>
+    <p class="step">Sabse important point: lambda variable ki <b>value nahi, variable khud</b> capture karta hai. Baad mein variable badla to lambda ko <b>nayi value</b> dikhegi.</p>
+    <p class="step">Andar se compiler ek hidden class (<b>display class</b>) banata hai, captured variable uska field ban jaata hai, aur variable ki umar lambda jitni lambi ho jaati hai (heap allocation).</p>
+<pre class="step"><code><span class="kw">int</span> bonus = 100;
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; addBonus = salary =&gt; salary + bonus;   <span class="cm">// bonus capture hua</span>
+
+Console.WriteLine(addBonus(1000));   <span class="cm">// 1100</span>
+bonus = 500;                         <span class="cm">// variable badla...</span>
+Console.WriteLine(addBonus(1000));   <span class="cm">// 1500 😮 lambda ne NAYI value dekhi (variable capture, value nahi)</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Photo vs CCTV</b>Log sochte hain lambda variable ki <b>photo</b> leta hai (us waqt ki value). Asal mein wo <b>CCTV camera</b> lagata hai: jab bhi dekho, variable ki <b>abhi ki</b> value dikhegi.</div>
+    <h3 class="step">😱 Classic gotcha: for-loop capture</h3>
+    <div class="demo step" data-onshow="captureDemo">
+      <span class="tag">ANIMATION · captured variable</span>
+      <div class="vars">
+        <div class="vbox" id="vI">shared <b>i</b><span class="val" id="vIval">0</span></div>
+        <div class="lam" id="L0">action[0]<br>() =&gt; <span id="L0v">i</span><span class="out" id="L0o"></span></div>
+        <div class="lam" id="L1">action[1]<br>() =&gt; <span id="L1v">i</span><span class="out" id="L1o"></span></div>
+        <div class="lam" id="L2">action[2]<br>() =&gt; <span id="L2v">i</span><span class="out" id="L2o"></span></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="captureDemo()">▶ for-loop (bug)</button>
+        <button class="ok" onclick="captureFix()">▶ Fix: int copy = i;</button>
+      </div>
+      <div class="log" id="clog">// Dekho teeno lambdas kya print karte hain</div>
+    </div>
+<pre class="step"><code><span class="kw">var</span> actions = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Action</span>&gt;();
+
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 3; i++)
+    actions.Add(() =&gt; Console.Write(i + <span class="st">" "</span>));   <span class="cm">// teeno ne SAME i pakda</span>
+
+<span class="kw">foreach</span> (<span class="kw">var</span> a <span class="kw">in</span> actions) a();                  <span class="cm">// Output: 3 3 3  😱 (loop khatam pe i = 3)</span>
+
+<span class="cm">// ✅ Fix 1: har iteration mein nayi local copy</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 3; i++)
+{
+    <span class="kw">int</span> copy = i;                                  <span class="cm">// har baar naya variable</span>
+    actions.Add(() =&gt; Console.Write(copy + <span class="st">" "</span>)); <span class="cm">// Output: 0 1 2</span>
+}
+
+<span class="cm">// ✅ Fix 2: foreach (C# 5 se har iteration ka apna variable hota hai)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> n <span class="kw">in</span> <span class="ty">Enumerable</span>.Range(0, 3))
+    actions.Add(() =&gt; Console.Write(n + <span class="st">" "</span>));   <span class="cm">// Output: 0 1 2</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Yaad rakho</b>C# 5 mein sirf <b><code>foreach</code></b> ka behaviour fix hua. <b><code>for</code> loop mein aaj bhi (C# 12 mein bhi) 3 3 3 aata hai</b>, kyunki <code>for</code> ka variable poore loop ke liye ek hi hai. Ye <code>Task.Run(() =&gt; Process(i))</code> mein bhi hota hai!</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Static lambdas (C# 9): "main kuch capture nahi karunga"</h2>
+    <p class="step">Lambda ke aage <code>static</code> lagao to compiler <b>guarantee</b> karta hai ki wo koi local variable, parameter ya <code>this</code> capture nahi karega. Galti se capture kiya to compile error.</p>
+    <p class="step">Fayda: <b>closure allocation nahi</b> hoti (hot path / high-performance code mein useful), aur galti se state pakadne ka bug nahi aata.</p>
+<pre class="step"><code><span class="kw">int</span> factor = 10;
+<span class="kw">const int</span> Max = 100;
+
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; a = x =&gt; x * factor;           <span class="cm">// closure: display class allocate hogi</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; b = <span class="kw">static</span> x =&gt; x * 10;         <span class="cm">// ✅ kuch capture nahi</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">bool</span>&gt; c = <span class="kw">static</span> x =&gt; x &lt; Max;       <span class="cm">// ✅ const allowed hai</span>
+<span class="cm">// Func&lt;int, int&gt; d = static x =&gt; x * factor;   ❌ CS8820: static anonymous function 'factor' ko reference nahi kar sakta</span>
+
+<span class="cm">// Real use: state ko explicitly pass karo, capture mat karo</span>
+cache.GetOrAdd(key, <span class="kw">static</span> (k, db) =&gt; db.Load(k), dbContext);</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Lambdas + LINQ: sabse common jodi</h2>
+    <p class="step">LINQ ke almost saare methods (<code>Where</code>, <code>Select</code>, <code>OrderBy</code>, <code>Any</code>, <code>GroupBy</code>...) ek delegate lete hain, aur hum unhe lambda se dete hain.</p>
+<pre class="step"><code><span class="kw">var</span> orders = GetOrders();
+
+<span class="kw">var</span> bigOrders = orders
+    .Where(o =&gt; o.Total &gt; 500 &amp;&amp; o.Status == <span class="ty">OrderStatus</span>.Paid)    <span class="cm">// Func&lt;Order, bool&gt;</span>
+    .OrderByDescending(o =&gt; o.Total)                               <span class="cm">// Func&lt;Order, decimal&gt;</span>
+    .Select(o =&gt; <span class="kw">new</span> { o.Id, o.CustomerName, o.Total })           <span class="cm">// Func&lt;Order, anon&gt;</span>
+    .Take(10)
+    .ToList();
+
+<span class="kw">bool</span> anyPending   = orders.Any(o =&gt; o.Status == <span class="ty">OrderStatus</span>.Pending);
+<span class="kw">decimal</span> revenue   = orders.Sum(o =&gt; o.Total);
+<span class="kw">var</span> byCity        = orders.GroupBy(o =&gt; o.City)
+                           .Select(g =&gt; <span class="kw">new</span> { City = g.Key, Count = g.Count() });</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Lambda parameter naming</b>Chhote naam theek hain (<code>o</code> for order, <code>u</code> for user, <code>g</code> for group), lekin nested lambdas mein meaningful naam do: <code>orders.Where(order =&gt; order.Items.Any(item =&gt; item.Qty &gt; 5))</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ <code>Func&lt;&gt;</code> vs <code>Expression&lt;Func&lt;&gt;&gt;</code>: code vs data</h2>
+    <p class="step">Same lambda <code>u =&gt; u.Age &gt;= 18</code> do tarah se compile ho sakta hai, <b>variable ke type pe depend karta hai</b>:</p>
+    <ul>
+      <li class="step"><code>Func&lt;User, bool&gt;</code>: lambda <b>compiled IL code</b> banta hai. Sirf <b>run</b> kar sakte ho, andar jhaank nahi sakte.</li>
+      <li class="step"><code>Expression&lt;Func&lt;User, bool&gt;&gt;</code>: lambda ek <b>expression tree (data structure)</b> banta hai. Koi bhi library usko <b>padh ke translate</b> kar sakti hai, jaise EF Core use <b>SQL</b> mein badalta hai.</li>
+    </ul>
+    <div class="demo step" data-onshow="exprDemo">
+      <span class="tag">ANIMATION · code-as-data</span>
+      <div class="lanes">
+        <div class="lane">
+          <h4>Func&lt;User, bool&gt; f = u =&gt; u.Age &gt;= 18;</h4>
+          <span class="tn box2" id="f1">⚙️ Compiled IL (black box)</span><br>
+          <span class="tn" id="f2">❓ Andar kya hai? Pata nahi</span><br>
+          <span class="tn ok" id="f3">▶ f(user) → true / false (C# memory mein run)</span>
+        </div>
+        <div class="lane">
+          <h4>Expression&lt;Func&lt;User, bool&gt;&gt; e = u =&gt; u.Age &gt;= 18;</h4>
+          <span class="tn" id="e1">Lambda (u)</span><br>
+          <span class="tn" id="e2">GreaterThanOrEqual (&gt;=)</span><br>
+          <span class="tn" id="e3">Member: u.Age</span><span class="tn" id="e4">Constant: 18</span><br>
+          <span class="tn sql" id="e5">🔄 EF Core translator</span><br>
+          <span class="tn ok" id="e6">WHERE [u].[Age] &gt;= 18</span>
+        </div>
+      </div>
+      <div class="center"><button onclick="exprDemo()">▶ Phir se dikhao</button></div>
+    </div>
+<pre class="step"><code><span class="ty">Func</span>&lt;<span class="ty">User</span>, <span class="kw">bool</span>&gt; f = u =&gt; u.Age &gt;= 18;
+<span class="ty">Expression</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">User</span>, <span class="kw">bool</span>&gt;&gt; e = u =&gt; u.Age &gt;= 18;
+
+Console.WriteLine(e.Body);            <span class="cm">// (u.Age &gt;= 18)  ← tree ko padh sakte ho</span>
+<span class="ty">Func</span>&lt;<span class="ty">User</span>, <span class="kw">bool</span>&gt; compiled = e.Compile();   <span class="cm">// tree → runnable delegate</span>
+
+<span class="cm">// EF Core: IQueryable.Where Expression leta hai → SQL mein filter (fast ✅)</span>
+<span class="kw">var</span> adults1 = <span class="kw">await</span> db.Users.Where(u =&gt; u.Age &gt;= 18).ToListAsync();
+
+<span class="cm">// ⚠️ Func variable pass kiya → Enumerable.Where chuna gaya → POORI table memory mein aayi, phir filter</span>
+<span class="kw">var</span> adults2 = db.Users.Where(f).ToList();
+
+<span class="cm">// Expression&lt;Func&lt;int, int&gt;&gt; bad = x =&gt; { return x; };   ❌ CS0834: statement lambda expression tree nahi ban sakta</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Production bug</b>Repository mein <code>Find(Func&lt;T, bool&gt; filter)</code> likhna = har call pe poori table load! Hamesha <code>Find(Expression&lt;Func&lt;T, bool&gt;&gt; filter)</code> likho jab <code>IQueryable</code> (EF Core) pe filter lagana ho. (Detail Topic 09: IEnumerable vs IQueryable mein.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Modern C#: natural type (C# 10) aur default params (C# 12)</h2>
+    <h3 class="step">🧬 Natural type of lambdas (C# 10)</h3>
+    <p class="step">Pehle <code>var f = x =&gt; x * 2;</code> allowed nahi tha, type batana padta tha. C# 10 se agar parameter types clear hain, to compiler khud <b>natural delegate type</b> (<code>Func</code>/<code>Action</code>) infer kar leta hai.</p>
+<pre class="step"><code><span class="kw">var</span> square = (<span class="kw">int</span> x) =&gt; x * x;                     <span class="cm">// Func&lt;int, int&gt;</span>
+<span class="kw">var</span> greet  = () =&gt; <span class="st">"Namaste"</span>;                         <span class="cm">// Func&lt;string&gt;</span>
+<span class="kw">var</span> log    = (<span class="kw">string</span> m) =&gt; Console.WriteLine(m);     <span class="cm">// Action&lt;string&gt;</span>
+<span class="kw">var</span> read   = Console.ReadLine;                         <span class="cm">// method group bhi: Func&lt;string?&gt;</span>
+
+<span class="cm">// var twice = x =&gt; x * 2;          ❌ CS8917: x ka type pata nahi, delegate type infer nahi ho saka</span>
+
+<span class="cm">// Explicit return type (C# 10): jab branches alag types return karein</span>
+<span class="kw">var</span> pick = <span class="kw">object</span> (<span class="kw">bool</span> b) =&gt; b ? 1 : <span class="st">"one"</span>;
+
+<span class="cm">// Lambda pe attributes (C# 10): Minimal APIs mein kaam aata hai</span>
+app.MapGet(<span class="st">"/items/{id}"</span>, [<span class="ty">Authorize</span>] (<span class="kw">int</span> id) =&gt; <span class="ty">Results</span>.Ok(id));</code></pre>
+    <h3 class="step">🎁 Default parameters in lambdas (C# 12)</h3>
+    <p class="step">C# 12 (.NET 8) se lambda parameters ko <b>default value</b> de sakte ho, aur <code>params</code> array bhi use kar sakte ho, bilkul normal method ki tarah.</p>
+<pre class="step"><code><span class="kw">var</span> increment = (<span class="kw">int</span> x, <span class="kw">int</span> step = 1) =&gt; x + step;
+increment(5);        <span class="cm">// 6   (step default 1)</span>
+increment(5, 10);    <span class="cm">// 15</span>
+
+<span class="kw">var</span> total = (<span class="kw">params int</span>[] nums) =&gt; nums.Sum();
+total(1, 2, 3);      <span class="cm">// 6</span>
+
+<span class="cm">// Note: Func&lt;&gt; default values support nahi karta, isliye yahan compiler ek</span>
+<span class="cm">// anonymous delegate type banata hai. var use karo, Func&lt;int,int,int&gt; mein daaloge to default kho jaayega.</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Real project mein (ASP.NET Core + EF Core)</h2>
+    <p class="step">Modern ASP.NET Core code lambdas se bhara hai. Minimal API ka handler, EF Core ki query, DI registration, validation, sab lambdas:</p>
+<pre class="step"><code><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+
+builder.Services.AddDbContext&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt;                       <span class="cm">// Action&lt;DbContextOptionsBuilder&gt;</span>
+    o.UseSqlServer(builder.Configuration.GetConnectionString(<span class="st">"Default"</span>)));
+
+builder.Services.AddOptions&lt;<span class="ty">PaymentOptions</span>&gt;()
+    .BindConfiguration(<span class="st">"Payment"</span>)
+    .Validate(p =&gt; p.TimeoutSeconds <span class="kw">is</span> &gt; 0 <span class="kw">and</span> &lt;= 60, <span class="st">"Timeout 1-60 sec hona chahiye"</span>);  <span class="cm">// Func&lt;T, bool&gt;</span>
+
+<span class="kw">var</span> app = builder.Build();
+
+<span class="cm">// Minimal API: handler ek lambda hai. Params DI aur route se aate hain</span>
+app.MapGet(<span class="st">"/orders/top"</span>, <span class="kw">async</span> (<span class="ty">AppDbContext</span> db, <span class="kw">int</span> take = 5) =&gt;
+    <span class="kw">await</span> db.Orders
+        .Where(o =&gt; o.Status == <span class="ty">OrderStatus</span>.Paid)                <span class="cm">// Expression → SQL WHERE</span>
+        .OrderByDescending(o =&gt; o.Total)                           <span class="cm">// SQL ORDER BY</span>
+        .Select(o =&gt; <span class="kw">new</span> <span class="ty">OrderDto</span>(o.Id, o.CustomerName, o.Total))   <span class="cm">// sirf zaroori columns</span>
+        .Take(take)
+        .ToListAsync());
+
+app.Run();</code></pre>
+    <ul>
+      <li class="step">EF Core ke <code>Where</code>/<code>Select</code> lambdas <b>expression trees</b> hain, isliye SQL ban jaate hain.</li>
+      <li class="step">Minimal API handler mein <code>int take = 5</code> default param C# 12 lambda feature hai, aur ASP.NET Core usko optional query parameter ki tarah treat karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <code>for</code> loop variable ko lambda / <code>Task.Run</code> mein capture karna. Sabko last value milegi. Local copy banao.</li>
+      <li class="step">❌ Ye sochna ki lambda value ki "photo" leta hai. Wo <b>variable</b> capture karta hai.</li>
+      <li class="step">❌ EF Core repository mein <code>Func&lt;T, bool&gt;</code> lena. Poori table memory mein aayegi. <code>Expression&lt;Func&lt;T, bool&gt;&gt;</code> lo.</li>
+      <li class="step">❌ EF query lambda mein custom C# method call karna (<code>Where(u =&gt; MyHelper(u))</code>). SQL mein translate nahi hoga, runtime exception.</li>
+      <li class="step">❌ Hot path mein bina zaroorat closures banana (har call pe allocation). <code>static</code> lambda ya state parameter wale overloads use karo.</li>
+      <li class="step">❌ 20 line ka statement lambda likhna. Named method banao: readable, testable, debuggable.</li>
+      <li class="step">❌ Event se lambda unsubscribe karne ke liye naya lambda likhna. Reference variable mein rakho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Closure andar se: compiler ki display class</h2>
+    <p class="step">Jab lambda kisi local variable ko capture karta hai, compiler us variable ko <b>stack pe nahi rehne deta</b>. Wo ek hidden class (<b>display class</b>) banata hai, variable uska <b>field</b> ban jaata hai, aur lambda us class ka <b>instance method</b>.</p>
+<pre class="step"><code><span class="cm">// Aap likhte ho:</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; GetCalculator()
+{
+    <span class="kw">int</span> bonus = 100;
+    <span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; f = s =&gt; s + bonus;
+    bonus = 500;
+    <span class="kw">return</span> f;
+}
+
+<span class="cm">// Compiler (simplified) ye banata hai:</span>
+[<span class="ty">CompilerGenerated</span>]
+<span class="kw">private sealed class</span> <span class="ty">&lt;&gt;c__DisplayClass0_0</span>
+{
+    <span class="kw">public int</span> bonus;                                         <span class="cm">// local variable → FIELD</span>
+    <span class="kw">internal int</span> &lt;GetCalculator&gt;b__0(<span class="kw">int</span> s) =&gt; s + <span class="kw">this</span>.bonus;  <span class="cm">// lambda → instance method</span>
+}
+
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; GetCalculator()
+{
+    <span class="kw">var</span> closure = <span class="kw">new</span> <span class="ty">&lt;&gt;c__DisplayClass0_0</span>();              <span class="cm">// 🧠 heap allocation #1</span>
+    closure.bonus = 100;
+    <span class="kw">var</span> f = <span class="kw">new</span> <span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt;(closure.&lt;GetCalculator&gt;b__0);  <span class="cm">// 🧠 heap allocation #2 (delegate)</span>
+    closure.bonus = 500;                                       <span class="cm">// isliye lambda NAYI value dekhta hai</span>
+    <span class="kw">return</span> f;                                                 <span class="cm">// method khatam, lekin closure zinda!</span>
+}</code></pre>
+    <div class="demo step" data-onshow="closureHeapDemo">
+      <span class="tag">ANIMATION · stack vs heap closure</span>
+      <div class="ch-wrap">
+        <div class="ch-area" id="chStack"><h4>🧱 Stack: GetCalculator() frame</h4><div class="ch-items" id="chStackItems"></div></div>
+        <div class="ch-area"><h4>🗄️ Heap</h4><div class="ch-items" id="chHeapItems"></div></div>
+      </div>
+      <div class="center" style="margin-top:8px"><button class="alt" onclick="closureHeapDemo()">↺ Replay</button></div>
+      <div class="log" id="chlog">// Dekho captured variable kahan rehta hai aur kab tak</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Lambda kya use karta hai</th><th>Compiler kya banata hai</th><th>Allocation</th></tr>
+        <tr><td>Kuch capture nahi (<code>x =&gt; x * 2</code>)</td><td>Singleton <code>&lt;&gt;c</code> class + static cached delegate field</td><td>Sirf pehli baar (phir reuse)</td></tr>
+        <tr><td>Sirf <code>this</code> (instance fields/methods)</td><td>Containing class pe hi hidden instance method, <code>Target = this</code></td><td>Har baar naya delegate</td></tr>
+        <tr><td>Local variables / parameters</td><td>Display class (har scope ki ek) + delegate</td><td>Closure + delegate, har baar jab scope chale</td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Memory gotcha: shared display class.</b> Ek scope ke saare captured variables <b>ek hi</b> display class mein jaate hain. Ek chhota lambda zinda raha to doosre lambda ka bada data bhi zinda rahega:</p>
+<pre class="step"><code><span class="ty">Func</span>&lt;<span class="kw">int</span>&gt; MakeCounter()
+{
+    <span class="kw">var</span> bigReport = <span class="kw">new byte</span>[100_000_000];            <span class="cm">// 100 MB</span>
+    <span class="kw">int</span> count = 0;
+    <span class="ty">Action</span> print = () =&gt; Console.WriteLine(bigReport.Length);
+    print();
+    <span class="kw">return</span> () =&gt; ++count;                             <span class="cm">// sirf count chahiye tha...</span>
+}   <span class="cm">// 😱 dono lambdas ki SAME display class { bigReport, count } → counter zinda = 100 MB zinda</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Fix</b>Bade objects ko alag method / alag scope mein rakho, kaam ke baad <code>bigReport = null;</code> karo, ya <code>static</code> lambda + explicit parameter use karo. Memory profiler (dotMemory, <code>dotnet-gcdump</code>) mein <code>&lt;&gt;c__DisplayClass</code> naam ke objects dikhe to closure leak socho.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Loops, LINQ deferred execution aur captured variables</h2>
+    <p class="step"><b>C# 5 ka breaking change:</b> <code>foreach</code> ka loop variable ab har iteration ke liye <b>naya</b> hai (logically loop body ke andar declared). <code>for</code> loop ka variable abhi bhi <b>poore loop mein ek</b> hai, kyunki uska increment (<code>i++</code>) isi variable pe chalta hai.</p>
+<pre class="step"><code><span class="cm">// Same bug, real code mein: background tasks</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 3; i++)
+    _ = <span class="ty">Task</span>.Run(() =&gt; Process(i));        <span class="cm">// ❌ Process(3) teen baar ho sakta hai (timing pe depend)</span>
+
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 3; i++)
+{
+    <span class="kw">int</span> id = i;                             <span class="cm">// ✅ har iteration ka apna variable</span>
+    _ = <span class="ty">Task</span>.Run(() =&gt; Process(id));
+}
+
+<span class="ty">Parallel</span>.For(0, 3, i =&gt; Process(i));        <span class="cm">// ✅ i parameter hai, capture nahi</span></code></pre>
+    <p class="step"><b>LINQ + closure = double surprise.</b> LINQ query <b>deferred</b> hai: lambda tab chalta hai jab result enumerate ho. Aur lambda variable capture karta hai. To query banane ke baad variable badla to <b>nayi value</b> use hogi.</p>
+<pre class="step"><code><span class="kw">int</span> min = 10;
+<span class="kw">var</span> expensive = products.Where(p =&gt; p.Price &gt; min);   <span class="cm">// abhi kuch nahi chala</span>
+min = 1000;                                                <span class="cm">// variable badla</span>
+<span class="kw">var</span> list = expensive.ToList();                            <span class="cm">// ab chala → Price &gt; 1000 😮</span>
+
+<span class="cm">// EF Core mein bhi: captured variable SQL PARAMETER banta hai, value execution ke time padhi jaati hai</span>
+<span class="kw">var</span> q = db.Orders.Where(o =&gt; o.Total &gt; min);              <span class="cm">// WHERE Total &gt; @__min_0</span>
+
+<span class="cm">// Side effect + multiple enumeration</span>
+<span class="kw">int</span> calls = 0;
+<span class="kw">var</span> doubled = nums.Select(n =&gt; { calls++; <span class="kw">return</span> n * 2; });
+doubled.Sum(); doubled.Max();                              <span class="cm">// calls = 2 × nums.Count (lambda har enumeration pe chala)</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Rule</b>LINQ lambdas ko <b>pure</b> rakho (side effects nahi). Value ko "freeze" karna hai to query se pehle local copy lo ya turant <code>.ToList()</code> karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Async lambdas aur async void ka jaal</h2>
+    <p class="step">Async lambda ka type wahi hota hai jo target delegate maangta hai. <code>Func&lt;Task&gt;</code> mila to <b>awaitable</b>. <code>Action</code> mila to <b><code>async void</code></b>: na await, na exception handling.</p>
+<pre class="step"><code><span class="cm">// ❌ List&lt;T&gt;.ForEach Action&lt;T&gt; leta hai → async lambda = async void</span>
+ids.ForEach(<span class="kw">async</span> id =&gt; <span class="kw">await</span> SendMailAsync(id));
+Console.WriteLine(<span class="st">"Sab mail chale gaye"</span>);       <span class="cm">// ❌ jhooth! abhi sirf START hue hain. Exception = crash</span>
+
+<span class="cm">// ✅ Sequential</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> id <span class="kw">in</span> ids) <span class="kw">await</span> SendMailAsync(id);
+
+<span class="cm">// ✅ Parallel, sabka wait (Select ko Func&lt;int, Task&gt; mila)</span>
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(ids.Select(id =&gt; SendMailAsync(id)));
+
+<span class="cm">// ✅ Limited parallelism (.NET 6+)</span>
+<span class="kw">await</span> <span class="ty">Parallel</span>.ForEachAsync(ids, <span class="kw">new</span> <span class="ty">ParallelOptions</span> { MaxDegreeOfParallelism = 4 },
+    <span class="kw">async</span> (id, ct) =&gt; <span class="kw">await</span> SendMailAsync(id, ct));
+
+<span class="cm">// ✅ Task.Run ka Func&lt;Task&gt; overload chunta hai, to ye theek hai</span>
+<span class="kw">await</span> <span class="ty">Task</span>.Run(<span class="kw">async</span> () =&gt; <span class="kw">await</span> ImportAsync());
+
+<span class="cm">// Natural type bhi samajhdaar hai</span>
+<span class="kw">var</span> load = <span class="kw">async</span> () =&gt; <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);     <span class="cm">// Func&lt;Task&gt; (async void nahi)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Jahan async lambda diya</th><th>Ban gaya</th><th>Safe?</th></tr>
+        <tr><td><code>List.ForEach</code>, <code>Action</code> param, <code>EventHandler</code>, <code>Timer</code> callback</td><td><code>async void</code></td><td>❌ (sirf top-level UI event handler mein, try/catch ke saath)</td></tr>
+        <tr><td><code>Task.Run</code>, <code>Func&lt;Task&gt;</code>, <code>Select(...)</code> + <code>WhenAll</code></td><td><code>Task</code>-returning</td><td>✅</td></tr>
+        <tr><td>Minimal API handler (<code>MapGet(..., async () =&gt; ...)</code>)</td><td><code>Task&lt;T&gt;</code>-returning</td><td>✅ framework await karta hai</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Pakadne ka tool</b>Microsoft.VisualStudio.Threading.Analyzers (rule <b>VSTHRD101</b>: avoid unsupported async delegates) aur AsyncFixer jaise analyzers async-void lambdas ko build time pe flag karte hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Expression trees: limitations aur Compile() ki keemat</h2>
+    <p class="step">Expression tree mein lambda <b>data</b> ban jaata hai, isliye sirf wahi cheezein allowed hain jo tree nodes se represent ho sakein (aur jinhe LINQ providers samajh sakein):</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Expression tree mein ❌ allowed nahi</th><th>Example</th></tr>
+        <tr><td>Statement body <code>{ }</code></td><td><code>x =&gt; { return x; }</code> → CS0834</td></tr>
+        <tr><td>Assignment / <code>++</code></td><td><code>x =&gt; x.Count = 5</code> → CS0832</td></tr>
+        <tr><td>Null-propagating <code>?.</code></td><td><code>u =&gt; u.Address?.City</code> → CS8072</td></tr>
+        <tr><td><code>async</code> lambda, <code>await</code></td><td><code>async x =&gt; await F(x)</code></td></tr>
+        <tr><td><code>throw</code> expression, pattern matching (<code>is { }</code>), tuple literals, optional args omit karna</td><td>Compile errors (CS8xxx family)</td></tr>
+      </table>
+    </div>
+    <p class="step">Expression trees haath se bhi bana sakte ho (dynamic filters, specification pattern, mapping libraries), aur <code>.Compile()</code> se runnable delegate:</p>
+<pre class="step"><code><span class="cm">// u =&gt; u.Age &gt;= 18 ko runtime pe banao (column naam config se aa sakta hai)</span>
+<span class="kw">var</span> u     = <span class="ty">Expression</span>.Parameter(<span class="kw">typeof</span>(<span class="ty">User</span>), <span class="st">"u"</span>);
+<span class="kw">var</span> body  = <span class="ty">Expression</span>.GreaterThanOrEqual(
+                <span class="ty">Expression</span>.Property(u, <span class="kw">nameof</span>(<span class="ty">User</span>.Age)),
+                <span class="ty">Expression</span>.Constant(18));
+<span class="kw">var</span> rule  = <span class="ty">Expression</span>.Lambda&lt;<span class="ty">Func</span>&lt;<span class="ty">User</span>, <span class="kw">bool</span>&gt;&gt;(body, u);
+
+<span class="kw">var</span> adults = <span class="kw">await</span> db.Users.Where(rule).ToListAsync();   <span class="cm">// ✅ EF Core SQL banayega</span>
+
+<span class="cm">// ⚠️ Compile() mehenga hai: IL generate + JIT (microseconds se milliseconds)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> users) rule.Compile()(x);                 <span class="cm">// ❌ har item pe compile!</span>
+
+<span class="kw">private static readonly</span> <span class="ty">Func</span>&lt;<span class="ty">User</span>, <span class="kw">bool</span>&gt; IsAdult = BuildRule().Compile();  <span class="cm">// ✅ ek baar, cache</span></code></pre>
+    <ul>
+      <li class="step">Compiled delegate ka <b>call</b> fast hai (normal delegate jaisa), <b>compile</b> slow. Isliye hamesha cache karo (<code>static readonly</code> ya <code>ConcurrentDictionary</code>).</li>
+      <li class="step">Native AOT / iOS jaise environments mein dynamic code nahi chalta, wahan <code>Compile()</code> interpreter use karta hai (slow). <code>Compile(preferInterpretation: true)</code> se ye khud bhi choose kar sakte ho.</li>
+      <li class="step">EF Core apni compiled query cache rakhta hai; bahut hot queries ke liye <code>EF.CompileAsyncQuery(...)</code> translation cost bhi bachata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Modern lambda features aur recursive lambdas</h2>
+<pre class="step"><code><span class="cm">// Discards (C# 9): DO ya zyada '_' ho to wo discards hain</span>
+button.Click += (_, _) =&gt; Refresh();
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt; same = _ =&gt; _ * 2;     <span class="cm">// ⚠️ akela '_' abhi bhi normal parameter naam hai (backward compat)</span>
+
+<span class="cm">// Explicit return type (C# 10): jab inference confuse ho</span>
+<span class="kw">var</span> parse = <span class="kw">int</span>? (<span class="kw">string</span> s) =&gt; <span class="kw">int</span>.TryParse(s, <span class="kw">out var</span> n) ? n : <span class="kw">null</span>;
+
+<span class="cm">// Natural type → Delegate / object mein bhi assign ho jaata hai (C# 10)</span>
+<span class="ty">Delegate</span> d = (<span class="kw">int</span> x) =&gt; x + 1;          <span class="cm">// Func&lt;int, int&gt;</span>
+
+<span class="cm">// Attributes on lambda, parameters aur return (C# 10): Minimal APIs ki jaan</span>
+app.MapPost(<span class="st">"/orders"</span>,
+    [<span class="ty">Authorize</span>(Roles = <span class="st">"Admin"</span>)]
+    <span class="kw">async</span> ([<span class="ty">FromBody</span>] <span class="ty">CreateOrder</span> cmd, [<span class="ty">FromServices</span>] <span class="ty">IOrderService</span> svc, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="ty">TypedResults</span>.Created(<span class="st">$"/orders/{await svc.CreateAsync(cmd, ct)}"</span>));
+
+<span class="cm">// params + default values (C# 12)</span>
+<span class="kw">var</span> join = (<span class="kw">string</span> sep = <span class="st">", "</span>, <span class="kw">params string</span>[] parts) =&gt; <span class="kw">string</span>.Join(sep, parts);
+
+<span class="cm">// Bonus C# 14 (.NET 10): modifiers ke saath bina types ke parameters</span>
+<span class="cm">// TryParser&lt;int&gt; p = (text, out result) =&gt; int.TryParse(text, out result);</span></code></pre>
+    <h3 class="step">🔁 Recursive lambda</h3>
+    <p class="step">Lambda ka koi naam nahi, isliye wo khud ko seedha call nahi kar sakta. Variable ke through try karo to "unassigned variable" error aata hai, kyunki right side evaluate hote waqt variable abhi assign nahi hua:</p>
+<pre class="step"><code><span class="cm">// ❌ CS0165: Use of unassigned local variable 'fact'</span>
+<span class="cm">// Func&lt;int, int&gt; fact = n =&gt; n &lt;= 1 ? 1 : n * fact(n - 1);</span>
+
+<span class="cm">// ✅ Do steps mein (lekin closure allocate hoga, aur 'fact' baad mein badla to recursion bhi badlegi)</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">int</span>&gt;? fact = <span class="kw">null</span>;
+fact = n =&gt; n &lt;= 1 ? 1 : n * fact!(n - 1);
+
+<span class="cm">// ✅✅ Best: local function (naturally recursive, koi allocation nahi)</span>
+<span class="kw">static int</span> Fact(<span class="kw">int</span> n) =&gt; n &lt;= 1 ? 1 : n * Fact(n - 1);</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Local functions vs lambdas</h2>
+    <p class="step">C# 7 se method ke andar <b>local function</b> likh sakte ho. Dono "andar ka chhota function" hain, lekin compiler dono ko alag tarah treat karta hai:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Lambda</th><th>Local function</th></tr>
+        <tr><td>Allocation (capture ke saath)</td><td>Closure class + delegate (heap)</td><td>Struct closure, <b>no heap</b> (jab tak delegate mein convert na karo)</td></tr>
+        <tr><td>Recursion</td><td>Awkward (null trick)</td><td>✅ natural</td></tr>
+        <tr><td>Generic</td><td>❌</td><td>✅ <code>T Max&lt;T&gt;(T a, T b)</code></td></tr>
+        <tr><td>Iterator (<code>yield</code>)</td><td>❌</td><td>✅</td></tr>
+        <tr><td>Declare se pehle use</td><td>❌ (variable hai)</td><td>✅ (method hai, end mein likh sakte ho)</td></tr>
+        <tr><td>Expression tree banega?</td><td>✅ (expression lambda)</td><td>❌</td></tr>
+        <tr><td>Inline argument (LINQ, Minimal API)</td><td>✅ sabse natural</td><td>Method group se pass (delegate allocation)</td></tr>
+        <tr><td><code>static</code> (no capture)</td><td>C# 9</td><td>C# 8</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">Order</span>&gt; GetPaged(<span class="ty">IEnumerable</span>&lt;<span class="ty">Order</span>&gt; source, <span class="kw">int</span> size)
+{
+    <span class="ty">ArgumentOutOfRangeException</span>.ThrowIfNegativeOrZero(size);   <span class="cm">// ✅ turant validate (eager)</span>
+    <span class="kw">return</span> Iterate();                                           <span class="cm">// local function pehle use, baad mein define</span>
+
+    <span class="ty">IEnumerable</span>&lt;<span class="ty">Order</span>&gt; Iterate()                               <span class="cm">// iterator: lambda mein yield possible nahi</span>
+    {
+        <span class="kw">foreach</span> (<span class="kw">var</span> chunk <span class="kw">in</span> source.Chunk(size))
+            <span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> chunk) <span class="kw">yield return</span> o;
+    }
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Decision rule</b>Kisi API ko delegate <b>pass</b> karna hai (LINQ, Minimal API, callbacks) → <b>lambda</b>. Method ke andar <b>helper</b> chahiye (recursion, generics, iterator, hot path) → <b>local function</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="kw">var</span> acts = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Action</span>&gt;();
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> <span class="kw">new</span>[] { 1, 2, 3 }) acts.Add(() =&gt; Console.Write(x));
+<span class="kw">for</span> (<span class="kw">int</span> i = 1; i &lt;= 3; i++)          acts.Add(() =&gt; Console.Write(i));
+acts.ForEach(a =&gt; a());</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>123444</b>. <code>foreach</code> (C# 5+) har iteration ka naya <code>x</code> deta hai → 1 2 3. <code>for</code> ka ek hi <code>i</code> hai jo loop ke end pe <b>4</b> hai (condition <code>i &lt;= 3</code> fail hone pe) → 4 4 4.</div></details></div>
+    <div class="step"><pre><code><span class="kw">int</span> min = 10;
+<span class="kw">var</span> nums = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 5, 20, 60 };
+<span class="kw">var</span> q = nums.Where(n =&gt; n &gt; min);
+min = 50;
+nums.Add(100);
+Console.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, q));</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>60,100</b>. Deferred execution: query <code>Join</code> ke time chali. Tab tak <code>min = 50</code> ho chuka tha (variable capture) aur list mein 100 bhi aa gaya tha.</div></details></div>
+    <div class="step"><pre><code><span class="ty">Func</span>&lt;<span class="ty">Func</span>&lt;<span class="kw">int</span>&gt;&gt; makeCounter = () =&gt; { <span class="kw">int</span> c = 0; <span class="kw">return</span> () =&gt; ++c; };
+<span class="kw">var</span> a = makeCounter();
+<span class="kw">var</span> b = makeCounter();
+Console.Write(<span class="st">$"{a()} {a()} {b()} {a()}"</span>);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1 2 1 3</b>. Har <code>makeCounter()</code> call pe <b>naya</b> <code>c</code> (nayi display class) bana. <code>a</code> aur <code>b</code> ke apne-apne counters hain, aur wo method khatam hone ke baad bhi zinda hain.</div></details></div>
+    <div class="step"><pre><code><span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2, 3 };
+list.ForEach(<span class="kw">async</span> n =&gt; { <span class="kw">await</span> <span class="ty">Task</span>.Delay(100); Console.Write(n); });
+Console.Write(<span class="st">"Done "</span>);
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(500);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"Done " pehle</b>, phir 1, 2, 3 (order guaranteed nahi). <code>ForEach</code> ko <code>Action&lt;int&gt;</code> chahiye, to lambda <code>async void</code> bana: pehle <code>await</code> pe hi return ho gaya. Agar <code>Task.Delay(500)</code> na hota to numbers shayad print hi na hote.</div></details></div>
+    <div class="step"><pre><code><span class="kw">int</span> calls = 0;
+<span class="kw">var</span> q = <span class="kw">new</span>[] { 1, 2, 3 }.Select(n =&gt; { calls++; <span class="kw">return</span> n * 2; });
+Console.WriteLine(<span class="st">$"{q.Sum()} {q.Max()} {calls}"</span>);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>12 6 6</b>. <code>Sum</code> aur <code>Max</code> dono ne query <b>alag-alag</b> enumerate ki, to selector 3 + 3 = 6 baar chala. Side effects wale lambdas + multiple enumeration = bugs. Ek baar <code>.ToList()</code> karo.</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Lambda ka apna type hota hai?</b><br>→ C# 10 se "natural type" (jab parameter types clear hon): <code>var f = (int x) =&gt; x;</code> = <code>Func&lt;int,int&gt;</code>. <code>var f = x =&gt; x;</code> abhi bhi CS8917.</li>
+      <li class="step"><b>Lambda generic ho sakta hai?</b><br>→ Nahi. Generic chahiye to local function ya normal generic method.</li>
+      <li class="step"><b>Lambda mein <code>yield return</code>?</b><br>→ Nahi. Iterator ke liye local function ya method.</li>
+      <li class="step"><b>Lambda <code>ref</code>/<code>out</code> parameters le sakta hai?</b><br>→ Haan, custom delegate ke saath explicit types: <code>(string s, out int v) =&gt; int.TryParse(s, out v)</code>. C# 14 se types skip kar sakte ho.</li>
+      <li class="step"><b>Lambda <code>ref</code> parameter, <code>ref</code> local ya <code>Span&lt;T&gt;</code> capture kar sakta hai?</b><br>→ Nahi (compile error). Captured cheez heap pe jaati hai, aur ref / ref struct stack se bahar nahi ja sakte.</li>
+      <li class="step"><b>Lambda ke andar <code>return</code> outer method se return karta hai?</b><br>→ Nahi, sirf lambda se. Outer method chalta rehta hai.</li>
+      <li class="step"><b>Instance member use kiya to lambda kya capture karta hai?</b><br>→ <code>this</code>. Delegate ka <code>Target</code> = poora object, isliye event subscription mein leak ka risk.</li>
+      <li class="step"><b><code>x =&gt; throw new Exception()</code> valid hai?</b><br>→ Delegate ke liye haan (C# 7 throw expressions). Expression tree mein nahi.</li>
+      <li class="step"><b>Capturing lambda ko non-capturing kaise banaoge?</b><br>→ <code>static</code> lagao aur state ko parameter se pass karo (state-taking overloads, jaise <code>GetOrAdd(key, static (k, arg) =&gt; ..., arg)</code>).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Lambda expression kya hai? Delegate se kya rishta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Lambda = anonymous function ka short syntax. Khud koi type nahi, delegate ya expression tree mein convert hota hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Lambda expression ek anonymous function hai jo <code>=&gt;</code> operator se likhte hain, jaise <code>x =&gt; x * 2</code>. Ye apne aap mein delegate nahi hai, balki compiler isko ya to kisi compatible delegate type, jaise <code>Func</code> ya <code>Action</code>, mein convert karta hai, ya <code>Expression&lt;TDelegate&gt;</code> ho to expression tree mein. Do forms hain: expression lambda jiska result automatically return hota hai, aur statement lambda jisme curly braces aur explicit return hota hai. Andar se compiler ek private method generate karta hai, aur agar variables capture hue hain to ek closure class bhi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Evolution ek line mein bolo: "C# 1 named methods, C# 2 anonymous methods, C# 3 lambdas". History jaanna maturity dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Closure kya hai? for-loop wala gotcha samjhao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>CCTV, photo nahi. Variable capture hota hai, value nahi. for loop mein ek hi <code>i</code> hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Closure tab banta hai jab lambda apne outer scope ka local variable use karta hai. Compiler us variable ko ek generated class ka field bana deta hai, to variable ki lifetime lambda jitni ho jaati hai. Important baat ye hai ki capture variable ka hota hai, value ka nahi. Isliye agar <code>for</code> loop mein <code>() =&gt; Console.Write(i)</code> jaise lambdas list mein daalein aur baad mein chalayein, to sab 3 print karenge, kyunki teeno same <code>i</code> share kar rahe hain jo loop ke end mein 3 hai. Fix ye hai ki loop body mein local copy banayein. C# 5 se <code>foreach</code> mein har iteration naya variable hota hai, lekin <code>for</code> mein abhi bhi ye behaviour hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Interviewer aksar code dikha ke output poochte hain. Pehle output bolo ("3 3 3"), phir reason, phir fix. Confident aur structured.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Func&lt;T, bool&gt; aur Expression&lt;Func&lt;T, bool&gt;&gt; mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Func = code (run karo). Expression = data (padho, translate karo). EF Core ko data chahiye taaki SQL bana sake.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Func&lt;T, bool&gt;</code> ek compiled delegate hai, jo sirf execute ho sakta hai. <code>Expression&lt;Func&lt;T, bool&gt;&gt;</code> mein compiler lambda ko expression tree ke roop mein store karta hai, yaani code ek data structure ban jaata hai jise runtime pe inspect kiya ja sakta hai. EF Core yahi tree padh ke SQL generate karta hai. Isliye <code>IQueryable</code> ke methods Expression lete hain aur <code>IEnumerable</code> ke Func. Agar galti se EF query pe Func pass kar diya, to <code>Enumerable.Where</code> chalega aur poori table memory mein load hogi. Expression ko <code>.Compile()</code> karke delegate bhi bana sakte hain. Limitation ye hai ki statement-body lambda expression tree nahi ban sakta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Performance impact ("poori table load hogi") zaroor bolo. Interviewer ko practical consequence sunna hai, sirf theory nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Static lambda kya hai aur kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>C# 9. <code>static</code> = capture ban. Allocation nahi, galti se state pakadne ka bug nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 9 mein static anonymous functions aaye. Lambda ke aage <code>static</code> lagane se compiler ensure karta hai ki wo koi local variable, parameter ya <code>this</code> capture na kare, warna compile error deta hai. Iska fayda ye hai ki closure object allocate nahi hota, jo high-throughput code mein GC pressure kam karta hai, aur intent clear hota hai. Constants aur static members use kar sakte hain. Jahan state chahiye, wahan aksar APIs ek extra state parameter wala overload dete hain, jaise <code>ConcurrentDictionary.GetOrAdd(key, static (k, arg) =&gt; ..., arg)</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Performance + correctness" do benefits bolo. GC pressure ka zikr senior-level awareness dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Lambdas mein C# 10 aur C# 12 mein kya naya aaya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>C# 10: natural type (<code>var f = (int x) =&gt; ...</code>), explicit return type, attributes. C# 12: default params + params array.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 10 mein lambdas ko natural type mila, yaani agar parameter types clear hain to <code>var square = (int x) =&gt; x * x;</code> likh sakte hain aur compiler <code>Func&lt;int, int&gt;</code> infer kar leta hai. Saath mein explicit return type aur lambdas pe attributes bhi aaye, jo Minimal APIs mein bahut kaam aate hain. C# 12 mein lambda parameters ko default values aur <code>params</code> arrays support mile, jaise <code>(int x, int step = 1) =&gt; x + step</code>. Minimal API mein isse optional query parameters bina extra code ke define ho jaate hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har feature ko ek <b>practical use</b> (Minimal APIs) se jodo. "Maine .NET 8 project mein use kiya" bol sako to aur accha.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Anonymous method aur lambda mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dono anonymous functions. Lambda chhota, type inference, expression tree ban sakta hai. Anonymous method ek trick: parameter list skip kar sakte ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono anonymous functions hain. Anonymous method C# 2 mein aaya, <code>delegate (int x) { return x * 2; }</code> syntax ke saath. Lambda C# 3 mein aaya aur zyada concise hai, parameter types infer ho jaate hain, aur expression lambda ko expression tree mein convert kiya ja sakta hai, jo anonymous method ke saath possible nahi. Anonymous method ki ek unique cheez ye hai ki parameter list poori skip kar sakte ho, jaise <code>delegate { ... }</code>, to wo kisi bhi signature wale delegate mein fit ho jaata hai. Aaj ke code mein practically hamesha lambda hi use hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek "rare fact" (parameter list skip) bolna aapko baaki candidates se alag karta hai, lekin end mein practical conclusion ("aaj lambda hi use hota hai") do.</div>
+    </details>
+
+          <details class="step"><summary>Q7. Closure ko compiler andar se kaise implement karta hai? Memory pe kya asar?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Display class: captured local → field, lambda → us class ka method. Heap pe, delegate jitni lambi umar. Shared scope = shared class.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab lambda koi local variable ya parameter capture karta hai, compiler ek hidden sealed class generate karta hai, jise display class kehte hain. Captured variables us class ke fields ban jaate hain aur lambda uska instance method. Method mein us variable ka har use asal mein us object ke field ka use hota hai, isiliye lambda hamesha latest value dekhta hai. Memory impact do hain: pehla, har baar scope chalne pe closure object aur delegate heap pe allocate hote hain; doosra, captured variable ki lifetime delegate ki lifetime tak badh jaati hai. Ek scope ke saare captured variables ek hi display class share karte hain, to ek chhota lambda zinda rahe to doosre lambda ka bada object bhi GC nahi hota. Non-capturing lambda compiler ek static field mein cache kar leta hai, isliye wo practically free hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Simplified generated code (<code>&lt;&gt;c__DisplayClass</code>) ka naam lena dikhata hai ki aapne IL/decompiler (SharpLab) mein dekha hai. Bol bhi do: "SharpLab mein check kiya tha".</div>
+          </details>
+
+          <details class="step"><summary>Q8. List.ForEach(async x =&gt; ...) mein kya problem hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ForEach = <code>Action&lt;T&gt;</code> → async void. Wait nahi, exception crash. Fix: foreach + await, WhenAll, Parallel.ForEachAsync.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Async lambda ka return type target delegate decide karta hai. <code>List&lt;T&gt;.ForEach</code> ek <code>Action&lt;T&gt;</code> leta hai jo void hai, to async lambda async void ban jaata hai. Matlab ForEach har item ka kaam sirf start karke turant aage badh jaata hai, caller ko pata nahi chalta ki kaam kab khatam hua, aur agar kisi item pe exception aaya to wo kisi Task mein capture nahi hota, seedha unhandled hoke process crash kar sakta hai. Sequential chahiye to normal <code>foreach</code> ke andar await, parallel chahiye to <code>Task.WhenAll(items.Select(async ...))</code>, aur controlled parallelism ke liye .NET 6 ka <code>Parallel.ForEachAsync</code>. Rule ye hai ki async lambda sirf wahan do jahan parameter <code>Func&lt;..., Task&gt;</code> ho."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Production story ke saath bolo: "emails aadhe hi gaye aur log mein 'done' aa gaya tha" — interviewer ko lagega aapne ye bug jhela hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Local function aur lambda mein kya fark hai? Kab kya use karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Local function = method (generic, recursive, yield, no allocation). Lambda = value (pass karo, expression tree).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono method ke andar chhota function likhne ke tarike hain, lekin local function ek proper method hai jabki lambda ek delegate value hai. Local function generic ho sakta hai, <code>yield</code> use kar sakta hai, naturally recursive hai, aur declare hone se pehle call ho sakta hai. Performance mein bhi fark hai: local function captured variables ko struct mein rakh sakta hai, to jab tak usko delegate mein convert na karo, koi heap allocation nahi hoti. Lambda har capture pe closure aur delegate allocate karta hai. Doosri taraf lambda inline argument ke roop mein natural hai, jaise LINQ ya Minimal APIs, aur sirf lambda expression tree ban sakta hai. To jab kisi API ko delegate pass karna hai, main lambda use karta hoon; jab method ke andar helper, recursion, iterator ya hot path code chahiye, local function."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek concrete example do: "argument validation eager karne ke liye iterator method ko local function mein split karta hoon." Ye classic senior pattern hai.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Expression trees ki limitations kya hain? Compile() ka cost?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sirf single expression: no <code>{ }</code>, no assignment, no <code>?.</code>, no async. Compile = mehenga (IL + JIT), cache karo.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler sirf expression lambdas ko expression tree mein convert karta hai. Statement body, assignment, null-propagating operator <code>?.</code>, async/await, throw expressions aur modern pattern matching jaise constructs expression trees mein allowed nahi, kyunki ye API C# 3 ke time design hui thi aur LINQ providers ko inhe translate karna padta. Expression ko haath se bhi <code>Expression.Parameter</code>, <code>Expression.Property</code> wagairah se bana sakte hain, jo dynamic filters ya specification pattern mein kaam aata hai. <code>Compile()</code> runtime pe IL generate karke JIT karta hai, jo mehenga hai, isliye compiled delegate ko cache karna zaroori hai, har call pe compile karna performance killer hai. Native AOT jaise environments mein Compile interpreter pe fall back karta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kyun" bhi bolo: limitations isliye hain kyunki tree ko SQL jaisi doosri language mein translate hona hai. Reasoning dikhana memorization se better hai.</div>
+          </details>
+
+          <details class="step"><summary>Q11. LINQ deferred execution aur captured variables milke kya bug dete hain?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Query = recipe, abhi pakaya nahi. Lambda = CCTV. Pakane ke time variable ki jo value hogi, wahi use hogi.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LINQ operators jaise <code>Where</code> aur <code>Select</code> deferred hain, yaani lambda tab chalta hai jab result enumerate hota hai, query banate waqt nahi. Aur lambda variable capture karta hai, value nahi. To agar maine <code>Where(p =&gt; p.Price &gt; min)</code> likha aur enumerate karne se pehle <code>min</code> badal diya, to nayi value use hogi. Doosra issue multiple enumeration ka hai: agar lambda mein side effect hai aur query do baar enumerate hui, jaise <code>Sum()</code> aur phir <code>Max()</code>, to lambda do baar chalega. EF Core mein captured variable SQL parameter ban jaata hai jo execution time pe padha jaata hai. Fix: lambdas pure rakho, aur value freeze karni ho to local copy ya turant <code>ToList()</code>."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do concepts (deferred + capture) ko jodke bolna dikhata hai ki aap isolated facts nahi, interactions samajhte ho.</div>
+          </details>
+
+          <details class="step"><summary>Q12. Minimal API mein lambda handler kaise kaam karta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Aapka lambda → framework parameters padhta hai (route, query, body, DI) → RequestDelegate banata hai. C# 10 natural type + attributes + C# 12 defaults ne ise possible banaya.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>MapGet</code>, <code>MapPost</code> jaise methods ek <code>Delegate</code> lete hain, aur C# 10 ke natural type ki wajah se hum seedha lambda de sakte hain. Framework ka <code>RequestDelegateFactory</code> lambda ke parameters inspect karke binding decide karta hai: route values, query string, body, aur DI se services, aur explicit control ke liye <code>[FromBody]</code>, <code>[FromServices]</code>, <code>[FromQuery]</code> jaise attributes lambda parameters pe lagate hain, jo C# 10 se possible hai. Lambda pe <code>[Authorize]</code> bhi laga sakte hain. C# 12 ke default parameter values se optional query params bante hain. Return value <code>IResult</code> ya <code>TypedResults</code> ho sakti hai, aur async lambda ko framework await karta hai. .NET 8 ka Request Delegate Generator yahi binding code compile time pe generate karta hai, jo Native AOT ke liye zaroori hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Language features (C# 10/12) ko framework feature (Minimal APIs) se jodna dikhata hai ki aap "kyun" samajhte ho. Bada handler ho to static method ya class mein nikaalne ki baat bhi bolo.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Closure = compiler ki <b>display class</b>: captured local → field, lambda → instance method. Heap allocation, lifetime = delegate ki lifetime.</li>
+            <li class="step">Non-capturing lambda cached (<code>&lt;&gt;c</code> static field); <code>this</code>-only capture → Target = this; ek scope ke saare captures ek class share karte hain (memory gotcha).</li>
+            <li class="step"><code>foreach</code> variable C# 5 se per-iteration; <code>for</code> nahi (<code>Task.Run(() =&gt; F(i))</code> bug). Fix: local copy.</li>
+            <li class="step">LINQ deferred + capture = execution time ki value; side-effect lambdas multiple enumeration pe dobara chalte hain.</li>
+            <li class="step">Async lambda + <code>Action</code> (<code>List.ForEach</code>, events) = <code>async void</code> ❌. Use <code>foreach</code>+await, <code>Task.WhenAll</code>, <code>Parallel.ForEachAsync</code>.</li>
+            <li class="step">Expression tree: no <code>{ }</code> (CS0834), no assignment (CS0832), no <code>?.</code> (CS8072), no async. <code>Compile()</code> mehenga → cache.</li>
+            <li class="step"><code>static</code> lambda (C# 9): no capture; discards <code>(_, _)</code> (C# 9, akela <code>_</code> normal naam).</li>
+            <li class="step">C# 10: natural type, explicit return type <code>int? (string s) =&gt; ...</code>, attributes. C# 12: default values + <code>params</code>. C# 14: typeless params with <code>out</code>/<code>ref</code>.</li>
+            <li class="step">Recursive lambda: <code>Func&lt;..&gt;? f = null; f = ... f(...)</code>, lekin local function better.</li>
+            <li class="step">Local function: generic, <code>yield</code>, recursion, no heap alloc. Lambda: inline pass, expression tree.</li>
+            <li class="step">Minimal API: lambda → <code>RequestDelegateFactory</code> (ya .NET 8 source generator) → <code>RequestDelegate</code>; <code>[FromBody]</code>/<code>[FromServices]</code> lambda params pe.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="02-events.html">◀ Pichla: 📢 Events</a>
+    <a href="../08-Exception-Handling/index.html">Agla topic: 🚨 Exception Handling ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Evolution demo ----------
+  const K = s => '<span class="kw">' + s + '</span>', T = s => '<span class="ty">' + s + '</span>', C = s => '<span class="cm">' + s + '</span>';
+  const evo = [
+    { code: C('// C# 1: alag se named method likho, phir delegate mein daalo') + '\n' + K('static bool') + ' IsEven(' + K('int') + ' n)\n{\n    ' + K('return') + ' n % 2 == 0;\n}\n' + T('Predicate') + '&lt;' + K('int') + '&gt; p = IsEven;', len: 100 },
+    { code: C('// C# 2: anonymous method, naam ki zaroorat khatam') + '\n' + T('Predicate') + '&lt;' + K('int') + '&gt; p = ' + K('delegate') + ' (' + K('int') + ' n)\n{\n    ' + K('return') + ' n % 2 == 0;\n};', len: 72 },
+    { code: C('// C# 3: delegate keyword hata, =&gt; aaya (statement lambda)') + '\n' + T('Predicate') + '&lt;' + K('int') + '&gt; p = (' + K('int') + ' n) =&gt; { ' + K('return') + ' n % 2 == 0; };', len: 50 },
+    { code: C('// C# 3: type infer, () hata, { return } hata (expression lambda)') + '\n' + T('Predicate') + '&lt;' + K('int') + '&gt; p = n =&gt; n % 2 == 0;   ' + C('// 🎉'), len: 28 }
+  ];
+  let evoIdx = 0, evoTimers = [];
+  function showEvo(i) {
+    evoIdx = Math.max(0, Math.min(evo.length - 1, i));
+    const cv = document.getElementById('cv');
+    cv.classList.add('fade');
+    setTimeout(() => { cv.innerHTML = evo[evoIdx].code; cv.classList.remove('fade'); }, 250);
+    evo.forEach((_, k) => document.getElementById('st' + k).classList.toggle('on', k === evoIdx));
+    document.getElementById('meter').style.width = evo[evoIdx].len + '%';
+    document.getElementById('mlabel').textContent = 'code ki lambai: ' + evo[evoIdx].len + '% (C# 1 = 100%)';
+  }
+  function evoStep(d) { evoTimers.forEach(clearTimeout); evoTimers = []; showEvo(evoIdx + d); }
+  function evolveDemo() {
+    evoTimers.forEach(clearTimeout); evoTimers = [];
+    showEvo(0);
+    [1, 2, 3].forEach((k, j) => evoTimers.push(setTimeout(() => showEvo(k), 1800 * (j + 1))));
+  }
+
+  // ---------- Closure capture demo ----------
+  let capTimers = [];
+  function clog(t) { document.getElementById('clog').textContent = t; }
+  function capReset(label) {
+    capTimers.forEach(clearTimeout); capTimers = [];
+    [0, 1, 2].forEach(k => {
+      const l = document.getElementById('L' + k);
+      l.classList.remove('show', 'run', 'bad');
+      document.getElementById('L' + k + 'o').textContent = '';
+      document.getElementById('L' + k + 'v').textContent = label;
+    });
+  }
+  function setI(v) {
+    const b = document.getElementById('vI');
+    document.getElementById('vIval').textContent = v;
+    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+  }
+  function captureDemo() {
+    capReset('i');
+    document.getElementById('vI').style.display = '';
+    setI(0);
+    clog('for (int i = 0; i < 3; i++) actions.Add(() => Console.Write(i));\n');
+    let out = document.getElementById('clog').textContent;
+    [0, 1, 2].forEach(k => {
+      capTimers.push(setTimeout(() => {
+        document.getElementById('L' + k).classList.add('show');
+        out += '  i = ' + k + ' pe action[' + k + '] bana → wo VARIABLE i ko point karta hai (value ' + k + ' ko nahi)\n'; clog(out);
+      }, 500 + k * 900));
+      capTimers.push(setTimeout(() => setI(k + 1), 950 + k * 900));
+    });
+    capTimers.push(setTimeout(() => { out += '  loop khatam: i = 3\n▶ Ab teeno actions chalao:\n'; clog(out); }, 3400));
+    [0, 1, 2].forEach(k => capTimers.push(setTimeout(() => {
+      const l = document.getElementById('L' + k);
+      l.classList.add('run', 'bad');
+      document.getElementById('L' + k + 'o').textContent = '3';
+      out += '  action[' + k + ']() → 3 😱\n'; clog(out);
+    }, 4000 + k * 600)));
+    capTimers.push(setTimeout(() => { out += '❌ Output: 3 3 3  (sabne SAME shared i dekha)'; clog(out); }, 5900));
+  }
+  function captureFix() {
+    capReset('copy');
+    setI(0);
+    let out = 'for (...) { int copy = i; actions.Add(() => Console.Write(copy)); }\n';
+    clog(out);
+    [0, 1, 2].forEach(k => {
+      capTimers.push(setTimeout(() => {
+        document.getElementById('L' + k + 'v').textContent = 'copy=' + k;
+        document.getElementById('L' + k).classList.add('show');
+        out += '  iteration ' + k + ': naya variable copy = ' + k + ' → action[' + k + '] ka apna dabba\n'; clog(out);
+      }, 500 + k * 900));
+      capTimers.push(setTimeout(() => setI(k + 1), 950 + k * 900));
+    });
+    [0, 1, 2].forEach(k => capTimers.push(setTimeout(() => {
+      document.getElementById('L' + k).classList.add('run');
+      document.getElementById('L' + k + 'o').textContent = String(k);
+      out += '  action[' + k + ']() → ' + k + ' ✅\n'; clog(out);
+    }, 3600 + k * 600)));
+    capTimers.push(setTimeout(() => { out += '✅ Output: 0 1 2  (har lambda ka apna variable)'; clog(out); }, 5500));
+  }
+
+  // ---------- Expression tree demo ----------
+  let exTimers = [];
+  function exprDemo() {
+    exTimers.forEach(clearTimeout); exTimers = [];
+    const ids = ['f1', 'e1', 'f2', 'e2', 'e3', 'e4', 'f3', 'e5', 'e6'];
+    ids.forEach(id => document.getElementById(id).classList.remove('on'));
+    ids.forEach((id, i) => exTimers.push(setTimeout(() => document.getElementById(id).classList.add('on'), 200 + i * 450)));
+  }
+  showEvo(0);
+
+  // ---------- Closure stack vs heap demo ----------
+  let chTimers = [];
+  function chAdd(parentId, id, cls, html) {
+    const d = document.createElement('div');
+    d.className = 'ch-item' + (cls ? ' ' + cls : '');
+    d.id = id; d.innerHTML = html;
+    document.getElementById(parentId).appendChild(d);
+  }
+  function chCls(id, cls) { const e = document.getElementById(id); if (e) e.classList.add(cls); }
+  function closureHeapDemo() {
+    chTimers.forEach(clearTimeout); chTimers = [];
+    document.getElementById('chStackItems').innerHTML = '';
+    document.getElementById('chHeapItems').innerHTML = '';
+    document.getElementById('chStack').classList.remove('gone');
+    const log = document.getElementById('chlog');
+    let out = '';
+    const say = t => { out += t + '\n'; log.textContent = out; };
+    const at = (ms, fn) => chTimers.push(setTimeout(fn, ms));
+    say('▶ var calc = GetCalculator();');
+    at(400, () => { chAdd('chStackItems', 'chS1', '', 'int bonus = 100'); say('1. bonus ek normal local variable lagta hai (stack)...'); });
+    at(1500, () => {
+      chCls('chS1', 'dead');
+      chAdd('chHeapItems', 'chH1', 'dc', '&lt;&gt;c__DisplayClass0_0 { bonus = <b id="chVal">100</b> }');
+      say('2. Lekin lambda ne capture kiya → compiler ne bonus ko DisplayClass ka FIELD bana diya (heap)');
+    });
+    at(2100, () => { const s = document.getElementById('chS1'); if (s) s.remove(); chAdd('chStackItems', 'chS2', '', 'closure ──► heap object'); });
+    at(2900, () => { chAdd('chHeapItems', 'chH2', 'dl', 'Func&lt;int,int&gt; f { Target = closure, Method = &lt;GetCalculator&gt;b__0 }'); say('3. Delegate bana: Target = display class ka object'); });
+    at(3900, () => {
+      const v = document.getElementById('chVal'); if (v) v.textContent = '500';
+      chCls('chH1', 'bump');
+      say('4. bonus = 500 → asal mein closure.bonus = 500 (isliye lambda nayi value dekhta hai)');
+    });
+    at(5000, () => {
+      document.getElementById('chStack').classList.add('gone');
+      chCls('chH1', 'alive'); chCls('chH2', 'alive');
+      say('5. return f; → stack frame KHATAM, lekin heap pe closure ZINDA (calc → f → closure) 🔗');
+    });
+    at(6400, () => { chCls('chH1', 'dead'); chCls('chH2', 'dead'); say('6. calc = null; → koi reference nahi bacha → GC ne dono saaf kiye 🧹'); });
+  }
+
+  renderQuiz('quiz', [
+    { q: "for (int i = 0; i &lt; 3; i++) list.Add(() =&gt; Console.Write(i)); phir sab chalao. Output?", o: ["0 1 2", "3 3 3", "1 2 3", "Compile error"], a: 1, why: "for loop ka ek hi i hai jo end mein 3 hai. Lambda variable capture karta hai, value nahi. Fix: int copy = i;" },
+    { q: "EF Core mein db.Users.Where(f) jahan f ek Func&lt;User, bool&gt; variable hai. Kya hoga?", o: ["SQL WHERE banega", "Compile error", "Enumerable.Where chalega, poori table memory mein load hogi", "Kuch nahi hoga"], a: 2, why: "SQL translation ke liye Expression&lt;Func&lt;User, bool&gt;&gt; chahiye. Func sirf run ho sakta hai." },
+    { q: "static x =&gt; x * factor; (factor ek local variable) kya karega?", o: ["Chalega", "CS8820 compile error: static lambda capture nahi kar sakta", "Runtime exception", "factor 0 maan lega"], a: 1, why: "static lambda ka matlab hi hai: koi capture nahi. Const aur static members allowed hain." },
+    { q: "var f = x =&gt; x * 2; C# 12 mein compile hoga?", o: ["Haan, Func<int,int> banega", "Nahi, x ka type pata nahi (CS8917)", "Haan, dynamic banega", "Haan, object banega"], a: 1, why: "Natural type ke liye parameter type clear hona chahiye: var f = (int x) =&gt; x * 2;" },
+    { q: "Kaunsa C# 12 feature hai?", o: ["Lambda ka natural type", "static lambdas", "Lambda parameters mein default values", "Expression trees"], a: 2, why: "C# 12: (int x, int step = 1) =&gt; x + step aur params arrays. Natural type C# 10, static lambda C# 9." },
+    { q: "ids.ForEach(async id =&gt; await SendAsync(id)); ke baad wali line kab chalegi?", o: ["Saare SendAsync complete hone ke baad", "Turant, kyunki lambda async void ban gaya", "Compile error", "Pehla SendAsync complete hone ke baad"], a: 1, why: "List.ForEach Action&lt;T&gt; leta hai, to async lambda async void hai. Koi wait nahi, exception crash. foreach + await ya Task.WhenAll use karo." },
+    { q: "Generic + yield return wala helper method ke andar chahiye. Kya use karoge?", o: ["Lambda", "Anonymous method", "Local function", "Expression tree"], a: 2, why: "Lambdas generic nahi ho sakte aur yield use nahi kar sakte. Local functions dono kar sakte hain,     aur allocation bhi bachate hain." }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏭 Factory Pattern | Design Patterns in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .belt { position: relative; height: 130px; margin: 10px 0; }
+  .belt::after { content: ""; position: absolute; left: 0; right: 0; top: 92px; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, #475569 0 14px, #334155 14px 28px); }
+  .belt.run::after { animation: beltmove .6s linear infinite; }
+  @keyframes beltmove { from { background-position: 0 0; } to { background-position: 28px 0; } }
+  .machine { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); width: min(150px, 40%); height: 88px; background: #3a220c; border: 3px solid var(--orange); border-radius: 12px; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; text-align: center; transition: box-shadow .3s, border-color .3s; }
+  .machine .gear { font-size: 1.6rem; display: inline-block; }
+  .machine.busy { box-shadow: 0 0 24px var(--orange); }
+  .machine.busy .gear { animation: spin .5s linear infinite; }
+  .machine.err { border-color: var(--red); box-shadow: 0 0 24px var(--red); animation: shake .5s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shake { 0%,100%{margin-left:0} 25%,75%{margin-left:-8px} 50%{margin-left:8px} }
+  .pkg { position: absolute; top: 52px; left: 0; width: 86px; padding: 4px 6px; border-radius: 8px; font-size: .75rem; font-weight: 700; text-align: center; opacity: 0; z-index: 2; transition: left .9s ease-in-out, opacity .3s; }
+  .pkg.inp { background: #0b1120; border: 1px solid var(--muted); }
+  .pkg.out { background: var(--green); color: #052e16; z-index: 2; }
+  .pkg.out.bad { background: var(--red); color: #2a0a0a; }
+  .slots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .slot { padding: 8px 12px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .8rem; text-align: center; transition: border-color .3s, transform .3s, background .3s; }
+  .slot.hit { border-color: var(--green); background: #14532d; transform: scale(1.08); }
+  .slot.scan { border-color: var(--yellow); }
+  .slot.miss { border-color: var(--red); background: #3f1717; }
+  .container-box { border: 2px dashed var(--orange); border-radius: 12px; padding: 12px; margin-top: 8px; }
+  .container-box h4 { margin: 0 0 8px; color: var(--orange); text-align: center; }
+  /* UML diagram */
+  .uml { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+  .uml-col { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 1 200px; max-width: 300px; }
+  .uml-box { width: 100%; background: #0b1120; border: 2px solid var(--accent); border-radius: 8px; font-family: Consolas, monospace; font-size: .78rem; }
+  .uml-box .nm { background: #3a220c; padding: 6px; text-align: center; font-weight: 700; border-bottom: 1px solid var(--accent); }
+  .uml-box .nm i { display: block; font-weight: 400; color: var(--muted); font-size: .7rem; }
+  .uml-box .mb { padding: 6px 8px; }
+  .uml-box.client { border-style: dashed; border-color: var(--blue); }
+  .uml-arrow { color: var(--muted); font-size: .75rem; text-align: center; line-height: 1.2; }
+  .uml-arrow b { display: block; font-size: 1.25rem; color: var(--accent); }
+  /* HttpClient pool animation */
+  .hp-wrap { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hp-lane { flex: 1 1 240px; background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; min-height: 150px; }
+  .hp-lane h4 { margin: 0 0 8px; font-size: .9rem; text-align: center; }
+  .hp-lane.bad h4 { color: var(--red); } .hp-lane.good h4 { color: var(--green); }
+  .hp-chips { display: flex; flex-wrap: wrap; gap: 5px; min-height: 40px; }
+  .hp-chip { font-size: .7rem; font-family: Consolas, monospace; padding: 3px 6px; border-radius: 6px; background: #3f1717; border: 1px solid var(--red); animation: hppop .35s; }
+  .hp-chip.req { background: #14532d; border-color: var(--green); }
+  .hp-handler { margin: 8px auto 0; text-align: center; padding: 8px; border-radius: 8px; border: 2px solid var(--green); background: #0c3b2e; font-size: .8rem; transition: transform .3s, border-color .3s; }
+  .hp-handler.pulse { transform: scale(1.06); border-color: var(--yellow); }
+  .hp-stat { font-family: Consolas, monospace; font-size: .78rem; margin-top: 8px; text-align: center; color: var(--muted); }
+  @keyframes hppop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏭 Factory Pattern</h1>
+  <p>Creational Pattern · "Object kaise banega, ye ek jagah decide hoga"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-factory.html" class="active">🏭 Factory</a>
+    <a href="02-repository.html">🗄️ Repository</a>
+    <a href="03-strategy.html">♟️ Strategy</a>
+    <a href="04-singleton.html">☝️ Singleton</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Factory Pattern kya hai?</h2>
+    <p class="step">Factory pattern mein <b>object banane ka kaam ek alag jagah</b> (factory) ko de dete hain. Calling code bolta hai "mujhe <b>Email</b> wala sender chahiye", aur factory decide karti hai ki <b>kaunsi class ka object</b> banana hai.</p>
+    <p class="step">Calling code ko sirf <b>interface</b> (jaise <code>INotificationSender</code>) pata hota hai. Concrete class (<code>EmailSender</code>, <code>SmsSender</code>) ka naam use pata hi nahi hota.</p>
+    <p class="step"><b>Problem jo solve hoti hai:</b> agar har jagah <code>new EmailSender()</code>, <code>new SmsSender()</code> wala <code>if/switch</code> likha hai, to naya channel (WhatsApp) aane pe <b>10 jagah code badalna padega</b>. Factory ke saath sirf <b>ek jagah</b>.</p>
+    <ul>
+      <li class="step">🧩 <b>Simple Factory</b>: ek class/method jo input dekh ke sahi object return kare. (Technically GoF pattern nahi, ek idiom hai, lekin sabse zyada use hota hai.)</li>
+      <li class="step">🏗️ <b>Factory Method</b> (GoF): base class ek <code>abstract</code> "create" method declare karti hai, aur <b>subclasses decide karti hain</b> kaunsa object banega.</li>
+      <li class="step">🏢 <b>Abstract Factory</b> (GoF): ek factory jo <b>related objects ki poori family</b> banati hai (jaise Azure family: Blob + Queue, ya AWS family: S3 + SQS).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Pizza counter</b>Aap counter pe bolte ho "ek Margherita". Aap kitchen mein ja ke khud dough nahi banate. Kitchen (factory) decide karti hai kaise banana hai, aapko bas <b>pizza</b> (interface) milta hai. Kal naya "Paneer Tikka" pizza aaye to <b>menu badalta hai, customer nahi</b>.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Car showroom</b>Aap "SUV" maangte ho, showroom factory se SUV mangwa deta hai. Aapko pata nahi assembly line kaise chalti hai. <b>Factory Method</b> = har brand (Tata, Mahindra) ki apni factory jo apni SUV banati hai. <b>Abstract Factory</b> = brand ki poori family: SUV + uski matching seat covers + uske matching tyres.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Notification Factory machine</h2>
+    <p class="step">Input do: <b>"Email"</b>, <b>"SMS"</b> ya <b>"Push"</b>. Machine (factory) andar decide karti hai aur sahi object bahar nikaalti hai. "WhatsApp" daal ke bhi dekho!</p>
+    <div class="demo step" data-onshow="factoryDemo">
+      <span class="tag">ANIMATION · input chuno</span>
+      <div class="belt" id="belt">
+        <div class="pkg inp" id="pkgIn">"Email"</div>
+        <div class="machine" id="machine"><span class="gear">⚙️</span>NotificationFactory<small style="font-weight:400">.Create(channel)</small></div>
+        <div class="pkg out" id="pkgOut">EmailSender</div>
+      </div>
+      <div class="center">
+        <button onclick="runFactory('Email')">📧 "Email"</button>
+        <button onclick="runFactory('SMS')">📱 "SMS"</button>
+        <button onclick="runFactory('Push')">🔔 "Push"</button>
+        <button class="danger" onclick="runFactory('WhatsApp')">💬 "WhatsApp"</button>
+        <button class="ghost" onclick="factoryDemo()">▶ Auto demo</button>
+      </div>
+      <div class="log" id="facLog">// Ek input chuno</div>
+    </div>
+    <p class="step">Dekha? Calling code ne sirf <b>string/enum</b> di. Kaunsi class bani, ye decision <b>sirf factory ke andar</b> hai. Unknown input pe factory saaf error deti hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: Bina factory ❌ vs Simple Factory ✅</h2>
+    <h3 class="step">❌ Kharab tarika: har jagah new + switch</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">OrderService</span>
+{
+    <span class="kw">public void</span> NotifyCustomer(<span class="kw">string</span> channel, <span class="kw">string</span> msg)
+    {
+        <span class="cm">// ye switch OrderService, PaymentService, AuthService... sab mein copy hua hai 😱</span>
+        <span class="kw">if</span> (channel == <span class="st">"Email"</span>) <span class="kw">new</span> <span class="ty">EmailSender</span>().Send(msg);
+        <span class="kw">else if</span> (channel == <span class="st">"SMS"</span>) <span class="kw">new</span> <span class="ty">SmsSender</span>().Send(msg);
+        <span class="kw">else if</span> (channel == <span class="st">"Push"</span>) <span class="kw">new</span> <span class="ty">PushSender</span>().Send(msg);
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b><code>OrderService</code> har concrete class ko jaanta hai (tight coupling). Naya channel = har service mein change (OCP violation). Unit test mein real <code>EmailSender</code> chalega, mock nahi kar sakte.</div>
+    <h3 class="step">✅ Sahi tarika: interface + Simple Factory</h3>
+<pre class="step"><code><span class="kw">public enum</span> <span class="ty">Channel</span> { Email, Sms, Push }
+
+<span class="kw">public interface</span> <span class="ty">INotificationSender</span>
+{
+    <span class="ty">Task</span> SendAsync(<span class="kw">string</span> to, <span class="kw">string</span> message);
+}
+
+<span class="kw">public class</span> <span class="ty">EmailSender</span> : <span class="ty">INotificationSender</span> { <span class="cm">/* SMTP / SendGrid */</span> }
+<span class="kw">public class</span> <span class="ty">SmsSender</span>   : <span class="ty">INotificationSender</span> { <span class="cm">/* Twilio / MSG91 */</span> }
+<span class="kw">public class</span> <span class="ty">PushSender</span>  : <span class="ty">INotificationSender</span> { <span class="cm">/* Firebase FCM */</span> }
+
+<span class="kw">public static class</span> <span class="ty">NotificationFactory</span>
+{
+    <span class="cm">// saara "kaunsa object banana hai" ka decision sirf yahan</span>
+    <span class="kw">public static</span> <span class="ty">INotificationSender</span> Create(<span class="ty">Channel</span> channel) =&gt; channel <span class="kw">switch</span>
+    {
+        <span class="ty">Channel</span>.Email =&gt; <span class="kw">new</span> <span class="ty">EmailSender</span>(),
+        <span class="ty">Channel</span>.Sms   =&gt; <span class="kw">new</span> <span class="ty">SmsSender</span>(),
+        <span class="ty">Channel</span>.Push  =&gt; <span class="kw">new</span> <span class="ty">PushSender</span>(),
+        _ =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"Channel {channel} support nahi hai"</span>)
+    };
+}
+
+<span class="cm">// calling code: sirf interface jaanta hai</span>
+<span class="ty">INotificationSender</span> sender = <span class="ty">NotificationFactory</span>.Create(<span class="ty">Channel</span>.Sms);
+<span class="kw">await</span> sender.SendAsync(<span class="st">"+91..."</span>, <span class="st">"Aapka order ship ho gaya"</span>);</code></pre>
+    <ul>
+      <li class="step">C# ka <b>switch expression</b> factory ko chhota aur readable banata hai. <code>_</code> wala arm unknown value pakadta hai.</li>
+      <li class="step">Problem abhi bhi: <code>new EmailSender()</code> mein agar dependencies (config, logger, HttpClient) chahiye, to factory ko sab manually dena padega. Iska solution DI-based factory hai (section 6).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Factory Method aur Abstract Factory (GoF)</h2>
+    <h3 class="step">🏗️ Factory Method: subclass decide kare</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">NotificationJob</span>
+{
+    <span class="cm">// 👇 ye hai "factory method": subclass batayegi kaunsa sender</span>
+    <span class="kw">protected abstract</span> <span class="ty">INotificationSender</span> CreateSender();
+
+    <span class="cm">// common algorithm base class mein, creation subclass mein</span>
+    <span class="kw">public async</span> <span class="ty">Task</span> RunAsync(<span class="kw">string</span> to, <span class="kw">string</span> msg)
+    {
+        <span class="kw">var</span> sender = CreateSender();
+        <span class="kw">await</span> sender.SendAsync(to, msg);
+    }
+}
+
+<span class="kw">public class</span> <span class="ty">EmailJob</span> : <span class="ty">NotificationJob</span>
+{
+    <span class="kw">protected override</span> <span class="ty">INotificationSender</span> CreateSender() =&gt; <span class="kw">new</span> <span class="ty">EmailSender</span>();
+}</code></pre>
+    <p class="step">Fark samjho: <b>Simple Factory</b> mein ek method <code>switch</code> karta hai. <b>Factory Method</b> mein <code>switch</code> hota hi nahi, <b>inheritance + override</b> se decision hota hai.</p>
+    <h3 class="step">🏢 Abstract Factory: poori family ek saath</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">ICloudFactory</span>               <span class="cm">// family ka contract</span>
+{
+    <span class="ty">IFileStore</span>    CreateFileStore();
+    <span class="ty">IMessageQueue</span> CreateQueue();
+}
+
+<span class="kw">public class</span> <span class="ty">AzureFactory</span> : <span class="ty">ICloudFactory</span>   <span class="cm">// Azure family: Blob + Service Bus</span>
+{
+    <span class="kw">public</span> <span class="ty">IFileStore</span>    CreateFileStore() =&gt; <span class="kw">new</span> <span class="ty">BlobFileStore</span>();
+    <span class="kw">public</span> <span class="ty">IMessageQueue</span> CreateQueue()     =&gt; <span class="kw">new</span> <span class="ty">ServiceBusQueue</span>();
+}
+
+<span class="kw">public class</span> <span class="ty">AwsFactory</span> : <span class="ty">ICloudFactory</span>     <span class="cm">// AWS family: S3 + SQS</span>
+{
+    <span class="kw">public</span> <span class="ty">IFileStore</span>    CreateFileStore() =&gt; <span class="kw">new</span> <span class="ty">S3FileStore</span>();
+    <span class="kw">public</span> <span class="ty">IMessageQueue</span> CreateQueue()     =&gt; <span class="kw">new</span> <span class="ty">SqsQueue</span>();
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Ek line mein yaad rakho</b><b>Simple Factory</b> = ek method, ek product, switch se. <b>Factory Method</b> = ek product, subclass decide kare. <b>Abstract Factory</b> = <b>products ki family</b>, jo aapas mein match karein (Azure Blob ke saath AWS SQS mix na ho).</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Switch-based vs DI-based Factory (ASP.NET Core)</h2>
+    <p class="step">Real ASP.NET Core app mein senders ko <b>dependencies</b> chahiye (<code>IOptions</code>, <code>ILogger</code>, <code>HttpClient</code>). Isliye <code>new</code> ki jagah <b>DI container se object maango</b>.</p>
+    <h3 class="step">🅰️ IServiceProvider wali factory</h3>
+<pre class="step"><code><span class="cm">// Program.cs</span>
+builder.Services.AddScoped&lt;<span class="ty">EmailSender</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">SmsSender</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">PushSender</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">INotificationSenderFactory</span>, <span class="ty">NotificationSenderFactory</span>&gt;();
+
+<span class="cm">// C# 12 primary constructor</span>
+<span class="kw">public class</span> <span class="ty">NotificationSenderFactory</span>(<span class="ty">IServiceProvider</span> sp) : <span class="ty">INotificationSenderFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">INotificationSender</span> Create(<span class="ty">Channel</span> channel) =&gt; channel <span class="kw">switch</span>
+    {
+        <span class="ty">Channel</span>.Email =&gt; sp.GetRequiredService&lt;<span class="ty">EmailSender</span>&gt;(),   <span class="cm">// DI dependencies khud inject karega</span>
+        <span class="ty">Channel</span>.Sms   =&gt; sp.GetRequiredService&lt;<span class="ty">SmsSender</span>&gt;(),
+        <span class="ty">Channel</span>.Push  =&gt; sp.GetRequiredService&lt;<span class="ty">PushSender</span>&gt;(),
+        _ =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"{channel} support nahi hai"</span>)
+    };
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Dhyaan do</b><code>IServiceProvider</code> ko har jagah inject karna = <b>Service Locator anti-pattern</b> (dependencies chhup jaati hain). Lekin <b>sirf factory class ke andar</b> use karna accepted practice hai, kyunki factory ka kaam hi object banana hai.</div>
+    <h3 class="step">🅱️ .NET 8 Keyed Services: switch bhi khatam!</h3>
+<pre class="step"><code><span class="cm">// Program.cs: har implementation ek "key" ke saath register</span>
+builder.Services.AddKeyedScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">EmailSender</span>&gt;(<span class="ty">Channel</span>.Email);
+builder.Services.AddKeyedScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">SmsSender</span>&gt;(<span class="ty">Channel</span>.Sms);
+builder.Services.AddKeyedScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">PushSender</span>&gt;(<span class="ty">Channel</span>.Push);
+
+<span class="cm">// (a) Compile time pe key pata hai: attribute se inject</span>
+<span class="kw">public class</span> <span class="ty">OtpService</span>([<span class="ty">FromKeyedServices</span>(<span class="ty">Channel</span>.Sms)] <span class="ty">INotificationSender</span> sms) { }
+
+<span class="cm">// (b) Runtime pe key aati hai (request se): factory key se resolve kare</span>
+<span class="kw">public class</span> <span class="ty">KeyedNotificationFactory</span>(<span class="ty">IServiceProvider</span> sp) : <span class="ty">INotificationSenderFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">INotificationSender</span> Create(<span class="ty">Channel</span> channel) =&gt;
+        sp.GetRequiredKeyedService&lt;<span class="ty">INotificationSender</span>&gt;(channel);   <span class="cm">// na mile to InvalidOperationException</span>
+}</code></pre>
+    <div class="demo step" data-onshow="keyedDemo">
+      <span class="tag">ANIMATION · DI container lookup</span>
+      <div class="container-box">
+        <h4>📦 DI Container (keyed registrations)</h4>
+        <div class="slots">
+          <div class="slot" id="k-Email">key: Email<br>→ EmailSender</div>
+          <div class="slot" id="k-Sms">key: Sms<br>→ SmsSender</div>
+          <div class="slot" id="k-Push">key: Push<br>→ PushSender</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="keyedLookup('Email')">GetRequiredKeyedService(Email)</button>
+        <button onclick="keyedLookup('Sms')">...(Sms)</button>
+        <button class="danger" onclick="keyedLookup('Fax')">...(Fax)</button>
+        <button class="ghost" onclick="keyedDemo()">▶ Auto</button>
+      </div>
+      <div class="log" id="keyLog">// Container key match karke object deta hai, switch ki zaroorat nahi</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tarika</th><th>Fayda</th><th>Nuksaan</th></tr>
+        <tr><td><code>switch</code> + <code>new</code></td><td>Simple, koi framework nahi</td><td>Dependencies manually; naye type pe factory edit</td></tr>
+        <tr><td><code>IServiceProvider</code> factory</td><td>DI dependencies + lifetime manage karta hai</td><td>Switch abhi bhi hai; galat jagah use ho to service locator</td></tr>
+        <tr><td>Keyed services (.NET 8+)</td><td>Switch khatam; naya type = sirf ek registration line</td><td>.NET 8+ chahiye; key typo runtime pe pata chalta hai</td></tr>
+        <tr><td><code>IEnumerable&lt;T&gt;</code> + selection</td><td>Har class khud batati hai wo kya handle karti hai</td><td>Thoda extra code (Strategy page pe detail)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein: Payment Gateway Factory</h2>
+    <p class="step">E-commerce API: India ke customers ke liye <b>Razorpay</b>, international ke liye <b>Stripe</b>. Controller ko gateway ka naam pata nahi hona chahiye.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPaymentGateway</span>
+{
+    <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; ChargeAsync(<span class="kw">decimal</span> amount, <span class="kw">string</span> currency, <span class="ty">CancellationToken</span> ct);
+}
+
+<span class="cm">// Program.cs</span>
+builder.Services.AddHttpClient&lt;<span class="ty">RazorpayGateway</span>&gt;();     <span class="cm">// typed HttpClient, IHttpClientFactory bhi ek factory hai!</span>
+builder.Services.AddHttpClient&lt;<span class="ty">StripeGateway</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IPaymentGatewayFactory</span>, <span class="ty">PaymentGatewayFactory</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">PaymentGatewayFactory</span>(<span class="ty">IServiceProvider</span> sp) : <span class="ty">IPaymentGatewayFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">IPaymentGateway</span> For(<span class="kw">string</span> countryCode) =&gt; countryCode <span class="kw">switch</span>
+    {
+        <span class="st">"IN"</span> =&gt; sp.GetRequiredService&lt;<span class="ty">RazorpayGateway</span>&gt;(),
+        _    =&gt; sp.GetRequiredService&lt;<span class="ty">StripeGateway</span>&gt;()      <span class="cm">// baaki duniya ke liye Stripe</span>
+    };
+}
+
+[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"api/payments"</span>)]
+<span class="kw">public class</span> <span class="ty">PaymentsController</span>(<span class="ty">IPaymentGatewayFactory</span> factory) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Pay(<span class="ty">PayRequest</span> req, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> gateway = factory.For(req.CountryCode);          <span class="cm">// controller ko Razorpay/Stripe pata hi nahi</span>
+        <span class="kw">var</span> result  = <span class="kw">await</span> gateway.ChargeAsync(req.Amount, req.Currency, ct);
+        <span class="kw">return</span> result.Success ? Ok(result) : BadRequest(result.Error);
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Kal <b>PayPal</b> aaye to: ek nayi class + ek registration + factory mein ek line. Controller untouched.</li>
+      <li class="step">Unit test mein <code>IPaymentGatewayFactory</code> ko mock karke fake gateway de sakte ho. Real paisa nahi katega! 😄</li>
+      <li class="step">.NET khud factories se bhara hai: <code>IHttpClientFactory</code>, <code>ILoggerFactory</code>, <code>IDbContextFactory&lt;T&gt;</code>. Interview mein ye naam lena strong point hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan / Kab use NAHI karna ⚠️</h2>
+    <ul>
+      <li class="step">❌ Sirf ek hi implementation hai aur aage bhi ek hi rahega? <b>Factory mat banao</b>. Seedha DI se inject karo.</li>
+      <li class="step">❌ Factory ke andar <b>business logic</b> daal dena. Factory ka kaam sirf "kaunsa object" decide karna hai, "kya karna hai" nahi.</li>
+      <li class="step">❌ Poore app mein <code>IServiceProvider</code> inject karna (service locator). Ise sirf factory/composition root tak seemit rakho.</li>
+      <li class="step">❌ Scoped service ko <b>singleton factory</b> ke root provider se resolve karna. Wo scoped object poori app ki lifetime tak zinda rahega (captive dependency). Factory ki lifetime dhyaan se chuno.</li>
+      <li class="step">❌ String keys ("emial" typo!) use karna. <b>Enum ya constants</b> use karo taaki compiler galti pakde.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: UML structure aur full Abstract Factory</h2>
+    <p class="step">Interview mein whiteboard pe "structure draw karo" bola jaata hai. Factory Method ke <b>4 participants</b> yaad rakho: <b>Creator</b>, <b>ConcreteCreator</b>, <b>Product</b>, <b>ConcreteProduct</b>. Abstract Factory mein <b>AbstractFactory</b>, <b>ConcreteFactory</b>, <b>AbstractProduct</b>(s), <b>ConcreteProduct</b>(s) aur <b>Client</b>.</p>
+    <div class="demo step">
+      <span class="tag">UML · Abstract Factory (UI theme)</span>
+      <div class="uml">
+        <div class="uml-col">
+          <div class="uml-box client"><div class="nm">SettingsPage<i>Client</i></div><div class="mb">- factory: IThemeFactory<br>+ Render()</div></div>
+          <div class="uml-arrow"><b>↓</b>sirf interfaces use karta hai</div>
+          <div class="uml-box"><div class="nm">IThemeFactory<i>«interface» AbstractFactory</i></div><div class="mb">+ CreateButton(): IButton<br>+ CreateCheckbox(): ICheckbox</div></div>
+          <div class="uml-arrow"><b>▲</b>implements</div>
+          <div class="uml-box"><div class="nm">LightThemeFactory / DarkThemeFactory<i>ConcreteFactory</i></div><div class="mb">har ek apni family banata hai</div></div>
+        </div>
+        <div class="uml-col">
+          <div class="uml-box"><div class="nm">IButton<i>«interface» AbstractProduct A</i></div><div class="mb">+ Render(): string</div></div>
+          <div class="uml-arrow"><b>▲</b>implements</div>
+          <div class="uml-box"><div class="nm">LightButton · DarkButton<i>ConcreteProduct A</i></div></div>
+          <div class="uml-box"><div class="nm">ICheckbox<i>«interface» AbstractProduct B</i></div><div class="mb">+ Render(): string</div></div>
+          <div class="uml-arrow"><b>▲</b>implements</div>
+          <div class="uml-box"><div class="nm">LightCheckbox · DarkCheckbox<i>ConcreteProduct B</i></div></div>
+        </div>
+      </div>
+      <p class="center" style="font-size:.8rem;color:var(--muted)">ConcreteFactory ──creates──▶ ConcreteProducts (same family hi)</p>
+    </div>
+<pre class="step"><code><span class="cm">// 1) Abstract products: family ke members</span>
+<span class="kw">public interface</span> <span class="ty">IButton</span>   { <span class="kw">string</span> Render(); }
+<span class="kw">public interface</span> <span class="ty">ICheckbox</span> { <span class="kw">string</span> Render(); }
+
+<span class="cm">// 2) Concrete products: Light family aur Dark family</span>
+<span class="kw">public sealed class</span> <span class="ty">LightButton</span>   : <span class="ty">IButton</span>   { <span class="kw">public string</span> Render() =&gt; <span class="st">"[ white button ]"</span>; }
+<span class="kw">public sealed class</span> <span class="ty">LightCheckbox</span> : <span class="ty">ICheckbox</span> { <span class="kw">public string</span> Render() =&gt; <span class="st">"[x] white"</span>; }
+<span class="kw">public sealed class</span> <span class="ty">DarkButton</span>    : <span class="ty">IButton</span>   { <span class="kw">public string</span> Render() =&gt; <span class="st">"[ black button ]"</span>; }
+<span class="kw">public sealed class</span> <span class="ty">DarkCheckbox</span>  : <span class="ty">ICheckbox</span> { <span class="kw">public string</span> Render() =&gt; <span class="st">"[x] black"</span>; }
+
+<span class="cm">// 3) Abstract factory: poori family ka contract</span>
+<span class="kw">public interface</span> <span class="ty">IThemeFactory</span>
+{
+    <span class="ty">IButton</span>   CreateButton();
+    <span class="ty">ICheckbox</span> CreateCheckbox();
+}
+
+<span class="cm">// 4) Concrete factories: ek factory = ek consistent family</span>
+<span class="kw">public sealed class</span> <span class="ty">LightThemeFactory</span> : <span class="ty">IThemeFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">IButton</span>   CreateButton()   =&gt; <span class="kw">new</span> <span class="ty">LightButton</span>();
+    <span class="kw">public</span> <span class="ty">ICheckbox</span> CreateCheckbox() =&gt; <span class="kw">new</span> <span class="ty">LightCheckbox</span>();
+}
+<span class="kw">public sealed class</span> <span class="ty">DarkThemeFactory</span> : <span class="ty">IThemeFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">IButton</span>   CreateButton()   =&gt; <span class="kw">new</span> <span class="ty">DarkButton</span>();
+    <span class="kw">public</span> <span class="ty">ICheckbox</span> CreateCheckbox() =&gt; <span class="kw">new</span> <span class="ty">DarkCheckbox</span>();
+}
+
+<span class="cm">// 5) Client: kaunsi family hai, ise pata hi nahi</span>
+<span class="kw">public sealed class</span> <span class="ty">SettingsPage</span>(<span class="ty">IThemeFactory</span> theme)
+{
+    <span class="kw">public string</span> Render() =&gt; <span class="st">$"{theme.CreateButton().Render()} {theme.CreateCheckbox().Render()}"</span>;
+}
+
+<span class="cm">// Program.cs: config se family chuno, ek hi line badalti hai</span>
+<span class="kw">var</span> dark = builder.Configuration.GetValue&lt;<span class="kw">bool</span>&gt;(<span class="st">"Ui:DarkMode"</span>);
+builder.Services.AddSingleton&lt;<span class="ty">IThemeFactory</span>&gt;(dark ? <span class="kw">new</span> <span class="ty">DarkThemeFactory</span>() : <span class="kw">new</span> <span class="ty">LightThemeFactory</span>());</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Key insight</b>Abstract Factory ki guarantee: <b>DarkButton ke saath kabhi LightCheckbox nahi aayega</b>. Mixing ka bug compile-time design se hi khatam. Cloud provider family (Azure Blob + Service Bus vs AWS S3 + SQS) bilkul isi shape ka hai.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Trade-off</b>Nayi <b>family</b> add karna aasaan (naya ConcreteFactory). Lekin naya <b>product type</b> (jaise <code>ISlider</code>) add karna mehenga: interface + <b>har</b> concrete factory badlegi. Isse "Abstract Factory: families ke liye open, products ke liye closed" bolte hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Framework ki real factories (IHttpClientFactory, ILoggerFactory, ActivatorUtilities)</h2>
+    <p class="step"><b>IHttpClientFactory kyun bana?</b> Do problems thi: (1) har request pe <code>new HttpClient()</code> + <code>Dispose</code> karne se <b>socket TIME_WAIT</b> state mein atak jaate hain, load pe <b>socket exhaustion</b> (<code>SocketException</code>). (2) Ek <b>static/singleton HttpClient</b> forever rakhne se connection pool purana rehta hai, to <b>DNS change</b> (Azure slot swap, failover) pick nahi hota.</p>
+    <p class="step">Factory ka solution: <code>HttpClient</code> object sasta aur short-lived, lekin andar ka <b><code>HttpMessageHandler</code> pooled</b> hai aur default <b>2 minute</b> (<code>HandlerLifetime</code>) baad rotate hota hai. Socket reuse bhi, fresh DNS bhi. 🎯</p>
+    <div class="demo step" data-onshow="httpPoolDemo">
+      <span class="tag">ANIMATION · socket exhaustion vs pooled handler</span>
+      <div class="hp-wrap">
+        <div class="hp-lane bad">
+          <h4>❌ using var c = new HttpClient()</h4>
+          <div class="hp-chips" id="hpBad"></div>
+          <div class="hp-stat" id="hpBadStat">Sockets TIME_WAIT: 0</div>
+        </div>
+        <div class="hp-lane good">
+          <h4>✅ factory.CreateClient("github")</h4>
+          <div class="hp-chips" id="hpGood"></div>
+          <div class="hp-handler" id="hpHandler">🔌 Handler #1 (pooled)</div>
+          <div class="hp-stat" id="hpGoodStat">Open connections: 1</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="httpPoolDemo()">▶ 12 requests bhejo</button>
+        <button class="alt" onclick="httpRotate()">⏱️ 2 min baad (rotate)</button>
+      </div>
+      <div class="log" id="hpLog">// Dono taraf same 12 requests jaayengi</div>
+    </div>
+<pre class="step"><code><span class="cm">// Program.cs: named client aur typed client dono factory se</span>
+builder.Services.AddHttpClient(<span class="st">"github"</span>, c =&gt;
+{
+    c.BaseAddress = <span class="kw">new</span> <span class="ty">Uri</span>(<span class="st">"https://api.github.com/"</span>);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd(<span class="st">"my-app"</span>);
+}).SetHandlerLifetime(<span class="ty">TimeSpan</span>.FromMinutes(<span class="kw">5</span>));          <span class="cm">// rotation time customise</span>
+
+builder.Services.AddHttpClient&lt;<span class="ty">StripeGateway</span>&gt;();                <span class="cm">// typed client: transient register hota hai</span>
+
+<span class="kw">public sealed class</span> <span class="ty">RepoService</span>(<span class="ty">IHttpClientFactory</span> factory)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; GetAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> client = factory.CreateClient(<span class="st">"github"</span>);            <span class="cm">// naya HttpClient, pooled handler</span>
+        <span class="kw">return await</span> client.GetStringAsync(<span class="st">"repos/dotnet/runtime"</span>, ct);
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Senior gotcha</b>Typed client (<code>StripeGateway</code>) ko <b>singleton mein inject mat karo</b>. Wo handler hamesha ke liye capture ho jaayega aur rotation ka fayda khatam. Singleton ke liye alternative: ek <code>static HttpClient</code> with <code>new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }</code>.</div>
+<pre class="step"><code><span class="cm">// ILoggerFactory: category ke basis pe logger banata hai</span>
+<span class="kw">public sealed class</span> <span class="ty">ImportJob</span>(<span class="ty">ILoggerFactory</span> loggerFactory)
+{
+    <span class="kw">private readonly</span> <span class="ty">ILogger</span> _log = loggerFactory.CreateLogger(<span class="st">"Jobs.Import"</span>);  <span class="cm">// custom category</span>
+}
+<span class="cm">// Normally ILogger&lt;T&gt; inject karte ho; wo bhi andar se ILoggerFactory.CreateLogger&lt;T&gt;() hi hai</span>
+
+<span class="cm">// ActivatorUtilities: DI se dependencies + aapke runtime arguments mix karke object banao</span>
+<span class="kw">public sealed class</span> <span class="ty">ReportGenerator</span>(<span class="ty">ILogger</span>&lt;<span class="ty">ReportGenerator</span>&gt; log, <span class="ty">IClock</span> clock, <span class="kw">int</span> tenantId) { }
+
+<span class="kw">var</span> gen = <span class="ty">ActivatorUtilities</span>.CreateInstance&lt;<span class="ty">ReportGenerator</span>&gt;(sp, <span class="kw">42</span>);  <span class="cm">// log, clock DI se; tenantId = 42</span>
+
+<span class="cm">// Baar-baar banana hai? ObjectFactory compile karo (reflection ek hi baar)</span>
+<span class="ty">ObjectFactory</span> f = <span class="ty">ActivatorUtilities</span>.CreateFactory(<span class="kw">typeof</span>(<span class="ty">ReportGenerator</span>), [<span class="kw">typeof</span>(<span class="kw">int</span>)]);
+<span class="kw">var</span> gen2 = (<span class="ty">ReportGenerator</span>)f(sp, [<span class="kw">7</span>]);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b><code>ActivatorUtilities.CreateInstance</code> us type ke liye hai jo <b>DI mein registered nahi</b> hai, lekin jiske constructor ko DI services + kuch runtime values chahiye. ASP.NET Core khud middleware aur controllers (default) isi tarah banata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Func&lt;T&gt; delegate factories aur static factory methods</h2>
+    <p class="step">Har baar factory <b>interface + class</b> banana zaroori nahi. Chhote cases mein ek <b><code>Func&lt;...&gt;</code> delegate hi factory</b> hai. Lekin dhyaan do: Microsoft DI (Autofac ke unlike) <code>Func&lt;T&gt;</code> <b>apne aap support nahi karta</b>, khud register karna padta hai.</p>
+<pre class="step"><code><span class="cm">// Func ko hi factory bana ke register karo</span>
+builder.Services.AddKeyedScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">EmailSender</span>&gt;(<span class="ty">Channel</span>.Email);
+builder.Services.AddKeyedScoped&lt;<span class="ty">INotificationSender</span>, <span class="ty">SmsSender</span>&gt;(<span class="ty">Channel</span>.Sms);
+
+builder.Services.AddScoped&lt;<span class="ty">Func</span>&lt;<span class="ty">Channel</span>, <span class="ty">INotificationSender</span>&gt;&gt;(sp =&gt;
+    channel =&gt; sp.GetRequiredKeyedService&lt;<span class="ty">INotificationSender</span>&gt;(channel));
+
+<span class="kw">public sealed class</span> <span class="ty">AlertService</span>(<span class="ty">Func</span>&lt;<span class="ty">Channel</span>, <span class="ty">INotificationSender</span>&gt; senderFor)
+{
+    <span class="kw">public</span> <span class="ty">Task</span> AlertAsync(<span class="ty">Channel</span> ch, <span class="kw">string</span> msg) =&gt; senderFor(ch).SendAsync(<span class="st">"ops"</span>, msg);
+}
+
+<span class="cm">// Test mein: koi mocking library bhi nahi chahiye</span>
+<span class="kw">var</span> fake = <span class="kw">new</span> <span class="ty">FakeSender</span>();
+<span class="kw">var</span> svc  = <span class="kw">new</span> <span class="ty">AlertService</span>(_ =&gt; fake);</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Trade-off</b><code>Func&lt;Channel, INotificationSender&gt;</code> ka naam se intent clear nahi hota aur ek se zyada Func same signature ke ho to confusion. Public API / bade module mein <b>named interface</b> (<code>INotificationSenderFactory</code>) zyada readable hai.</div>
+    <h3 class="step">🏷️ Static factory methods / named constructors</h3>
+    <p class="step">Constructor ka naam hamesha class ka naam hota hai, isliye intent nahi bata sakta. <b>Static factory method</b> naam se bata deta hai object <b>kaise</b> ban raha hai, aur cached instance ya subtype bhi return kar sakta hai. .NET mein har jagah: <code>Task.FromResult(5)</code>, <code>Task.CompletedTask</code>, <code>TimeSpan.FromSeconds(30)</code>, <code>Guid.NewGuid()</code>, <code>DateTime.FromBinary()</code>, <code>Encoding.GetEncoding("utf-8")</code>, <code>Channel.CreateBounded&lt;T&gt;()</code>.</p>
+<pre class="step"><code><span class="kw">public sealed record</span> <span class="ty">Money</span>
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; }
+    <span class="kw">public string</span> Currency { <span class="kw">get</span>; }
+
+    <span class="kw">private</span> Money(<span class="kw">decimal</span> amount, <span class="kw">string</span> currency) =&gt; (Amount, Currency) = (amount, currency);
+
+    <span class="cm">// named constructors: naam hi documentation hai</span>
+    <span class="kw">public static</span> <span class="ty">Money</span> FromRupees(<span class="kw">decimal</span> rs)  =&gt; Create(rs, <span class="st">"INR"</span>);
+    <span class="kw">public static</span> <span class="ty">Money</span> FromPaise(<span class="kw">long</span> paise) =&gt; Create(paise / <span class="kw">100m</span>, <span class="st">"INR"</span>);
+    <span class="kw">public static readonly</span> <span class="ty">Money</span> ZeroInr = <span class="kw">new</span>(<span class="kw">0</span>, <span class="st">"INR"</span>);         <span class="cm">// cached instance</span>
+
+    <span class="cm">// validation ek hi jagah; invalid object ban hi nahi sakta</span>
+    <span class="kw">public static</span> <span class="ty">Money</span> Create(<span class="kw">decimal</span> amount, <span class="kw">string</span> currency)
+    {
+        <span class="ty">ArgumentOutOfRangeException</span>.ThrowIfNegative(amount);
+        <span class="ty">ArgumentException</span>.ThrowIfNullOrWhiteSpace(currency);
+        <span class="kw">return new</span>(amount, currency.ToUpperInvariant());
+    }
+}
+
+<span class="kw">var</span> price = <span class="ty">Money</span>.FromRupees(<span class="kw">499</span>);   <span class="cm">// new Money(499, "INR") se zyada clear</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Async creation ka trick</b>Constructor <code>async</code> nahi ho sakta. To <code>public static async Task&lt;Cache&gt; CreateAsync()</code> wala static factory method use karo: private constructor + async init andar. Ye bhi factory hi hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Open/Closed factory (registration dictionary) aur plugin factory (reflection)</h2>
+    <p class="step"><code>switch</code> wali factory mein naya type = factory edit = OCP thoda toot-ta hai. Solution: factory ko ek <b>registry (dictionary)</b> do. Naya type <b>khud ko register</b> karta hai, factory ka code kabhi nahi badalta.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">SenderRegistry</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Func</span>&lt;<span class="ty">INotificationSender</span>&gt;&gt; _creators =
+        <span class="kw">new</span>(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);                   <span class="cm">// "email" aur "EMAIL" same</span>
+
+    <span class="kw">public</span> <span class="ty">SenderRegistry</span> Register(<span class="kw">string</span> key, <span class="ty">Func</span>&lt;<span class="ty">INotificationSender</span>&gt; creator)
+    {
+        <span class="kw">if</span> (!_creators.TryAdd(key, creator))
+            <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">$"'{key}' pehle se registered hai"</span>);
+        <span class="kw">return this</span>;                                              <span class="cm">// fluent chaining</span>
+    }
+
+    <span class="kw">public</span> <span class="ty">INotificationSender</span> Create(<span class="kw">string</span> key) =&gt;
+        _creators.TryGetValue(key, <span class="kw">out var</span> make)
+            ? make()
+            : <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"'{key}' ke liye koi sender nahi"</span>);
+}
+
+<span class="kw">var</span> registry = <span class="kw">new</span> <span class="ty">SenderRegistry</span>()
+    .Register(<span class="st">"email"</span>, () =&gt; <span class="kw">new</span> <span class="ty">EmailSender</span>())
+    .Register(<span class="st">"sms"</span>,   () =&gt; <span class="kw">new</span> <span class="ty">SmsSender</span>())
+    .Register(<span class="st">"whatsapp"</span>, () =&gt; <span class="kw">new</span> <span class="ty">WhatsAppSender</span>());          <span class="cm">// naya channel: sirf ye line</span></code></pre>
+    <p class="step"><b>Plugin factory:</b> agle level pe, types ko <b>assembly scan</b> karke khud dhoondho. Naya sender = nayi DLL drop karo, recompile nahi. Har class ek attribute se apni key batati hai.</p>
+<pre class="step"><code>[<span class="ty">AttributeUsage</span>(<span class="ty">AttributeTargets</span>.Class)]
+<span class="kw">public sealed class</span> <span class="ty">ChannelAttribute</span>(<span class="kw">string</span> name) : <span class="ty">Attribute</span> { <span class="kw">public string</span> Name { <span class="kw">get</span>; } = name; }
+
+[<span class="ty">Channel</span>(<span class="st">"telegram"</span>)]
+<span class="kw">public sealed class</span> <span class="ty">TelegramSender</span> : <span class="ty">INotificationSender</span> { <span class="cm">/* ... */</span> }
+
+<span class="cm">// Program.cs: startup pe ek baar reflection, phir dictionary lookup (fast)</span>
+<span class="kw">var</span> senderTypes = <span class="kw">typeof</span>(<span class="ty">Program</span>).Assembly.GetTypes()
+    .Where(t =&gt; t <span class="kw">is</span> { IsClass: <span class="kw">true</span>, IsAbstract: <span class="kw">false</span> } &amp;&amp; <span class="kw">typeof</span>(<span class="ty">INotificationSender</span>).IsAssignableFrom(t))
+    .Select(t =&gt; (Type: t, Attr: t.GetCustomAttribute&lt;<span class="ty">ChannelAttribute</span>&gt;()))
+    .Where(x =&gt; x.Attr <span class="kw">is not null</span>);
+
+<span class="kw">foreach</span> (<span class="kw">var</span> (type, attr) <span class="kw">in</span> senderTypes)
+    builder.Services.AddKeyedScoped(<span class="kw">typeof</span>(<span class="ty">INotificationSender</span>), attr!.Name, type);   <span class="cm">// key = "telegram"</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Reflection ke nuksaan</b>Startup slow ho sakta hai, <b>Native AOT / trimming</b> mein types trim ho sakte hain (<code>[DynamicallyAccessedMembers]</code> chahiye), aur galti compile-time ki jagah runtime pe pakdi jaati hai. External DLL plugins ke liye <code>AssemblyLoadContext</code> use karo. Libraries jaise <b>Scrutor</b> ye scanning aasaan banati hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Factory vs Builder vs Prototype, Pros/Cons</h2>
+    <p class="step">Teeno <b>creational</b> patterns hain, lekin sawal alag hai: Factory = <b>"kaunsa</b> object?", Builder = <b>"complex object step-by-step kaise</b> banaun?", Prototype = <b>"existing object ki copy</b> se naya banao".</p>
+<pre class="step"><code><span class="cm">// Builder: bahut saare optional parts, step by step, last mein Build()</span>
+<span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);   <span class="cm">// CreateBuilder khud ek static factory method hai</span>
+builder.Services.AddControllers();
+<span class="kw">var</span> app = builder.Build();
+
+<span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>().Append(<span class="st">"Hi "</span>).Append(name).AppendLine(<span class="st">"!"</span>);
+<span class="kw">var</span> uri = <span class="kw">new</span> <span class="ty">UriBuilder</span>(<span class="st">"https"</span>, <span class="st">"api.myapp.com"</span>) { Path = <span class="st">"v1/orders"</span>, Query = <span class="st">"page=2"</span> }.Uri;
+
+<span class="cm">// Prototype: existing object clone karke thoda badlo</span>
+<span class="kw">public record</span> <span class="ty">EmailTemplate</span>(<span class="kw">string</span> From, <span class="kw">string</span> Subject, <span class="kw">string</span> Footer);
+<span class="kw">var</span> baseTpl  = <span class="kw">new</span> <span class="ty">EmailTemplate</span>(<span class="st">"no-reply@shop.in"</span>, <span class="st">""</span>, <span class="st">"Team Shop"</span>);
+<span class="kw">var</span> orderTpl = baseTpl <span class="kw">with</span> { Subject = <span class="st">"Order confirmed"</span> };   <span class="cm">// record 'with' = shallow clone</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Pattern</th><th>Kab use</th><th>.NET example</th><th>Yaad rakhne ki line</th></tr>
+        <tr><td>Factory (Method/Simple)</td><td>Runtime pe kaunsi class, ye decide karna</td><td><code>IHttpClientFactory</code>, <code>ILoggerFactory</code></td><td>"Kaunsa banega?"</td></tr>
+        <tr><td>Abstract Factory</td><td>Related objects ki matching family</td><td><code>DbProviderFactory</code> (connection + command + parameter)</td><td>"Poori family ek saath"</td></tr>
+        <tr><td>Builder</td><td>Bahut optional parameters, step-by-step construction, immutable result</td><td><code>WebApplicationBuilder</code>, <code>StringBuilder</code>, <code>UriBuilder</code></td><td>"Kaise banega, step by step"</td></tr>
+        <tr><td>Prototype</td><td>Banana mehenga hai, existing ki copy + chhota change</td><td>record <code>with</code>, <code>ICloneable</code>, <code>MemberwiseClone</code></td><td>"Copy karke badlo"</td></tr>
+      </table>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>✅ Pros</th><th>❌ Cons</th></tr>
+        <tr><td>Caller concrete class se decoupled (DIP)</td><td>Extra classes/interfaces, chhote case mein over-engineering</td></tr>
+        <tr><td>Creation logic aur validation ek jagah</td><td>Switch-based factory naye type pe edit hoti hai (OCP ka partial violation)</td></tr>
+        <tr><td>Testing aasaan: factory mock ya Func fake karo</td><td>Galat use = Service Locator (<code>IServiceProvider</code> har jagah)</td></tr>
+        <tr><td>Lifetime/pooling manage kar sakti hai (HttpClientFactory)</td><td>Abstract Factory mein naya product type add karna mehenga</td></tr>
+        <tr><td>Cached/shared instances return kar sakti hai</td><td>String keys ho to typo runtime pe pakda jaata hai</td></tr>
+      </table>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>🆚 Similar pattern</th><th>Factory se fark</th></tr>
+        <tr><td>Strategy</td><td>Strategy = <b>behaviour</b> (algorithm) badalna. Factory = <b>object creation</b>. Aksar combo: factory strategy chunke deti hai.</td></tr>
+        <tr><td>DI Container</td><td>Container ek generic, config-driven super-factory hai. Custom factory tab jab <b>runtime data</b> decide kare kaunsa object.</td></tr>
+        <tr><td>Service Locator</td><td>Dono resolve karte hain, lekin locator <b>har jagah</b> inject hota hai aur dependencies chhupata hai. Factory focused aur typed hoti hai.</td></tr>
+        <tr><td>Template Method</td><td>Factory Method aksar Template Method ka ek step hota hai (base algorithm, subclass sirf "create" step override kare).</td></tr>
+        <tr><td>Singleton</td><td>Factory har baar naya de sakti hai; singleton ek hi instance. Factory internally singleton cache bhi return kar sakti hai.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao / bug dhoondho</h2>
+    <p class="step">Interviewer code dikha ke poochta hai "kya hoga?". Pehle khud socho, phir jawab kholo.</p>
+    <div class="step"><pre><code><span class="kw">public static</span> <span class="ty">INotificationSender</span> Create(<span class="ty">Channel</span> c) =&gt; c <span class="kw">switch</span>
+{
+    <span class="ty">Channel</span>.Email =&gt; <span class="kw">new</span> <span class="ty">EmailSender</span>(),
+    <span class="ty">Channel</span>.Sms   =&gt; <span class="kw">new</span> <span class="ty">SmsSender</span>(),
+    <span class="ty">Channel</span>.Push  =&gt; <span class="kw">new</span> <span class="ty">PushSender</span>()
+};   <span class="cm">// koi _ arm nahi</span>
+
+<span class="kw">var</span> s = Create((<span class="ty">Channel</span>)<span class="kw">99</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Compile hoga lekin <b>warning CS8524</b> (switch exhaustive nahi, unnamed enum value handle nahi). Runtime pe <code>SwitchExpressionException</code> aayega. Enum mein koi bhi int cast ho sakta hai, isliye hamesha <code>_ =&gt; throw new NotSupportedException(...)</code> wala arm rakho, clear error message ke saath.</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddScoped&lt;<span class="ty">EmailSender</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">INotificationSenderFactory</span>, <span class="ty">NotificationSenderFactory</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">NotificationSenderFactory</span>(<span class="ty">IServiceProvider</span> sp) : <span class="ty">INotificationSenderFactory</span>
+{
+    <span class="kw">public</span> <span class="ty">INotificationSender</span> Create(<span class="ty">Channel</span> c) =&gt; sp.GetRequiredService&lt;<span class="ty">EmailSender</span>&gt;();
+}
+<span class="cm">// Development mein Create() call karo. Kya hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Singleton factory ko <b>root</b> <code>IServiceProvider</code> milta hai. Development mein <code>ValidateScopes</code> on hota hai, to <code>InvalidOperationException: Cannot resolve scoped service 'EmailSender' from root provider</code>. Production mein validation off ho to chupchaap <b>captive dependency</b>: ek hi EmailSender (aur uska DbContext) poori app life tak. Fix: factory ko <b>Scoped</b> banao, ya <code>IServiceScopeFactory</code> se scope banao.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; GetRate()
+{
+    <span class="kw">using var</span> client = <span class="kw">new</span> <span class="ty">HttpClient</span>();      <span class="cm">// har request pe naya</span>
+    <span class="kw">return await</span> client.GetStringAsync(<span class="st">"https://rates.api/inr"</span>);
+}
+<span class="cm">// 1000 requests/sec ke load pe kya hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Har dispose ke baad socket <b>TIME_WAIT</b> state mein kuch minute rehta hai (Windows default 240 sec). Load pe ports khatam: <code>SocketException</code> (socket exhaustion), latency badhegi. Fix: <code>IHttpClientFactory</code> (<code>AddHttpClient</code>) ya ek shared <code>HttpClient</code> with <code>SocketsHttpHandler.PooledConnectionLifetime</code>.</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddScoped&lt;<span class="ty">EmailSender</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">Mailer</span>(<span class="ty">Func</span>&lt;<span class="ty">EmailSender</span>&gt; createSender) { }
+builder.Services.AddScoped&lt;<span class="ty">Mailer</span>&gt;();
+<span class="cm">// app.Run() ke baad Mailer resolve hua. Output?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><code>InvalidOperationException: Unable to resolve service for type 'System.Func`1[EmailSender]'</code>. Microsoft DI <b>Func&lt;T&gt; auto-generate nahi karta</b> (Autofac karta hai). Fix: <code>services.AddScoped&lt;Func&lt;EmailSender&gt;&gt;(sp =&gt; () =&gt; sp.GetRequiredService&lt;EmailSender&gt;())</code>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>"DI container hai to factory kyun?"</b> Container static config se banata hai. Jab <b>runtime data</b> (request ka country, user ka choice) decide kare kaunsa object, tab factory chahiye.</li>
+      <li class="step"><b>"Factory concrete type return kare ya interface?"</b> Interface/abstraction. Concrete return kiya to caller phir se coupled ho gaya.</li>
+      <li class="step"><b>"Static factory ya instance factory?"</b> Domain value objects (<code>Money.FromRupees</code>) ke liye static theek. Services ke liye <b>instance factory + interface</b>, taaki DI aur mocking ho sake.</li>
+      <li class="step"><b>"Factory se bane object ko dispose kaun karega?"</b> DI se resolve hua to container scope end pe dispose karega. Factory ne khud <code>new</code> kiya to <b>caller owner</b> hai (<code>using</code>).</li>
+      <li class="step"><b>"Factory ki lifetime kya rakhoge?"</b> Jo services wo resolve karti hai unse lambi nahi. Scoped services resolve karni hain to factory Scoped, ya singleton factory <code>IServiceScopeFactory</code> se scope banaye.</li>
+      <li class="step"><b>"Kya factory hamesha naya object deti hai?"</b> Zaroori nahi. Cache/pool se same instance bhi de sakti hai (<code>Task.CompletedTask</code>, <code>Encoding.UTF8</code>).</li>
+      <li class="step"><b>"Abstract Factory mein naya product type add karo, kya problem?"</b> Interface change, to har ConcreteFactory badlegi. Families ke liye open, products ke liye closed.</li>
+      <li class="step"><b>"Constructor async kyun nahi, to async init kaise?"</b> Private constructor + <code>static async Task&lt;T&gt; CreateAsync()</code> factory method.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Factory pattern kya hai? Kyun use karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Object creation ko ek jagah centralise karna, caller sirf interface jaane. Pizza counter wala example dimag mein rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Factory ek creational pattern hai jisme object banane ki responsibility ek alag component ko di jaati hai. Caller sirf ek interface ya abstraction pe depend karta hai aur factory runtime input ke basis pe decide karti hai ki kaunsi concrete class ka object dena hai. Isse tight coupling khatam hoti hai, creation logic ek jagah rehta hai, aur naya type add karna aasaan ho jaata hai, jo Open/Closed principle follow karta hai. Mere project mein notification module mein channel ke basis pe Email, SMS ya Push sender factory se aata tha."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition ke baad <b>OCP aur loose coupling</b> bolna mat bhoolo, aur ek real example de ke khatam karo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Simple Factory, Factory Method aur Abstract Factory mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Simple = ek method mein switch. Factory Method = subclass override kare. Abstract Factory = related products ki family.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Simple Factory ek method hota hai jo input ke basis pe, aam taur pe switch se, sahi object return karta hai. Ye formally GoF pattern nahi, ek idiom hai. Factory Method GoF pattern hai jisme base class ek abstract creation method declare karti hai aur subclasses override karke decide karti hain kaunsa product banega, yaani decision inheritance se hota hai. Abstract Factory ek interface hai jo related objects ki poori family banata hai, jaise <code>AzureFactory</code> jo Blob store aur Service Bus queue dono deti hai, taaki ek family ke products aapas mein consistent rahein."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Ek product vs family of products" aur "switch vs inheritance" ye do contrast bolo. Interviewer ko clarity dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. ASP.NET Core mein DI ke saath factory kaise banate ho? Keyed services kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>new</code> ki jagah container se maango. .NET 8 mein key ke saath register karo aur key se nikaalo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Real app mein implementations ko dependencies chahiye hoti hain, isliye main factory ke andar <code>new</code> ki jagah <code>IServiceProvider</code> se resolve karta hoon, taaki DI lifetime aur dependencies sambhale. .NET 8 se keyed services aa gayi hain: <code>AddKeyedScoped&lt;INotificationSender, SmsSender&gt;(Channel.Sms)</code> jaise register karte hain. Agar key compile time pe pata ho to <code>[FromKeyedServices]</code> attribute se inject karte hain, aur runtime key ho to <code>GetRequiredKeyedService</code> se. Isse factory ka switch hi khatam ho jaata hai. Ek dhyaan ki baat: <code>IServiceProvider</code> sirf factory mein use karna, warna service locator anti-pattern ban jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>".NET 8 keyed services" ka mention <b>modern knowledge</b> dikhata hai. Service locator wali warning bolna senior-level signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. .NET framework mein factory pattern kahan dikhta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Naam mein hi "Factory" hai: IHttpClientFactory, ILoggerFactory, IDbContextFactory. Plus <code>Task.Factory</code>.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Framework mein kaafi jagah hai. <code>IHttpClientFactory</code> HttpClient instances banata hai aur andar handlers pool karta hai, taaki socket exhaustion aur DNS issues na hon. <code>ILoggerFactory</code> category ke basis pe logger banata hai. <code>IDbContextFactory&lt;T&gt;</code> Blazor ya background services mein short-lived DbContext banane ke kaam aata hai. Ye sab dikhate hain ki jab creation mein complexity ya lifetime management ho, to factory sahi tool hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek example ka <b>"kyun"</b> bolo (jaise HttpClientFactory = socket exhaustion se bachav). Sirf naam ginaana kaafi nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Factory kab use nahi karni chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi implementation = factory bekaar. YAGNI.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar sirf ek implementation hai aur variation ki koi real zaroorat nahi, to factory sirf extra indirection hai. Us case mein seedha DI se interface inject karna kaafi hai. Factory tab lagani chahiye jab runtime pe input ke basis pe alag objects chahiye, ya creation complex ho. Main pehle simple rakhta hoon aur jab doosra ya teesra type aata hai tab factory mein refactor karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kab nahi" wale sawal pe <b>YAGNI</b> aur "refactor when needed" bolna balanced engineer ki image banata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. IHttpClientFactory kyun use karte ho? new HttpClient() mein kya problem hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>HttpClient = sasta envelope, Handler = mehenga postman (TCP connections). Har letter ke liye naya postman hire karna (socket exhaustion) ya ek hi postman ko saalon purana address-book dena (stale DNS), dono galat. Factory postman ko pool karti hai aur 2 minute mein refresh karti hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Har request pe <code>new HttpClient()</code> aur dispose karne se underlying sockets TIME_WAIT mein reh jaate hain, aur high load pe socket exhaustion hota hai. Ulta, ek static HttpClient forever rakhne se DNS changes pick nahi hote. <code>IHttpClientFactory</code> dono solve karta hai: HttpClient instances sasti hoti hain, lekin <code>HttpMessageHandler</code> pooled hai aur default 2 minute baad rotate hota hai. Saath mein named/typed clients se configuration central ho jaati hai, aur Polly/resilience handlers <code>AddStandardResilienceHandler</code> se pipeline mein lag jaate hain. Ek gotcha: typed client ko singleton mein inject nahi karna, warna handler capture ho jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do problems (<b>socket exhaustion + DNS</b>) aur ek solution (<b>pooled handler rotation</b>) ka structure rakho. Singleton gotcha bolke senior signal do.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Live coding: bina switch ke ek Open/Closed factory implement karo.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Switch ki jagah <b>dictionary of creators</b> ya <b>keyed DI</b>. Naya type = sirf registration, factory code untouched.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main pehle interface define karunga, <code>INotificationSender</code>. Phir factory ke andar <code>Dictionary&lt;string, Func&lt;INotificationSender&gt;&gt;</code> rakhunga, case-insensitive comparer ke saath, aur ek <code>Register(key, creator)</code> method jo duplicate key pe throw kare. <code>Create(key)</code> mein <code>TryGetValue</code> karke creator call karunga, na mile to <code>NotSupportedException</code> clear message ke saath. ASP.NET Core mein yahi kaam .NET 8 keyed services se hota hai: <code>AddKeyedScoped</code> se register aur <code>GetRequiredKeyedService</code> se resolve. Tests mein main verify karunga: known key sahi type de, unknown key throw kare, duplicate registration throw kare."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Live coding mein <b>pehle interface, phir edge cases (unknown, duplicate, case), phir tests</b> bolo. Interviewer process dekhta hai, sirf code nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Live coding: Abstract Factory implement karo (UI theme ya cloud provider).</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>2 product interfaces (IButton, ICheckbox), 1 factory interface jisme har product ka Create method, har family ka ek concrete factory, client sirf factory interface leta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main <code>IThemeFactory</code> banaunga jisme <code>CreateButton()</code> aur <code>CreateCheckbox()</code> hain. <code>LightThemeFactory</code> aur <code>DarkThemeFactory</code> apni-apni matching family return karte hain. Client, jaise <code>SettingsPage</code>, constructor mein sirf <code>IThemeFactory</code> leta hai, to use pata hi nahi kaunsi theme hai. Program.cs mein config flag se ek factory register hoti hai. Iska fayda ye hai ki family mix nahi ho sakti. Trade-off: naya product type, jaise slider, add karne pe interface aur har concrete factory badalni padegi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code ke saath <b>trade-off</b> zaroor bolo: "families add karna aasaan, products add karna mehenga". Ye line Abstract Factory ki depth dikhati hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Factory, Builder aur Prototype mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Factory = menu se dish chuno. Builder = Subway sandwich step-by-step (bread, sauce, veggies, Build). Prototype = dost ki notebook photocopy karke apna naam likho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teeno creational hain. Factory decide karti hai <b>kaunsi</b> concrete class banegi, usually ek call mein. Builder complex object ko step-by-step banata hai, jab bahut saare optional parts hon, jaise <code>WebApplicationBuilder</code>, <code>StringBuilder</code> ya <code>UriBuilder</code>, aur end mein <code>Build()</code> immutable result deta hai. Prototype existing object ko clone karke naya banata hai jab creation mehenga ho, C# mein record ka <code>with</code> expression iska modern form hai, jo shallow copy karta hai. Aksar ye combine hote hain, jaise <code>WebApplication.CreateBuilder()</code> ek static factory method hai jo builder return karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har pattern ke liye <b>ek .NET example</b> bolo. "record with shallow copy hai" wala detail extra marks deta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Jis object ko DI services + runtime parameters dono chahiye, use kaise banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Logger aur clock to container de dega, lekin <code>tenantId</code> sirf runtime pe pata hai. Mix karna hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teen options hain. Pehla, ek typed factory interface banao, jaise <code>IReportGeneratorFactory.Create(int tenantId)</code>, jo andar DI services inject karke <code>new</code> kare. Doosra, <code>ActivatorUtilities.CreateInstance&lt;ReportGenerator&gt;(sp, tenantId)</code>, jo constructor ke baaki parameters DI se aur extra arguments aapke diye hue se bharta hai; baar-baar banana ho to <code>ActivatorUtilities.CreateFactory</code> se compiled <code>ObjectFactory</code>. Teesra, ek registered <code>Func&lt;int, ReportGenerator&gt;</code> delegate. Main mostly typed factory interface prefer karta hoon kyunki wo readable aur mockable hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Options ginaao, phir <b>apni preference + reason</b> do. Ye "decision maker" wali image banata hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">🏭 Factory = <b>object creation ek jagah</b>, caller sirf interface jaane (DIP + OCP).</li>
+      <li class="step">🧩 Simple Factory (switch) · 🏗️ Factory Method (subclass override) · 🏢 Abstract Factory (matching family).</li>
+      <li class="step">📦 DI mein: <code>IServiceProvider</code> sirf factory ke andar; .NET 8 <b>keyed services</b> se switch khatam.</li>
+      <li class="step">🌐 <code>IHttpClientFactory</code> = pooled handler, 2 min rotation: socket exhaustion + stale DNS dono fix.</li>
+      <li class="step">🧪 <code>Func&lt;T&gt;</code> factories MS DI mein khud register karo; <code>ActivatorUtilities</code> = DI + runtime args.</li>
+      <li class="step">🏷️ Static factory methods: <code>Task.FromResult</code>, <code>TimeSpan.FromSeconds</code>, <code>Money.FromRupees</code>; async init ke liye <code>CreateAsync</code>.</li>
+      <li class="step">📚 OCP factory = registration dictionary / assembly scan (AOT mein reflection se savdhaan).</li>
+      <li class="step">⚠️ Gotchas: switch mein <code>_</code> arm, singleton factory + scoped service = captive dependency, ek hi implementation pe factory = YAGNI.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-repository.html">Agla: 🗄️ Repository ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let facTimers = [];
+  const facMap = { Email: '📧 EmailSender', SMS: '📱 SmsSender', Push: '🔔 PushSender' };
+  function facClear() { facTimers.forEach(clearTimeout); facTimers = []; }
+  function runFactory(input, keepTimers) {
+    if (!keepTimers) facClear();
+    const pin = document.getElementById('pkgIn'), pout = document.getElementById('pkgOut');
+    const m = document.getElementById('machine'), belt = document.getElementById('belt'), log = document.getElementById('facLog');
+    pin.style.transition = 'none'; pout.style.transition = 'none';
+    pin.style.left = '0px'; pin.style.opacity = '1'; pin.textContent = '"' + input + '"';
+    pout.style.left = '50%'; pout.style.opacity = '0'; pout.classList.remove('bad');
+    m.classList.remove('busy', 'err');
+    void pin.offsetWidth;
+    pin.style.transition = ''; pout.style.transition = '';
+    belt.classList.add('run');
+    log.textContent = '➡️ NotificationFactory.Create("' + input + '") call hua...';
+    facTimers.push(setTimeout(() => { pin.style.left = 'calc(50% - 60px)'; }, 50));
+    facTimers.push(setTimeout(() => { pin.style.opacity = '0'; m.classList.add('busy'); log.textContent += '\n⚙️ switch (channel) check ho raha hai...'; }, 950));
+    facTimers.push(setTimeout(() => {
+      m.classList.remove('busy');
+      if (facMap[input]) {
+        pout.textContent = facMap[input];
+        pout.style.opacity = '1'; pout.style.left = 'calc(100% - 90px)';
+        log.textContent += '\n✅ return new ' + facMap[input].split(' ')[1] + '()  →  caller ko mila: INotificationSender';
+      } else {
+        m.classList.add('err'); pout.classList.add('bad');
+        pout.textContent = '💥 Exception'; pout.style.opacity = '1'; pout.style.left = 'calc(100% - 90px)';
+        log.textContent += '\n❌ NotSupportedException: Channel ' + input + ' support nahi hai.\n→ Unknown input pe factory saaf fail hoti hai, silently galat object nahi deti.';
+      }
+    }, 1900));
+    facTimers.push(setTimeout(() => belt.classList.remove('run'), 2900));
+  }
+  function factoryDemo() {
+    facClear();
+    ['Email', 'SMS', 'Push'].forEach((x, i) => facTimers.push(setTimeout(() => runFactory(x, true), i * 3200)));
+  }
+
+  let keyTimers = [];
+  function keyedLookup(key, keep) {
+    if (!keep) { keyTimers.forEach(clearTimeout); keyTimers = []; }
+    const ids = ['Email', 'Sms', 'Push'];
+    const log = document.getElementById('keyLog');
+    ids.forEach(k => document.getElementById('k-' + k).classList.remove('hit', 'scan', 'miss'));
+    log.textContent = '🔍 sp.GetRequiredKeyedService<INotificationSender>(Channel.' + key + ')';
+    ids.forEach((k, i) => keyTimers.push(setTimeout(() => {
+      ids.forEach(x => document.getElementById('k-' + x).classList.remove('scan'));
+      const el = document.getElementById('k-' + k);
+      if (k === key) { el.classList.add('hit'); log.textContent += '\n✅ Key match: ' + k + ' → ' + k + 'Sender ka object mila (dependencies DI ne inject ki)'; }
+      else el.classList.add('scan');
+    }, 300 + i * 450)));
+    if (!ids.includes(key)) keyTimers.push(setTimeout(() => {
+      ids.forEach(x => { const el = document.getElementById('k-' + x); el.classList.remove('scan'); el.classList.add('miss'); });
+      log.textContent += '\n❌ InvalidOperationException: No service for type INotificationSender has been registered (key: ' + key + ').';
+    }, 300 + ids.length * 450));
+  }
+  function keyedDemo() {
+    keyTimers.forEach(clearTimeout); keyTimers = [];
+    ['Email', 'Push', 'Fax'].forEach((k, i) => keyTimers.push(setTimeout(() => keyedLookup(k, true), i * 2600)));
+  }
+
+  let hpTimers = [], hpHandlerNo = 1;
+  function hpClear() { hpTimers.forEach(clearTimeout); hpTimers = []; }
+  function httpPoolDemo() {
+    hpClear();
+    const bad = document.getElementById('hpBad'), good = document.getElementById('hpGood');
+    const badStat = document.getElementById('hpBadStat'), goodStat = document.getElementById('hpGoodStat');
+    const handler = document.getElementById('hpHandler'), log = document.getElementById('hpLog');
+    if (!bad) return;
+    bad.innerHTML = ''; good.innerHTML = ''; hpHandlerNo = 1;
+    handler.textContent = '🔌 Handler #1 (pooled)';
+    badStat.textContent = 'Sockets TIME_WAIT: 0'; goodStat.textContent = 'Open connections: 1';
+    log.textContent = '➡️ 12 requests aa rahi hain...';
+    for (let i = 1; i <= 12; i++) {
+      hpTimers.push(setTimeout(() => {
+        const c = document.createElement('span'); c.className = 'hp-chip'; c.textContent = 'sock' + i + ' ⏳';
+        bad.appendChild(c);
+        badStat.textContent = 'Sockets TIME_WAIT: ' + i + (i >= 10 ? '  ⚠️ ports khatam ho rahe!' : '');
+        const r = document.createElement('span'); r.className = 'hp-chip req'; r.textContent = 'req' + i;
+        good.appendChild(r);
+        handler.classList.add('pulse'); setTimeout(() => handler.classList.remove('pulse'), 200);
+        goodStat.textContent = 'Open connections: 1 (reuse x' + i + ')';
+      }, i * 280));
+    }
+    hpTimers.push(setTimeout(() => {
+      log.textContent += '\n❌ Left: har request ka naya socket, dispose ke baad bhi TIME_WAIT. Load pe SocketException.' +
+        '\n✅ Right: naya HttpClient har baar, lekin handler (connection pool) same. Socket reuse!' +
+        '\n👉 "2 min baad" dabao: handler rotate hoga, fresh DNS.';
+    }, 12 * 280 + 300));
+  }
+  function httpRotate() {
+    const handler = document.getElementById('hpHandler'), log = document.getElementById('hpLog');
+    if (!handler) return;
+    hpHandlerNo++;
+    handler.classList.add('pulse');
+    handler.textContent = '🔄 Handler #' + hpHandlerNo + ' (fresh DNS lookup)';
+    setTimeout(() => handler.classList.remove('pulse'), 400);
+    log.textContent = '⏱️ HandlerLifetime (default 2 min) poora hua.\n✅ Naye clients ab Handler #' + hpHandlerNo +
+      ' use karenge (nayi DNS entry pick hogi). Purana handler tab dispose hoga jab uske saare clients khatam ho jaayein.';
+  }
+
+  renderQuiz('quiz', [
+    { q: "Factory pattern ka main fayda kya hai?", o: ["Code fast chalta hai", "Object creation ek jagah, caller sirf interface jaanta hai", "Memory kam lagti hai", "Inheritance ki zaroorat khatam"], a: 1, why: "Creation logic centralise hota hai, coupling kam hoti hai, naya type add karna aasaan (OCP)." },
+    { q: "Related objects ki poori family (jaise Azure Blob + Azure Queue) banane wala pattern kaunsa hai?", o: ["Simple Factory", "Factory Method", "Abstract Factory", "Singleton"], a: 2, why: "Abstract Factory = family of related products, jo aapas mein consistent rahein." },
+    { q: ".NET 8 mein ek interface ke multiple implementations ko key se resolve karne ke liye kya use karte hain?", o: ["AddKeyedScoped + GetRequiredKeyedService", "AddMultiple", "services.Replace", "ActivatorUtilities only"], a: 0, why: "Keyed services .NET 8 mein aayi. Inject ke liye [FromKeyedServices(key)] attribute bhi hai." },
+    { q: "Factory Method pattern mein kaunsa object banega, ye kaun decide karta hai?", o: ["Caller", "Ek static switch", "Subclass jo factory method override karti hai", "DI container hamesha"], a: 2, why: "Factory Method = base class abstract create method, subclass override karti hai." },
+    { q: "IHttpClientFactory socket exhaustion aur stale DNS dono kaise solve karta hai?", o: ["HttpClient ko singleton bana ke", "HttpMessageHandler ko pool karke aur HandlerLifetime (default 2 min) baad rotate karke", "Har request pe naya socket khol ke", "DNS cache disable karke"], a: 1, why: "Clients sasti hain, handler pooled hai (socket reuse) aur periodically rotate hota hai (fresh DNS)." },
+    { q: "Microsoft DI mein constructor mein Func&lt;EmailSender&gt; maanga, lekin register nahi kiya. Kya hoga?", o: ["DI apne aap Func bana dega", "null milega", "Resolve karte waqt InvalidOperationException", "Compile error"], a: 2, why: "MS DI Func&lt;T&gt; auto-support nahi karta (Autofac karta hai). Khud register karna padta hai." }
+  ]);
+</script>
+</body>
+</html>

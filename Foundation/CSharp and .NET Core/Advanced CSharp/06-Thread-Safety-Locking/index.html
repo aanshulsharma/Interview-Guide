@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔒 Thread Safety &amp; Locking | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--red); }
+  header { background: linear-gradient(135deg, #7f1d1d, #6d28d9); }
+  .log { max-height: 260px; overflow-y: auto; }
+  .stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px; }
+  .zone { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 96px; text-align: center; transition: border-color .3s, box-shadow .3s; }
+  .zone h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .78rem; color: var(--blue); word-break: break-word; }
+  .zone.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .zone.bad { border-color: var(--red); box-shadow: 0 0 16px #f8717188; }
+  .zone.good { border-color: var(--green); box-shadow: 0 0 14px #4ade8066; }
+  .th { display: inline-block; margin: 3px; padding: 3px 9px; border-radius: 14px; font-size: .78rem; font-weight: 700; color: #0f172a; animation: pop .35s; font-family: Consolas, monospace; }
+  .c0 { background: var(--blue); } .c1 { background: var(--green); } .c2 { background: var(--orange); } .c3 { background: var(--purple); }
+  .c4 { background: var(--yellow); } .c5 { background: #f472b6; } .c6 { background: #2dd4bf; } .c7 { background: #a3e635; }
+  .th.wait { opacity: .75; outline: 2px dashed #f87171; }
+  .th.done { opacity: .45; }
+  .muted { color: var(--muted); font-size: .8rem; }
+  .key { display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: .85rem; }
+  .key.free { background: #14532d; color: var(--green); }
+  .key.held { background: #7f1d1d; color: #fecaca; }
+  .door { font-size: 2rem; display: block; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 110px; border: 1px solid #334155; font-size: .8rem; }
+  .meter b { display: block; font-size: 1.35rem; color: var(--yellow); }
+  .meter.bump b { animation: pop .4s; color: var(--orange); }
+  .meter.red b { color: var(--red); } .meter.green b { color: var(--green); }
+  .reg { font-family: Consolas, monospace; font-size: .8rem; margin: 4px 0; padding: 3px 6px; border-radius: 6px; background: #1e293b; }
+  .reg.hl { background: #1e3a8a; }
+  .reg.err { background: #7f1d1d; }
+  .reg.ok { background: #14532d; }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔒 Thread Safety &amp; Locking</h1>
+  <p>Advanced C# · Topic 06 · "Ek chaabi, ek darwaza, ek time pe ek hi banda"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../05-Multithreading-Concurrency/index.html">◀ 05 Multithreading</a>
+    <a href="index.html" class="active">🔒 06 Thread Safety &amp; Locking</a>
+    <a href="../07-Garbage-Collection/index.html">07 GC ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Thread-safe ka matlab kya hai?</h2>
+    <p class="step"><b>Thread-safe code</b> = wo code jo <b>multiple threads ek saath</b> chalayein, tab bhi result sahi aaye, data corrupt na ho, aur koi exception/hang na ho.</p>
+    <p class="step">Problem tab hoti hai jab <b>shared mutable state</b> ho: ek hi variable/collection jise do ya zyada threads padh <b>aur likh</b> rahe hon. Sirf read-only data ya har thread ka apna local data hamesha safe hai.</p>
+    <p class="step">Teen cheezein guarantee karni padti hain: <b>Atomicity</b> (operation beech mein na tute), <b>Visibility</b> (ek thread ka likha doosre ko dikhe), aur <b>Ordering</b> (CPU/JIT instructions reorder karke logic na tode).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway ka single ticket counter</b>Counter pe ek register hai jisme "bachi seats" likhi hain. Do clerk ek saath register dekhen, dono ko "1 seat bachi" dikhe, dono ticket kaat dein. Ab ek seat pe do log! Thread-safety = register pe ek time pe ek hi clerk ka haath.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Office ka single-key washroom</b>Ek hi chaabi hai. Jiske paas chaabi, wahi andar. Baaki line mein wait. Kaam khatam, chaabi wapas board pe. C# ka <code>lock</code> bilkul yahi hai.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Safe kab hai?</th><th>Unsafe kab hai?</th></tr>
+        <tr><td>Local variables (har thread ka apna stack)</td><td>static field / singleton ka field jise sab likhte hain</td></tr>
+        <tr><td>Immutable objects (<code>record</code> with init, <code>string</code>, ImmutableList)</td><td><code>List&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code> pe concurrent writes</td></tr>
+        <tr><td>Sirf read, koi write nahi (initialization ke baad)</td><td><code>count++</code>, <code>if (!dict.ContainsKey(k)) dict.Add(k, v)</code></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Critical section aur race condition (recap)</h2>
+    <p class="step"><b>Critical section</b> = code ka wo hissa jo shared state ko touch karta hai aur jise ek time pe <b>sirf ek thread</b> chalana chahiye.</p>
+    <p class="step"><b>Race condition</b> = result is baat pe depend kare ki threads kis order mein chale. Classic example: <code>count++</code> asal mein 3 steps hai: <b>read → add → write</b>. Do threads beech mein ghus gaye to ek update kho jaata hai (lost update).</p>
+<pre class="step"><code><span class="kw">private int</span> _count;
+
+<span class="kw">public void</span> Hit() =&gt; _count++;   <span class="cm">// ❌ read-modify-write, atomic NAHI</span>
+
+<span class="cm">// IL mein ye kuch aisa hai:</span>
+<span class="cm">// ldarg.0 / ldfld _count   → read</span>
+<span class="cm">// ldc.i4.1 / add           → add</span>
+<span class="cm">// stfld _count             → write  (beech mein doosra thread aa sakta hai)</span>
+
+<span class="cm">// Check-then-act bhi race hai:</span>
+<span class="kw">if</span> (!_cache.ContainsKey(key))      <span class="cm">// T1 aur T2 dono ko "nahi hai" dikha</span>
+    _cache.Add(key, Load(key));      <span class="cm">// dono Add → ArgumentException ya corrupted Dictionary</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Dictionary ka darr</b>Normal <code>Dictionary&lt;K,V&gt;</code> pe concurrent writes se sirf exception nahi, kabhi-kabhi internal buckets corrupt hokar <b>infinite loop (100% CPU)</b> bhi ho sakta hai. Production mein ye "random CPU spike" banke dikhta hai.</div>
+    <div class="box tip step"><b class="lbl">💡 Thread-safety ke 4 raaste</b>(1) <b>Share mat karo</b> (local/immutable), (2) <b>Lock lagao</b> (mutual exclusion), (3) <b>Atomic operations</b> (Interlocked), (4) <b>Thread-safe collections</b> (Concurrent*). Pehla raasta sabse sasta hai!</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ <code>lock</code> statement: andar se kya banta hai?</h2>
+    <p class="step"><code>lock (obj) { ... }</code> ek <b>mutual exclusion</b> lock hai: jab tak ek thread andar hai, baaki threads jo usi <code>obj</code> pe lock maangte hain, wo <b>block</b> (wait) karte hain.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Counter</span>
+{
+    <span class="kw">private readonly object</span> _sync = <span class="kw">new</span>();   <span class="cm">// ✅ private lock object</span>
+    <span class="kw">private int</span> _count;
+
+    <span class="kw">public void</span> Hit()
+    {
+        <span class="kw">lock</span> (_sync)
+        {
+            _count++;                           <span class="cm">// critical section: ek time pe ek thread</span>
+        }
+    }
+}</code></pre>
+    <p class="step">Compiler (C# 4 se) <code>lock</code> ko <b>Monitor.Enter/Exit + try/finally</b> mein badal deta hai. <code>lockTaken</code> flag isliye hai taaki agar Enter ke beech exception aaye (purane .NET Framework mein ThreadAbort jaisa) to bina lock liye galti se Exit na ho, aur lock liya ho to pakka Exit ho:</p>
+<pre class="step"><code><span class="cm">// lock (_sync) { _count++; }  ka compiled roop 👇</span>
+<span class="kw">object</span> __obj = _sync;
+<span class="kw">bool</span> __lockTaken = <span class="kw">false</span>;
+<span class="kw">try</span>
+{
+    <span class="ty">Monitor</span>.Enter(__obj, <span class="kw">ref</span> __lockTaken);   <span class="cm">// lock mila to lockTaken = true</span>
+    _count++;
+}
+<span class="kw">finally</span>
+{
+    <span class="kw">if</span> (__lockTaken) <span class="ty">Monitor</span>.Exit(__obj);     <span class="cm">// exception aaye tab bhi release ✅</span>
+}</code></pre>
+    <ul>
+      <li class="step"><b>finally</b> ki wajah se exception aane pe bhi lock release hota hai. Isliye haath se Monitor likhne ke bajaye <code>lock</code> hi use karo.</li>
+      <li class="step">Monitor <b>re-entrant</b> hai: same thread same object pe dobara <code>lock</code> le sakta hai (recursion count badhta hai), khud se deadlock nahi hoga.</li>
+      <li class="step">Monitor ki <b>thread affinity</b> hai: jis thread ne Enter kiya, wahi Exit karega. Doosre thread se Exit = <code>SynchronizationLockException</code>.</li>
+      <li class="step">Andar se: uncontended case mein ye ek fast user-mode atomic operation hai (thin lock in object header). Contention badhne pe thread thoda spin karta hai, phir OS wait pe chala jaata hai (sync block + event).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ 🎬 Animation: Single-key darwaza (lock queue)</h2>
+    <p class="step">4 threads ek saath <code>lock (_sync) { count++; }</code> pe aate hain. Chaabi (🔑) ek hi hai. Dekho kaise baaki line mein <b>block</b> hote hain aur ek-ek karke andar jaate hain.</p>
+    <div class="demo step" data-onshow="playLockDoor">
+      <span class="tag">ANIMATION · Monitor.Enter / Exit</span>
+      <div class="stage">
+        <div class="zone" id="dqZone"><h4>⏳ Wait queue (blocked)</h4><div id="dq"></div></div>
+        <div class="zone" id="doorZone"><h4>🚪 lock (_sync)</h4><span class="door">🚪</span><span class="key free" id="dkey">🔑 free</span></div>
+        <div class="zone" id="roomZone"><h4>🔐 Critical section</h4><div id="droom"><span class="muted">khaali</span></div></div>
+      </div>
+      <div class="meters"><div class="meter" id="dcntM">count<b id="dcnt">0</b></div><div class="meter">threads andar (max 1)<b id="dinside">0</b></div></div>
+      <div class="center"><button onclick="playLockDoor()">▶ Phir se chalao</button></div>
+      <div class="log" id="dlog">// Threads aane wale hain...</div>
+    </div>
+    <ul>
+      <li class="step">Queue mein khade threads <b>blocked</b> hain: wo ek OS thread pakad ke baithe hain aur kuch kaam nahi kar rahe. Isliye lock ke andar ka kaam <b>chhota</b> rakhna zaroori hai.</li>
+      <li class="step">Monitor <b>fair (FIFO) guarantee nahi</b> deta. Animation mein order T1→T4 hai, real life mein koi bhi pehle ghus sakta hai.</li>
+      <li class="step">Final count hamesha 4. Bina lock ke 3 ya 2 bhi aa sakta tha.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Lock kis cheez pe lagaye?</h2>
+    <p class="step">Rule: <b><code>private readonly object _sync = new();</code></b> (ya .NET 9+ mein <code>private readonly Lock _sync = new();</code>). Lock object sirf lock ke liye ho, bahar kisi ko dikhe na.</p>
+<pre class="step"><code><span class="kw">lock</span> (<span class="kw">this</span>) { }             <span class="cm">// ❌ bahar wala koi bhi lock(myObj) karke tumhe block kar sakta hai</span>
+<span class="kw">lock</span> (<span class="kw">typeof</span>(<span class="ty">Order</span>)) { }    <span class="cm">// ❌ Type object poore process mein shared hai</span>
+<span class="kw">lock</span> (<span class="st">"orders"</span>) { }        <span class="cm">// ❌ string interning: same literal = same object poore app mein</span>
+<span class="kw">lock</span> (_count) { }            <span class="cm">// ❌ CS0185: int value type hai, compile hi nahi hoga</span>
+<span class="ty">Monitor</span>.Enter(_count);       <span class="cm">// ❌ compile ho jaata hai! har baar naya box → Exit pe SynchronizationLockException</span>
+<span class="kw">lock</span> (_list) { _list = <span class="kw">new</span>(); } <span class="cm">// ❌ lock object hi badal diya → agla thread naye object pe lock lega</span>
+
+<span class="kw">private readonly object</span> _sync = <span class="kw">new</span>();   <span class="cm">// ✅ private + readonly + dedicated</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Lock target</th><th>Problem</th></tr>
+        <tr><td><code>this</code></td><td>Public instance. Koi bhi caller usi pe lock karke contention ya deadlock la sakta hai. Encapsulation toot jaata hai.</td></tr>
+        <tr><td><code>typeof(T)</code></td><td>Type object process-wide shared. Unrelated code (libraries) bhi usi pe lock kar sakte hain.</td></tr>
+        <tr><td>string literal</td><td>Interned: <code>"orders"</code> har jagah same instance. Do alag classes anjaane mein same lock share karengi.</td></tr>
+        <tr><td>value type</td><td><code>lock</code> pe compile error. <code>Monitor.Enter(int)</code> boxing karta hai, har call naya object.</td></tr>
+        <tr><td>non-readonly field</td><td>Reassign ho gaya to do threads do alag objects pe lock lenge = koi protection nahi.</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Static data ke liye</b>Static state protect karni hai to <code>private static readonly object _sync = new();</code>. Instance lock se static field protect nahi hoti (har instance ka alag lock).</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ .NET 9: naya <code>System.Threading.Lock</code> type</h2>
+    <p class="step">.NET 9 + C# 13 mein ek dedicated lock type aaya: <code>System.Threading.Lock</code>. Ye Monitor se halka aur thoda fast hai, kyunki object header/sync block ka jugaad nahi karna padta.</p>
+<pre class="step"><code><span class="kw">using</span> System.Threading;
+
+<span class="kw">public class</span> <span class="ty">Inventory</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Lock</span> _lock = <span class="kw">new</span>();   <span class="cm">// .NET 9+</span>
+    <span class="kw">private int</span> _stock = 10;
+
+    <span class="kw">public bool</span> TryReserve()
+    {
+        <span class="kw">lock</span> (_lock)                          <span class="cm">// same syntax!</span>
+        {
+            <span class="kw">if</span> (_stock == 0) <span class="kw">return false</span>;
+            _stock--;
+            <span class="kw">return true</span>;
+        }
+    }
+}
+
+<span class="cm">// Compiler isko Monitor nahi, ye banata hai 👇</span>
+<span class="kw">using</span> (_lock.EnterScope())   <span class="cm">// Lock.Scope ek ref struct hai, Dispose pe Exit</span>
+{
+    <span class="cm">// ...</span>
+}</code></pre>
+    <ul>
+      <li class="step">API: <code>Enter()</code>, <code>TryEnter(timeout)</code>, <code>Exit()</code>, <code>EnterScope()</code>, <code>IsHeldByCurrentThread</code>. Ye bhi <b>re-entrant</b> hai aur thread-affine hai (Monitor jaisa).</li>
+      <li class="step">Trap: agar <code>Lock</code> ko <code>object</code> mein cast karke lock kiya (<code>object o = _lock; lock (o)</code>) to compiler purana Monitor path use karega. C# isliye warning deta hai (CS9216). Hamesha <code>Lock</code> type ke variable pe hi lock karo.</li>
+      <li class="step">Migration easy hai: <code>private readonly object _sync = new();</code> ko <code>private readonly Lock _sync = new();</code> kar do. Baaki <code>lock</code> code same rahega (agar Monitor.Wait/Pulse use nahi ho raha).</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Wait/Pulse nahi hai</b><code>Lock</code> type mein <code>Monitor.Wait/Pulse</code> jaisa condition-variable support nahi hai. Wo chahiye to purana <code>object</code> + Monitor rakho (ya better, <code>Channel&lt;T&gt;</code> / <code>SemaphoreSlim</code> use karo).</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Monitor.TryEnter (timeout) aur Wait/Pulse</h2>
+    <p class="step"><code>lock</code> hamesha ke liye wait karta hai. Agar "2 second mein lock nahi mila to chhod do" chahiye, to <code>Monitor.TryEnter</code> use karo. Ye <b>deadlock se bachne ka safety net</b> hai.</p>
+<pre class="step"><code><span class="kw">bool</span> taken = <span class="kw">false</span>;
+<span class="kw">try</span>
+{
+    <span class="ty">Monitor</span>.TryEnter(_sync, <span class="ty">TimeSpan</span>.FromSeconds(2), <span class="kw">ref</span> taken);
+    <span class="kw">if</span> (!taken)
+    {
+        _logger.LogWarning(<span class="st">"Lock 2s mein nahi mila, possible contention/deadlock"</span>);
+        <span class="kw">return false</span>;                                <span class="cm">// fail fast, hang nahi</span>
+    }
+    <span class="cm">// critical section</span>
+    <span class="kw">return true</span>;
+}
+<span class="kw">finally</span>
+{
+    <span class="kw">if</span> (taken) <span class="ty">Monitor</span>.Exit(_sync);
+}</code></pre>
+    <p class="step"><b>Monitor.Wait / Pulse</b> = condition variable. Lock ke andar <code>Wait</code> karne se lock <b>temporarily chhoot jaata hai</b> aur thread so jaata hai, jab tak koi <code>Pulse</code> na kare. Classic producer-consumer:</p>
+<pre class="step"><code><span class="cm">// Consumer</span>
+<span class="kw">lock</span> (_sync)
+{
+    <span class="kw">while</span> (_queue.Count == 0)     <span class="cm">// ✅ while, if nahi (jaagne tak doosra consumer item le gaya ho sakta hai)</span>
+        <span class="ty">Monitor</span>.Wait(_sync);       <span class="cm">// lock release + sleep, jaagne pe lock wapas leta hai</span>
+    <span class="kw">return</span> _queue.Dequeue();
+}
+
+<span class="cm">// Producer</span>
+<span class="kw">lock</span> (_sync)
+{
+    _queue.Enqueue(item);
+    <span class="ty">Monitor</span>.Pulse(_sync);          <span class="cm">// ek waiting thread ko jagao (PulseAll = sabko)</span>
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Modern code mein</b>Wait/Pulse low-level hai aur galti karna aasaan. Interview mein concept batao, lekin production ke liye <code>Channel&lt;T&gt;</code> ya <code>BlockingCollection&lt;T&gt;</code> suggest karo. Wait/Pulse lock ke bahar call kiya to <code>SynchronizationLockException</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ <code>await</code> lock ke andar? Nahi! → SemaphoreSlim (async lock)</h2>
+    <p class="step"><code>lock</code> body mein <code>await</code> likha to compile error: <b>CS1996: Cannot await in the body of a lock statement</b>.</p>
+    <p class="step">Kyun? Monitor <b>thread-affine</b> hai. <code>await</code> ke baad continuation <b>kisi aur thread</b> pe chal sakta hai, aur wo thread Exit nahi kar sakta (owner nahi hai). Saath hi, await ke dauran lock pakad ke rakhna lambi blocking banata hai. Compiler isliye pehle hi rok deta hai.</p>
+<pre class="step"><code><span class="kw">lock</span> (_sync)
+{
+    <span class="kw">await</span> _db.SaveChangesAsync();   <span class="cm">// ❌ CS1996</span>
+}
+
+<span class="cm">// ✅ Async lock: SemaphoreSlim(1, 1)</span>
+<span class="kw">private readonly</span> <span class="ty">SemaphoreSlim</span> _gate = <span class="kw">new</span>(1, 1);   <span class="cm">// initial 1, max 1 = mutex jaisa</span>
+
+<span class="kw">public async</span> <span class="ty">Task</span> SaveAsync(<span class="ty">CancellationToken</span> ct)
+{
+    <span class="kw">await</span> _gate.WaitAsync(ct);      <span class="cm">// slot nahi mila? thread block NAHI, await hota hai</span>
+    <span class="kw">try</span>
+    {
+        <span class="kw">await</span> _db.SaveChangesAsync(ct);   <span class="cm">// ✅ andar await allowed</span>
+    }
+    <span class="kw">finally</span>
+    {
+        _gate.Release();              <span class="cm">// ⚠️ finally mein, warna exception pe permanent lock</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ WaitAsync try ke BAHAR</b><code>await _gate.WaitAsync()</code> ko <code>try</code> ke <b>pehle</b> likho. Agar andar likha aur WaitAsync cancel/fail hua, to <code>finally</code> bina slot liye <code>Release()</code> kar dega → count galat badh jaayega (ya <code>SemaphoreFullException</code>).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant ka token system</b><code>lock</code> = log darwaze pe <b>khade</b> rehte hain (thread blocked). <code>SemaphoreSlim.WaitAsync</code> = token le ke <b>baith jao</b>, number aayega to bulaa lenge. Beech mein waiter (thread) doosre kaam kar sakta hai.</div>
+    <div class="demo step" data-onshow="playAsyncLock">
+      <span class="tag">ANIMATION · SemaphoreSlim(1,1).WaitAsync</span>
+      <div class="stage">
+        <div class="zone" id="alQZone"><h4>⏳ Waiters</h4><div id="alQ"></div></div>
+        <div class="zone" id="alInZone"><h4>🔐 Andar (1 slot)</h4><div id="alIn"><span class="muted">khaali</span></div></div>
+        <div class="zone"><h4>✅ Done</h4><div id="alDone"></div></div>
+      </div>
+      <div class="meters">
+        <div class="meter" id="alCntM">CurrentCount<b id="alCnt">1</b></div>
+        <div class="meter" id="alBlkM">Blocked threads<b id="alBlk">0</b></div>
+        <div class="meter" id="alFreeM">Free pool threads (of 4)<b id="alFree">4</b></div>
+      </div>
+      <div class="center"><button onclick="playAsyncLock('async')">▶ WaitAsync (async)</button><button class="danger" onclick="playAsyncLock('sync')">▶ Wait() (blocking) compare</button></div>
+      <div class="log" id="alLog">// 3 requests ek saath aane wali hain...</div>
+    </div>
+    <ul>
+      <li class="step">Async mode mein waiters ke paas koi thread nahi hai, sirf ek pending <code>Task</code>. Thread pool free rehta hai → <b>thread pool starvation nahi</b>.</li>
+      <li class="step">SemaphoreSlim ki <b>thread affinity nahi</b> hai: koi bhi thread <code>Release()</code> kar sakta hai. Isliye await ke paar kaam karta hai (aur galti se double Release bhi ho sakta hai, dhyan rakho).</li>
+      <li class="step"><b>Re-entrant NAHI hai</b>: same flow ne dobara <code>WaitAsync</code> kiya to khud se hi atak jaayega (self-deadlock). Monitor/Lock re-entrant hain, SemaphoreSlim nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Mutex: process ke bahar bhi lock</h2>
+    <p class="step"><code>Mutex</code> ek <b>OS kernel object</b> hai. Iska asli fayda: <b>named mutex</b> ko <b>alag-alag processes</b> share kar sakte hain. Kimat: har acquire/release kernel transition, isliye Monitor se kaafi slow (microseconds).</p>
+<pre class="step"><code><span class="cm">// 🖥️ Single-instance app: dusri copy chalu hi na ho</span>
+<span class="kw">using var</span> mutex = <span class="kw">new</span> <span class="ty">Mutex</span>(initiallyOwned: <span class="kw">true</span>, <span class="st">@"Global\MyCompany.InvoiceTool"</span>, <span class="kw">out bool</span> createdNew);
+<span class="kw">if</span> (!createdNew)
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">"App pehle se chal rahi hai!"</span>);
+    <span class="kw">return</span>;
+}
+RunApp();   <span class="cm">// process khatam → mutex release</span>
+
+<span class="cm">// 🔁 Do processes ek hi file update karein</span>
+<span class="kw">using var</span> m = <span class="kw">new</span> <span class="ty">Mutex</span>(<span class="kw">false</span>, <span class="st">@"Global\ReportFileLock"</span>);
+<span class="kw">try</span> { m.WaitOne(); }                         <span class="cm">// owner thread mar gaya bina Release ke?</span>
+<span class="kw">catch</span> (<span class="ty">AbandonedMutexException</span>) { <span class="cm">/* lock mil gaya, par data check karo */</span> }
+<span class="kw">try</span> { <span class="ty">File</span>.AppendAllText(path, line); }
+<span class="kw">finally</span> { m.ReleaseMutex(); }</code></pre>
+    <ul>
+      <li class="step"><code>Global\</code> prefix = Windows pe saare user sessions mein visible. <code>Local\</code> (default) = sirf current session. Named mutex Linux/macOS pe bhi .NET Core se supported hai.</li>
+      <li class="step">Mutex bhi <b>thread-affine</b> hai: jis thread ne WaitOne kiya, wahi <code>ReleaseMutex()</code> karega. Isliye async code ke saath (await ke paar) use mat karo.</li>
+      <li class="step">Owner thread bina release kiye mar gaya → agla waiter <code>AbandonedMutexException</code> ke saath lock paata hai. Matlab "lock mila, lekin shared data adha-likha ho sakta hai".</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Mutex distributed lock nahi hai</b>Named Mutex sirf <b>ek hi machine</b> ke processes ke beech kaam karta hai. App Service pe 3 instances hain? Wahan Mutex bekaar hai, distributed lock chahiye (Deep Dive 6).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Semaphore vs SemaphoreSlim: "N log ek saath"</h2>
+    <p class="step">Lock = ek time pe <b>1</b>. Semaphore = ek time pe <b>N</b>. Use case: <b>throttling</b>, jaise external API pe ek saath max 3 calls, ya DB pe max 10 heavy reports.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Parking with 3 slots</b>Gate pe guard ke paas 3 tokens hain. Gaadi aayi, token mila, andar. Tokens khatam? Bahar line. Koi gaadi nikli, token wapas, agli andar. <code>CurrentCount</code> = guard ke paas bache tokens.</div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">PaymentGatewayClient</span>(<span class="ty">HttpClient</span> http)
+{
+    <span class="kw">private static readonly</span> <span class="ty">SemaphoreSlim</span> _throttle = <span class="kw">new</span>(3, 3);   <span class="cm">// max 3 concurrent calls</span>
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; ChargeAsync(<span class="kw">string</span> orderId, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">await</span> _throttle.WaitAsync(ct);
+        <span class="kw">try</span>
+        {
+            <span class="kw">var</span> res = <span class="kw">await</span> http.PostAsync(<span class="st">$"/charge/{orderId}"</span>, <span class="kw">null</span>, ct);
+            <span class="kw">return await</span> res.Content.ReadAsStringAsync(ct);
+        }
+        <span class="kw">finally</span> { _throttle.Release(); }
+    }
+}
+<span class="cm">// 100 orders: await Task.WhenAll(orders.Select(o =&gt; client.ChargeAsync(o.Id, ct)));</span>
+<span class="cm">// → kabhi bhi 3 se zyada HTTP calls in-flight nahi</span></code></pre>
+    <div class="demo step" data-onshow="playThrottle">
+      <span class="tag">ANIMATION · SemaphoreSlim(3,3) throttle</span>
+      <div class="stage">
+        <div class="zone" id="thQZone"><h4>⏳ Queue (WaitAsync pending)</h4><div id="thQ"></div></div>
+        <div class="zone" id="thSZone"><h4>🅿️ Slots (max 3)</h4><div id="thS"></div></div>
+        <div class="zone"><h4>✅ Completed</h4><div id="thD"></div></div>
+      </div>
+      <div class="meters"><div class="meter" id="thCntM">CurrentCount<b id="thCnt">3</b></div><div class="meter" id="thMaxM">Max in-flight dekha<b id="thMax">0</b></div></div>
+      <div class="center"><button onclick="playThrottle()">▶ 8 API calls bhejo</button></div>
+      <div class="log" id="thLog">// 8 calls ready...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>Semaphore</code></th><th><code>SemaphoreSlim</code></th></tr>
+        <tr><td>Kahan rehta hai</td><td>OS kernel object</td><td>Managed, user-mode (zarurat pe hi kernel wait)</td></tr>
+        <tr><td>Cross-process (named)</td><td>Haan (named semaphores sirf Windows pe)</td><td>Nahi, sirf ek process</td></tr>
+        <tr><td>Async (<code>WaitAsync</code>)</td><td>Nahi</td><td>Haan ✅</td></tr>
+        <tr><td>Speed</td><td>Slow (µs, kernel call)</td><td>Fast (uncontended mein nanoseconds)</td></tr>
+        <tr><td>Thread affinity</td><td>Nahi</td><td>Nahi</td></tr>
+        <tr><td>Kab use</td><td>Machine-level limit, kai processes</td><td>99% cases: in-process throttle / async lock</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ ReaderWriterLockSlim: bahut readers, ek writer</h2>
+    <p class="step">Jab data <b>bahut zyada padha</b> jaata hai aur <b>kabhi-kabhi likha</b> (config cache, price list), to normal lock readers ko bhi line mein khada kar deta hai. <code>ReaderWriterLockSlim</code> mein <b>kai readers ek saath</b> andar ja sakte hain, lekin writer akela jaata hai.</p>
+<pre class="step"><code><span class="kw">private readonly</span> <span class="ty">ReaderWriterLockSlim</span> _rw = <span class="kw">new</span>();   <span class="cm">// default: LockRecursionPolicy.NoRecursion</span>
+<span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">decimal</span>&gt; _prices = <span class="kw">new</span>();
+
+<span class="kw">public decimal</span>? Get(<span class="kw">string</span> sku)
+{
+    _rw.EnterReadLock();                 <span class="cm">// kai threads ek saath ✅</span>
+    <span class="kw">try</span> { <span class="kw">return</span> _prices.TryGetValue(sku, <span class="kw">out var</span> p) ? p : <span class="kw">null</span>; }
+    <span class="kw">finally</span> { _rw.ExitReadLock(); }
+}
+
+<span class="kw">public void</span> Set(<span class="kw">string</span> sku, <span class="kw">decimal</span> price)
+{
+    _rw.EnterWriteLock();                <span class="cm">// sab readers nikal jaayein, phir akela</span>
+    <span class="kw">try</span> { _prices[sku] = price; }
+    <span class="kw">finally</span> { _rw.ExitWriteLock(); }
+}
+<span class="cm">// EnterUpgradeableReadLock(): padho, zarurat pade to write lock mein upgrade (ek time pe ek hi upgradeable)</span></code></pre>
+    <div class="demo step" data-onshow="playRwLock">
+      <span class="tag">ANIMATION · ReaderWriterLockSlim</span>
+      <div class="stage">
+        <div class="zone" id="rwQZone"><h4>⏳ Waiting</h4><div id="rwQ"></div></div>
+        <div class="zone" id="rwInZone"><h4>📖 Andar</h4><div id="rwIn"><span class="muted">khaali</span></div></div>
+        <div class="zone"><h4>🚶 Bahar nikle</h4><div id="rwOut"></div></div>
+      </div>
+      <div class="meters"><div class="meter" id="rwRM">CurrentReadCount<b id="rwR">0</b></div><div class="meter" id="rwWM">IsWriteLockHeld<b id="rwW">false</b></div></div>
+      <div class="center"><button onclick="playRwLock()">▶ Phir se chalao</button></div>
+      <div class="log" id="rwLog">// Readers aur writer aane wale hain...</div>
+    </div>
+    <ul>
+      <li class="step">Writer wait kar raha ho to <b>naye readers bhi ruk jaate hain</b> (writer starvation se bachne ke liye). Animation mein R4 isi wajah se ruka.</li>
+      <li class="step"><b>Async support nahi</b> (thread-affine, await ke paar mat le jaao). Aur ye <code>IDisposable</code> hai. Purana <code>ReaderWriterLock</code> (bina Slim) mat use karo.</li>
+      <li class="step">Fayda tabhi jab reads <b>bahut zyada</b> aur critical section thoda lamba ho. Chhote operations pe iska overhead plain <code>lock</code> se zyada pad sakta hai. Read-heavy cache ke liye aksar <b>immutable snapshot swap</b> ya <code>ConcurrentDictionary</code> behtar hai. Measure karo!</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ Interlocked: lock-free atomic operations</h2>
+    <p class="step"><code>Interlocked</code> class CPU ki <b>atomic instructions</b> (x86 pe <code>lock xadd</code>, <code>lock cmpxchg</code>) use karti hai. Ek variable pe simple operation ho to lock ki zarurat hi nahi. Ye <b>full memory barrier</b> bhi lagata hai.</p>
+<pre class="step"><code><span class="kw">private int</span> _hits;
+<span class="kw">private long</span> _bytes;
+<span class="kw">private int</span> _initialized;   <span class="cm">// 0 = nahi, 1 = haan</span>
+
+<span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> _hits);              <span class="cm">// atomic ++, naya value return</span>
+<span class="ty">Interlocked</span>.Add(<span class="kw">ref</span> _bytes, payload.Length);     <span class="cm">// atomic +=</span>
+<span class="kw">long</span> snapshot = <span class="ty">Interlocked</span>.Read(<span class="kw">ref</span> _bytes);   <span class="cm">// 32-bit process pe long ka torn read se bachao</span>
+<span class="kw">int</span> old = <span class="ty">Interlocked</span>.Exchange(<span class="kw">ref</span> _hits, 0);   <span class="cm">// atomic "value lo aur reset karo" (metrics flush)</span>
+
+<span class="cm">// Run-once guard: sirf pehla thread jeetega</span>
+<span class="kw">if</span> (<span class="ty">Interlocked</span>.CompareExchange(<span class="kw">ref</span> _initialized, 1, 0) == 0)
+    StartBackgroundJob();</code></pre>
+    <p class="step"><b>CompareExchange (CAS)</b> = "agar value abhi bhi <code>expected</code> hai to <code>new</code> likh do, warna kuch mat karo, aur jo asli value thi wo return karo". Isse koi bhi custom atomic update bana sakte ho, <b>CAS loop</b> se:</p>
+<pre class="step"><code><span class="cm">// Atomic "max" update: lock ke bina</span>
+<span class="kw">private int</span> _maxLatencyMs;
+
+<span class="kw">public void</span> Record(<span class="kw">int</span> latency)
+{
+    <span class="kw">int</span> current = <span class="ty">Volatile</span>.Read(<span class="kw">ref</span> _maxLatencyMs);
+    <span class="kw">while</span> (latency &gt; current)
+    {
+        <span class="kw">int</span> seen = <span class="ty">Interlocked</span>.CompareExchange(<span class="kw">ref</span> _maxLatencyMs, latency, current);
+        <span class="kw">if</span> (seen == current) <span class="kw">break</span>;   <span class="cm">// ✅ hum jeet gaye</span>
+        current = seen;                  <span class="cm">// 🔁 kisi aur ne beech mein badla, latest value se retry</span>
+    }
+}</code></pre>
+    <div class="demo step" data-onshow="playCounterRace">
+      <span class="tag">ANIMATION · count++ vs Interlocked vs CAS</span>
+      <div class="stage">
+        <div class="zone" id="crT1"><h4>🧵 Thread 1</h4><div id="crT1r"></div></div>
+        <div class="zone" id="crMem"><h4>🧠 Memory: count</h4><b id="crVal" style="font-size:1.8rem">0</b></div>
+        <div class="zone" id="crT2"><h4>🧵 Thread 2</h4><div id="crT2r"></div></div>
+      </div>
+      <div class="center"><button class="danger" onclick="playCounterRace('race')">▶ count++ (race)</button><button class="ok" onclick="playCounterRace('interlocked')">▶ Interlocked.Increment</button><button class="alt" onclick="playCounterRace('cas')">▶ CAS loop</button></div>
+      <div class="log" id="crLog">// Dono threads ek-ek baar increment karenge. Expected = 2</div>
+    </div>
+    <ul>
+      <li class="step"><b>Limit</b>: Interlocked sirf <b>ek memory location</b> ko atomic bana sakta hai. Do fields (jaise <code>balance</code> aur <code>lastUpdated</code>) ek saath consistent chahiye? Wahan lock chahiye (ya dono ko ek immutable object mein daal ke reference swap karo).</li>
+      <li class="step"><b>Lock-free</b> ka matlab "free" nahi hai: heavy contention mein CAS loop baar-baar retry karta hai aur cache line threads ke beech ping-pong karti hai. Lekin koi thread block nahi hota aur deadlock possible nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ Concurrent collections</h2>
+    <p class="step"><code>System.Collections.Concurrent</code> ke collections andar se fine-grained locks ya lock-free techniques use karte hain. Har single operation thread-safe hai, lekin <b>do operations ka combination</b> automatically atomic nahi.</p>
+<pre class="step"><code><span class="kw">var</span> dict = <span class="kw">new</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;();
+
+dict.TryAdd(<span class="st">"a"</span>, 1);
+dict.AddOrUpdate(<span class="st">"a"</span>, addValue: 1, updateValueFactory: (k, old) =&gt; old + 1);   <span class="cm">// word count ✅</span>
+<span class="kw">int</span> v = dict.GetOrAdd(<span class="st">"b"</span>, k =&gt; ExpensiveLoad(k));
+dict.TryUpdate(<span class="st">"a"</span>, newValue: 10, comparisonValue: 2);   <span class="cm">// CAS jaisa: sirf agar abhi 2 hai</span>
+dict.TryRemove(<span class="st">"a"</span>, <span class="kw">out var</span> removed);
+
+<span class="cm">// ❌ Ye atomic NAHI hai (do alag calls ke beech race):</span>
+<span class="kw">if</span> (!dict.ContainsKey(k)) dict[k] = Load(k);</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ GetOrAdd ka factory do baar chal sakta hai!</b><code>GetOrAdd(key, valueFactory)</code> mein factory <b>lock ke bahar</b> chalti hai. Do threads ek saath missing key maangein to <b>dono ki factory chal sakti hai</b>. Dictionary mein value ek hi jaayegi (jo pehle publish hui) aur dono ko wahi milegi, lekin expensive kaam (DB call, HttpClient banana) do baar ho gaya. <code>AddOrUpdate</code> ke delegates bhi multiple baar chal sakte hain, isliye unme side effects mat daalo.</div>
+<pre class="step"><code><span class="cm">// ✅ Lazy&lt;T&gt; trick: factory chahe 2 baar chale, wo sirf sasta Lazy wrapper banati hai</span>
+<span class="kw">private readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Lazy</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">Tenant</span>&gt;&gt;&gt; _tenants = <span class="kw">new</span>();
+
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Tenant</span>&gt; GetTenantAsync(<span class="kw">string</span> id) =&gt;
+    _tenants.GetOrAdd(id, key =&gt; <span class="kw">new</span> <span class="ty">Lazy</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">Tenant</span>&gt;&gt;(
+        () =&gt; LoadTenantFromDbAsync(key),
+        <span class="ty">LazyThreadSafetyMode</span>.ExecutionAndPublication)).Value;
+<span class="cm">// Dictionary mein sirf EK Lazy jeetega → .Value sirf usi ka chalega → DB call exactly ek baar</span>
+<span class="cm">// ⚠️ Task fail hua to wo failed Task cache rahega: catch karke TryRemove karna padega</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Collection</th><th>Kya hai</th><th>Kab use</th></tr>
+        <tr><td><code>ConcurrentDictionary</code></td><td>Striped locks for writes, lock-free reads</td><td>Shared cache, counters per key</td></tr>
+        <tr><td><code>ConcurrentQueue</code></td><td>FIFO, lock-free</td><td>Producer-consumer, work items</td></tr>
+        <tr><td><code>ConcurrentStack</code></td><td>LIFO, lock-free</td><td>Object pool jaisa reuse</td></tr>
+        <tr><td><code>ConcurrentBag</code></td><td>Unordered, har thread ki apni local list</td><td>Jab same thread add aur take dono kare (pooling). General queue ke liye nahi</td></tr>
+        <tr><td><code>BlockingCollection</code> / <code>Channel&lt;T&gt;</code></td><td>Bounded + wait for items</td><td>Pipelines. Async code mein Channel prefer karo</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Hidden cost</b><code>ConcurrentDictionary.Count</code>, <code>IsEmpty</code> (purane versions), <code>ToArray()</code>, <code>Keys</code> andar se <b>saare locks</b> le lete hain. Hot path mein baar-baar <code>Count</code> mat padho.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣4️⃣ Deadlock: do log, do chaabiyan, dono atke</h2>
+    <p class="step"><b>Deadlock</b> = do (ya zyada) threads ek-doosre ka pakda hua lock maang rahe hain, aur koi chhodne ko taiyaar nahi. Program <b>hang</b>, CPU 0%, koi exception nahi.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Sankri gali mein do gaadiyan</b>Ek gaadi aadhi gali mein, doosri saamne se aadhi gali mein. Dono kehte hain "pehle tum peeche ho". Koi peeche nahi hota. Bas, traffic jam forever.</div>
+<pre class="step"><code><span class="cm">// Bank transfer: classic deadlock</span>
+<span class="kw">void</span> Transfer(<span class="ty">Account</span> from, <span class="ty">Account</span> to, <span class="kw">decimal</span> amt)
+{
+    <span class="kw">lock</span> (from.Sync)          <span class="cm">// T1: lock(A)       T2: lock(B)</span>
+    {
+        <span class="kw">lock</span> (to.Sync)        <span class="cm">// T1: wait B 🔒     T2: wait A 🔒  → 💀</span>
+        {
+            from.Balance -= amt;
+            to.Balance += amt;
+        }
+    }
+}
+<span class="cm">// T1: Transfer(A, B)   T2: Transfer(B, A)   ek saath → deadlock</span></code></pre>
+    <div class="demo step" data-onshow="playDeadlock">
+      <span class="tag">ANIMATION · lock ordering</span>
+      <div class="stage">
+        <div class="zone" id="dlT1"><h4>🧵 T1: Transfer(A→B)</h4><div id="dlT1s"></div></div>
+        <div class="zone" id="dlLA"><h4>🔒 Lock A</h4><div id="dlA"><span class="muted">free</span></div></div>
+        <div class="zone" id="dlLB"><h4>🔒 Lock B</h4><div id="dlB"><span class="muted">free</span></div></div>
+        <div class="zone" id="dlT2"><h4>🧵 T2: Transfer(B→A)</h4><div id="dlT2s"></div></div>
+      </div>
+      <div class="center"><button class="danger" onclick="playDeadlock('deadlock')">▶ Deadlock dekho</button><button class="ok" onclick="playDeadlock('order')">▶ Fix: lock ordering</button></div>
+      <div class="log" id="dlLog">// T1 aur T2 ek saath start honge...</div>
+    </div>
+    <p class="step">Deadlock ke liye 4 conditions (Coffman) <b>saath</b> chahiye: mutual exclusion, hold-and-wait, no preemption, circular wait. Koi ek tod do, deadlock khatam. Practical tareeke:</p>
+<pre class="step"><code><span class="cm">// ✅ Fix 1: Lock ordering. Hamesha chhoti Id wala lock pehle</span>
+<span class="kw">var</span> (first, second) = from.Id &lt; to.Id ? (from, to) : (to, from);
+<span class="kw">lock</span> (first.Sync)
+<span class="kw">lock</span> (second.Sync)
+{
+    from.Balance -= amt;
+    to.Balance += amt;
+}
+
+<span class="cm">// ✅ Fix 2: Timeout. Mila nahi to chhodo, log karo, retry/back-off</span>
+<span class="kw">if</span> (!<span class="ty">Monitor</span>.TryEnter(second.Sync, <span class="ty">TimeSpan</span>.FromMilliseconds(500))) { <span class="cm">/* release first, retry */</span> }</code></pre>
+    <ul>
+      <li class="step"><b>Lock ke andar external code mat bulao</b>: events, callbacks, virtual methods, logger sinks, <code>Task.Wait()</code>. Pata nahi wo andar kaunsa lock le le.</li>
+      <li class="step"><b>Lock chhota rakho</b>: andar sirf shared state ka update. I/O, HTTP, DB, heavy compute bahar. Kam locks ek saath pakdo (ideally ek).</li>
+      <li class="step"><b>Async deadlock</b> alag cheez hai: <code>.Result</code>/<code>.Wait()</code> on async code + SynchronizationContext (Topic 01). Wahan lock dikhta bhi nahi, phir bhi hang.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣5️⃣ Saare primitives: ek table mein</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Primitive</th><th>Scope</th><th>Async?</th><th>Cross-process?</th><th>Re-entrant?</th><th>Approx cost</th><th>Use case</th></tr>
+        <tr><td><code>lock</code> / Monitor</td><td>In-process</td><td>Nahi</td><td>Nahi</td><td>Haan</td><td>~20 ns uncontended</td><td>Default choice for sync code</td></tr>
+        <tr><td><code>Lock</code> (.NET 9)</td><td>In-process</td><td>Nahi</td><td>Nahi</td><td>Haan</td><td>Monitor se thoda kam</td><td>New code mein lock object</td></tr>
+        <tr><td><code>SemaphoreSlim</code></td><td>In-process</td><td>Haan ✅</td><td>Nahi</td><td>Nahi</td><td>~20-50 ns uncontended</td><td>Async lock (1,1), throttling (N)</td></tr>
+        <tr><td><code>Semaphore</code></td><td>Machine</td><td>Nahi</td><td>Haan (named, Windows)</td><td>Nahi</td><td>~µs (kernel)</td><td>Cross-process limit</td></tr>
+        <tr><td><code>Mutex</code></td><td>Machine</td><td>Nahi</td><td>Haan (named)</td><td>Haan</td><td>~1 µs+ (kernel)</td><td>Single-instance app, shared file</td></tr>
+        <tr><td><code>ReaderWriterLockSlim</code></td><td>In-process</td><td>Nahi</td><td>Nahi</td><td>Optional</td><td>Monitor se zyada</td><td>Read-heavy, lamba read section</td></tr>
+        <tr><td><code>SpinLock</code></td><td>In-process</td><td>Nahi</td><td>Nahi</td><td>Nahi</td><td>Bahut kam (agar wait chhota)</td><td>Ultra-short sections, low-level libs</td></tr>
+        <tr><td><code>Interlocked</code></td><td>Ek variable</td><td>N/A (non-blocking)</td><td>Nahi</td><td>N/A</td><td>~few ns uncontended</td><td>Counters, flags, CAS</td></tr>
+        <tr><td>Concurrent*</td><td>Collection</td><td>N/A</td><td>Nahi</td><td>N/A</td><td>Operation pe depend</td><td>Shared cache/queue</td></tr>
+        <tr><td>Distributed lock</td><td>Cluster</td><td>Haan</td><td>Haan (multi-machine)</td><td>Nahi</td><td>~ms (network)</td><td>Scaled-out apps, cron jobs</td></tr>
+      </table>
+    </div>
+    <p class="step">⏱️ <b>Numbers approximate hain</b> (hardware, contention, runtime version pe depend). Yaad rakhne ka order: <b>Interlocked (few ns) &lt; uncontended lock (~20 ns) &lt; kernel Mutex/Semaphore (~µs) &lt; contended lock with context switch (µs) &lt; distributed lock (ms)</b>.</p>
+    <div class="box tip step"><b class="lbl">💡 Asli dushman contention hai</b>Uncontended lock bahut sasta hai. Mehnga tab hota hai jab threads line mein khade hon: context switch (kai µs), cache misses. Isliye "lock slow hai" kehne se pehle profiler/benchmark dekho.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣6️⃣ Real ASP.NET Core examples</h2>
+    <p class="step"><b>Example 1: Cache stampede</b>. Cache expire hua aur ek saath 500 requests aayi. Sab ne DB hit kiya → DB down. Fix: <b>SemaphoreSlim + double check</b>, taaki sirf ek request refresh kare, baaki usi ka result use karein.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ProductCatalogCache</span>(<span class="ty">IMemoryCache</span> cache, <span class="ty">IProductRepository</span> repo)
+{
+    <span class="kw">private readonly</span> <span class="ty">SemaphoreSlim</span> _refresh = <span class="kw">new</span>(1, 1);   <span class="cm">// singleton service mein</span>
+    <span class="kw">private const string</span> Key = <span class="st">"catalog:v1"</span>;
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Product</span>&gt;&gt; GetAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">if</span> (cache.TryGetValue(Key, <span class="kw">out</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">Product</span>&gt;? hit)) <span class="kw">return</span> hit!;   <span class="cm">// fast path, no lock</span>
+
+        <span class="kw">await</span> _refresh.WaitAsync(ct);
+        <span class="kw">try</span>
+        {
+            <span class="kw">if</span> (cache.TryGetValue(Key, <span class="kw">out</span> hit)) <span class="kw">return</span> hit!;   <span class="cm">// 🔁 double check: kisi ne abhi bhar diya?</span>
+            <span class="kw">var</span> fresh = <span class="kw">await</span> repo.GetAllAsync(ct);              <span class="cm">// sirf EK request DB jaayegi</span>
+            cache.Set(Key, fresh, <span class="ty">TimeSpan</span>.FromMinutes(5));
+            <span class="kw">return</span> fresh;
+        }
+        <span class="kw">finally</span> { _refresh.Release(); }
+    }
+}
+<span class="cm">// builder.Services.AddSingleton&lt;ProductCatalogCache&gt;();</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Library option</b><code>HybridCache</code> (<code>Microsoft.Extensions.Caching.Hybrid</code>, .NET 9 era) ka <code>GetOrCreateAsync</code> same-key requests ke liye built-in stampede protection deta hai. Per-key lock chahiye to <code>ConcurrentDictionary&lt;string, SemaphoreSlim&gt;</code> pattern bhi common hai (cleanup ka dhyan rakho).</div>
+    <p class="step"><b>Example 2: Singleton counter</b>. Singleton service saari requests mein shared hai, isliye uske fields pe <code>++</code> race hai. <code>Interlocked</code> perfect fit:</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">RequestStats</span>
+{
+    <span class="kw">private long</span> _total, _errors;
+    <span class="kw">public void</span> Hit(<span class="kw">bool</span> failed)
+    {
+        <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> _total);
+        <span class="kw">if</span> (failed) <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> _errors);
+    }
+    <span class="kw">public</span> (<span class="kw">long</span> Total, <span class="kw">long</span> Errors) Snapshot() =&gt;
+        (<span class="ty">Interlocked</span>.Read(<span class="kw">ref</span> _total), <span class="ty">Interlocked</span>.Read(<span class="kw">ref</span> _errors));   <span class="cm">// dono alag-alag atomic, saath mein nahi</span>
+}
+
+builder.Services.AddSingleton&lt;<span class="ty">RequestStats</span>&gt;();
+app.Use(<span class="kw">async</span> (ctx, next) =&gt;
+{
+    <span class="kw">var</span> stats = ctx.RequestServices.GetRequiredService&lt;<span class="ty">RequestStats</span>&gt;();
+    <span class="kw">try</span> { <span class="kw">await</span> next(ctx); stats.Hit(ctx.Response.StatusCode &gt;= 500); }
+    <span class="kw">catch</span> { stats.Hit(<span class="kw">true</span>); <span class="kw">throw</span>; }
+});</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ DI lifetime yaad rakho</b>Scoped/Transient service mein instance-level <code>SemaphoreSlim</code> har request ka alag hoga = koi protection nahi. Lock ko wahan rakho jahan shared state hai: <b>singleton</b> ya <code>static</code>. Aur DbContext kabhi thread-safe nahi hai: ek DbContext pe parallel queries = exception.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: <code>volatile</code> aur memory model</h2>
+    <p class="step">CPU aur JIT performance ke liye reads/writes <b>reorder</b> kar sakte hain ya value ko <b>register mein cache</b> kar sakte hain. Single thread mein ye invisible hai, multi-thread mein bug.</p>
+<pre class="step"><code><span class="kw">private bool</span> _stop;   <span class="cm">// ❌ Release build mein loop kabhi khatam na ho, ye possible hai</span>
+<span class="kw">void</span> Worker() { <span class="kw">while</span> (!_stop) { <span class="cm">/* kaam */</span> } }   <span class="cm">// JIT ne _stop ek baar padh ke hoist kar diya</span>
+
+<span class="kw">private volatile bool</span> _stop2;   <span class="cm">// ✅ har baar memory se fresh read (acquire), write = release</span>
+
+<span class="cm">// Field volatile nahi bana sakte? Explicit API:</span>
+<span class="ty">Volatile</span>.Write(<span class="kw">ref</span> _flag, <span class="kw">true</span>);
+<span class="kw">bool</span> f = <span class="ty">Volatile</span>.Read(<span class="kw">ref</span> _flag);</code></pre>
+    <ul>
+      <li class="step"><code>volatile</code> = <b>visibility + ordering</b> (acquire/release semantics). Ye <b>atomicity nahi deta</b>: <code>volatile int x; x++;</code> phir bhi race hai.</li>
+      <li class="step">Allowed types: reference types, <code>int</code>, <code>bool</code>, <code>float</code>, enums etc. <code>long</code>/<code>double</code> field volatile nahi ho sakti (CS0677), unke liye <code>Interlocked.Read</code>/<code>Volatile.Read</code>.</li>
+      <li class="step">Practical advice: stop-flag ke liye <code>CancellationToken</code> use karo. <code>volatile</code> sirf low-level lock-free code mein, aur wahan bhi <code>lock</code>/<code>Interlocked</code> zyada safe hai (dono full fence dete hain).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: SpinLock aur SpinWait</h2>
+    <p class="step"><b>Spinning</b> = thread sota nahi, loop mein ghoomta rehta hai "lock free hua? free hua?". Agar lock <b>kuch nanoseconds</b> mein free hone wala hai to context switch (µs) se sasta hai. Lamba wait hua to CPU jalta hai.</p>
+<pre class="step"><code><span class="kw">private</span> <span class="ty">SpinLock</span> _spin = <span class="kw">new</span>(enableThreadOwnerTracking: <span class="kw">false</span>);   <span class="cm">// ⚠️ readonly MAT banao (struct hai)</span>
+
+<span class="kw">bool</span> taken = <span class="kw">false</span>;
+<span class="kw">try</span>
+{
+    _spin.Enter(<span class="kw">ref</span> taken);
+    _tinyCounter++;                 <span class="cm">// bahut chhota kaam hi</span>
+}
+<span class="kw">finally</span> { <span class="kw">if</span> (taken) _spin.Exit(); }
+
+<span class="cm">// SpinWait: khud ka wait loop smart banao (pehle spin, phir yield, phir sleep)</span>
+<span class="kw">var</span> sw = <span class="kw">new</span> <span class="ty">SpinWait</span>();
+<span class="kw">while</span> (!<span class="ty">Volatile</span>.Read(<span class="kw">ref</span> _ready)) sw.SpinOnce();
+<span class="ty">SpinWait</span>.SpinUntil(() =&gt; _queue.Count &gt; 0, <span class="ty">TimeSpan</span>.FromMilliseconds(50));</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ SpinLock traps</b>(1) <b>Struct hai</b>: copy ho gaya (readonly field, by-value pass) to har copy alag lock. (2) <b>Re-entrant nahi</b>: same thread dobara Enter = deadlock (ya owner tracking ON pe exception). (3) Single-core ya lambe sections pe disaster. Monitor pehle se andar thoda spin karta hai, isliye app code mein SpinLock ki zarurat lagbhag kabhi nahi padti.</div>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"SpinLock tab jab critical section bahut chhota ho aur benchmark ne prove kiya ho ki Monitor bottleneck hai. Warna lock."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Immutability aur ImmutableInterlocked</h2>
+    <p class="step">Sabse best lock wo hai jo lagana hi na pade. <b>Immutable object</b> kabhi badalta nahi, to use kitne bhi threads padhein, safe hai. Update chahiye? Nayi copy banao aur <b>reference atomic swap</b> karo (copy-on-write).</p>
+<pre class="step"><code><span class="cm">// Read-heavy config/feature flags: readers ko kabhi lock nahi</span>
+<span class="kw">private</span> <span class="ty">ImmutableDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt; _flags = <span class="ty">ImmutableDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">bool</span>&gt;.Empty;
+
+<span class="kw">public bool</span> IsOn(<span class="kw">string</span> name) =&gt; <span class="ty">Volatile</span>.Read(<span class="kw">ref</span> _flags).GetValueOrDefault(name);   <span class="cm">// lock-free read</span>
+
+<span class="kw">public void</span> Set(<span class="kw">string</span> name, <span class="kw">bool</span> on) =&gt;
+    <span class="ty">ImmutableInterlocked</span>.AddOrUpdate(<span class="kw">ref</span> _flags, name, on, (_, _) =&gt; on);   <span class="cm">// andar CAS loop</span>
+
+<span class="cm">// Generic: koi bhi immutable transform atomic</span>
+<span class="ty">ImmutableInterlocked</span>.Update(<span class="kw">ref</span> _flags, d =&gt; d.Remove(<span class="st">"old-flag"</span>));
+
+<span class="cm">// Poora snapshot replace (refresh from DB)</span>
+<span class="ty">Interlocked</span>.Exchange(<span class="kw">ref</span> _flags, freshFromDb.ToImmutableDictionary());</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Trade-off</b>Reads super-fast aur consistent snapshot. Writes har baar naya object banate hain (allocation) aur contention pe CAS retry. Isliye <b>read-heavy, write-rare</b> data ke liye perfect. .NET 8 ka <code>FrozenDictionary</code> bhi "build once, read many" ke liye aur fast hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Lock granularity aur contention</h2>
+    <p class="step"><b>Coarse-grained</b> = ek bada lock sab kuch protect kare (simple, lekin sab line mein). <b>Fine-grained</b> = har hisse ka alag lock (zyada parallel, lekin complex aur deadlock risk).</p>
+<pre class="step"><code><span class="cm">// ❌ Lock ke andar I/O: sab threads 200ms ke liye line mein</span>
+<span class="kw">lock</span> (_sync)
+{
+    <span class="kw">var</span> data = _http.GetStringAsync(url).Result;   <span class="cm">// 💀 blocking I/O under lock</span>
+    _cache[url] = data;
+}
+
+<span class="cm">// ✅ Kaam bahar, lock sirf publish ke liye</span>
+<span class="kw">var</span> fresh = <span class="kw">await</span> _http.GetStringAsync(url);
+<span class="kw">lock</span> (_sync) { _cache[url] = fresh; }
+
+<span class="cm">// ✅ Lock striping: 16 locks, key ke hash se choose (ConcurrentDictionary andar se aisa hi karta hai)</span>
+<span class="kw">private readonly object</span>[] _stripes = <span class="ty">Enumerable</span>.Range(0, 16).Select(_ =&gt; <span class="kw">new object</span>()).ToArray();
+<span class="kw">object</span> LockFor(<span class="kw">string</span> key) =&gt; _stripes[(key.GetHashCode() &amp; <span class="kw">int</span>.MaxValue) % _stripes.Length];</code></pre>
+    <ul>
+      <li class="step"><b>Contention detect kaise karein</b>: <code>dotnet-counters monitor System.Runtime</code> mein <b>Monitor Lock Contention Count</b> dekho. Thread pool queue length badh rahi hai aur CPU kam? Locks/blocking pe shak karo. <code>dotnet-trace</code>/<code>dotnet-dump</code> (<code>clrstack</code>, <code>syncblk</code>) se kaun kis lock pe atka hai pata chalta hai.</li>
+      <li class="step">Contention kam karne ke tareeke: lock ke andar kam kaam, per-thread/partitioned data phir merge (jaise <code>Parallel.For</code> ka localInit), Interlocked, immutable snapshots, ya <code>Channel</code> se single-writer design.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Double-checked locking aur thread-safe lazy init</h2>
+    <p class="step">Problem: expensive object sirf <b>ek baar</b> banana hai, pehli zarurat pe, aur har call pe lock ka kharcha nahi dena.</p>
+<pre class="step"><code><span class="cm">// Double-checked locking (classic)</span>
+<span class="kw">private static volatile</span> <span class="ty">ExpensiveClient</span>? _instance;   <span class="cm">// volatile: half-constructed object publish na ho</span>
+<span class="kw">private static readonly object</span> _sync = <span class="kw">new</span>();
+
+<span class="kw">public static</span> <span class="ty">ExpensiveClient</span> Instance
+{
+    <span class="kw">get</span>
+    {
+        <span class="kw">if</span> (_instance <span class="kw">is null</span>)              <span class="cm">// 1st check: lock ke bina (fast path)</span>
+        {
+            <span class="kw">lock</span> (_sync)
+            {
+                <span class="kw">if</span> (_instance <span class="kw">is null</span>)      <span class="cm">// 2nd check: lock ke andar (kisi ne beech mein bana diya?)</span>
+                    _instance = <span class="kw">new</span> <span class="ty">ExpensiveClient</span>();
+            }
+        }
+        <span class="kw">return</span> _instance;
+    }
+}</code></pre>
+<pre class="step"><code><span class="cm">// ✅ Behtar: Lazy&lt;T&gt; (default mode = ExecutionAndPublication = factory exactly once)</span>
+<span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">ExpensiveClient</span>&gt; _lazy = <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">ExpensiveClient</span>());
+<span class="kw">public static</span> <span class="ty">ExpensiveClient</span> Instance =&gt; _lazy.Value;
+
+<span class="cm">// ✅ LazyInitializer: Lazy object allocate nahi karna (field pe seedha)</span>
+<span class="kw">private</span> <span class="ty">Report</span>? _report;
+<span class="kw">public</span> <span class="ty">Report</span> Report =&gt; <span class="ty">LazyInitializer</span>.EnsureInitialized(<span class="kw">ref</span> _report, () =&gt; BuildReport());
+<span class="cm">// ⚠️ is overload mein factory race pe 2 baar chal sakti hai (publish ek hi hoga)</span>
+<span class="cm">//    exactly-once chahiye: EnsureInitialized(ref target, ref initialized, ref syncLock, factory)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>LazyThreadSafetyMode</th><th>Factory kitni baar?</th><th>Kab</th></tr>
+        <tr><td><code>ExecutionAndPublication</code> (default)</td><td>Exactly 1 (andar lock)</td><td>Expensive / side-effect wali factory</td></tr>
+        <tr><td><code>PublicationOnly</code></td><td>Race pe kai baar, pehla jeetne wala publish</td><td>Sasti factory, lock avoid</td></tr>
+        <tr><td><code>None</code></td><td>Thread-safe nahi</td><td>Sirf single-thread</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Lazy ka exception caching</b><code>ExecutionAndPublication</code> mein factory ne exception phenka to Lazy wahi exception <b>hamesha</b> cache kar leta hai, har <code>.Value</code> pe wahi throw. Transient failure (DB down tha) pe app permanently toot sakti hai. Retry chahiye to <code>PublicationOnly</code> ya khud ka reset logic. Aur simple singleton ke liye <code>static readonly</code> field (type initializer) ya DI <code>AddSingleton</code> already thread-safe hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Distributed locks (scaled-out apps)</h2>
+    <p class="step">App Service / AKS pe <b>3 instances</b> chal rahe hain. <code>lock</code>, <code>SemaphoreSlim</code>, <code>Mutex</code> sab <b>apne process/machine</b> tak simit hain. "Daily invoice job sirf ek instance chalaye" ya "ek order ek hi baar process ho" ke liye <b>shared external store</b> pe lock chahiye.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Option</th><th>Kaise</th><th>Dhyan rakho</th></tr>
+        <tr><td>Redis</td><td><code>SET lock:job &lt;uniqueToken&gt; NX PX 30000</code>. Release: Lua script jo token match kare tabhi DEL kare. Multi-node ke liye <b>RedLock</b> algorithm</td><td>TTL zaroori (crash pe auto-free). Kaam TTL se lamba? Lock expire, doosra ghus jaayega. RedLock ki safety pe debate hai (clock drift, GC pause)</td></tr>
+        <tr><td>Azure Blob lease</td><td>Blob pe <code>AcquireLease</code> (15-60s ya infinite), periodically renew</td><td>Simple, Azure-native. Renew fail = lock gaya, kaam rok do</td></tr>
+        <tr><td>SQL Server</td><td><code>sp_getapplock @Resource='invoice-job', @LockMode='Exclusive', @LockOwner='Session', @LockTimeout=0</code></td><td>DB pehle se hai to easy. Connection/transaction lifetime se bandha hai</td></tr>
+        <tr><td>PostgreSQL</td><td><code>pg_try_advisory_lock(key)</code></td><td>Session-level, connection gaya to lock gaya</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// NuGet: DistributedLock (Redis / SqlServer / Azure / Postgres providers, same API)</span>
+<span class="kw">var</span> @lock = <span class="kw">new</span> <span class="ty">SqlDistributedLock</span>(<span class="st">"invoice-job"</span>, connectionString);
+<span class="kw">await using var</span> handle = <span class="kw">await</span> @lock.TryAcquireAsync(<span class="ty">TimeSpan</span>.Zero, ct);
+<span class="kw">if</span> (handle <span class="kw">is null</span>) <span class="kw">return</span>;           <span class="cm">// doosra instance chala raha hai, skip</span>
+<span class="kw">await</span> GenerateInvoicesAsync(ct);      <span class="cm">// sirf ek instance yahan</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Senior point: fencing token + idempotency</b>Distributed lock 100% guarantee nahi deta: GC pause / network partition mein lease expire ho sakti hai jab purana holder abhi bhi likh raha ho. Isliye (1) har write ke saath badhta hua <b>fencing token</b>/version check, ya DB mein <b>optimistic concurrency</b> (rowversion), aur (2) operation <b>idempotent</b> banao. Lock = optimization, correctness ki aakhri deewar database constraint hai.</div>
+    <div class="box tip step"><b class="lbl">💡 Kabhi lock ki zarurat hi nahi</b>Ek hi baar process karna hai? Queue (Service Bus) + competing consumers, ya DB unique constraint / <code>UPDATE ... WHERE Status='Pending'</code> (atomic claim) aksar distributed lock se simple aur zyada reliable hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step"><code>lock(this)</code>, <code>lock(typeof(X))</code>, <code>lock("string")</code>: bahar wale bhi same object pe lock le sakte hain.</li>
+      <li class="step">Lock object non-readonly ya lock ke andar reassign: protection gayab.</li>
+      <li class="step"><code>SemaphoreSlim.Release()</code> <code>finally</code> mein nahi, ya <code>WaitAsync</code> ko <code>try</code> ke andar rakha: leak ya extra slot.</li>
+      <li class="step">Async code mein <code>_gate.Wait()</code> (sync) ya <code>.Result</code>: thread pool starvation. Async mein hamesha <code>WaitAsync</code>.</li>
+      <li class="step">Scoped/transient service mein lock object: har request ka alag lock, effectively koi lock nahi.</li>
+      <li class="step"><code>volatile</code> ko atomic samajhna, ya <code>ConcurrentDictionary</code> pe <code>ContainsKey</code> + indexer ko atomic samajhna.</li>
+      <li class="step">Lock ke andar I/O, <code>Task.Wait()</code>, event invoke ya user callback: contention aur deadlock ka nuskha.</li>
+      <li class="step">Scale-out ke baad bhi in-memory lock pe bharosa ("local pe chalta tha!"). Multiple instances = distributed lock / DB constraint.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: lock(this)</span>
+<span class="kw">public class</span> <span class="ty">Wallet</span>
+{
+    <span class="kw">public void</span> Pay() { <span class="kw">lock</span> (<span class="kw">this</span>) { <span class="ty">Console</span>.WriteLine(<span class="st">"Paid"</span>); } }
+}
+<span class="kw">var</span> w = <span class="kw">new</span> <span class="ty">Wallet</span>();
+<span class="kw">lock</span> (w)                                  <span class="cm">// caller ne bhi wallet pe lock liya</span>
+{
+    <span class="kw">var</span> t = <span class="ty">Task</span>.Run(() =&gt; w.Pay());
+    t.Wait();                              <span class="cm">// kya print hoga?</span>
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Kuch print nahi, program hang (deadlock)</b>. Main thread ne <code>w</code> pe lock pakda aur Task ka wait kar raha hai. Task ka thread <code>Pay()</code> mein <code>lock(this)</code> = same object maang raha hai, jo main thread chhodega hi nahi. Isiliye <code>lock(this)</code> galat hai: bahar ka code tumhara lock "chura" sakta hai. Fix: <code>private readonly object _sync = new();</code></div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: await inside lock</span>
+<span class="kw">private readonly object</span> _sync = <span class="kw">new</span>();
+<span class="kw">public async</span> <span class="ty">Task</span> SaveAsync()
+{
+    <span class="kw">lock</span> (_sync)
+    {
+        <span class="kw">await</span> <span class="ty">Task</span>.Delay(100);
+        <span class="ty">Console</span>.WriteLine(<span class="st">"Saved"</span>);
+    }
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Compile error CS1996</b>: "Cannot await in the body of a lock statement". Monitor thread-affine hai, await ke baad doosra thread Exit nahi kar sakta. Fix: <code>SemaphoreSlim(1,1)</code> + <code>await WaitAsync()</code> + <code>try/finally Release()</code>. (.NET 9 <code>Lock</code> type pe bhi same rule.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: GetOrAdd factory</span>
+<span class="kw">var</span> dict = <span class="kw">new</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;();
+<span class="kw">int</span> calls = 0;
+<span class="ty">Parallel</span>.For(0, 8, _ =&gt;
+    dict.GetOrAdd(<span class="st">"k"</span>, k =&gt; { <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> calls); <span class="ty">Thread</span>.Sleep(50); <span class="kw">return</span> 42; }));
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{dict["k"]} {calls}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>42 aur calls = 1 se 8 ke beech kuch bhi (aksar &gt; 1)</b>. Factory lock ke bahar chalti hai, to jitne threads ne key missing dekhi sabki factory chal gayi. Store ek hi value hui aur sabko wahi mili. Fix: <code>ConcurrentDictionary&lt;string, Lazy&lt;int&gt;&gt;</code> + <code>.Value</code> → factory exactly 1 baar.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: lock order</span>
+<span class="kw">object</span> a = <span class="kw">new</span>(), b = <span class="kw">new</span>();
+<span class="kw">var</span> t1 = <span class="ty">Task</span>.Run(() =&gt; { <span class="kw">lock</span> (a) { <span class="ty">Thread</span>.Sleep(100); <span class="kw">lock</span> (b) { } } });
+<span class="kw">var</span> t2 = <span class="ty">Task</span>.Run(() =&gt; { <span class="kw">lock</span> (b) { <span class="ty">Thread</span>.Sleep(100); <span class="kw">lock</span> (a) { } } });
+<span class="kw">bool</span> ok = <span class="ty">Task</span>.WaitAll(<span class="kw">new</span>[] { t1, t2 }, 2000);
+<span class="ty">Console</span>.WriteLine(ok);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>False</b> (practically har baar). Sleep ki wajah se T1 ke paas A aur T2 ke paas B aa jaata hai, phir dono ek-doosre ka maangte hain = circular wait, deadlock. 2s timeout pe WaitAll false deta hai, lekin dono threads hamesha ke liye atke rehte hain. Fix: dono jagah same order (pehle <code>a</code>, phir <code>b</code>).</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: ++ vs Interlocked</span>
+<span class="kw">int</span> plain = 0, safe = 0;
+<span class="ty">Parallel</span>.For(0, 100_000, _ =&gt;
+{
+    plain++;
+    <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> safe);
+});
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{plain} {safe}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>plain: 100000 se kam (har run alag, jaise 63218), safe: hamesha 100000</b>. <code>++</code> read-modify-write hai, lost updates hote hain. Interlocked ek atomic CPU instruction hai. (Single core ya bahut kam iterations pe kabhi-kabhi plain bhi 100000 aa sakta hai, isliye bug "random" lagta hai.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: re-entrancy</span>
+<span class="kw">var</span> sync = <span class="kw">new object</span>();
+<span class="kw">lock</span> (sync) { <span class="kw">lock</span> (sync) { <span class="ty">Console</span>.WriteLine(<span class="st">"A"</span>); } }
+
+<span class="kw">var</span> gate = <span class="kw">new</span> <span class="ty">SemaphoreSlim</span>(1, 1);
+<span class="kw">await</span> gate.WaitAsync();
+<span class="kw">await</span> gate.WaitAsync();
+<span class="ty">Console</span>.WriteLine(<span class="st">"B"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"A" print hoga, phir program B se pehle hamesha ke liye atak jaayega</b>. Monitor re-entrant hai: same thread recursion count badha ke dobara andar. SemaphoreSlim sirf count hai, owner ka concept nahi: pehle WaitAsync ne count 0 kiya, doosra khud ka hi wait kar raha hai = self-deadlock. Isliye async lock wale method se doosra locked method call mat karo (internal "Core" unlocked method banao).</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: lock aur Monitor mein fark?</b> → <code>lock</code> syntactic sugar hai: <code>Monitor.Enter(obj, ref taken)</code> + <code>try/finally Exit</code>. Monitor extra deta hai: <code>TryEnter</code> timeout, <code>Wait/Pulse</code>.</li>
+      <li class="step"><b>Q: lock ke andar exception aaya to?</b> → <code>finally</code> mein Exit hota hai, lock release. Lekin shared state adha-update reh sakta hai, isliye andar state change last mein ya atomic tarike se karo.</li>
+      <li class="step"><b>Q: Monitor fair hai?</b> → Nahi, FIFO guarantee nahi. Starvation theoretically possible.</li>
+      <li class="step"><b>Q: SemaphoreSlim(1,1) aur lock mein kya chunoge?</b> → Andar await chahiye to SemaphoreSlim. Pure sync, chhota section → lock (re-entrant, thread affinity check, simple).</li>
+      <li class="step"><b>Q: Mutex kab?</b> → Cross-process (named), jaise single-instance app. In-process ke liye overkill aur slow.</li>
+      <li class="step"><b>Q: volatile se count++ safe ho jaayega?</b> → Nahi. volatile sirf visibility/ordering deta hai, atomicity nahi. Interlocked.Increment use karo.</li>
+      <li class="step"><b>Q: ConcurrentDictionary fully thread-safe hai to aur kya chahiye?</b> → Har call atomic hai, lekin compound logic (check-then-act) nahi. Aur GetOrAdd/AddOrUpdate ke delegates multiple baar chal sakte hain.</li>
+      <li class="step"><b>Q: Deadlock production mein kaise pakdoge?</b> → Hang ke waqt <code>dotnet-dump collect</code>, phir <code>dotnet-dump analyze</code> mein <code>clrstack -all</code> / <code>syncblk</code>: kaun thread kis lock pe wait kar raha hai aur kiske paas hai.</li>
+      <li class="step"><b>Q: 5 instances pe cron job ek hi baar chale?</b> → Distributed lock (SQL sp_getapplock / Blob lease / Redis) ya scheduler ko single source banao; job idempotent rakho.</li>
+      <li class="step"><b>Q: .NET 9 Lock type ka fayda?</b> → Dedicated, halka, compiler <code>EnterScope()</code> use karta hai. Object header/sync block wali machinery se bachata hai. Sirf <code>Lock</code> type ke variable pe lock karo, object cast mat karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal kholo: pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Thread-safe code se aap kya samajhte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + problem kahan se aata hai (shared mutable state) + solve karne ke raaste.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Thread-safe code wo hai jo multiple threads se ek saath call hone pe bhi correct result de, bina data corruption ya hang ke. Problem ki jad shared mutable state hai, jaise singleton ka field ya static Dictionary. Hume teen cheezein ensure karni hoti hain: atomicity, visibility aur ordering. Iske liye main pehle koshish karta hoon ki state share hi na ho ya immutable ho. Zarurat pade to lock, Interlocked ya concurrent collections use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehla raasta: share mat karo" bolna senior soch dikhata hai. Lock last resort hai, first nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q2. lock statement internally kaise kaam karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Compiler translation + lockTaken + re-entrancy + thread affinity.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>lock</code> C# ka syntactic sugar hai. Compiler ise <code>Monitor.Enter(obj, ref lockTaken)</code> aur <code>finally</code> block mein <code>if (lockTaken) Monitor.Exit(obj)</code> mein convert karta hai, taaki exception pe bhi lock release ho. Monitor re-entrant hai, yaani same thread same object pe dobara lock le sakta hai, aur thread-affine hai, yaani jisne liya wahi chhodega. Uncontended case mein ye object header pe ek fast atomic operation hai, contention pe thread spin karke phir OS wait pe jaata hai. .NET 9 mein agar lock object <code>System.Threading.Lock</code> type ka ho, to compiler <code>EnterScope()</code> use karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code snippet whiteboard pe likh sakte ho to likho: try/finally + lockTaken. Ye detail interviewer ko yaad rehti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. lock(this) ya lock(string) kyun nahi karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chaabi public board pe tang di to koi bhi le ja sakta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Lock object private hona chahiye taaki sirf meri class usse control kare. <code>this</code> public reference hai: koi bhi caller usi instance pe lock karke meri class ko block kar sakta hai, ya deadlock bana sakta hai. <code>typeof(T)</code> process-wide shared hai aur string literals intern hote hain, to unrelated code bhi same object pe lock kar sakta hai. Value types pe <code>lock</code> compile nahi hota, aur <code>Monitor.Enter</code> pe boxing ki wajah se har baar naya object banta hai. Isliye main hamesha <code>private readonly object _sync = new()</code> ya .NET 9 mein <code>private readonly Lock</code> use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line ka rule bolo: "private, readonly, dedicated". Phir har galat option ka ek-ek reason.</div>
+    </details>
+
+    <details class="step"><summary>Q4. lock ke andar await kyun nahi likh sakte? Alternative kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chaabi thread ke naam pe registered hai. Await ke baad doosra thread aaya, uske paas chaabi lautane ka haq hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler CS1996 error deta hai. Reason ye hai ki Monitor thread-affine hai, aur await ke baad continuation kisi doosre thread pe resume ho sakta hai jo lock ka owner nahi hai, to Exit fail hoga. Saath hi await ke dauran lock pakde rakhna lambi blocking ka recipe hai. Alternative <code>SemaphoreSlim(1,1)</code> hai: <code>await WaitAsync()</code> try ke bahar, kaam try mein, aur <code>Release()</code> finally mein. Iska bonus ye hai ki waiting requests thread block nahi karti, to thread pool starvation nahi hoti. Bas dhyan rakhna padta hai ki ye re-entrant nahi hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Reason (thread affinity) + fix (SemaphoreSlim pattern) + caveat (non re-entrant). Teeno bolo to full marks.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Mutex, Semaphore aur SemaphoreSlim mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Mutex = poori building ka ek chaabi (kai processes). Semaphore = N tokens. Slim = sirf apne ghar ke andar, lekin tez aur async-friendly.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Mutex ek kernel-level mutual exclusion lock hai jo named hone pe alag processes ke beech share ho sakta hai, jaise single-instance application ke liye. Ye thread-affine hai aur kernel call ki wajah se microseconds lagte hain. Semaphore N threads ko ek saath allow karta hai, ye bhi kernel object hai aur Windows pe named ho sakta hai. SemaphoreSlim uska lightweight in-process version hai jo user mode mein kaam karta hai aur <code>WaitAsync</code> support karta hai. Isliye ASP.NET Core mein throttling ya async lock ke liye main SemaphoreSlim use karta hoon, aur Mutex sirf cross-process zarurat pe."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Table format mein socho: scope, async, speed, use case. Interviewer ko comparison clear dikhna chahiye.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Interlocked kya hai aur lock ke bajaye kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi variable pe chhota operation = Interlocked. Kai fields ek saath consistent = lock.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interlocked class CPU ke atomic instructions use karke single variable pe operations atomic banati hai, jaise <code>Increment</code>, <code>Add</code>, <code>Exchange</code> aur <code>CompareExchange</code>. Ye lock se kaafi sasta hai, koi thread block nahi hota aur deadlock possible nahi. <code>CompareExchange</code> se CAS loop likh ke custom atomic updates bana sakte hain, jaise atomic max. Limitation ye hai ki ye sirf ek memory location pe kaam karta hai; agar do fields ko saath mein consistent rakhna ho to lock chahiye. Request counters, flags aur run-once guards ke liye main Interlocked use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"CAS loop" aur "single memory location" keywords zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q7. volatile keyword kya karta hai? Kya ye thread-safety deta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>volatile = "har baar notice board dekho, apni diary ki purani copy pe bharosa mat karo". Lekin board pe likhne ki line nahi lagata.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>volatile</code> compiler, JIT aur CPU ko certain optimizations se rokta hai: field ko register mein cache karna aur reads/writes ko reorder karna. Read pe acquire aur write pe release semantics milti hain, to ek thread ka write doosre ko dikhta hai. Lekin ye atomicity nahi deta, to <code>volatile int</code> pe <code>++</code> phir bhi race hai. Practical use stop flags ya double-checked locking mein hota hai, aur modern code mein main stop flag ke liye <code>CancellationToken</code> aur counters ke liye Interlocked prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Visibility haan, atomicity nahi" ek line mein bolo. Ye exact trap interviewer pakadna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. ConcurrentDictionary ka GetOrAdd hamesha factory ek baar chalata hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do log ek saath khaali shelf dekhte hain, dono saaman bana ke laate hain, shelf pe ek hi rakha jaata hai. Mehnat do baar hui.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi. GetOrAdd ka value factory dictionary ke internal lock ke bahar chalta hai, taaki user code lock ke andar na chale. Isliye agar do threads ek saath missing key maangein to dono factory chala sakte hain; dictionary mein ek hi value store hogi aur dono ko wahi milegi. Agar factory expensive hai ya side effect wali hai, jaise DB call, to main <code>ConcurrentDictionary&lt;TKey, Lazy&lt;TValue&gt;&gt;</code> use karta hoon: factory sirf sasta Lazy object banati hai, aur sirf jeetne wale Lazy ka <code>.Value</code> chalta hai. Async ke liye <code>Lazy&lt;Task&lt;T&gt;&gt;</code>, aur failure pe entry remove karna zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ye sawal senior filter hai. "Lazy trick" + "failed task remove" dono bologe to strong impression.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Deadlock kya hai aur kaise prevent karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sankri gali, do gaadiyan. 4 Coffman conditions; ek todo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Deadlock tab hota hai jab do threads ek-doosre ke pakde hue lock ka wait karte hain aur koi aage nahi badh sakta, jaise Transfer(A,B) aur Transfer(B,A) ek saath. Iske liye mutual exclusion, hold-and-wait, no preemption aur circular wait, chaaron conditions chahiye. Sabse practical fix lock ordering hai: hamesha ek fixed order, jaise account Id ke hisaab se, mein locks lena. Iske alawa <code>Monitor.TryEnter</code> timeout, lock ke andar external code ya I/O na bulana, aur locks ko chhota aur kam rakhna. Async world mein <code>.Result</code>/<code>.Wait()</code> se bhi deadlock hota hai, uska fix async all the way hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Bank transfer example zubaani yaad rakho. Example + fix = interviewer satisfied.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Production mein API achanak hang hone lagi, CPU low hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>CPU low + hang = threads kisi cheez ka wait kar rahe hain (lock, .Result, thread pool starvation). Dump lo, stacks padho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CPU low aur requests hang ka matlab hai threads blocked hain, compute nahi kar rahe. Pehle main <code>dotnet-counters</code> se thread pool queue length, thread count aur Monitor lock contention count dekhta hoon. Phir hang ke dauran <code>dotnet-dump collect</code> se dump leta hoon aur <code>clrstack -all</code> aur <code>syncblk</code> se dekhta hoon ki kaun thread kis lock pe wait kar raha hai aur owner kaun hai. Agar bahut saare threads <code>.Result</code> ya <code>Wait()</code> pe hain to sync-over-async se starvation hai. Fix ke baad lock ordering, timeouts aur async locks lagata hoon, aur contention ka metric alert mein daal deta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tools naam se bolo (dotnet-counters, dotnet-dump, syncblk). Real debugging experience jaisa lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Cache stampede kya hai aur ASP.NET Core mein kaise rokoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Shaadi mein khaana khatam, 500 log ek saath kitchen mein ghus gaye. Ek banda jaaye, baaki wait karein.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Cache stampede tab hota hai jab ek popular cache entry expire hoti hai aur saikdon concurrent requests ek saath backend ya DB hit kar deti hain. Main singleton service mein <code>SemaphoreSlim(1,1)</code> rakhta hoon: pehle bina lock cache check, miss pe <code>WaitAsync</code>, phir lock ke andar dobara check, aur sirf tab DB se load karke cache set. Isse sirf ek request DB jaati hai aur baaki usi ka result use karti hain. Har key ke liye alag lock chahiye to per-key semaphore dictionary, ya .NET 9 era ka HybridCache jo ye protection built-in deta hai. Multiple instances hon to distributed cache ke saath jitter wala expiry bhi lagata hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Double-check under async lock" pattern bolo, phir HybridCache ka naam. Modern + fundamentals dono dikhte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q12. App 4 instances pe scale ho gaya. Ab lock kaam nahi kar raha. Kya karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har branch ka apna register hai. Ek register pe lock lagane se doosri branch nahi rukti. Central register chahiye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"In-process locks jaise lock, SemaphoreSlim, aur Mutex bhi sirf ek process ya machine tak kaam karte hain, to multiple instances ke beech koi coordination nahi hota. Iske liye distributed lock chahiye jo shared store pe ho: SQL Server ka <code>sp_getapplock</code>, Azure Blob lease, ya Redis mein <code>SET NX PX</code> with unique token aur TTL. Main DistributedLock jaisi library use karta hoon taaki release aur renewal sahi ho. Lekin distributed lock pe poora bharosa nahi karta, kyunki GC pause ya network issue mein lease expire ho sakti hai, isliye operation idempotent banata hoon aur DB mein optimistic concurrency ya unique constraint rakhta hoon. Kai cases mein queue with competing consumers lock se behtar design hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Lock = optimization, correctness = idempotency + DB constraint" bolo. Ye architect-level soch hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Thread-safe = shared mutable state pe atomicity + visibility + ordering. Best: share mat karo / immutable.</li>
+      <li class="step"><code>lock</code> = <code>Monitor.Enter(obj, ref taken)</code> + <code>finally Exit</code>. Re-entrant, thread-affine, fair nahi. Lock on <code>private readonly object</code>; kabhi <code>this</code>/<code>typeof</code>/string nahi.</li>
+      <li class="step">.NET 9 <code>Lock</code> type → <code>EnterScope()</code>. Object mein cast mat karo. Wait/Pulse nahi.</li>
+      <li class="step"><code>await</code> in lock = CS1996 → <code>SemaphoreSlim(1,1)</code>: WaitAsync try ke bahar, Release finally mein. Non re-entrant!</li>
+      <li class="step">Mutex = cross-process, named, slow, thread-affine. Semaphore = N slots (kernel). SemaphoreSlim = in-process, async, throttle.</li>
+      <li class="step">RWLockSlim = many readers / one writer, no async. SpinLock = struct, tiny sections only.</li>
+      <li class="step">Interlocked = single-variable atomic (Increment/Add/Exchange/CompareExchange). CAS loop for custom. volatile = visibility, NOT atomic.</li>
+      <li class="step">ConcurrentDictionary: GetOrAdd factory multiple baar chal sakti hai → <code>Lazy&lt;T&gt;</code>. Compound ops atomic nahi.</li>
+      <li class="step">Deadlock: lock ordering, TryEnter timeout, no external code / I/O under lock. Debug: dotnet-dump + syncblk.</li>
+      <li class="step">Lazy init: <code>Lazy&lt;T&gt;</code> (exception cache trap), LazyInitializer. Scale-out: distributed lock + idempotency.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../05-Multithreading-Concurrency/index.html">◀ Pichla topic: 05 Multithreading</a>
+    <a href="../07-Garbage-Collection/index.html">Agla topic: 07 Garbage Collection ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Shared animation helpers ----------
+  const animTimers = {};
+  function stopAnim(k) { (animTimers[k] || []).forEach(clearTimeout); animTimers[k] = []; }
+  function at(k, ms, fn) { if (!animTimers[k]) animTimers[k] = []; animTimers[k].push(setTimeout(fn, ms)); }
+  function byId(id) { return document.getElementById(id); }
+  function say(log, text) { log.textContent += '\n' + text; log.scrollTop = log.scrollHeight; }
+  function chipHtml(text, cls, id) { return '<span class="th ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + text + '</span>'; }
+  function bump(id) { const m = byId(id); if (!m) return; m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
+  function setZone(id, cls) { const z = byId(id); if (!z) return; z.classList.remove('busy', 'bad', 'good'); if (cls) z.classList.add(cls); }
+
+  // ---------- 1. Single-key door (lock queue) ----------
+  function playLockDoor() {
+    stopAnim('door');
+    const q = byId('dq'), room = byId('droom'), key = byId('dkey'), log = byId('dlog');
+    if (!q || !room || !key || !log) return;
+    const names = ['T1', 'T2', 'T3', 'T4'];
+    let count = 0;
+    q.innerHTML = ''; room.innerHTML = '<span class="muted">khaali</span>';
+    key.textContent = '🔑 free'; key.className = 'key free';
+    byId('dcnt').textContent = '0'; byId('dinside').textContent = '0';
+    setZone('roomZone', null); setZone('dqZone', null);
+    log.textContent = '// 4 threads ek saath lock (_sync) pe pahunche...';
+    names.forEach((n, i) => at('door', 300 + i * 300, () => {
+      q.insertAdjacentHTML('beforeend', chipHtml(n, 'c' + i + ' wait', 'dq_' + n));
+      setZone('dqZone', 'busy');
+      say(log, '🏃 ' + n + ': Monitor.Enter(_sync, ref lockTaken)...');
+    }));
+    let t = 300 + names.length * 300 + 400;
+    names.forEach((n, i) => {
+      at('door', t, () => {
+        const c = byId('dq_' + n); if (c) c.remove();
+        room.innerHTML = chipHtml(n + ' 🔧 count++', 'c' + i);
+        key.textContent = '🔑 ' + n + ' ke paas'; key.className = 'key held';
+        byId('dinside').textContent = '1'; setZone('roomZone', 'busy');
+        if (i === names.length - 1) setZone('dqZone', null);
+        say(log, '🔐 ' + n + ' ko chaabi mili → critical section. Queue mein ' + (names.length - 1 - i) + ' blocked.');
+      });
+      at('door', t + 800, () => { count++; byId('dcnt').textContent = count; bump('dcntM'); say(log, '   ✏️ ' + n + ': count = ' + count); });
+      at('door', t + 1500, () => {
+        room.innerHTML = '<span class="muted">khaali</span>';
+        key.textContent = '🔑 free'; key.className = 'key free';
+        byId('dinside').textContent = '0'; setZone('roomZone', null);
+        say(log, '🚪 ' + n + ': finally { if (lockTaken) Monitor.Exit(_sync) } → chaabi wapas');
+      });
+      t += 1900;
+    });
+    at('door', t, () => { setZone('roomZone', 'good'); say(log, '✅ Final count = ' + count + '. Ek time pe sirf EK thread andar tha = mutual exclusion.'); });
+  }
+
+  // ---------- 2. Async lock: WaitAsync vs Wait ----------
+  function playAsyncLock(mode) {
+    mode = mode === 'sync' ? 'sync' : 'async';
+    stopAnim('al');
+    const q = byId('alQ'), inn = byId('alIn'), done = byId('alDone'), log = byId('alLog');
+    if (!q || !inn || !done || !log) return;
+    let count = 1, blocked = 0, free = 4;
+    const show = () => {
+      byId('alCnt').textContent = count; byId('alBlk').textContent = blocked; byId('alFree').textContent = free;
+      byId('alBlkM').className = 'meter' + (blocked > 0 ? ' red' : ' green');
+      byId('alFreeM').className = 'meter' + (free < 3 ? ' red' : ' green');
+    };
+    const reqs = ['R1', 'R2', 'R3'];
+    const enter = i => {
+      const c = byId('alq_' + reqs[i]); if (c) c.remove();
+      inn.innerHTML = chipHtml(reqs[i] + ' ⏳ await db', 'c' + i);
+      setZone('alInZone', 'busy');
+      if (!q.querySelector('.th')) setZone('alQZone', null);
+    };
+    q.innerHTML = ''; inn.innerHTML = '<span class="muted">khaali</span>'; done.innerHTML = ''; show();
+    setZone('alInZone', null); setZone('alQZone', null);
+    log.textContent = mode === 'async' ? '// Mode: await _gate.WaitAsync()  (non-blocking)' : '// Mode: _gate.Wait()  (blocking: async code mein galat)';
+    let t = 300;
+    at('al', t, () => {
+      count = 0; free = 3; show(); bump('alCntM');
+      inn.innerHTML = chipHtml('R1 🔧 running', 'c0'); setZone('alInZone', 'busy');
+      say(log, '🟢 R1: ' + (mode === 'async' ? 'WaitAsync' : 'Wait') + '() → slot turant mila. CurrentCount 1 → 0');
+    });
+    at('al', t += 1000, () => {
+      free = 4; show();
+      inn.innerHTML = chipHtml('R1 ⏳ await db', 'c0');
+      say(log, '💾 R1: await SaveChangesAsync() → I/O chal raha hai, thread pool ko wapas gaya (free 4)');
+    });
+    [1, 2].forEach(i => at('al', t += 1000, () => {
+      if (mode === 'async') {
+        q.insertAdjacentHTML('beforeend', chipHtml(reqs[i] + ' 🎫 Task', 'c' + i + ' wait', 'alq_' + reqs[i]));
+        say(log, '🎫 ' + reqs[i] + ': WaitAsync() → slot nahi. Pending Task mila, thread FREE (blocked 0)');
+      } else {
+        blocked++; free--;
+        q.insertAdjacentHTML('beforeend', chipHtml(reqs[i] + ' 🧱 blocked', 'c' + i + ' wait', 'alq_' + reqs[i]));
+        say(log, '🧱 ' + reqs[i] + ': Wait() → thread wahin ATAK gaya. Free threads ' + free);
+      }
+      show(); setZone('alQZone', 'busy');
+    }));
+    [0, 1, 2].forEach(i => at('al', t += 1300, () => {
+      done.insertAdjacentHTML('beforeend', chipHtml(reqs[i] + ' ✅', 'c' + i + ' done'));
+      if (i < 2) {
+        if (mode === 'sync') { blocked--; free++; }
+        enter(i + 1);
+        say(log, '🔓 ' + reqs[i] + ': Release() → ' + reqs[i + 1] + (mode === 'async' ? ' ka Task complete, continuation pool thread pe chali' : ' ka blocked thread jaaga') + '. Slot ' + reqs[i + 1] + ' ne le liya (count phir 0)');
+      } else {
+        count = 1; bump('alCntM');
+        inn.innerHTML = '<span class="muted">khaali</span>'; setZone('alInZone', null); setZone('alQZone', null);
+        say(log, '🔓 R3: Release() → CurrentCount 0 → 1');
+      }
+      show();
+    }));
+    at('al', t += 900, () => {
+      setZone('alInZone', mode === 'async' ? 'good' : 'bad');
+      say(log, mode === 'async'
+        ? '✅ Async: waiters ne kabhi thread nahi pakda. 1000 requests ho to bhi pool free rehta hai.'
+        : '⚠️ Blocking: har waiter ek thread kha gaya. 1000 requests = thread pool starvation, poori API slow!');
+    });
+  }
+
+  // ---------- 3. SemaphoreSlim(3) throttle ----------
+  function playThrottle() {
+    stopAnim('th');
+    const Q = byId('thQ'), S = byId('thS'), D = byId('thD'), log = byId('thLog');
+    if (!Q || !S || !D || !log) return;
+    const durs = [1400, 900, 1700, 800, 1200, 1000, 1500, 700];
+    const slotFree = [0, 0, 0], evs = [];
+    durs.forEach((d, i) => {
+      let s = 0;
+      for (let k = 1; k < slotFree.length; k++) if (slotFree[k] < slotFree[s]) s = k;
+      const start = slotFree[s], end = start + d;
+      slotFree[s] = end;
+      evs.push({ t: start, kind: 1, i }, { t: end, kind: 0, i });
+    });
+    evs.sort((a, b) => a.t - b.t || a.kind - b.kind);
+    let active = 0, maxSeen = 0;
+    Q.innerHTML = durs.map((_, i) => chipHtml('API' + (i + 1), 'c' + i + ' wait', 'thq' + i)).join('');
+    S.innerHTML = ''; D.innerHTML = '';
+    byId('thCnt').textContent = '3'; byId('thMax').textContent = '0';
+    setZone('thSZone', null);
+    log.textContent = '// Task.WhenAll(8 calls): har call pehle await _throttle.WaitAsync()';
+    evs.forEach(e => at('th', 400 + e.t, () => {
+      const n = 'API' + (e.i + 1);
+      if (e.kind === 1) {
+        const c = byId('thq' + e.i); if (c) c.remove();
+        S.insertAdjacentHTML('beforeend', chipHtml(n + ' 🌐', 'c' + e.i, 'ths' + e.i));
+        active++; maxSeen = Math.max(maxSeen, active);
+        say(log, '🟢 ' + n + ' ko slot mila → HTTP call start (in-flight ' + active + ')');
+      } else {
+        const c = byId('ths' + e.i); if (c) c.remove();
+        D.insertAdjacentHTML('beforeend', chipHtml(n + ' ✅', 'c' + e.i + ' done'));
+        active--;
+        say(log, '🔓 ' + n + ' done → Release()');
+      }
+      byId('thCnt').textContent = 3 - active; byId('thMax').textContent = maxSeen; bump('thCntM');
+      setZone('thSZone', active === 3 ? 'busy' : null);
+    }));
+    const last = evs[evs.length - 1].t;
+    at('th', 400 + last + 500, () => {
+      setZone('thSZone', 'good');
+      say(log, '✅ 8 calls khatam. Max in-flight = ' + maxSeen + ' (kabhi 3 se upar nahi gaya). Gateway khush, 429 nahi aaya.');
+    });
+  }
+
+  // ---------- 4. ReaderWriterLockSlim ----------
+  function playRwLock() {
+    stopAnim('rw');
+    const Q = byId('rwQ'), IN = byId('rwIn'), OUT = byId('rwOut'), log = byId('rwLog');
+    if (!Q || !IN || !OUT || !log) return;
+    const setR = v => { byId('rwR').textContent = v; bump('rwRM'); };
+    const setW = v => { byId('rwW').textContent = v ? 'true' : 'false'; byId('rwWM').className = 'meter' + (v ? ' red' : ''); };
+    const clearEmpty = () => { const m = IN.querySelector('.muted'); if (m) m.remove(); };
+    const emptyIfNone = () => { if (!IN.querySelector('.th')) IN.innerHTML = '<span class="muted">khaali</span>'; };
+    const wait = (n, cls) => { Q.insertAdjacentHTML('beforeend', chipHtml(n, cls + ' wait', 'rwq_' + n)); setZone('rwQZone', 'busy'); };
+    const enter = (n, cls, label) => {
+      const c = byId('rwq_' + n); if (c) c.remove();
+      if (!Q.querySelector('.th')) setZone('rwQZone', null);
+      clearEmpty(); IN.insertAdjacentHTML('beforeend', chipHtml(label, cls, 'rwi_' + n));
+    };
+    const leave = (n, cls) => { const c = byId('rwi_' + n); if (c) c.remove(); OUT.insertAdjacentHTML('beforeend', chipHtml(n, cls + ' done')); emptyIfNone(); };
+    Q.innerHTML = ''; IN.innerHTML = '<span class="muted">khaali</span>'; OUT.innerHTML = '';
+    byId('rwR').textContent = '0'; setW(false); setZone('rwInZone', null); setZone('rwQZone', null);
+    log.textContent = '// Price list cache: 4 readers, 1 writer';
+    const steps = [
+      [300, () => { ['R1', 'R2', 'R3'].forEach((n, i) => enter(n, 'c' + i, '📖 ' + n)); setR(3); setZone('rwInZone', 'good'); say(log, '📖 R1, R2, R3: EnterReadLock() → TEENO ek saath andar! (normal lock mein line lagti)'); }],
+      [1700, () => { wait('W', 'c4'); say(log, '✍️ W: EnterWriteLock() → readers andar hain, wait...'); }],
+      [2600, () => { wait('R4', 'c3'); say(log, '📖 R4: EnterReadLock() → writer wait kar raha hai, isliye R4 bhi ruka (writer starvation se bachao)'); }],
+      [3500, () => { leave('R1', 'c0'); setR(2); say(log, '🚶 R1: ExitReadLock() (read count 2)'); }],
+      [4200, () => { leave('R2', 'c1'); setR(1); say(log, '🚶 R2: ExitReadLock() (read count 1)'); }],
+      [4900, () => { leave('R3', 'c2'); setR(0); setZone('rwInZone', null); say(log, '🚶 R3: ExitReadLock() (read count 0)'); }],
+      [5600, () => { enter('W', 'c4', '✍️ W (exclusive)'); setW(true); setZone('rwInZone', 'bad'); say(log, '✍️ W andar: akela! Koi reader/writer nahi. _prices[sku] = newPrice'); }],
+      [7000, () => { leave('W', 'c4'); setW(false); setZone('rwInZone', null); say(log, '🚪 W: ExitWriteLock()'); }],
+      [7600, () => { enter('R4', 'c3', '📖 R4'); setR(1); setZone('rwInZone', 'good'); say(log, '📖 R4 andar → naya price padha ✅'); }],
+      [8800, () => { leave('R4', 'c3'); setR(0); setZone('rwInZone', null); say(log, '✅ Reads parallel, write exclusive. Read-heavy data ke liye yahi fayda.'); }]
+    ];
+    steps.forEach(s => at('rw', s[0], s[1]));
+  }
+
+  // ---------- 5. count++ vs Interlocked vs CAS ----------
+  function playCounterRace(mode) {
+    mode = (mode === 'interlocked' || mode === 'cas') ? mode : 'race';
+    stopAnim('cr');
+    const r1 = byId('crT1r'), r2 = byId('crT2r'), val = byId('crVal'), log = byId('crLog');
+    if (!r1 || !r2 || !val || !log) return;
+    r1.innerHTML = ''; r2.innerHTML = ''; val.textContent = '0';
+    ['crT1', 'crT2', 'crMem'].forEach(z => setZone(z, null));
+    const plans = {
+      race: [
+        { th: 1, text: 'read count → reg = 0', log: 'T1: count padha (0)' },
+        { th: 2, text: 'read count → reg = 0', log: 'T2: count padha (0). T1 ne abhi likha nahi tha!' },
+        { th: 1, text: 'reg + 1 = 1', log: 'T1: apne register mein +1' },
+        { th: 2, text: 'reg + 1 = 1', log: 'T2: apne register mein +1' },
+        { th: 1, text: 'write → count = 1', mem: 1, log: 'T1: memory mein 1 likha' },
+        { th: 2, text: 'write → count = 1 (overwrite!)', cls: 'err', mem: 1, memCls: 'bad', log: 'T2: memory mein 1 likha. T1 ka update KHO gaya' },
+        { th: 0, mem: 1, memCls: 'bad', log: '❌ Result 1, expected 2. Lost update = race condition.' }
+      ],
+      interlocked: [
+        { th: 1, text: 'Interlocked.Increment → lock xadd', cls: 'ok', mem: 1, log: 'T1: read+add+write EK atomic CPU instruction (cache line lock). count = 1' },
+        { th: 2, text: 'Interlocked.Increment → wait cache line...', log: 'T2: same time aaya, lekin hardware ne T1 ke baad hi chalne diya' },
+        { th: 2, text: 'lock xadd → returns 2', cls: 'ok', mem: 2, log: 'T2: count = 2' },
+        { th: 0, mem: 2, memCls: 'good', log: '✅ Result 2. Koi lock nahi, koi block nahi, koi lost update nahi.' }
+      ],
+      cas: [
+        { th: 1, text: 'current = Read() → 0', log: 'T1: current = 0' },
+        { th: 2, text: 'current = Read() → 0', log: 'T2: current = 0' },
+        { th: 1, text: 'CAS(ref c, 1, expected 0) → saw 0 ✅', cls: 'ok', mem: 1, log: 'T1: memory abhi bhi 0 thi → 1 likha. Jeet gaya' },
+        { th: 2, text: 'CAS(ref c, 1, expected 0) → saw 1 ❌', cls: 'err', log: 'T2: memory 1 hai, expected 0 nahi → kuch nahi likha, seen = 1 mila' },
+        { th: 2, text: 'retry: current = 1', log: 'T2: 🔁 latest value se loop dobara' },
+        { th: 2, text: 'CAS(ref c, 2, expected 1) → saw 1 ✅', cls: 'ok', mem: 2, log: 'T2: ab match → 2 likha' },
+        { th: 0, mem: 2, memCls: 'good', log: '✅ Result 2. CAS loop = optimistic: conflict hua to retry, block kabhi nahi.' }
+      ]
+    };
+    const titles = { race: '// count++ : read → add → write (3 alag steps)', interlocked: '// Interlocked.Increment(ref count)', cas: '// CAS loop: while (CompareExchange(ref c, cur + 1, cur) != cur) retry' };
+    log.textContent = titles[mode];
+    plans[mode].forEach((s, k) => at('cr', 300 + k * 1100, () => {
+      if (s.th) {
+        const col = s.th === 1 ? r1 : r2;
+        [r1, r2].forEach(c => c.querySelectorAll('.reg').forEach(x => x.classList.remove('hl')));
+        col.insertAdjacentHTML('beforeend', '<div class="reg ' + (s.cls || 'hl') + '">' + s.text + '</div>');
+        setZone('crT1', s.th === 1 ? 'busy' : null); setZone('crT2', s.th === 2 ? 'busy' : null);
+      } else { setZone('crT1', null); setZone('crT2', null); }
+      if (s.mem !== undefined) { val.textContent = s.mem; setZone('crMem', s.memCls || 'busy'); }
+      say(log, s.log);
+    }));
+  }
+
+  // ---------- 6. Deadlock vs lock ordering ----------
+  function playDeadlock(mode) {
+    mode = mode === 'order' ? 'order' : 'deadlock';
+    stopAnim('dl');
+    const s1 = byId('dlT1s'), s2 = byId('dlT2s'), A = byId('dlA'), B = byId('dlB'), log = byId('dlLog');
+    if (!s1 || !s2 || !A || !B || !log) return;
+    const own = (el, who) => { el.innerHTML = who ? chipHtml(who + ' ka', who === 'T1' ? 'c0' : 'c2') : '<span class="muted">free</span>'; };
+    const st = (el, txt, cls) => { el.innerHTML = '<div class="reg ' + (cls || 'hl') + '">' + txt + '</div>'; };
+    own(A, null); own(B, null); st(s1, 'ready'); st(s2, 'ready');
+    ['dlT1', 'dlT2', 'dlLA', 'dlLB'].forEach(z => setZone(z, null));
+    let plan;
+    if (mode === 'deadlock') {
+      log.textContent = '// T1: lock(A) { lock(B) }    T2: lock(B) { lock(A) }';
+      plan = [
+        () => { own(A, 'T1'); setZone('dlLA', 'busy'); st(s1, '🔒 A liya'); say(log, 'T1: lock(A) ✅'); },
+        () => { own(B, 'T2'); setZone('dlLB', 'busy'); st(s2, '🔒 B liya'); say(log, 'T2: lock(B) ✅'); },
+        () => { st(s1, '⏳ B chahiye (T2 ke paas)', 'err'); setZone('dlT1', 'bad'); say(log, 'T1: lock(B)... B to T2 ke paas hai, wait'); },
+        () => { st(s2, '⏳ A chahiye (T1 ke paas)', 'err'); setZone('dlT2', 'bad'); say(log, 'T2: lock(A)... A to T1 ke paas hai, wait'); },
+        () => { setZone('dlLA', 'bad'); setZone('dlLB', 'bad'); say(log, '💀 DEADLOCK: T1 → B → T2 → A → T1 (circular wait). Dono hamesha ke liye atke. CPU 0%, koi exception nahi.'); }
+      ];
+    } else {
+      log.textContent = '// Rule: hamesha pehle A (chhoti Id), phir B. Dono threads same order mein.';
+      plan = [
+        () => { own(A, 'T1'); setZone('dlLA', 'busy'); st(s1, '🔒 A liya'); say(log, 'T1: lock(A) ✅'); },
+        () => { st(s2, '⏳ A ka wait (kuch pakda nahi)'); say(log, 'T2: lock(A)... busy, wait. Dhyan do: T2 ne B nahi pakda!'); },
+        () => { own(B, 'T1'); setZone('dlLB', 'busy'); st(s1, '🔒 A + B → transfer', 'ok'); say(log, 'T1: lock(B) ✅ → paise transfer'); },
+        () => { own(A, null); own(B, null); setZone('dlLA', null); setZone('dlLB', null); st(s1, '✅ done, dono release', 'ok'); setZone('dlT1', 'good'); say(log, 'T1: Exit(B), Exit(A)'); },
+        () => { own(A, 'T2'); setZone('dlLA', 'busy'); st(s2, '🔒 A liya'); say(log, 'T2: lock(A) ✅'); },
+        () => { own(B, 'T2'); setZone('dlLB', 'busy'); st(s2, '🔒 A + B → transfer', 'ok'); say(log, 'T2: lock(B) ✅ → paise transfer'); },
+        () => { own(A, null); own(B, null); setZone('dlLA', null); setZone('dlLB', null); st(s2, '✅ done', 'ok'); setZone('dlT2', 'good'); say(log, '✅ Circular wait possible hi nahi. Lock ordering = sabse simple deadlock fix.'); }
+      ];
+    }
+    plan.forEach((fn, k) => at('dl', 300 + k * 1100, fn));
+  }
+
+  renderQuiz('quiz', [
+    { q: "<code>lock (obj) { }</code> ko compiler kis mein badalta hai?", o: ["Mutex.WaitOne / ReleaseMutex", "Monitor.Enter(obj, ref lockTaken) + try/finally Monitor.Exit", "SemaphoreSlim.Wait / Release", "Interlocked.CompareExchange loop"], a: 1, why: "lock = Monitor ka syntactic sugar, finally mein Exit taaki exception pe bhi release ho. (.NET 9 Lock type pe EnterScope().)" },
+    { q: "Async method mein critical section ke andar <code>await</code> chahiye. Kya use karoge?", o: ["lock", "Monitor.Enter", "SemaphoreSlim(1,1) + WaitAsync + finally Release", "volatile field"], a: 2, why: "lock/Monitor thread-affine hain, await pe CS1996. SemaphoreSlim ki thread affinity nahi aur WaitAsync non-blocking hai." },
+    { q: "<code>volatile int count; count++;</code> multiple threads se: kya ye safe hai?", o: ["Haan, volatile atomic banata hai", "Nahi, volatile sirf visibility/ordering deta hai, ++ phir bhi read-modify-write hai", "Haan, sirf x64 pe", "Compile error"], a: 1, why: "Atomic increment ke liye Interlocked.Increment(ref count)." },
+    { q: "Do processes (alag exe) ek hi file pe likh rahe hain. Same machine. Kaunsa primitive?", o: ["lock", "SemaphoreSlim", "Named Mutex", "SpinLock"], a: 2, why: "Named Mutex kernel object hai, processes ke beech share hota hai. lock/SemaphoreSlim sirf in-process." },
+    { q: "ConcurrentDictionary.GetOrAdd(key, factory): do threads ek saath missing key maangein to factory kitni baar chal sakti hai?", o: ["Hamesha exactly 1", "1 ya zyada; stored value ek hi hogi", "0", "Exception aayega"], a: 1, why: "Factory lock ke bahar chalti hai. Exactly-once chahiye to Lazy&lt;T&gt; values store karo." },
+    { q: "Transfer(A,B) aur Transfer(B,A) ek saath deadlock karte hain. Sabse simple fix?", o: ["Thread.Sleep lagao", "Har jagah locks ek fixed order mein lo (jaise Id ke hisaab se)", "volatile lagao", "lock ki jagah Mutex"], a: 1, why: "Lock ordering circular wait tod deta hai. Backup: TryEnter timeout." },
+    { q: "SemaphoreSlim(1,1) pe same async flow ne do baar WaitAsync kiya (bina Release). Kya hoga?", o: ["Re-entrant hai, chal jaayega", "Self-deadlock: doosra WaitAsync hamesha wait karega", "SemaphoreFullException", "Compile error"], a: 1, why: "SemaphoreSlim sirf count rakhta hai, owner nahi. Monitor/Lock re-entrant hain." },
+    { q: "App Service pe 3 instances. Daily job sirf ek instance chalaye. Kya karoge?", o: ["static lock object", "Named Mutex", "Distributed lock (SQL sp_getapplock / Blob lease / Redis) + idempotent job", "ReaderWriterLockSlim"], a: 2, why: "In-process aur machine-level locks instances ke beech kaam nahi karte. Shared store pe lock + idempotency." }
+  ]);
+</script>
+</body>
+</html>

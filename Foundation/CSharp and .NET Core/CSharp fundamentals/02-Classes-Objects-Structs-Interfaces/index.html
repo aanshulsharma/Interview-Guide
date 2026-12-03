@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏗️ Classes, Objects, Structs &amp; Interfaces | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+  .trio .t { padding: 14px; border-radius: 12px; text-align: center; opacity: 0; transform: translateY(20px) scale(.9); transition: opacity .5s, transform .5s cubic-bezier(.34,1.56,.64,1); }
+  .trio .t.on { opacity: 1; transform: none; }
+  .trio .t .ic { font-size: 2.2rem; display: block; }
+  .trio .t small { display: block; color: #cbd5e1; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏗️ Classes, Objects, Structs &amp; Interfaces</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 02</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-classes-objects.html">🏗️ Classes &amp; Objects</a>
+    <a href="02-structs.html">📦 Structs</a>
+    <a href="03-interfaces.html">🔌 Interfaces</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Is topic ke 3 alag pages hain. Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 Is topic mein kya seekhenge?</h2>
+    <p class="step">C# mein hum apne khud ke <b>types</b> banate hain. Teen sabse important tarike hain: <b>class</b>, <b>struct</b> aur <b>interface</b>.</p>
+    <p class="step"><b>Class</b> ek blueprint hai jisse <b>objects</b> bante hain. Ye <b>reference type</b> hai, object heap pe rehta hai.</p>
+    <p class="step"><b>Struct</b> bhi blueprint hai, lekin ye <b>value type</b> hai: assign karne pe poori <b>copy</b> banti hai.</p>
+    <p class="step"><b>Interface</b> koi object nahi banata. Ye sirf ek <b>contract</b> hai: "jo mujhe implement karega, use ye kaam karne aane chahiye".</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ghar banana</b><b>Class</b> = ghar ka naksha, jisse kai ghar (objects) bante hain aur sabka apna address hota hai. <b>Struct</b> = ek chhota sa visiting card, jo kisi ko doge to uski photocopy jaati hai. <b>Interface</b> = building ka rulebook: "har ghar mein fire exit hona chahiye", kaise banana hai wo ghar wala decide kare.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎬 Teeno ek nazar mein</h2>
+    <div class="demo step" data-onshow="showTrio">
+      <span class="tag">ANIMATION</span>
+      <div class="trio">
+        <div class="t" id="t1" style="background:#0c2a3e"><span class="ic">🏗️</span><b>class</b><small>Reference type · heap · inheritance ✅ · "kya hai" (is-a)</small></div>
+        <div class="t" id="t2" style="background:#3b2f0b"><span class="ic">📦</span><b>struct</b><small>Value type · copy hota hai · chhota &amp; immutable data</small></div>
+        <div class="t" id="t3" style="background:#2a1a3f"><span class="ic">🔌</span><b>interface</b><small>Contract · "kya kar sakta hai" (can-do) · multiple allowed</small></div>
+      </div>
+      <div class="center"><button onclick="showTrio()">▶ Phir se dikhao</button></div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Customer</span> { <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="st">""</span>; }   <span class="cm">// class: reference type</span>
+<span class="kw">public readonly struct</span> <span class="ty">Money</span>(<span class="kw">decimal</span> amount)                            <span class="cm">// struct: chhota value</span>
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; } = amount;
+}
+<span class="kw">public interface</span> <span class="ty">INotifier</span> { <span class="kw">void</span> Send(<span class="kw">string</span> msg); }                  <span class="cm">// interface: contract</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Ek line mein yaad rakho</b>Class = <b>"kaun hai"</b> (identity), Struct = <b>"kya value hai"</b> (sirf data), Interface = <b>"kya kar sakta hai"</b> (capability).</div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek concept detail mein padho</h2>
+    <div class="grid">
+      <a class="tcard" href="01-classes-objects.html"><span class="big">🏗️</span><b>1. Classes &amp; Objects</b><br>Constructors, static vs instance, <code>new</code> aur heap, object initializer, partial, records</a>
+      <a class="tcard" href="02-structs.html"><span class="big">📦</span><b>2. Structs</b><br>Value semantics, readonly struct, record struct, class vs struct table</a>
+      <a class="tcard" href="03-interfaces.html"><span class="big">🔌</span><b>3. Interfaces</b><br>Contract, multiple interfaces, explicit impl, default methods, DI</a>
+    </div>
+    <div class="box frame step"><b class="lbl">🎯 Interview ka golden formula: D-E-E</b><b>D</b>efinition (1 line) → <b>E</b>xample (real life ya project se) → <b>E</b>dge/Benefit (kyun zaroori hai, kya trade-off hai). 45 se 90 second mein jawab do, phir ruk jao.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📊 Ek table, paanch types: class / struct / record class / record struct / interface</h2>
+    <p class="step">Interview mein sabse zyada confusion yahin hota hai. Ye table yaad kar lo, aadhe sawaal yahin se nikal jaate hain.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>🏗️ class</th><th>📦 struct</th><th>📜 record (class)</th><th>📜📦 record struct</th><th>🔌 interface</th></tr>
+        <tr><td>Kind</td><td>Reference</td><td>Value</td><td>Reference</td><td>Value</td><td>Contract (type, object nahi)</td></tr>
+        <tr><td>Assignment</td><td>Reference copy</td><td>Value copy</td><td>Reference copy</td><td>Value copy</td><td>Reference (struct ho to boxed)</td></tr>
+        <tr><td>Default equality (<code>==</code>)</td><td>Reference</td><td><code>==</code> nahi (Equals = field-wise, slow)</td><td>Value (generated)</td><td>Value (generated, typed)</td><td>Underlying object ka</td></tr>
+        <tr><td><code>ToString()</code></td><td>Type ka naam</td><td>Type ka naam</td><td><code>P { X = 1 }</code></td><td><code>P { X = 1 }</code></td><td>—</td></tr>
+        <tr><td><code>with</code> expression</td><td>❌</td><td>✅ (C# 10)</td><td>✅</td><td>✅</td><td>❌</td></tr>
+        <tr><td>Inheritance</td><td>✅ ek base class</td><td>❌</td><td>✅ sirf record se</td><td>❌</td><td>✅ kai interfaces</td></tr>
+        <tr><td>Interfaces implement</td><td>✅</td><td>✅ (boxing ka dhyan)</td><td>✅</td><td>✅</td><td>Extend kar sakta</td></tr>
+        <tr><td>null ho sakta?</td><td>✅</td><td>❌ (<code>T?</code> se)</td><td>✅</td><td>❌ (<code>T?</code> se)</td><td>✅ (reference)</td></tr>
+        <tr><td>Positional syntax ki properties</td><td>Primary ctor: <b>properties nahi</b> (C# 12)</td><td>Primary ctor: properties nahi</td><td><code>get; init;</code></td><td><code>get; set;</code> (readonly record struct: <code>init</code>)</td><td>—</td></tr>
+        <tr><td>Heap allocation</td><td>Har object</td><td>Nahi (jab tak box/field)</td><td>Har object</td><td>Nahi</td><td>—</td></tr>
+        <tr><td>Best for</td><td>Entities, services, mutable/bade objects</td><td>Chhote immutable values, hot paths</td><td>DTOs, events, commands, API contracts</td><td>Strongly-typed IDs, Money, coordinates</td><td>DI boundaries, capabilities, plugins, mocking</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Decision flow (10 second)</b>Sirf contract chahiye? → <b>interface</b>. Identity / mutable / bada / EF entity? → <b>class</b>. Sirf data, value equality chahiye? → chhota aur bahut saare → <b>readonly record struct</b>, warna → <b>record</b>. Chhota immutable value bina equality need ke → <b>readonly struct</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 General Interview Q&amp;A (comparison wale sawaal)</h2>
+    <p class="step">Ye sawaal teeno pages ko jodte hain. Har ek kholo: pehle samjho, phir bolo, phir framing.</p>
+
+    <details class="step"><summary>Q1. Class, struct aur record mein se kab kya choose karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Class = insaan (identity, badalta rehta hai). Struct = ₹500 ka note (sirf value, chhota). Record = form ki photocopy (sirf data, same bhara ho to same maana jaata hai).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main teen sawaal poochta hoon. Kya type ki identity aur lifecycle hai, ya wo mutable aur bada hai? To class, jaise entities aur services. Kya ye sirf data hai jahan value equality chahiye, jaise DTO, command ya event? To record, kyunki usme generated equality, ToString aur <code>with</code> milta hai. Kya ye bahut chhota, immutable, single value hai jo laakhon ki sankhya mein banega, jaise OrderId ya Money? To <code>readonly record struct</code> ya <code>readonly struct</code>, taaki heap allocation aur GC pressure na ho. Aur agar struct ko baar-baar interface ya object mein daalna pade, to boxing ki wajah se class better hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Teen sawaal" wala structure interviewer ko clear decision process dikhata hai. Har option ke saath ek real example do.</div>
+    </details>
+
+    <details class="step"><summary>Q2. record class aur record struct mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dono ko "data wala" feature pack milta hai. Fark wahi purana: reference vs value. Plus positional properties ki mutability.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono ko compiler-generated value equality, <code>==</code>, <code>ToString</code>, <code>Deconstruct</code> aur <code>with</code> milta hai. <code>record</code> ya <code>record class</code> reference type hai: heap pe, null ho sakta hai, record se inherit kar sakta hai, aur positional properties <code>init</code>-only hoti hain. <code>record struct</code>, C# 10, value type hai: copy semantics, inheritance nahi, aur positional properties by default mutable <code>get; set;</code> hoti hain, isliye immutable chahiye to <code>readonly record struct</code> likhta hoon. Record class ki equality mein runtime type (<code>EqualityContract</code>) bhi check hota hai, record struct mein inheritance hi nahi to wo zaroori nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Positional record struct mutable hai" ye trap point zaroor bolo; zyada tar log ise miss karte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Interface kab banana chahiye aur kab seedhi class kaafi hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Socket tab lagao jab plug badalne ki sambhavna ho. Har bulb ke liye alag socket lagana waste hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Interface tab banata hoon jab abstraction ka real fayda ho: multiple implementations hon jaise payment gateways, kisi I/O boundary ko test mein mock karna ho jaise email, DB, time, ya kisi capability ko unrelated types mein share karna ho jaise <code>IDisposable</code>. DTOs, entities, records aur simple internal helpers ke liye interface nahi banata, kyunki 'header interface' sirf indirection badhata hai. Interfaces chhote aur focused rakhta hoon, Interface Segregation ke hisaab se."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Har class ka interface = anti-pattern" bolna aur reason dena (YAGNI, indirection) senior soch dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Equality in sab types mein kaise behave karti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Class = "wahi insaan hai?" (identity). Struct/record = "details same hain?" (value). Interface = andar jo object hai uske rules.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Normal class mein <code>==</code> aur <code>Equals</code> dono by default reference equality dete hain jab tak override na karein. Struct mein <code>Equals</code> field-by-field compare karta hai, lekin <code>ValueType.Equals</code> ke through, jo boxing aur reflection ki wajah se slow ho sakta hai, aur <code>==</code> by default defined hi nahi. Records, class ho ya struct, compiler-generated value equality aur <code>==</code> dete hain, aur <code>IEquatable&lt;T&gt;</code> implement karte hain. Interface variable pe equality underlying object ke implementation pe depend karti hai. Identity check ke liye hamesha <code>ReferenceEquals</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line mein close karo: "Equals override karo to GetHashCode bhi, warna collections toot-te hain."</div>
+    </details>
+
+    <details class="step"><summary>Q5. (Scenario) Order management API mein Order, OrderId, CreateOrderRequest, IOrderRepository aur Money: har ek kya banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek hi project mein paanchon types ka sahi use: yahi interview ka favourite "apply karke dikhao" sawaal hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Order</code> ek EF Core entity hai jiski identity aur lifecycle hai aur jo mutate hoti hai, to wo <b>class</b> hogi. <code>OrderId</code> ek chhota strongly-typed identifier hai, to <b>readonly record struct OrderId(Guid Value)</b>, jisse galti se CustomerId pass karna compile error ban jaata hai aur allocation bhi nahi. <code>Money</code> bhi value object hai, amount aur currency, to <b>readonly record struct</b> ya readonly struct with operators. <code>CreateOrderRequest</code> API ka DTO hai, sirf data, to <b>record</b>. Aur <code>IOrderRepository</code> <b>interface</b> hoga taaki service DB pe directly depend na kare, DI se SQL implementation inject ho aur unit tests mein mock lag sake."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har type ke saath <b>ek "kyunki"</b> bolo. Ye answer ek hi minute mein aapki poori topic ki samajh dikha deta hai.</div>
+    </details>
+  </div>
+
+</main>
+<footer>Next topic → 03: Abstract Class vs Interface</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let trioTimers = [];
+  function showTrio() {
+    trioTimers.forEach(clearTimeout); trioTimers = [];
+    ['t1','t2','t3'].forEach(id => document.getElementById(id).classList.remove('on'));
+    ['t1','t2','t3'].forEach((id, i) => trioTimers.push(setTimeout(() => document.getElementById(id).classList.add('on'), 200 + i * 450)));
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚨 Exception Handling | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--red); }
+  header { background: linear-gradient(135deg, #7f1d1d, #6d28d9); }
+  /* try/catch/finally flow */
+  .flow { max-width: 620px; margin: 0 auto; }
+  .blk { border: 2px solid #334155; border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: #0b1120; transition: opacity .35s, border-color .35s; }
+  .blk .bh { font-family: Consolas, monospace; color: var(--purple); font-weight: 700; font-size: .85rem; }
+  .blk.on { border-color: var(--accent); }
+  .blk.off { opacity: .35; }
+  .ln { font-family: Consolas, monospace; font-size: clamp(.72rem, 1.9vw, .88rem); padding: 3px 8px 3px 24px; border-radius: 5px; position: relative; overflow-wrap: anywhere; transition: background .3s, opacity .3s; }
+  .ln.cur { background: #1e3a8a; }
+  .ln.cur::before { content: '▶'; position: absolute; left: 6px; color: var(--yellow); }
+  .ln.ok { color: var(--green); }
+  .ln.boom { background: #7f1d1d; animation: shake .45s; }
+  .ln.skip { opacity: .35; text-decoration: line-through; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%,75%{transform:translateX(-6px)} 50%{transform:translateX(6px)} }
+  /* hierarchy tree */
+  .tree, .tree ul { list-style: none; margin: 0; padding-left: 0; }
+  .tree ul { padding-left: clamp(12px, 4vw, 26px); border-left: 2px dashed #475569; margin-left: 10px; }
+  .tree li { margin: 5px 0; }
+  .node { display: inline-block; padding: 3px 10px; border-radius: 6px; background: #0b1120; border: 1px solid #334155; font-family: Consolas, monospace; font-size: clamp(.72rem, 1.9vw, .86rem); opacity: .2; transform: translateX(-8px); transition: opacity .4s, transform .4s, border-color .4s; overflow-wrap: anywhere; }
+  .node.lit { opacity: 1; transform: none; }
+  .node.root { border-color: var(--red); color: var(--red); font-weight: 700; }
+  .node.sys { border-color: var(--blue); }
+  .node.avoid { border-color: var(--yellow); color: var(--yellow); }
+  .node.mine { border-color: var(--green); color: var(--green); }
+  /* catch matching */
+  .exchip { display: inline-block; padding: 6px 12px; border-radius: 20px; background: var(--red); color: #0f172a; font-weight: 700; font-family: Consolas, monospace; font-size: .85rem; overflow-wrap: anywhere; }
+  .cblk { font-family: Consolas, monospace; font-size: clamp(.74rem, 1.9vw, .9rem); padding: 8px 12px; border-radius: 8px; margin: 6px auto; max-width: 460px; background: #0b1120; border: 2px solid #334155; transition: all .3s; }
+  .cblk.check { border-color: var(--yellow); box-shadow: 0 0 14px #facc1555; }
+  .cblk.miss { border-color: #475569; opacity: .45; }
+  .cblk.hit { border-color: var(--green); background: #14532d; box-shadow: 0 0 16px #4ade8066; }
+  /* stack frames */
+  .stack { display: flex; flex-direction: column; gap: 6px; max-width: 460px; margin: 0 auto; }
+  .frame { font-family: Consolas, monospace; font-size: clamp(.74rem, 1.9vw, .9rem); padding: 8px 12px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; transition: all .35s; overflow-wrap: anywhere; }
+  .frame.boom { border-color: var(--red); background: #7f1d1d; }
+  .frame.pass { border-color: var(--yellow); }
+  .frame.keep { border-color: var(--green); }
+  .frame.lost { opacity: .3; text-decoration: line-through; border-style: dashed; }
+  /* pipeline */
+  .pipe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  .pnode { padding: 8px 12px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-size: .85rem; text-align: center; transition: all .35s; min-width: 0; }
+  .pnode.go { border-color: var(--blue); box-shadow: 0 0 12px #38bdf866; }
+  .pnode.boom { border-color: var(--red); background: #7f1d1d; }
+  .pnode.back { border-color: var(--yellow); }
+  .pnode.save { border-color: var(--green); background: #14532d; }
+  .parrow { color: var(--muted); }
+  .resp { max-width: 460px; margin: 12px auto 0; opacity: 0; transform: translateY(10px); transition: all .45s; }
+  .resp.show { opacity: 1; transform: none; }
+  /* two-pass SEH */
+  .seh { display: flex; flex-direction: column; gap: 6px; max-width: 480px; margin: 0 auto; }
+  .seh-f { font-family: Consolas, monospace; font-size: clamp(.72rem, 1.9vw, .88rem); padding: 8px 12px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; transition: all .35s; overflow-wrap: anywhere; }
+  .seh-f small { color: var(--muted); display: block; }
+  .seh-f.scan { border-color: var(--yellow); box-shadow: 0 0 12px #facc1555; }
+  .seh-f.nope { border-color: #475569; opacity: .55; }
+  .seh-f.found { border-color: var(--green); background: #14532d; }
+  .seh-f.unwind { border-color: var(--orange); background: #431407; }
+  .seh-f.gone { opacity: .25; text-decoration: line-through; border-style: dashed; }
+  .seh-f.boom { border-color: var(--red); background: #7f1d1d; }
+  .seh-phase { text-align: center; font-weight: 700; margin: 6px 0; min-height: 1.6em; color: var(--yellow); }
+  /* await unwrap */
+  .aw-task { max-width: 420px; margin: 0 auto; border: 2px dashed var(--purple); border-radius: 12px; padding: 10px; text-align: center; transition: all .35s; }
+  .aw-task.faulted { border-color: var(--red); border-style: solid; }
+  .aw-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+  .aw-chip { padding: 5px 10px; border-radius: 16px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .8rem; transition: all .35s; overflow-wrap: anywhere; }
+  .aw-chip.in { border-color: var(--red); color: var(--red); }
+  .aw-chip.out { background: var(--red); color: #0f172a; transform: scale(1.08); }
+  .aw-chip.dim { opacity: .3; }
+  .aw-chip.wrap { border-color: var(--yellow); color: var(--yellow); }
+  /* IExceptionHandler chain */
+  .hc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  .hc-n { padding: 8px 10px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-size: .8rem; text-align: center; transition: all .35s; font-family: Consolas, monospace; max-width: 100%; overflow-wrap: anywhere; }
+  .hc-n.ask { border-color: var(--yellow); box-shadow: 0 0 12px #facc1555; }
+  .hc-n.no { opacity: .45; }
+  .hc-n.yes { border-color: var(--green); background: #14532d; }
+  .hc-n.dflt { border-color: var(--red); background: #7f1d1d; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚨 Exception Handling</h1>
+  <p>Topic 08 · "Galti hogi hi, sawaal ye hai ki use sambhaalte kaise ho"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="../07-Delegates-Events-Lambda/index.html">◀ 07 Delegates &amp; Events</a>
+    <a href="index.html" class="active">🚨 Exception Handling</a>
+    <a href="../09-LINQ-IEnumerable-vs-IQueryable/index.html">09 LINQ ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <!-- 1 -->
+  <div class="card step">
+    <h2>1️⃣ Exception kya hai?</h2>
+    <p class="step"><b>Exception</b> ek object hai jo batata hai ki program chalte waqt (runtime pe) kuch <b>unexpected</b> hua, jaise file nahi mili, null pe method call hua, ya network down hai.</p>
+    <p class="step">Jab exception <b>throw</b> hoti hai, to normal flow wahin ruk jaata hai aur .NET runtime call stack mein upar ki taraf ek matching <code>catch</code> dhoondhta hai.</p>
+    <p class="step">Agar koi <code>catch</code> nahi mila, to exception <b>unhandled</b> ho jaati hai aur process crash ho jaata hai (Web API mein 500 error).</p>
+    <p class="step">Har exception <code>System.Exception</code> se derive hoti hai aur apne saath <code>Message</code>, <code>StackTrace</code>, <code>InnerException</code> jaisi info laati hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Train ki emergency chain</b>Train normal chal rahi hai (normal flow). Kisi ne chain kheechi (<code>throw</code>), train turant rukti hai, aur guard (<code>catch</code>) aakar dekhta hai kya hua. Guard nahi aaya to poori train wahin atak jaati hai (crash).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant kitchen</b>Waiter ne order diya, kitchen mein gas khatam (exception). Chef chillata hai, manager (<code>catch</code>) customer ko politely batata hai "10 minute lagenge". Aur khana bane ya na bane, kitchen ki safai (<code>finally</code>) to hogi hi.</div>
+  </div>
+
+  <!-- 2 -->
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: try / catch / finally ka flow</h2>
+    <p class="step">Neeche ek execution pointer ▶ hai. <b>Success path</b> aur <b>Failure path</b> dono chala ke dekho ki kaunsi line chalti hai aur kaunsi skip hoti hai.</p>
+    <div class="demo step" data-onshow="playFlow">
+      <span class="tag">ANIMATION · dono path chalao</span>
+      <div class="flow">
+        <div class="blk" id="bTry"><div class="bh">try {</div>
+          <div class="ln" id="l1">var text = File.ReadAllText(path);</div>
+          <div class="ln" id="l2">var order = Parse(text);</div>
+          <div class="ln" id="l3">Save(order);</div>
+        </div>
+        <div class="blk" id="bCatch"><div class="bh">} catch (FormatException ex) {</div>
+          <div class="ln" id="l4">_logger.LogWarning(ex, "Bad file");</div>
+        </div>
+        <div class="blk" id="bFin"><div class="bh">} finally {</div>
+          <div class="ln" id="l5">stream?.Dispose();</div>
+        </div>
+        <div class="ln" id="l6">Console.WriteLine("Aage ka code");</div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="ok" onclick="playFlow('ok')">✅ Success path</button>
+        <button class="danger" onclick="playFlow('fail')">💥 Failure path</button>
+      </div>
+      <div class="log" id="flowLog">// Button dabao</div>
+    </div>
+    <ul>
+      <li class="step"><b>Success:</b> try poora chala → catch <b>skip</b> → finally chala → aage ka code.</li>
+      <li class="step"><b>Failure:</b> exception wali line ke baad try ki <b>baaki lines skip</b> → matching catch → finally → aage ka code.</li>
+      <li class="step"><code>finally</code> dono case mein chalta hai, chahe try mein <code>return</code> bhi ho. Isliye cleanup wahin karte hain.</li>
+    </ul>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="kw">int</span> qty = <span class="kw">int</span>.Parse(input);         <span class="cm">// yahan FormatException aa sakti hai</span>
+    <span class="ty">Console</span>.WriteLine(<span class="st">$"Qty: {qty}"</span>);
+}
+<span class="kw">catch</span> (<span class="ty">FormatException</span> ex)
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">$"Number sahi nahi hai: {ex.Message}"</span>);
+}
+<span class="kw">finally</span>
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Ye hamesha chalega"</span>);   <span class="cm">// cleanup ki jagah</span>
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>try ke saath kam se kam ek <code>catch</code> ya <code>finally</code> hona chahiye. <code>try/finally</code> (bina catch) bhi valid hai: exception upar jaayegi, lekin cleanup ho jaayega.</div>
+    <div class="box warn step"><b class="lbl">⚠️ finally kab NAHI chalta?</b><code>Environment.FailFast()</code>, <code>StackOverflowException</code>, ya process ko force-kill karne par. Normal exceptions aur <code>return</code> mein chalta hai.</div>
+  </div>
+
+  <!-- 3 -->
+  <div class="card step">
+    <h2>3️⃣ Exception Hierarchy: family tree</h2>
+    <p class="step">Saari exceptions ek tree mein hain. Upar <code>System.Exception</code>, uske neeche branches. Catch karte waqt yahi tree decide karta hai ki kaunsa block match karega.</p>
+    <div class="demo step" data-onshow="playTree">
+      <span class="tag">ANIMATION · level by level</span>
+      <ul class="tree">
+        <li><span class="node root">System.Exception</span>
+          <ul>
+            <li><span class="node sys">SystemException</span> <small>(runtime/BCL wali)</small>
+              <ul>
+                <li><span class="node sys">ArgumentException</span>
+                  <ul>
+                    <li><span class="node sys">ArgumentNullException</span></li>
+                    <li><span class="node sys">ArgumentOutOfRangeException</span></li>
+                  </ul>
+                </li>
+                <li><span class="node sys">InvalidOperationException</span>
+                  <ul><li><span class="node sys">ObjectDisposedException</span></li></ul>
+                </li>
+                <li><span class="node sys">NullReferenceException</span></li>
+                <li><span class="node sys">KeyNotFoundException</span></li>
+                <li><span class="node sys">FormatException</span></li>
+                <li><span class="node sys">IOException</span>
+                  <ul><li><span class="node sys">FileNotFoundException</span></li></ul>
+                </li>
+                <li><span class="node sys">OperationCanceledException</span>
+                  <ul><li><span class="node sys">TaskCanceledException</span></li></ul>
+                </li>
+              </ul>
+            </li>
+            <li><span class="node avoid">ApplicationException</span> <small>⚠️ ab use mat karo</small></li>
+            <li><span class="node mine">OrderNotFoundException</span> <small>✅ aapki custom (seedha Exception se)</small></li>
+          </ul>
+        </li>
+      </ul>
+      <div class="center"><button onclick="playTree()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Exception</th><th>Kab aati hai?</th><th>Example</th></tr>
+        <tr><td><code>ArgumentNullException</code></td><td>Method ko null argument mila jo allowed nahi</td><td><code>ArgumentNullException.ThrowIfNull(order)</code></td></tr>
+        <tr><td><code>ArgumentOutOfRangeException</code></td><td>Value range se bahar</td><td>Negative quantity, index 10 jab size 5</td></tr>
+        <tr><td><code>InvalidOperationException</code></td><td>Object ki current state mein ye kaam allowed nahi</td><td>Shipped order cancel karna, khaali list pe <code>First()</code></td></tr>
+        <tr><td><code>NullReferenceException</code></td><td>null pe member access</td><td><code>user.Name.Length</code> jab Name null</td></tr>
+        <tr><td><code>KeyNotFoundException</code></td><td>Dictionary mein key nahi</td><td><code>dict["xyz"]</code></td></tr>
+        <tr><td><code>FormatException</code></td><td>String ka format galat</td><td><code>int.Parse("abc")</code></td></tr>
+        <tr><td><code>OperationCanceledException</code></td><td>CancellationToken se kaam cancel hua</td><td>User ne request beech mein band kar di</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 ApplicationException ka sach</b>Pehle socha gaya tha ki app ki exceptions <code>ApplicationException</code> se aayengi. Practically isse koi fayda nahi mila, isliye Microsoft guidance hai: <b>custom exception seedha <code>Exception</code> se derive karo</b>.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Khud throw mat karo</b><code>NullReferenceException</code>, <code>IndexOutOfRangeException</code> runtime ke liye hain. Apne code mein inki jagah <code>ArgumentNullException</code> / <code>ArgumentOutOfRangeException</code> throw karo.</div>
+  </div>
+
+  <!-- 4 -->
+  <div class="card step">
+    <h2>4️⃣ Multiple catch: order specific se general</h2>
+    <p class="step">Ek try ke saath kai catch ho sakte hain. Runtime <b>upar se neeche</b> check karta hai, aur <b>pehla matching</b> catch hi chalta hai. Baaki ignore.</p>
+    <p class="step">Match ka matlab: thrown exception us type ki hai <b>ya uski child</b> hai (is-a rishta).</p>
+    <div class="demo step" data-onshow="playCatch">
+      <span class="tag">ANIMATION · exception choose karo</span>
+      <div class="center" style="margin-bottom:8px">throw hui: <span class="exchip" id="exName">ArgumentOutOfRangeException</span></div>
+      <div class="cblk" id="c1">catch (ArgumentNullException)</div>
+      <div class="cblk" id="c2">catch (ArgumentException)</div>
+      <div class="cblk" id="c3">catch (Exception)</div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playCatch('ArgumentNullException')">ArgumentNull</button>
+        <button onclick="playCatch('ArgumentOutOfRangeException')">ArgumentOutOfRange</button>
+        <button class="alt" onclick="playCatch('KeyNotFoundException')">KeyNotFound</button>
+      </div>
+      <div class="log" id="catchLog">// Exception choose karo</div>
+    </div>
+<pre class="step"><code><span class="kw">try</span> { ProcessOrder(request); }
+<span class="kw">catch</span> (<span class="ty">ArgumentNullException</span> ex)  { <span class="cm">/* sabse specific pehle */</span> }
+<span class="kw">catch</span> (<span class="ty">ArgumentException</span> ex)      { <span class="cm">/* phir uska parent */</span> }
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex)              { <span class="cm">/* sabse general last mein */</span> }</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Ulta order = compile error</b>Agar <code>catch (Exception)</code> upar likh diya aur <code>catch (ArgumentException)</code> neeche, to compiler error <b>CS0160</b> deta hai: "A previous catch clause already catches all exceptions of this or a super type". Neeche wala kabhi chal hi nahi sakta.</div>
+  </div>
+
+  <!-- 5 -->
+  <div class="card step">
+    <h2>5️⃣ Exception Filters: <code>catch ... when</code></h2>
+    <p class="step">C# 6 se aap catch ke saath ek <b>condition</b> laga sakte ho. Condition <code>true</code> ho tabhi wo catch chalega, warna runtime agla catch dekhega.</p>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="kw">var</span> res = <span class="kw">await</span> _http.GetFromJsonAsync&lt;<span class="ty">ProductDto</span>&gt;(<span class="st">$"products/{id}"</span>);
+}
+<span class="kw">catch</span> (<span class="ty">HttpRequestException</span> ex) <span class="kw">when</span> (ex.StatusCode == <span class="ty">HttpStatusCode</span>.NotFound)
+{
+    <span class="kw">return null</span>;                                 <span class="cm">// 404 = product nahi hai, normal case</span>
+}
+<span class="kw">catch</span> (<span class="ty">HttpRequestException</span> ex) <span class="kw">when</span> (ex.StatusCode <span class="kw">is</span> <span class="ty">HttpStatusCode</span>.ServiceUnavailable)
+{
+    <span class="kw">throw new</span> <span class="ty">DependencyDownException</span>(<span class="st">"Product service down hai"</span>, ex);   <span class="cm">// wrap + inner</span>
+}</code></pre>
+    <ul>
+      <li class="step">🎯 Ek hi exception type ko <b>alag-alag conditions</b> pe alag handle kar sakte ho.</li>
+      <li class="step">🧭 Filter <b>stack unwind hone se pehle</b> chalta hai. Condition false hui to exception aise aage jaati hai jaise pakdi hi nahi gayi, stack trace bilkul safe.</li>
+      <li class="step">📝 Trick: <code>catch (Exception ex) when (LogAndReturnFalse(ex))</code> se bina pakde log kar sakte ho.</li>
+    </ul>
+  </div>
+
+  <!-- 6 -->
+  <div class="card step">
+    <h2>6️⃣ 🎬 <code>throw;</code> vs <code>throw ex;</code>: stack trace ka khel</h2>
+    <p class="step">Kabhi-kabhi catch mein log karke exception ko <b>dobara upar bhejna</b> (rethrow) hota hai. Yahan ek chhota sa fark bahut bada nuksaan kar sakta hai.</p>
+    <div class="demo step" data-onshow="playRethrow">
+      <span class="tag">ANIMATION · dono tarike try karo</span>
+      <div class="stack">
+        <div class="frame" id="s1">🎮 OrdersController.Get()  <small>line 25</small></div>
+        <div class="frame" id="s2">⚙️ OrderService.GetOrder()  <small>catch + rethrow, line 18</small></div>
+        <div class="frame" id="s3">🗄️ OrderRepository.Find()  <small>💥 asli bug, line 42</small></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="ok" onclick="playRethrow('throw')">throw;  ✅</button>
+        <button class="danger" onclick="playRethrow('throwex')">throw ex;  ❌</button>
+      </div>
+      <div class="log" id="rtLog">// Button dabao aur stack trace dekho</div>
+    </div>
+<pre class="step"><code><span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+{
+    _logger.LogError(ex, <span class="st">"Order fetch fail"</span>);
+    <span class="kw">throw</span>;        <span class="cm">// ✅ original stack trace safe (Repository line 42 dikhegi)</span>
+    <span class="cm">// throw ex;   ❌ stack trace yahin se reset, asli jagah gayab</span>
+}</code></pre>
+    <ul>
+      <li class="step"><code>throw;</code> = wahi exception, <b>original stack trace ke saath</b> aage bhejo.</li>
+      <li class="step"><code>throw ex;</code> = stack trace <b>is line se dobara shuru</b>. Bug kahan hua, ye info chali gayi. Analyzer rule <b>CA2200</b> isi pe warning deta hai.</li>
+      <li class="step">Wrap karna ho to: <code>throw new OrderException("...", ex);</code> aur original ko <b>InnerException</b> mein daalo.</li>
+      <li class="step">catch ke bahar rethrow karna ho (jaise exception store karke baad mein): <code>ExceptionDispatchInfo.Capture(ex).Throw();</code></li>
+    </ul>
+  </div>
+
+  <!-- 7 -->
+  <div class="card step">
+    <h2>7️⃣ Custom Exceptions</h2>
+    <p class="step">Jab built-in exceptions aapke <b>business problem</b> ko clearly nahi batati, tab apni exception banao. Jaise <code>OrderNotFoundException</code>, <code>InsufficientStockException</code>.</p>
+<pre class="step"><code><span class="cm">// Naam "Exception" pe khatam, seedha Exception se derive</span>
+<span class="kw">public class</span> <span class="ty">OrderNotFoundException</span> : <span class="ty">Exception</span>
+{
+    <span class="kw">public int</span> OrderId { <span class="kw">get</span>; }                     <span class="cm">// extra useful data</span>
+
+    <span class="kw">public</span> OrderNotFoundException(<span class="kw">int</span> orderId)
+        : <span class="kw">base</span>(<span class="st">$"Order {orderId} nahi mila"</span>) => OrderId = orderId;
+
+    <span class="kw">public</span> OrderNotFoundException(<span class="kw">int</span> orderId, <span class="ty">Exception</span> inner)
+        : <span class="kw">base</span>(<span class="st">$"Order {orderId} nahi mila"</span>, inner) => OrderId = orderId;   <span class="cm">// inner chain safe</span>
+}
+
+<span class="cm">// Use</span>
+<span class="kw">var</span> order = <span class="kw">await</span> _db.Orders.FindAsync(id)
+            ?? <span class="kw">throw new</span> <span class="ty">OrderNotFoundException</span>(id);     <span class="cm">// throw expression</span></code></pre>
+    <ul>
+      <li class="step">✅ Naam ke end mein <code>Exception</code>, base class <code>Exception</code> (ya koi meaningful built-in jaise <code>InvalidOperationException</code>).</li>
+      <li class="step">✅ Inner exception wala constructor do, taaki wrap karte waqt asli cause na khoye.</li>
+      <li class="step">ℹ️ Purana <code>[Serializable]</code> + <code>SerializationInfo</code> wala constructor .NET 8 mein obsolete hai (SYSLIB0051). Naye code mein zaroorat nahi.</li>
+      <li class="step">❌ Har chhoti cheez ke liye custom exception mat banao. Pehle dekho <code>ArgumentException</code>, <code>InvalidOperationException</code> kaafi hai kya.</li>
+    </ul>
+  </div>
+
+  <!-- 8 -->
+  <div class="card step">
+    <h2>8️⃣ Cleanup: <code>finally</code> aur <code>using</code></h2>
+    <p class="step">File, DB connection, stream jaise resources ko band karna zaroori hai, chahe exception aaye ya na aaye.</p>
+<pre class="step"><code><span class="cm">// Purana tarika: try/finally</span>
+<span class="ty">SqlConnection</span>? conn = <span class="kw">null</span>;
+<span class="kw">try</span>
+{
+    conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);
+    <span class="kw">await</span> conn.OpenAsync();
+}
+<span class="kw">finally</span>
+{
+    conn?.Dispose();                              <span class="cm">// hamesha band</span>
+}
+
+<span class="cm">// Modern tarika: using declaration (C# 8), compiler khud try/finally bana deta hai</span>
+<span class="kw">await using var</span> conn2 = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);
+<span class="kw">await</span> conn2.OpenAsync();
+<span class="cm">// scope khatam hote hi DisposeAsync() automatic</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Hotel room auto-checkout</b><code>using</code> aisa hai jaise hotel ka auto-checkout. Aap bhool bhi jao, room ki chaabi (resource) apne aap wapas chali jaati hai.</div>
+  </div>
+
+  <!-- 9 -->
+  <div class="card step">
+    <h2>9️⃣ Async code mein exceptions (short mein)</h2>
+    <ul>
+      <li class="step">⏳ <code>async</code> method mein exception <b>Task ke andar store</b> ho jaati hai, aur <code>await</code> karte hi wahin throw hoti hai. To normal <code>try/catch</code> await ke around lagao.</li>
+      <li class="step">📦 <code>.Result</code> ya <code>.Wait()</code> use kiya to exception <b><code>AggregateException</code></b> mein lipti aati hai (aur deadlock ka risk bhi). <code>await</code> use karo.</li>
+      <li class="step">💀 <code>async void</code> ki exception ko caller catch hi nahi kar sakta, process crash ho sakta hai. <code>async void</code> sirf event handlers mein.</li>
+      <li class="step">👥 <code>Task.WhenAll</code> pe await sirf <b>pehli</b> exception throw karta hai. Saari chahiye to task ka <code>.Exception.InnerExceptions</code> dekho.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>?&gt; GetAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct)
+{
+    <span class="kw">try</span>
+    {
+        <span class="kw">return await</span> _client.GetFromJsonAsync&lt;<span class="ty">OrderDto</span>&gt;(<span class="st">$"orders/{id}"</span>, ct);
+    }
+    <span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) <span class="kw">when</span> (ct.IsCancellationRequested)
+    {
+        <span class="kw">return null</span>;          <span class="cm">// user ne cancel kiya, ye error nahi hai</span>
+    }
+}</code></pre>
+  </div>
+
+  <!-- 10 -->
+  <div class="card step">
+    <h2>🔟 Real project: ASP.NET Core mein Global Exception Handling</h2>
+    <p class="step">Har controller action mein try/catch likhna = duplicate code. Real project mein ek <b>global handler</b> hota hai jo saari unhandled exceptions pakad ke ek standard <b>ProblemDetails</b> JSON response bhejta hai.</p>
+    <div class="demo step" data-onshow="playPipe">
+      <span class="tag">ANIMATION · request pipeline</span>
+      <div class="pipe">
+        <div class="pnode" id="p0">🌐 Request<br><small>GET /orders/7</small></div><span class="parrow">➜</span>
+        <div class="pnode" id="p1">🛡️ UseExceptionHandler</div><span class="parrow">➜</span>
+        <div class="pnode" id="p2">🔐 Auth</div><span class="parrow">➜</span>
+        <div class="pnode" id="p3">🎮 OrdersController</div>
+      </div>
+      <pre class="resp" id="pResp"><code>HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+{
+  <span class="st">"type"</span>: <span class="st">"https://tools.ietf.org/html/rfc9110#section-15.5.5"</span>,
+  <span class="st">"title"</span>: <span class="st">"Order nahi mila"</span>,
+  <span class="st">"status"</span>: 404,
+  <span class="st">"detail"</span>: <span class="st">"Order 7 nahi mila"</span>,
+  <span class="st">"traceId"</span>: <span class="st">"00-4bf92f35...-01"</span>
+}</code></pre>
+      <div class="center"><button onclick="playPipe()">▶ Phir se chalao</button></div>
+      <div class="log" id="pipeLog">// Request bhejte hain...</div>
+    </div>
+    <h3 class="step">Step 1: Handler banao (.NET 8 ka <code>IExceptionHandler</code>)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">GlobalExceptionHandler</span>(
+    <span class="ty">ILogger</span>&lt;<span class="ty">GlobalExceptionHandler</span>&gt; logger,
+    <span class="ty">IProblemDetailsService</span> problemDetails) : <span class="ty">IExceptionHandler</span>
+{
+    <span class="kw">public async</span> <span class="ty">ValueTask</span>&lt;<span class="kw">bool</span>&gt; TryHandleAsync(
+        <span class="ty">HttpContext</span> http, <span class="ty">Exception</span> ex, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="cm">// exception type se status code decide karo</span>
+        <span class="kw">var</span> (status, title) = ex <span class="kw">switch</span>
+        {
+            <span class="ty">OrderNotFoundException</span> => (<span class="ty">StatusCodes</span>.Status404NotFound, <span class="st">"Order nahi mila"</span>),
+            <span class="ty">ArgumentException</span>      => (<span class="ty">StatusCodes</span>.Status400BadRequest, <span class="st">"Request galat hai"</span>),
+            _                      => (<span class="ty">StatusCodes</span>.Status500InternalServerError, <span class="st">"Server error"</span>)
+        };
+
+        <span class="kw">if</span> (status >= 500)
+            logger.LogError(ex, <span class="st">"Unhandled error on {Path}"</span>, http.Request.Path);   <span class="cm">// structured logging</span>
+        <span class="kw">else</span>
+            logger.LogWarning(<span class="st">"Handled {Type}: {Message}"</span>, ex.GetType().Name, ex.Message);
+
+        http.Response.StatusCode = status;
+        <span class="kw">return await</span> problemDetails.TryWriteAsync(<span class="kw">new</span> <span class="ty">ProblemDetailsContext</span>
+        {
+            HttpContext = http,
+            Exception = ex,
+            ProblemDetails =
+            {
+                Status = status,
+                Title = title,
+                Detail = status &lt; 500 ? ex.Message : <span class="kw">null</span>   <span class="cm">// 500 pe internal detail leak mat karo</span>
+            }
+        });
+    }
+}</code></pre>
+    <h3 class="step">Step 2: Program.cs mein register karo</h3>
+<pre class="step"><code><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.Services.AddProblemDetails();                          <span class="cm">// RFC 9457 ProblemDetails format</span>
+builder.Services.AddExceptionHandler&lt;<span class="ty">GlobalExceptionHandler</span>&gt;();  <span class="cm">// kai handlers ho to registration order mein chalte hain</span>
+
+<span class="kw">var</span> app = builder.Build();
+app.UseExceptionHandler();      <span class="cm">// pipeline mein sabse pehle, taaki sabki exception pakde</span>
+app.UseStatusCodePages();       <span class="cm">// bina body wale 4xx/5xx ko bhi ProblemDetails do</span>
+app.MapControllers();
+app.Run();</code></pre>
+    <ul>
+      <li class="step">🧩 <code>TryHandleAsync</code> <code>true</code> return kare = "maine sambhaal liya". <code>false</code> = agla handler try karo.</li>
+      <li class="step">🧹 Ab controllers saaf: bas <code>throw new OrderNotFoundException(id)</code> karo, response format ki tension handler ki.</li>
+      <li class="step">🕰️ .NET 8 se pehle log custom middleware likhte the (<code>try { await next(context); } catch ...</code>). Interview mein dono batana plus point hai.</li>
+      <li class="step">🔍 Development environment mein .NET khud Developer Exception Page dikhata hai; production mein ye global handler kaam aata hai.</li>
+    </ul>
+  </div>
+
+  <!-- 11 -->
+  <div class="card step">
+    <h2>1️⃣1️⃣ Best Practices ✅</h2>
+    <ul>
+      <li class="step">🚫 <b>Exceptions ko control flow ke liye use mat karo.</b> Exception throw karna mehenga hai (stack trace capture hota hai). Expected cases ke liye <code>if</code> ya Try-pattern.</li>
+      <li class="step">🔁 <b>TryParse pattern:</b> <code>int.TryParse(input, out var qty)</code>, <code>dict.TryGetValue(key, out var v)</code>. Koi exception nahi, bas <code>bool</code>.</li>
+      <li class="step">⚡ <b>Fail fast:</b> method ki shuruaat mein hi guard lagao: <code>ArgumentNullException.ThrowIfNull(order);</code>, <code>ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);</code> (.NET 8).</li>
+      <li class="step">🤐 <b>Swallow mat karo:</b> khaali <code>catch { }</code> bug ko chhupa deta hai. Pakdo to kuch meaningful karo: log, retry, wrap, ya rethrow.</li>
+      <li class="step">📝 <b>ILogger se log karo, exception object ke saath:</b> <code>_logger.LogError(ex, "Order {Id} fail", id)</code>. Sirf <code>ex.Message</code> log karne se stack trace kho jaati hai.</li>
+      <li class="step">🎯 <b>Specific catch karo</b>, aur sirf wahan jahan aap sach mein handle kar sakte ho. Baaki global handler pe chhod do.</li>
+      <li class="step">🔐 <b>Client ko internal detail mat dikhao</b> (stack trace, SQL query). ProblemDetails mein safe message + traceId.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// ❌ Exception se control flow</span>
+<span class="kw">try</span> { qty = <span class="kw">int</span>.Parse(input); } <span class="kw">catch</span> { qty = 0; }
+
+<span class="cm">// ✅ TryParse: fast aur saaf</span>
+<span class="kw">int</span> qty = <span class="kw">int</span>.TryParse(input, <span class="kw">out var</span> q) ? q : 0;</code></pre>
+  </div>
+
+  <!-- 12 -->
+  <div class="card step">
+    <h2>1️⃣2️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <code>throw ex;</code> likhna. Stack trace reset. Hamesha <code>throw;</code>.</li>
+      <li class="step">❌ <code>catch (Exception) { }</code> khaali chhod dena (swallowing). Production mein bug ka pata hi nahi chalta.</li>
+      <li class="step">❌ General catch pehle, specific baad mein (CS0160 compile error).</li>
+      <li class="step">❌ Har method mein try/catch bhar dena. Sirf wahan pakdo jahan recover kar sako.</li>
+      <li class="step">❌ <code>catch (Exception ex) { _logger.LogError(ex.Message); }</code>: stack trace gayi. <code>LogError(ex, "...")</code> likho.</li>
+      <li class="step">❌ Async code pe <code>.Result</code> / <code>.Wait()</code>: AggregateException + deadlock risk.</li>
+      <li class="step">❌ Custom exception <code>ApplicationException</code> se derive karna, ya inner exception pass na karna.</li>
+      <li class="step">❌ 500 response mein <code>ex.ToString()</code> bhej dena. Security risk!</li>
+    </ul>
+  </div>
+
+  <!-- DD1 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Exception ki asli cost aur two-pass model</h2>
+    <p class="step"><code>throw</code> sirf ek "goto" nahi hai. Runtime ko exception object banana padta hai, <b>stack trace capture</b> karni padti hai, call stack mein handler dhoondhna padta hai, aur phir beech ke frames ko <b>unwind</b> karna padta hai. Isliye exceptions normal <code>return</code> se kai hazaar guna slow hoti hain (nanoseconds vs microseconds).</p>
+    <p class="step">.NET (Windows SEH jaisa) <b>two-pass model</b> follow karta hai: <b>Pass 1</b> = stack upar scan karke matching catch (aur uske <code>when</code> filter) dhoondho, kuch unwind nahi hota. <b>Pass 2</b> = handler mil gaya, ab neeche se upar tak beech wale frames ke <code>finally</code> chalao, frames hatao, phir catch chalao.</p>
+    <div class="demo step" data-onshow="playSehPasses">
+      <span class="tag">ANIMATION · Pass 1 search, Pass 2 unwind</span>
+      <div class="seh-phase" id="sehPhase">// ready</div>
+      <div class="seh">
+        <div class="seh-f" id="seh1">🎮 Controller.Get()<small>catch (OrderException) ✅ handler yahan</small></div>
+        <div class="seh-f" id="seh2">⚙️ OrderService.Place()<small>catch (IOException) when (...) + finally { log }</small></div>
+        <div class="seh-f" id="seh3">💳 PaymentClient.Charge()<small>finally { conn.Dispose() }</small></div>
+        <div class="seh-f" id="seh4">🗄️ Repo.Save()<small>💥 throw new OrderException()</small></div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="playSehPasses()">▶ Phir se chalao</button></div>
+      <div class="log" id="sehLog">// throw ka wait...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cost ka hissa</th><th>Kya hota hai</th><th>Kyun mehenga</th></tr>
+        <tr><td>Object allocation</td><td><code>new XyzException(...)</code> heap pe</td><td>GC pressure, message string bhi</td></tr>
+        <tr><td>Stack trace capture</td><td>Har frame ka method + IL offset record</td><td>Stack jitna gehra, utna slow</td></tr>
+        <tr><td>Pass 1: handler search</td><td>Har frame ki EH table padho, filters chalao</td><td>Metadata lookup, cold memory</td></tr>
+        <tr><td>Pass 2: unwind</td><td>finally/Dispose chalao, frames pop</td><td>CPU pipeline/caches disturb</td></tr>
+        <tr><td>First-chance notification</td><td>Debugger + <code>FirstChanceException</code> event</td><td>Debugger attached ho to aur slow</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 .NET 9 update</b>.NET 9 mein naya managed exception handling (NativeAOT wala design) default hua, jisse throw/catch 2 se 4 guna tak fast hua. Phir bhi rule wahi: exceptions <b>exceptional</b> cases ke liye, hot loop mein control flow ke liye nahi.</div>
+    <h3 class="step">First-chance vs Second-chance exception</h3>
+    <ul>
+      <li class="step">🥇 <b>First-chance:</b> jaise hi exception throw hoti hai (handler dhoondhne se bhi pehle), debugger aur <code>AppDomain.CurrentDomain.FirstChanceException</code> ko notify kiya jaata hai. Ye "error" nahi hai, ho sakta hai aage koi catch pakad le.</li>
+      <li class="step">🥈 <b>Second-chance:</b> poore stack mein koi handler nahi mila. Debugger ko doosra mauka milta hai, warna exception <b>unhandled</b> ban ke process terminate karti hai.</li>
+      <li class="step">🛠️ Visual Studio "Exception Settings" mein "Break when thrown" = first-chance pe ruko. Output window mein "Exception thrown: ..." wali lines first-chance hi hain.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Diagnostics ke liye: har thrown exception dekho (handled ho ya na ho)</span>
+<span class="ty">AppDomain</span>.CurrentDomain.FirstChanceException += (s, e) =&gt;
+    <span class="ty">Debug</span>.WriteLine(<span class="st">$"1st chance: {e.Exception.GetType().Name}"</span>);   <span class="cm">// yahan heavy kaam mat karo, har throw pe chalega</span>
+
+<span class="cm">// Last line of defense: koi catch nahi mila (sirf notification, crash rok nahi sakte)</span>
+<span class="ty">AppDomain</span>.CurrentDomain.UnhandledException += (s, e) =&gt;
+    <span class="ty">Console</span>.Error.WriteLine(<span class="st">$"FATAL, terminating={e.IsTerminating}: {e.ExceptionObject}"</span>);</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ UnhandledException ≠ catch</b><code>AppDomain.UnhandledException</code> sirf log/flush karne ka mauka deta hai, process phir bhi band hoga. ASP.NET Core mein request ki exceptions yahan nahi aati, unhe server/ExceptionHandler middleware sambhaalta hai. Ye mostly background threads ki crash ke liye hai.</div>
+  </div>
+
+  <!-- DD2 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: finally ke edge cases, uncatchable exceptions, checked arithmetic</h2>
+    <h3 class="step">finally kab NAHI chalta?</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Situation</th><th>finally chalega?</th><th>Kyun</th></tr>
+        <tr><td>Normal completion / <code>return</code> / <code>break</code></td><td>✅ Haan</td><td>Control try se bahar ja raha hai</td></tr>
+        <tr><td>Handled exception (koi catch mila)</td><td>✅ Haan, guaranteed</td><td>Pass 2 unwind beech ke finally chalata hai</td></tr>
+        <tr><td>Unhandled exception (koi catch nahi)</td><td>⚠️ Guarantee nahi</td><td>Docs: runtime/OS pe depend, process crash ho raha hai</td></tr>
+        <tr><td><code>StackOverflowException</code></td><td>❌ Nahi</td><td>Stack hi khatam, process turant kill</td></tr>
+        <tr><td><code>Environment.FailFast("...")</code></td><td>❌ Nahi</td><td>Jaan-boojh ke turant terminate, event log mein entry</td></tr>
+        <tr><td>Task Manager / <code>kill -9</code> / power cut</td><td>❌ Nahi</td><td>OS ne process hi hata diya</td></tr>
+        <tr><td>try mein infinite loop ya deadlock</td><td>❌ Kabhi nahi pahunchta</td><td>Control try se bahar hi nahi gaya</td></tr>
+        <tr><td><code>Environment.Exit(0)</code></td><td>⚠️ Current thread ke pending finally nahi chalte</td><td>Process shutdown shuru, sirf exit handlers</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">int</span> Bad()
+{
+    <span class="kw">try</span>   { <span class="kw">return</span> 1; }
+    <span class="kw">finally</span> { <span class="kw">return</span> 2; }    <span class="cm">// ❌ CS0157: Control cannot leave the body of a finally clause</span>
+}
+<span class="cm">// finally se return, break, continue, goto bahar nahi ja sakte. Sirf throw ja sakta hai (aur wo bhi bura idea hai).</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ finally ke andar throw = original exception gayab</b>Agar try ne exception A throw ki aur finally (ya <code>Dispose()</code>) ne exception B throw kar di, to A <b>chupchaap kho jaati hai</b>, upar sirf B jaata hai. Isliye <code>Dispose()</code> aur finally kabhi throw nahi karne chahiye.</div>
+    <h3 class="step">Kaunsi exceptions catch hi nahi hoti?</h3>
+    <ul>
+      <li class="step">☠️ <code>StackOverflowException</code>: .NET 2.0 se catch nahi hoti, process seedha mar jaata hai. Bachav: recursion depth limit, ya iterative code.</li>
+      <li class="step">☠️ <code>ExecutionEngineException</code>: obsolete, runtime ki internal corruption. Aaj kal runtime <code>FailFast</code> karta hai.</li>
+      <li class="step">☠️ <code>AccessViolationException</code> (corrupted state): .NET Core/5+ mein catch nahi kar sakte, <code>[HandleProcessCorruptedStateExceptions]</code> ignore hota hai.</li>
+      <li class="step">⚠️ <code>OutOfMemoryException</code>: technically catch ho sakti hai (jaise bada array allocate fail), par recover karna mushkil. <code>ThreadAbortException</code> .NET Core mein exist hi nahi karti (<code>Thread.Abort</code> → <code>PlatformNotSupportedException</code>).</li>
+    </ul>
+    <h3 class="step">checked / unchecked aur OverflowException</h3>
+<pre class="step"><code><span class="kw">int</span> big = <span class="kw">int</span>.MaxValue;
+<span class="kw">int</span> a = big + 1;                 <span class="cm">// default unchecked: chupchaap -2147483648 (wrap around) 😱</span>
+<span class="kw">int</span> b = <span class="kw">checked</span>(big + 1);        <span class="cm">// 💥 OverflowException</span>
+<span class="kw">checked</span> { <span class="kw">int</span> c = big * 2; }    <span class="cm">// poore block pe checking</span>
+<span class="kw">int</span> d = <span class="kw">unchecked</span>(big + 1);      <span class="cm">// jaan-boojh ke wrap (jaise hash code)</span>
+<span class="cm">// int e = int.MaxValue + 1;     ❌ CS0220: constant expression compile time pe hi pakda gaya</span>
+<span class="kw">decimal</span> m = <span class="kw">decimal</span>.MaxValue;   <span class="cm">// m + 1 hamesha OverflowException, decimal mein unchecked nahi hota</span>
+<span class="kw">int</span> z = 0; <span class="cm">// 10 / z → DivideByZeroException, par 10.0 / 0 → double.PositiveInfinity (no exception)</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Paise ka code</b>Billing/inventory jaise code mein project file mein <code>&lt;CheckForOverflowUnderflow&gt;true&lt;/CheckForOverflowUnderflow&gt;</code> ya <code>checked</code> lagao. Silent wrap-around se negative balance ban sakta hai, exception usse behtar hai.</div>
+    <h3 class="step">using declaration aur IAsyncDisposable</h3>
+<pre class="step"><code><span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);   <span class="cm">// scope end pe await conn.DisposeAsync()</span>
+<span class="kw">using var</span> file = <span class="ty">File</span>.OpenRead(path);              <span class="cm">// reverse order mein dispose: pehle file, phir conn</span>
+
+<span class="cm">// Compiler kuch aisa banata hai:</span>
+<span class="cm">// var conn = new SqlConnection(cs);</span>
+<span class="cm">// try { ... } finally { if (conn != null) await conn.DisposeAsync(); }</span></code></pre>
+    <ul>
+      <li class="step">🧩 Agar constructor hi throw kar de (<code>new SqlConnection(...)</code> fail), to variable assign hi nahi hua, isliye <code>Dispose</code> nahi chalega. Jo bana hi nahi, use dispose kya karna.</li>
+      <li class="step">🔄 Class mein async resources (stream, DB connection) hon to <code>IAsyncDisposable</code> implement karo; <code>await using</code> I/O ke liye thread block nahi karta.</li>
+    </ul>
+  </div>
+
+  <!-- DD3 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Task exceptions, AggregateException, async void, cancellation</h2>
+    <p class="step">Async method ke andar exception aaye to wo turant caller pe nahi uchhalti. Compiler ka state machine use pakad ke <b>Task ko Faulted</b> mark karta hai aur exception ko <code>task.Exception</code> (ek <code>AggregateException</code>) mein rakh deta hai.</p>
+    <p class="step">Ab aap Task ko kaise "observe" karte ho, us pe depend karta hai ki kya milega: <code>await</code> <b>unwrap</b> karke pehli inner exception throw karta hai, jabki <code>.Wait()</code> / <code>.Result</code> poora <code>AggregateException</code> throw karte hain.</p>
+    <div class="demo step" data-onshow="playAwaitUnwrap">
+      <span class="tag">ANIMATION · Task.WhenAll(t1, t2) dono fail</span>
+      <div class="aw-task" id="awTask"><b>Task all = Task.WhenAll(t1, t2)</b>
+        <div class="aw-chips">
+          <span class="aw-chip" id="awAgg">AggregateException</span>
+          <span class="aw-chip" id="awE1">[0] InvalidOperationException</span>
+          <span class="aw-chip" id="awE2">[1] HttpRequestException</span>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playAwaitUnwrap('await')">await all</button>
+        <button class="alt" onclick="playAwaitUnwrap('wait')">all.Wait()</button>
+        <button class="ok" onclick="playAwaitUnwrap('prop')">all.Exception</button>
+      </div>
+      <div class="log" id="awLog">// Ek tarika choose karo</div>
+    </div>
+<pre class="step"><code><span class="kw">var</span> all = <span class="ty">Task</span>.WhenAll(SaveOrderAsync(), NotifyAsync());
+<span class="kw">try</span>
+{
+    <span class="kw">await</span> all;
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> first)                          <span class="cm">// await ne sirf PEHLI di</span>
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> e <span class="kw">in</span> all.Exception!.InnerExceptions)  <span class="cm">// saari yahan hain</span>
+        _logger.LogError(e, <span class="st">"WhenAll mein fail"</span>);
+}</code></pre>
+    <h3 class="step">AggregateException: Flatten() aur Handle()</h3>
+<pre class="step"><code><span class="kw">try</span> { <span class="ty">Parallel</span>.ForEach(files, Process); }      <span class="cm">// Parallel / .Wait() AggregateException dete hain</span>
+<span class="kw">catch</span> (<span class="ty">AggregateException</span> agg)
+{
+    agg.Flatten()                                   <span class="cm">// nested AggregateException ko ek level mein</span>
+       .Handle(ex =&gt;                               <span class="cm">// true = "ye maine sambhaal li"</span>
+       {
+           <span class="kw">if</span> (ex <span class="kw">is</span> <span class="ty">IOException</span>) { _logger.LogWarning(ex, <span class="st">"File skip"</span>); <span class="kw">return true</span>; }
+           <span class="kw">return false</span>;                           <span class="cm">// false wali sab ek NAYI AggregateException mein dobara throw</span>
+       });
+}</code></pre>
+    <h3 class="step">async void: crash ka shortcut</h3>
+    <ul>
+      <li class="step">💀 <code>async void</code> method koi Task return nahi karta, to exception store karne ki jagah hi nahi. Exception us <b>SynchronizationContext</b> pe throw hoti hai jo method start pe tha; console/ASP.NET Core mein koi context nahi, to <b>ThreadPool pe unhandled → process crash</b>.</li>
+      <li class="step">🚫 Caller ka <code>try/catch</code> use kabhi nahi pakad sakta. Isliye <code>async void</code> sirf UI event handlers mein, aur unke andar khud try/catch lagao.</li>
+      <li class="step">✅ Fix: <code>async Task</code> banao aur await karo. Fire-and-forget chahiye to background queue / <code>BackgroundService</code> use karo, ya Task ko ek helper mein wrap karke log karo.</li>
+    </ul>
+    <h3 class="step">Unobserved task exceptions</h3>
+<pre class="step"><code>_ = DoWorkAsync();      <span class="cm">// Task fail hua, kisi ne await nahi kiya = "unobserved"</span>
+
+<span class="ty">TaskScheduler</span>.UnobservedTaskException += (s, e) =&gt;
+{
+    _logger.LogError(e.Exception, <span class="st">"Kisi ne Task await nahi kiya!"</span>);
+    e.SetObserved();   <span class="cm">// mark kar do (default mein .NET 4.5+ crash nahi karta)</span>
+};</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kab fire hota hai?</b>Ye event turant nahi aata. Faulted Task jab <b>GC hokar finalize</b> hota hai tab finalizer thread pe fire hota hai. .NET 4.0 mein ye process crash karta tha; .NET 4.5+ aur .NET Core mein default crash nahi, bas event. Isliye ye bugs chupchaap lost ho jaate hain.</div>
+    <h3 class="step">Cancellation: OperationCanceledException aur TaskCanceledException</h3>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">Task</span> ImportAsync(<span class="ty">IEnumerable</span>&lt;<span class="ty">Row</span>&gt; rows, <span class="ty">CancellationToken</span> ct)
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> row <span class="kw">in</span> rows)
+    {
+        ct.ThrowIfCancellationRequested();          <span class="cm">// cooperative cancel: OperationCanceledException</span>
+        <span class="kw">await</span> _repo.SaveAsync(row, ct);             <span class="cm">// token aage pass karna mat bhoolo</span>
+    }
+}
+
+<span class="kw">try</span> { <span class="kw">await</span> _http.GetAsync(url, ct); }
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) <span class="kw">when</span> (ct.IsCancellationRequested)
+{
+    <span class="cm">// caller/user ne cancel kiya: error log mat karo, ye normal hai</span>
+}
+<span class="kw">catch</span> (<span class="ty">TaskCanceledException</span> ex) <span class="kw">when</span> (ex.InnerException <span class="kw">is</span> <span class="ty">TimeoutException</span>)
+{
+    <span class="cm">// HttpClient.Timeout hit hua (.NET 5+): ye asli timeout hai, retry/log karo</span>
+}</code></pre>
+    <ul>
+      <li class="step">🧬 <code>TaskCanceledException : OperationCanceledException</code>. Hamesha base <code>OperationCanceledException</code> catch karo, dono aa jaayengi.</li>
+      <li class="step">🎯 Cancelled Task ka status <code>Canceled</code> hota hai, <code>Faulted</code> nahi. ASP.NET Core mein <code>HttpContext.RequestAborted</code> token action ke <code>CancellationToken</code> parameter mein automatic aata hai.</li>
+    </ul>
+  </div>
+
+  <!-- DD4 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Constructor exceptions, InnerException, Data, ExceptionDispatchInfo</h2>
+    <h3 class="step">Instance constructor mein exception</h3>
+    <p class="step">Constructor throw kare to object reference caller ko <b>milta hi nahi</b> (<code>var x = new Foo();</code> mein x assign nahi hota). Memory GC le jaayega. Lekin agar ctor ne beech mein koi unmanaged resource khol liya tha, to wo leak ho sakta hai, isliye ctor mein khud try/catch karke cleanup karo ya heavy kaam factory method (<code>CreateAsync</code>) mein karo.</p>
+    <h3 class="step">Static constructor mein exception: type hi bekaar</h3>
+<pre class="step"><code><span class="kw">static class</span> <span class="ty">AppConfig</span>
+{
+    <span class="kw">public static readonly string</span> ConnStr;
+    <span class="kw">static</span> AppConfig()
+    {
+        ConnStr = <span class="ty">Environment</span>.GetEnvironmentVariable(<span class="st">"DB"</span>)
+                  ?? <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"DB env var missing"</span>);
+    }
+}
+
+<span class="kw">try</span> { _ = <span class="ty">AppConfig</span>.ConnStr; }
+<span class="kw">catch</span> (<span class="ty">TypeInitializationException</span> ex)
+{
+    <span class="ty">Console</span>.WriteLine(ex.InnerException!.Message);   <span class="cm">// "DB env var missing"</span>
+}
+_ = <span class="ty">AppConfig</span>.ConnStr;   <span class="cm">// 💥 PHIR se TypeInitializationException: static ctor dobara nahi chalta</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Poore process ke liye type unusable</b>Static constructor sirf ek baar chalta hai. Fail hua to runtime wo failure yaad rakhta hai, aur us type ka har access (process ki zindagi bhar) wahi <code>TypeInitializationException</code> dega. Static field initializers (<code>static readonly X = Load();</code>) pe bhi yahi lagta hai. Isliye static init mein risky I/O mat karo; lazy (<code>Lazy&lt;T&gt;</code>) ya DI se karo.</div>
+    <h3 class="step">InnerException se cause preserve karo, Data se context jodo</h3>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="kw">await</span> _payment.ChargeAsync(order);
+}
+<span class="kw">catch</span> (<span class="ty">HttpRequestException</span> ex)
+{
+    <span class="kw">var</span> wrapped = <span class="kw">new</span> <span class="ty">PaymentFailedException</span>(<span class="st">$"Order {order.Id} ka payment fail"</span>, ex);  <span class="cm">// ex = InnerException</span>
+    wrapped.Data[<span class="st">"OrderId"</span>] = order.Id;          <span class="cm">// Exception.Data: IDictionary, extra debug info</span>
+    wrapped.Data[<span class="st">"Gateway"</span>] = <span class="st">"Razorpay"</span>;
+    <span class="kw">throw</span> wrapped;
+}
+<span class="cm">// ex.ToString() poori chain dikhata hai: "---&gt; HttpRequestException ... --- End of inner exception stack trace ---"</span>
+<span class="cm">// Root cause chahiye: ex.GetBaseException()</span></code></pre>
+    <ul>
+      <li class="step">🔗 Wrap tab karo jab aap <b>abstraction level</b> badal rahe ho (HTTP error → business "PaymentFailed"). Bina inner ke wrap karna = root cause delete.</li>
+      <li class="step">🗂️ <code>Exception.Data</code> mein sensitive cheez (password, card number) mat daalo, ye logs mein jaata hai.</li>
+    </ul>
+    <h3 class="step">ExceptionDispatchInfo: catch ke bahar bhi original stack trace</h3>
+<pre class="step"><code><span class="ty">ExceptionDispatchInfo</span>? captured = <span class="kw">null</span>;
+<span class="kw">try</span> { RiskyWork(); }
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex) { captured = <span class="ty">ExceptionDispatchInfo</span>.Capture(ex); }   <span class="cm">// exception + stack trace "freeze"</span>
+
+Cleanup();                       <span class="cm">// beech mein kuch aur kaam</span>
+captured?.Throw();               <span class="cm">// original stack trace + "--- End of stack trace from previous location ---"</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yahi to await karta hai</b><code>await</code> andar se <code>ExceptionDispatchInfo</code> hi use karta hai. Isliye async exception ki stack trace mein original method dikhta hai, chahe exception kisi aur thread pe aayi ho.</div>
+    <h3 class="step">Custom exception guidelines (.NET 8/9)</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Rule</th><th>Kyun</th></tr>
+        <tr><td>Naam <code>...Exception</code> suffix pe khatam</td><td>.NET naming convention (CA1710)</td></tr>
+        <tr><td><code>Exception</code> se derive (ya meaningful built-in)</td><td><code>ApplicationException</code> se koi value nahi</td></tr>
+        <tr><td>3 standard ctors: <code>()</code>, <code>(string message)</code>, <code>(string message, Exception inner)</code></td><td>CA1032; wrapping aur tests easy</td></tr>
+        <tr><td>Extra data ko read-only properties mein (<code>OrderId</code>)</td><td>Handler status code/log ke liye use kare</td></tr>
+        <tr><td><code>[Serializable]</code> + <code>SerializationInfo</code> ctor ❌</td><td>.NET 8 mein obsolete (SYSLIB0051), BinaryFormatter .NET 9 mein removed</td></tr>
+        <tr><td>Message mein "kya hua + kaunsa input", sensitive data nahi</td><td>Message logs aur kabhi-kabhi client tak jaata hai</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- DD5 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Guard clauses aur Result pattern vs Exceptions</h2>
+    <h3 class="step">Modern guard clauses (.NET 6/7/8)</h3>
+<pre class="step"><code><span class="kw">public</span> <span class="ty">Order</span> Place(<span class="ty">Customer</span> customer, <span class="kw">string</span> sku, <span class="kw">int</span> qty, <span class="kw">decimal</span> price)
+{
+    <span class="ty">ArgumentNullException</span>.ThrowIfNull(customer);                 <span class="cm">// .NET 6</span>
+    <span class="ty">ArgumentException</span>.ThrowIfNullOrEmpty(sku);                   <span class="cm">// .NET 7</span>
+    <span class="ty">ArgumentException</span>.ThrowIfNullOrWhiteSpace(customer.Email);   <span class="cm">// .NET 8</span>
+    <span class="ty">ArgumentOutOfRangeException</span>.ThrowIfNegativeOrZero(qty);      <span class="cm">// .NET 8</span>
+    <span class="ty">ArgumentOutOfRangeException</span>.ThrowIfGreaterThan(qty, 100);   <span class="cm">// .NET 8</span>
+    <span class="ty">ObjectDisposedException</span>.ThrowIf(_disposed, <span class="kw">this</span>);           <span class="cm">// .NET 7</span>
+    <span class="cm">// ...</span>
+}</code></pre>
+    <ul>
+      <li class="step">🪄 Inke andar <code>[CallerArgumentExpression]</code> hai: parameter ka naam (<code>"qty"</code>, <code>"customer.Email"</code>) compiler khud daal deta hai, <code>nameof</code> likhne ki zaroorat nahi.</li>
+      <li class="step">⚡ Ye helpers throw ko alag non-inlined method mein rakhte hain, to happy path chhota aur JIT-friendly rehta hai.</li>
+      <li class="step">🎯 Guard = <b>programmer ki galti</b> (bug) pakadna. User input validation (form galat bhara) ke liye exception nahi, validation result/400 do.</li>
+    </ul>
+    <h3 class="step">Result pattern: expected failure ko value bana do</h3>
+<pre class="step"><code><span class="kw">public sealed record</span> <span class="ty">Result</span>&lt;<span class="ty">T</span>&gt;(<span class="ty">T</span>? Value, <span class="kw">string</span>? Error)
+{
+    <span class="kw">public bool</span> IsSuccess =&gt; Error <span class="kw">is null</span>;
+    <span class="kw">public static</span> <span class="ty">Result</span>&lt;<span class="ty">T</span>&gt; Ok(<span class="ty">T</span> v) =&gt; <span class="kw">new</span>(v, <span class="kw">null</span>);
+    <span class="kw">public static</span> <span class="ty">Result</span>&lt;<span class="ty">T</span>&gt; Fail(<span class="kw">string</span> e) =&gt; <span class="kw">new</span>(<span class="kw">default</span>, e);
+}
+
+<span class="kw">public</span> <span class="ty">Result</span>&lt;<span class="ty">Order</span>&gt; Cancel(<span class="ty">Order</span> o) =&gt;
+    o.Status == <span class="ty">OrderStatus</span>.Shipped
+        ? <span class="ty">Result</span>&lt;<span class="ty">Order</span>&gt;.Fail(<span class="st">"Shipped order cancel nahi hota"</span>)   <span class="cm">// expected business case, no throw</span>
+        : <span class="ty">Result</span>&lt;<span class="ty">Order</span>&gt;.Ok(o <span class="kw">with</span> { Status = <span class="ty">OrderStatus</span>.Cancelled });
+
+<span class="cm">// Controller</span>
+<span class="kw">var</span> r = _svc.Cancel(order);
+<span class="kw">return</span> r.IsSuccess ? Ok(r.Value) : Problem(r.Error, statusCode: 409);
+
+<span class="cm">// OneOf library style: OneOf&lt;Order, NotFound, ValidationError&gt; → result.Match(...) se har case handle karna compiler-forced</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Exceptions</th><th>Result / OneOf</th></tr>
+        <tr><td>Kis ke liye</td><td>Unexpected, truly exceptional (DB down, bug)</td><td>Expected business failure (stock khatam, invalid state)</td></tr>
+        <tr><td>Performance</td><td>Throw mehenga (stack trace, unwind)</td><td>Normal return, almost free</td></tr>
+        <tr><td>Signature se dikhta hai?</td><td>❌ Nahi, C# mein checked exceptions nahi</td><td>✅ Haan, return type batata hai fail ho sakta hai</td></tr>
+        <tr><td>Bhoolna possible?</td><td>Haan, par global handler pakad lega</td><td>Caller check bhool sakta hai (OneOf <code>Match</code> force karta hai)</td></tr>
+        <tr><td>Code noise</td><td>Kam: happy path saaf</td><td>Zyada: har layer pe <code>if (!r.IsSuccess)</code></td></tr>
+        <tr><td>Stack trace / debugging</td><td>✅ Milti hai</td><td>❌ Nahi milti, sirf error value</td></tr>
+        <tr><td>Practical rule</td><td colspan="2">Domain ke expected outcomes → Result; infrastructure failure aur bugs → exceptions + global handler</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- DD6 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: ASP.NET Core: 400 vs 500, handler chain, logging, BackgroundService</h2>
+    <h3 class="step">Validation errors (400) vs unhandled bugs (500)</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th>Example</th><th>Status</th><th>Log level</th><th>Client ko kya dikhe</th></tr>
+        <tr><td>Validation</td><td>Email khaali, qty = -1</td><td>400 <code>ValidationProblemDetails</code></td><td>Info/Warning (ya nahi)</td><td>Field-wise <code>errors</code></td></tr>
+        <tr><td>Not found</td><td>Order 7 nahi hai</td><td>404</td><td>Information</td><td>Safe message</td></tr>
+        <tr><td>Business conflict</td><td>Shipped order cancel</td><td>409 / 422</td><td>Warning</td><td>Rule ka message</td></tr>
+        <tr><td>Cancelled</td><td>Client ne request chhodi</td><td>499 (convention) / kuch nahi</td><td>Debug/Info</td><td>Kuch nahi, client ja chuka</td></tr>
+        <tr><td>Dependency down</td><td>Payment API timeout</td><td>503 / 504</td><td>Error</td><td>"Thodi der mein try karo" + traceId</td></tr>
+        <tr><td>Unhandled bug</td><td>NullReferenceException</td><td>500</td><td>Error</td><td>Generic message + traceId, koi stack trace nahi</td></tr>
+      </table>
+    </div>
+    <p class="step"><code>[ApiController]</code> wale controllers mein model validation fail hone par framework <b>action chalne se pehle hi</b> automatic 400 <code>ValidationProblemDetails</code> bhej deta hai. Minimal APIs mein <code>Results.ValidationProblem(errors)</code> (ya .NET 10 ka built-in validation) use karo. Validation ke liye exception throw karna zaroori nahi.</p>
+    <h3 class="step">Multiple IExceptionHandler = chain of responsibility</h3>
+    <div class="demo step" data-onshow="playHandlerChain">
+      <span class="tag">ANIMATION · handler chain</span>
+      <div class="center" style="margin-bottom:8px">throw hui: <span class="exchip" id="hcEx">ValidationException</span></div>
+      <div class="hc">
+        <div class="hc-n" id="hc1">1️⃣ ValidationHandler<br><small>→ 400</small></div><span class="parrow">➜</span>
+        <div class="hc-n" id="hc2">2️⃣ NotFoundHandler<br><small>→ 404</small></div><span class="parrow">➜</span>
+        <div class="hc-n" id="hc3">3️⃣ GlobalHandler<br><small>→ 500</small></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playHandlerChain('ValidationException')">Validation</button>
+        <button onclick="playHandlerChain('OrderNotFoundException')">OrderNotFound</button>
+        <button class="danger" onclick="playHandlerChain('NullReferenceException')">NullReference</button>
+      </div>
+      <div class="log" id="hcLog">// Exception choose karo</div>
+    </div>
+<pre class="step"><code><span class="kw">internal sealed class</span> <span class="ty">ValidationExceptionHandler</span>(<span class="ty">IProblemDetailsService</span> pd) : <span class="ty">IExceptionHandler</span>
+{
+    <span class="kw">public async</span> <span class="ty">ValueTask</span>&lt;<span class="kw">bool</span>&gt; TryHandleAsync(<span class="ty">HttpContext</span> http, <span class="ty">Exception</span> ex, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">if</span> (ex <span class="kw">is not</span> <span class="ty">ValidationException</span> ve) <span class="kw">return false</span>;     <span class="cm">// meri nahi, agle ko do (apni exception, Errors = IDictionary&lt;string, string[]&gt;)</span>
+        http.Response.StatusCode = <span class="ty">StatusCodes</span>.Status400BadRequest;
+        <span class="kw">return await</span> pd.TryWriteAsync(<span class="kw">new</span>() { HttpContext = http, Exception = ex,
+            ProblemDetails = <span class="kw">new</span> <span class="ty">ValidationProblemDetails</span>(ve.Errors) });
+    }
+}
+
+<span class="cm">// Program.cs: registration ORDER = execution order</span>
+builder.Services.AddExceptionHandler&lt;<span class="ty">ValidationExceptionHandler</span>&gt;();
+builder.Services.AddExceptionHandler&lt;<span class="ty">NotFoundExceptionHandler</span>&gt;();
+builder.Services.AddExceptionHandler&lt;<span class="ty">GlobalExceptionHandler</span>&gt;();   <span class="cm">// catch-all hamesha LAST</span></code></pre>
+    <ul>
+      <li class="step">🔗 Pehla handler jo <code>true</code> de, chain wahin ruk jaati hai. Koi bhi true na de to middleware default 500 response likhta hai.</li>
+      <li class="step">🧾 .NET 9 mein <code>ExceptionHandlerOptions.StatusCodeSelector</code> bhi hai: simple exception → status mapping bina pura handler likhe.</li>
+      <li class="step">📨 Response start ho chuka ho (<code>http.Response.HasStarted</code>, jaise streaming beech mein) to status code badal nahi sakte; middleware tab exception rethrow karke connection abort karta hai.</li>
+    </ul>
+    <h3 class="step">Middleware order kyun matter karta hai</h3>
+<pre class="step"><code><span class="kw">var</span> app = builder.Build();
+app.UseExceptionHandler();      <span class="cm">// 1. SABSE PEHLE: iske BAAD wale sab middleware ki exception pakdega</span>
+app.UseStatusCodePages();
+app.UseHttpsRedirection();
+app.UseAuthentication();        <span class="cm">// yahan ki exception bhi upar wala handler pakdega</span>
+app.UseAuthorization();
+app.MapControllers();
+<span class="cm">// Agar UseExceptionHandler() Auth ke BAAD lagaya, to Auth ki exception raw 500 ban jaayegi.</span>
+<span class="cm">// Middleware ek "onion" hai: exception andar se bahar ki taraf bubble hoti hai.</span></code></pre>
+    <h3 class="step">Structured logging ILogger ke saath</h3>
+<pre class="step"><code><span class="cm">// ✅ exception pehla argument, message TEMPLATE (interpolation nahi)</span>
+_logger.LogError(ex, <span class="st">"Order {OrderId} ka payment fail, amount {Amount}"</span>, order.Id, order.Total);
+
+<span class="cm">// ❌ $"..." se OrderId ek searchable field nahi rehta, aur har call pe string ban jaati hai (CA2254)</span>
+_logger.LogError(<span class="st">$"Order {order.Id} fail: {ex.Message}"</span>);   <span class="cm">// stack trace bhi gayi</span>
+
+<span class="cm">// ⚡ Hot path: source-generated logging (zero allocation)</span>
+<span class="kw">static partial class</span> <span class="ty">Log</span>
+{
+    [<span class="ty">LoggerMessage</span>(Level = <span class="ty">LogLevel</span>.Error, Message = <span class="st">"Order {OrderId} fail"</span>)]
+    <span class="kw">public static partial void</span> OrderFailed(<span class="ty">ILogger</span> logger, <span class="ty">Exception</span> ex, <span class="kw">int</span> orderId);
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Ek exception, ek log</b>Har layer pe log + rethrow karoge to App Insights/Seq mein ek bug 5 baar dikhega. Rule: ya to <b>handle karo</b> (aur log), ya <b>upar jaane do</b>; final logging global handler kare. Logs mein <code>OrderId</code> property pe filter kar paoge, aur <code>traceId</code> se poori request trace.</div>
+    <h3 class="step">BackgroundService mein exception</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">OutboxWorker</span>(<span class="ty">ILogger</span>&lt;<span class="ty">OutboxWorker</span>&gt; log) : <span class="ty">BackgroundService</span>
+{
+    <span class="kw">protected override async</span> <span class="ty">Task</span> ExecuteAsync(<span class="ty">CancellationToken</span> stoppingToken)
+    {
+        <span class="kw">while</span> (!stoppingToken.IsCancellationRequested)
+        {
+            <span class="kw">try</span>
+            {
+                <span class="kw">await</span> PublishPendingAsync(stoppingToken);
+            }
+            <span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) <span class="kw">when</span> (stoppingToken.IsCancellationRequested)
+            {
+                <span class="kw">break</span>;                                     <span class="cm">// shutdown: normal</span>
+            }
+            <span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+            {
+                log.LogError(ex, <span class="st">"Outbox batch fail, loop zinda rahega"</span>);   <span class="cm">// ek batch fail = poora worker band nahi</span>
+            }
+            <span class="kw">await</span> <span class="ty">Task</span>.Delay(<span class="ty">TimeSpan</span>.FromSeconds(5), stoppingToken);
+        }
+    }
+}
+
+<span class="cm">// .NET 6+ default: ExecuteAsync se unhandled exception = log + POORA HOST STOP</span>
+builder.Services.Configure&lt;<span class="ty">HostOptions</span>&gt;(o =&gt;
+    o.BackgroundServiceExceptionBehavior = <span class="ty">BackgroundServiceExceptionBehavior</span>.StopHost);   <span class="cm">// ya .Ignore (purana behaviour)</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ .NET 5 vs .NET 6+</b>.NET 5 tak worker crash hota tha to chupchaap ruk jaata tha, app "zinda" dikhti thi par kaam band. .NET 6 se default <code>StopHost</code>: exception log hoti hai aur host band, taaki Kubernetes/App Service restart kar de. Interview mein ye fark bolna strong signal hai.</div>
+  </div>
+
+  <!-- DD7 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Transient faults aur Resilience (Polly v8 / Microsoft.Extensions.Http.Resilience)</h2>
+    <p class="step"><b>Transient fault</b> = temporary failure jo thodi der baad khud theek ho jaata hai: network blip, 503, 429 (rate limit), DB failover. Inke liye har jagah try/catch + loop likhne ke bajaye <b>resilience pipeline</b> lagate hain.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Strategy</th><th>Kya karti hai</th><th>Kab</th></tr>
+        <tr><td>Retry (exponential backoff + jitter)</td><td>Fail hone pe 1s, 2s, 4s... (random jitter ke saath) dobara try</td><td>Transient errors, sirf <b>idempotent</b> calls</td></tr>
+        <tr><td>Circuit breaker</td><td>Failure ratio zyada → circuit "open", kuch der turant fail (<code>BrokenCircuitException</code>)</td><td>Dependency poori down, use saans lene do</td></tr>
+        <tr><td>Timeout</td><td>Attempt ya total time pe limit (<code>TimeoutRejectedException</code>)</td><td>Hamesha: hanging call thread/connection kha jaati hai</td></tr>
+        <tr><td>Fallback</td><td>Fail hone pe default/cached value</td><td>Non-critical data (recommendations)</td></tr>
+        <tr><td>Rate limiter / bulkhead</td><td>Concurrent calls limit</td><td>Ek slow dependency poora app na dubaye</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// dotnet add package Microsoft.Extensions.Http.Resilience</span>
+<span class="cm">// Option 1: standard pipeline (rate limiter + total timeout + retry + circuit breaker + attempt timeout)</span>
+builder.Services.AddHttpClient&lt;<span class="ty">CatalogClient</span>&gt;(c =&gt; c.BaseAddress = <span class="kw">new</span>(<span class="st">"https://catalog"</span>))
+       .AddStandardResilienceHandler();
+
+<span class="cm">// Option 2: custom pipeline</span>
+builder.Services.AddHttpClient&lt;<span class="ty">PaymentClient</span>&gt;()
+    .AddResilienceHandler(<span class="st">"payment"</span>, p =&gt;
+    {
+        p.AddTimeout(<span class="ty">TimeSpan</span>.FromSeconds(10));                        <span class="cm">// total budget</span>
+        p.AddRetry(<span class="kw">new</span> <span class="ty">HttpRetryStrategyOptions</span>
+        {
+            MaxRetryAttempts = 3,
+            BackoffType = <span class="ty">DelayBackoffType</span>.Exponential,
+            UseJitter = <span class="kw">true</span>                                       <span class="cm">// sab clients ek saath retry na karein</span>
+        });
+        p.AddCircuitBreaker(<span class="kw">new</span> <span class="ty">HttpCircuitBreakerStrategyOptions</span>
+        {
+            FailureRatio = 0.5,
+            SamplingDuration = <span class="ty">TimeSpan</span>.FromSeconds(30),
+            BreakDuration = <span class="ty">TimeSpan</span>.FromSeconds(15)
+        });
+        p.AddTimeout(<span class="ty">TimeSpan</span>.FromSeconds(2));                         <span class="cm">// har attempt ka timeout</span>
+    });</code></pre>
+    <ul>
+      <li class="step">🔁 Http resilience options by default 5xx, 408, 429 aur <code>HttpRequestException</code>/timeouts ko transient maante hain; 400/404 pe retry nahi (wo retry se theek nahi honge).</li>
+      <li class="step">💳 <b>POST payment pe blind retry mat karo</b>: double charge ho sakta hai. Idempotency key header bhejo ya retry sirf GET/PUT/DELETE pe.</li>
+      <li class="step">🧱 Order yaad rakho: bahar wali strategy pehle add hoti hai. Total timeout bahar, retry beech mein, per-attempt timeout sabse andar.</li>
+      <li class="step">🗄️ EF Core SQL Server ke liye built-in: <code>options.UseSqlServer(cs, o =&gt; o.EnableRetryOnFailure())</code>.</li>
+    </ul>
+  </div>
+
+  <!-- PUZZLES -->
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo. Interviewers yahi type ke snippets puchte hain.</p>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 1: return + finally (value type vs reference type)</span>
+<span class="kw">static int</span> GetNum()
+{
+    <span class="kw">int</span> x = 1;
+    <span class="kw">try</span> { <span class="kw">return</span> x; }
+    <span class="kw">finally</span> { x = 99; }
+}
+<span class="kw">static</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; GetList()
+{
+    <span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1 };
+    <span class="kw">try</span> { <span class="kw">return</span> list; }
+    <span class="kw">finally</span> { list.Add(99); list = <span class="kw">null</span>!; }
+}
+<span class="ty">Console</span>.WriteLine(GetNum());
+<span class="ty">Console</span>.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, GetList()));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>1</code> aur <code>1,99</code>.<br><code>return x;</code> pe return value ek hidden temp mein <b>copy</b> ho jaati hai, phir finally chalta hai. int ki copy 1 hai, to <code>x = 99</code> ka asar nahi. List ke case mein copy <b>reference</b> ki hui; finally ne usi object mein 99 add kiya (dikhega), lekin <code>list = null</code> sirf local variable badalta hai, return hua reference safe hai.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 2: finally ke andar throw</span>
+<span class="kw">try</span>
+{
+    <span class="kw">try</span>     { <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"A: asli bug"</span>); }
+    <span class="kw">finally</span> { <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"B: cleanup fail"</span>); }
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">$"{ex.GetType().Name}: {ex.Message}"</span>);
+    <span class="ty">Console</span>.WriteLine(ex.InnerException <span class="kw">is null</span>);
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>ArgumentException: B: cleanup fail</code> aur <code>True</code>.<br>Unwind ke dauraan finally ne nayi exception throw ki, to purani A <b>poori tarah replace</b> ho gayi. A na InnerException mein hai, na kahin log hui. Isliye finally/<code>Dispose</code> kabhi throw nahi karne chahiye; risky cleanup ko apne try/catch mein wrap karo.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 3: nested try, rethrow aur finally ka order</span>
+<span class="kw">try</span>
+{
+    <span class="kw">try</span>
+    {
+        <span class="ty">Console</span>.Write(<span class="st">"1 "</span>);
+        <span class="kw">throw new</span> <span class="ty">Exception</span>(<span class="st">"X"</span>);
+    }
+    <span class="kw">catch</span>   { <span class="ty">Console</span>.Write(<span class="st">"2 "</span>); <span class="kw">throw</span>; }
+    <span class="kw">finally</span> { <span class="ty">Console</span>.Write(<span class="st">"3 "</span>); }
+    <span class="ty">Console</span>.Write(<span class="st">"never "</span>);
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> e) { <span class="ty">Console</span>.Write(<span class="st">"4"</span> + e.Message + <span class="st">" "</span>); }
+<span class="kw">finally</span>             { <span class="ty">Console</span>.Write(<span class="st">"5"</span>); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>1 2 3 4X 5</code><br>Inner catch "2" chala, <code>throw;</code> se same exception upar gayi. Outer catch tak control jaane se pehle inner <b>finally "3"</b> chalta hai (unwind), phir outer catch "4X", phir outer finally "5". <code>"never"</code> kabhi print nahi hota. Bonus: agar outer catch pe <code>when (Log())</code> filter hota, to wo "3" se <b>pehle</b> chalta, kyunki filters pass 1 mein chalte hain.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 4: catch order</span>
+<span class="kw">try</span>
+{
+    <span class="kw">int</span>.Parse(<span class="st">"abc"</span>);
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex)       { <span class="ty">Console</span>.WriteLine(<span class="st">"General"</span>); }
+<span class="kw">catch</span> (<span class="ty">FormatException</span> ex) { <span class="ty">Console</span>.WriteLine(<span class="st">"Format"</span>); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: kuch nahi, compile hi nahi hoga.</b> Error <b>CS0160</b>: "A previous catch clause already catches all exceptions of this or of a super type ('Exception')". <code>FormatException</code> wala catch unreachable hai. Fix: specific pehle, general baad mein. (Note: <code>catch (Exception)</code> ke baad bare <code>catch { }</code> likhna sirf warning CS1058 deta hai, error nahi.)</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 5: async void (console app, .NET 8)</span>
+<span class="kw">static async void</span> FireAndForget()
+{
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);
+    <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"boom"</span>);
+}
+
+<span class="kw">try</span> { FireAndForget(); }
+<span class="kw">catch</span> (<span class="ty">Exception</span>) { <span class="ty">Console</span>.WriteLine(<span class="st">"Pakda!"</span>); }
+
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(500);
+<span class="ty">Console</span>.WriteLine(<span class="st">"Done"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> "Pakda!" kabhi print nahi hota, aur ~10ms baad <b>process crash</b> (unhandled <code>InvalidOperationException</code>), "Done" bhi nahi aata.<br><code>FireAndForget()</code> pehle <code>await</code> pe hi caller ko wapas lauta, try block khatam. Exception baad mein ThreadPool pe aayi, aur async void ke paas Task nahi jismein store ho. Console mein SynchronizationContext nahi, to seedha unhandled. Fix: <code>async Task</code> + <code>await</code>.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 6: Task.WhenAll, do failures</span>
+<span class="kw">static async</span> <span class="ty">Task</span> FailA() { <span class="kw">await</span> <span class="ty">Task</span>.Delay(50); <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"A"</span>); }
+<span class="kw">static async</span> <span class="ty">Task</span> FailB() { <span class="kw">await</span> <span class="ty">Task</span>.Delay(10); <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"B"</span>); }
+
+<span class="kw">var</span> all = <span class="ty">Task</span>.WhenAll(FailA(), FailB());
+<span class="kw">try</span> { <span class="kw">await</span> all; }
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+{
+    <span class="ty">Console</span>.WriteLine(ex.GetType().Name + <span class="st">": "</span> + ex.Message);
+    <span class="ty">Console</span>.WriteLine(all.Exception!.InnerExceptions.Count);
+    <span class="ty">Console</span>.WriteLine(all.Status);
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>InvalidOperationException: A</code>, <code>2</code>, <code>Faulted</code>.<br><code>await</code> AggregateException ko unwrap karke sirf <b>pehli</b> inner exception throw karta hai. WhenAll exceptions ko tasks ke <b>argument order</b> mein jodta hai (FailA pehle), chahe B pehle fail hui ho. Dono chahiye to <code>all.Exception.InnerExceptions</code> padho. <code>all.Wait()</code> karte to <code>AggregateException</code> (2 inner ke saath) milta.</div></details>
+    </div>
+  </div>
+
+  <!-- CROSS -->
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main answer ke baad interviewer turant ye follow-ups maarta hai. Chhote, crisp jawab ready rakho.</p>
+    <ul>
+      <li class="step"><b>"Toh kya exceptions bilkul mat use karein, slow hain?"</b> Nahi. Exceptional path pe cost theek hai; problem tab hai jab hot loop ya expected cases (validation) mein throw ho. Happy path pe try/catch ki cost lagbhag zero hai.</li>
+      <li class="step"><b>"try block lagane se hi code slow hota hai?"</b> Nahi. .NET mein zero-cost EH tables hain; cost sirf jab exception sach mein throw ho. (Bas JIT kuch optimizations jaise inlining try wale method mein kam karta hai.)</li>
+      <li class="step"><b>"catch (Exception) kabhi theek hai?"</b> Haan, sirf top-level boundaries pe: global handler, BackgroundService loop, message consumer. Wahan log karke ya to rethrow, ya safe response. Beech ki layers mein nahi.</li>
+      <li class="step"><b>"OperationCanceledException ko 500 maanoge?"</b> Nahi. Client ne request chhodi to wo error nahi; <code>when (ct.IsCancellationRequested)</code> se pakad ke low level pe log karo.</li>
+      <li class="step"><b>"Static constructor fail ho jaaye to retry kar sakte ho?"</b> Nahi. Type process ki zindagi bhar ke liye <code>TypeInitializationException</code> deta rahega; app restart hi option. Isliye static init simple rakho.</li>
+      <li class="step"><b>"Exception filter aur catch ke andar if mein kya fark?"</b> Filter pass 1 mein chalta hai, stack unwind nahi hota; false ho to exception aise aage jaati hai jaise pakdi hi nahi. catch ke andar if + <code>throw;</code> mein unwind ho chuka hota hai (dump/debugger state kho jaati hai).</li>
+      <li class="step"><b>"Retry kitni baar aur kis pe?"</b> 2 se 3 attempts, exponential backoff + jitter, sirf transient (5xx, 408, 429, timeout) aur idempotent calls pe; uske upar circuit breaker.</li>
+      <li class="step"><b>"Ek exception multiple layers mein log ho rahi hai, kya karoge?"</b> "Log ya throw, dono nahi" rule. Beech ki layers context add karke wrap karein (InnerException), final log sirf global handler pe.</li>
+      <li class="step"><b>"Unhandled exception pe ASP.NET Core process crash hota hai?"</b> Nahi, request pipeline ki exception sirf us request ko 500 deti hai. Lekin background thread (<code>new Thread</code>), <code>async void</code>, ya <code>System.Threading.Timer</code> callback ki unhandled exception process gira deti hai. (<code>Task.Run</code> ki exception Task mein store hoti hai, crash nahi, bas unobserved ho jaati hai.)</li>
+      <li class="step"><b>"Dispose ke andar exception aaye to?"</b> Dispose throw nahi karna chahiye (guideline). Agar kare to <code>using</code> ke try ki original exception replace ho jaati hai, isliye Dispose mein andar hi catch + log.</li>
+    </ul>
+  </div>
+
+  <!-- Q&A -->
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. throw aur throw ex mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Socho CCTV footage. <code>throw;</code> poori footage aage bhejta hai. <code>throw ex;</code> footage ko apni jagah se dobara record karta hai, chori kahan hui wo part delete.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>throw;</code> catch block ke andar same exception ko uske original stack trace ke saath rethrow karta hai. <code>throw ex;</code> stack trace ko us line se reset kar deta hai, to asli error kis method aur line pe aaya tha wo info chali jaati hai, aur debugging mushkil ho jaati hai. Isliye main hamesha <code>throw;</code> use karta hoon, aur agar context add karna ho to nayi exception mein original ko <code>InnerException</code> bana ke wrap karta hoon. Code analysis rule CA2200 bhi isi ko flag karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein "wrap with InnerException" aur <code>ExceptionDispatchInfo</code> ka naam le lo, senior-level depth dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Kya finally hamesha chalta hai? try mein return ho to?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>finally = ghar se nikalte waqt light band karna. Chahe aap jaldi mein ho (<code>return</code>) ya gir pado (exception), light band hogi. Bas building hi gir jaaye (process crash) to nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, practically finally hamesha chalta hai: try normally khatam ho, exception aaye, ya try/catch mein <code>return</code> ho, finally us return se pehle execute hota hai. Exceptions bas kuch hi hain: <code>Environment.FailFast</code>, <code>StackOverflowException</code>, ya process ka force terminate hona. Isliye resource cleanup finally mein ya <code>using</code> statement se karte hain, jo andar se try/finally hi hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Haan, lekin..." se shuru karke edge cases batao. Interviewer edge cases hi sunna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Multiple catch ka order kya hona chahiye? Exception filter kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Hospital triage: pehle specialist (heart doctor), phir general physician. Agar general physician darwaze pe hi sabko le le, specialist tak koi pahunchega hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Catch blocks upar se neeche evaluate hote hain aur pehla matching block chalta hai, isliye order specific se general hona chahiye, jaise <code>ArgumentNullException</code>, phir <code>ArgumentException</code>, phir <code>Exception</code>. Ulta likhne pe compiler CS0160 error deta hai. Exception filter, yaani <code>catch ... when (condition)</code>, se hum same type ko condition ke basis pe handle kar sakte hain, jaise <code>HttpRequestException</code> sirf jab status 404 ho. Filter stack unwind hone se pehle chalta hai, to condition false hone par stack trace intact rehta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Filter stack unwind se pehle chalta hai" wali line bolo. Ye detail bahut kam log jaante hain.</div>
+    </details>
+
+    <details class="step"><summary>Q4. ASP.NET Core mein global exception handling kaise karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Building ka ek hi reception desk jo har complaint ko ek standard form mein likhta hai, har floor pe alag-alag desk nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Hum har action mein try/catch nahi likhte. .NET 8 se main <code>IExceptionHandler</code> implement karta hoon, jismein exception type ke hisaab se status code map hota hai, jaise not-found wali exception pe 404, validation pe 400, aur baaki pe 500. Handler ILogger se log karta hai aur <code>IProblemDetailsService</code> se standard ProblemDetails JSON likhta hai, traceId ke saath. Program.cs mein <code>AddProblemDetails()</code>, <code>AddExceptionHandler&lt;T&gt;()</code> aur pipeline ke shuru mein <code>app.UseExceptionHandler()</code>. Production mein 500 pe internal details hide karte hain. .NET 8 se pehle yahi kaam custom middleware se hota tha."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ise project story bana ke bolo: "Hamare project mein consistent error contract tha, frontend team ko har error same shape mein milta tha." Impact batao.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Custom exception kab aur kaise banaate ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Built-in exceptions general bimaari ke naam hain ("bukhaar"). Custom exception exact diagnosis hai ("dengue"), jisse sahi ilaaj (status code, retry) decide hota hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab koi business rule fail ho aur caller ko us specific case ko alag handle karna ho, jaise <code>OrderNotFoundException</code> ko 404 mein map karna, tab main custom exception banata hoon. Wo seedha <code>Exception</code> se derive hoti hai, <code>ApplicationException</code> se nahi, naam <code>Exception</code> pe khatam hota hai, aur usmein message wala aur inner exception wala constructor hota hai. Zaroorat ho to extra properties jaise <code>OrderId</code> bhi rakhta hoon. Agar built-in jaise <code>InvalidOperationException</code> kaam kar de, to naya type nahi banata."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kab NAHI banana" bhi bolo. Balanced judgement dikhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Exceptions control flow ke liye kyun use nahi karni chahiye? Alternative?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Fire alarm sirf aag ke liye hai. Lunch time batane ke liye fire alarm bajaoge to sab bhaagenge aur system slow ho jaayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Exception throw karna costly hai kyunki runtime stack trace capture karta hai aur stack unwind karta hai. Isse code ka intent bhi unclear hota hai. Exceptions sirf truly exceptional situations ke liye hain. Expected cases jaise invalid user input ke liye hum <code>TryParse</code>, <code>TryGetValue</code> jaise Try-pattern, ya ek Result object return karte hain. Saath hi fail-fast approach: method ki shuruaat mein <code>ArgumentNullException.ThrowIfNull</code> jaise guards, taaki galat data aage na jaaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Performance + readability, dono reasons bolo, phir alternative. Teen-part answer yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. (Scenario) Production mein ek API 500 de rahi hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Doctor seedha operation nahi karta: pehle symptoms (kab se, kitne patients), phir reports (logs, traces), phir diagnosis, phir ilaaj, phir follow-up taaki dobara na ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle impact aur scope dekhunga: kaunsa endpoint, sab users ya kuch, kab se, kisi deployment ke baad to nahi. Client ke ProblemDetails mein <code>traceId</code> hota hai, usse Application Insights ya Seq mein exact request aur uski exception, stack trace aur dependency calls nikaalunga. Structured logs mein <code>OrderId</code> jaise properties pe filter karke pattern dhoondhunga. Agar dependency fail ho rahi hai, jaise DB timeout ya third-party 503, to wo dependency telemetry mein dikhega. Root cause mil jaaye to mitigation: rollback, feature flag off, ya config fix. Phir permanent fix ke saath ek failing test, aur agar ye expected case tha to use 500 ki jagah sahi 4xx mein map karunga. Last mein alert aur dashboard add karunga taaki agli baar user se pehle hamein pata chale."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Steps numbered bolo: Scope → TraceId → Logs/Traces → Mitigate → Fix + test → Prevent. "Pehle mitigate, phir root cause" bolna senior mindset dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. (Scenario) Third-party payment API kabhi-kabhi timeout karti hai. Kaise handle karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dukaan ka phone nahi lag raha: 2-3 baar thoda ruk ke try karo (retry), baar-baar nahi lag raha to 10 minute ke liye try karna band (circuit breaker), aur har call pe max 30 second ruko (timeout).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main typed <code>HttpClient</code> pe <code>Microsoft.Extensions.Http.Resilience</code> (Polly v8) ka pipeline lagaunga: per-attempt timeout, exponential backoff with jitter wala retry sirf transient errors jaise 5xx, 408, 429 pe, aur circuit breaker taaki down dependency ko hammer na karein. Payment non-idempotent hai, isliye blind retry nahi: idempotency key bhejunga taaki double charge na ho, aur timeout pe status check API se confirm karunga. Caller ko <code>CancellationToken</code> pass hoga. Final failure pe custom <code>PaymentGatewayException</code> InnerException ke saath throw hogi, jise global handler 503 ProblemDetails mein map karega. Agar business allow kare to order ko 'PaymentPending' rakh ke background job/queue se reconcile karunga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Idempotency" shabd zaroor bolo. Retry + payment = double charge risk, ye point interviewer specifically sunna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. AggregateException kya hai? await aur .Result mein exception ka fark?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>AggregateException ek parcel box hai jismein kai complaint letters hain. <code>.Result</code> poora box haath mein de deta hai; <code>await</code> box khol ke pehla letter de deta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Task ke andar ki exception <code>Task.Exception</code> mein <code>AggregateException</code> ke roop mein store hoti hai, kyunki ek task (jaise WhenAll ya Parallel) ki multiple failures ho sakti hain. <code>.Result</code> ya <code>.Wait()</code> poora AggregateException throw karte hain, jabki <code>await</code> use unwrap karke pehli inner exception, original stack trace ke saath (<code>ExceptionDispatchInfo</code> se), throw karta hai. Isliye await ke saath normal specific catch kaam karta hai. Saari failures chahiye to WhenAll wale task ka <code>Exception.InnerExceptions</code> padhta hoon. AggregateException direct mile to <code>Flatten()</code> nested ko flat karta hai aur <code>Handle()</code> se selectively handle karke baaki rethrow hoti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line add karo: ".Result sync-over-async hai, deadlock aur thread starvation ka risk bhi hai." Dono problems ek saath batana strong lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. async void kyun khatarnak hai? Unobserved task exception kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>async Task</code> = courier jismein tracking number hai, problem hui to pata chalega. <code>async void</code> = bina tracking ka parcel; gum hua to seedha ghar mein aag (crash). Unobserved task = tracking number hai par kisi ne kabhi check hi nahi kiya.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>async void</code> koi Task return nahi karta, to caller na await kar sakta hai na uski exception catch kar sakta hai. Exception seedha captured SynchronizationContext pe, ya ASP.NET Core/console mein ThreadPool pe throw hoti hai, jo process crash kar deti hai. Isliye main async void sirf UI event handlers mein use karta hoon, unke andar try/catch ke saath. Unobserved task exception tab hoti hai jab ek faulted Task ko koi await ya check nahi karta; .NET 4.5+ mein ye crash nahi karta, bas jab Task GC/finalize hota hai tab <code>TaskScheduler.UnobservedTaskException</code> event fire hota hai. Fire-and-forget ke liye main proper background queue ya BackgroundService use karta hoon taaki exception log ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Analyzer ka naam lo: VSTHRD100 "Avoid async void methods" (Microsoft.VisualStudio.Threading.Analyzers). Tooling awareness dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Exceptions vs Result pattern: kab kya use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ATM mein "balance kam hai" ek normal jawab hai (Result). ATM ke andar machine kharab ho jaana exception hai. Dono ko same tarike se treat karna galat hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main expected business outcomes ke liye Result pattern use karta hoon, jaise stock khatam ya order already shipped, kyunki ye normal flow ka hissa hain, inke liye throw karna costly hai aur method signature se dikhta bhi nahi ki fail ho sakta hai. Result type, ya OneOf jaisa discriminated union, caller ko failure handle karne ke liye majboor karta hai. Truly unexpected cheezon ke liye, jaise DB connection toot gaya, null bug, ya invariant violation, exceptions use karta hoon, aur unhe global handler 500 mein map karta hai. Trade-off ye hai ki Result se har layer pe checks ka noise badhta hai aur stack trace nahi milti, isliye main team mein ek consistent rule rakhta hoon: domain/application layer Result, infrastructure aur bugs exceptions."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Dono ka balance" bolo, extreme nahi. "Hum sirf Result use karte hain" sunke interviewer edge cases mein phasaayega.</div>
+    </details>
+
+    <details class="step"><summary>Q12. BackgroundService ya static constructor mein exception aaye to kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Factory ki ek machine (worker) band ho gayi: purani factory mein koi notice nahi karta tha (.NET 5), nayi factory poori line rok deti hai taaki koi fix kare (.NET 6+). Static constructor fail = machine ki foundation hi tooti, us machine ko dobara chalaana possible nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"BackgroundService ke <code>ExecuteAsync</code> se unhandled exception .NET 6 se default mein log hoti hai aur poora host stop ho jaata hai, <code>BackgroundServiceExceptionBehavior.StopHost</code> ki wajah se; .NET 5 tak worker chupchaap ruk jaata tha. Isliye main loop ke andar per-iteration try/catch lagata hoon, shutdown wale <code>OperationCanceledException</code> ko alag handle karta hoon, aur fatal cases mein host ko band hone deta hoon taaki orchestrator restart kare. Static constructor ya static field initializer mein exception aaye to runtime <code>TypeInitializationException</code> deta hai, asli error InnerException mein, aur wo type process ki poori life ke liye unusable ho jaata hai, har access pe same exception. Isliye static init mein I/O ya config read nahi karta; <code>Lazy&lt;T&gt;</code> ya DI/options pattern use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Version difference (.NET 5 vs 6+) bolna sabse bada plus point hai; dikhata hai aapne production mein ye dekha hai.</div>
+    </details>
+  </div>
+
+  <!-- REVISION -->
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">🧭 Throw → <b>Pass 1</b> handler + filters search → <b>Pass 2</b> unwind (finally) → catch. Cost = stack trace + unwind, isliye control flow ke liye nahi.</li>
+      <li class="step">🥇 First-chance = throw hote hi notification; 🥈 second-chance = koi handler nahi → crash.</li>
+      <li class="step">🧹 finally nahi chalta: StackOverflow, FailFast, process kill, infinite loop, Environment.Exit. finally se return = <b>CS0157</b>.</li>
+      <li class="step">🔁 <code>return x</code> + finally: value type copy safe, reference type ka object mutate ho sakta hai. finally ka throw original exception kha jaata hai.</li>
+      <li class="step">🎯 Catch order specific → general (<b>CS0160</b>). <code>when</code> filter unwind se pehle. <code>throw;</code> ✅, <code>throw ex;</code> ❌ (CA2200), catch ke bahar <code>ExceptionDispatchInfo</code>.</li>
+      <li class="step">⏳ await = pehli inner exception; .Result/.Wait = AggregateException (Flatten/Handle). WhenAll: saari <code>task.Exception.InnerExceptions</code> mein.</li>
+      <li class="step">💀 async void = crash; unobserved Task = <code>TaskScheduler.UnobservedTaskException</code>. Cancel = <code>OperationCanceledException</code> (TaskCanceledException uska child), error nahi.</li>
+      <li class="step">🧱 Static ctor fail = <code>TypeInitializationException</code>, type hamesha ke liye unusable. Custom exception: <code>...Exception</code>, 3 ctors, no [Serializable] in .NET 8+.</li>
+      <li class="step">🌐 ASP.NET Core: validation 400, not found 404, bug 500. <code>IExceptionHandler</code> chain (registration order, true = stop), <code>UseExceptionHandler()</code> pipeline mein pehle, ProblemDetails + traceId.</li>
+      <li class="step">📝 <code>logger.LogError(ex, "Order {OrderId}", id)</code>: template, interpolation nahi. Log ya throw, dono nahi.</li>
+      <li class="step">🔁 Transient faults: retry (backoff + jitter, idempotent only) + circuit breaker + timeout via <code>AddStandardResilienceHandler()</code>.</li>
+      <li class="step">🛠️ BackgroundService crash .NET 6+ = host stop (<code>StopHost</code>); loop mein try/catch. Guards: <code>ThrowIfNull</code>, <code>ThrowIfNullOrEmpty</code>, <code>ThrowIfNegativeOrZero</code>. Paise ke code mein <code>checked</code>.</li>
+    </ul>
+  </div>
+
+  <!-- Quiz -->
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../07-Delegates-Events-Lambda/03-lambda.html">◀ Pichla: Lambda</a>
+    <a href="../09-LINQ-IEnumerable-vs-IQueryable/index.html">Agla: 09 LINQ ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const timers = {};
+  function run(key, fns, gap) {
+    (timers[key] || []).forEach(clearTimeout);
+    timers[key] = fns.map((f, i) => setTimeout(f, i * gap));
+  }
+
+  // ---- try/catch/finally flow ----
+  const FL = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
+  function playFlow(mode) {
+    if (mode !== 'ok') mode = 'fail';
+    const log = $('flowLog');
+    FL.forEach(id => { $(id).className = 'ln'; });
+    ['bTry', 'bCatch', 'bFin'].forEach(id => $(id).classList.remove('on', 'off'));
+    log.textContent = mode === 'ok' ? '▶ Success path shuru...\n' : '▶ Failure path shuru...\n';
+    const at = (id, blk, msg, cls) => () => {
+      FL.forEach(x => $(x).classList.remove('cur'));
+      ['bTry', 'bCatch', 'bFin'].forEach(x => $(x).classList.remove('on'));
+      if (blk) $(blk).classList.add('on');
+      $(id).classList.add('cur', cls || 'ok');
+      log.textContent += msg + '\n';
+    };
+    const fns = [at('l1', 'bTry', '✅ try: file padh li')];
+    if (mode === 'ok') {
+      fns.push(at('l2', 'bTry', '✅ try: Parse ho gaya'));
+      fns.push(at('l3', 'bTry', '✅ try: Save ho gaya'));
+      fns.push(() => { $('bCatch').classList.add('off'); log.textContent += '⏭️ catch: koi exception nahi, poora block skip\n'; });
+    } else {
+      fns.push(at('l2', 'bTry', '💥 Parse() ne FormatException throw ki!', 'boom'));
+      fns.push(() => { $('l3').classList.add('skip'); log.textContent += '⏭️ try ki baaki lines (Save) skip\n'; });
+      fns.push(at('l4', 'bCatch', '📝 catch (FormatException) ne pakda aur log kiya'));
+    }
+    fns.push(at('l5', 'bFin', '🧹 finally: cleanup, ye HAMESHA chalta hai'));
+    fns.push(at('l6', null, '➡️ aage ka code normal chala'));
+    run('flow', fns, 800);
+  }
+
+  // ---- hierarchy tree ----
+  function playTree() {
+    const nodes = Array.from(document.querySelectorAll('.tree .node'));
+    nodes.forEach(n => n.classList.remove('lit'));
+    const depth = n => { let d = 0, p = n.parentElement; while (p && !p.classList.contains('tree')) { if (p.tagName === 'UL') d++; p = p.parentElement; } return d; };
+    const max = Math.max(...nodes.map(depth));
+    const fns = [];
+    for (let lv = 0; lv <= max; lv++) fns.push(() => nodes.filter(n => depth(n) === lv).forEach(n => n.classList.add('lit')));
+    run('tree', fns, 600);
+  }
+
+  // ---- catch matching ----
+  const ANCESTRY = {
+    ArgumentNullException: ['ArgumentNullException', 'ArgumentException', 'SystemException', 'Exception'],
+    ArgumentOutOfRangeException: ['ArgumentOutOfRangeException', 'ArgumentException', 'SystemException', 'Exception'],
+    KeyNotFoundException: ['KeyNotFoundException', 'SystemException', 'Exception']
+  };
+  const CATCHES = [['c1', 'ArgumentNullException'], ['c2', 'ArgumentException'], ['c3', 'Exception']];
+  function playCatch(type) {
+    if (typeof type !== 'string' || !ANCESTRY[type]) type = 'ArgumentOutOfRangeException';
+    const log = $('catchLog');
+    $('exName').textContent = type;
+    CATCHES.forEach(([id]) => { $(id).className = 'cblk'; });
+    log.textContent = '💥 throw new ' + type + '()\n';
+    const fns = [];
+    let found = false;
+    CATCHES.forEach(([id, t]) => {
+      if (found) return;
+      const ok = ANCESTRY[type].includes(t);
+      fns.push(() => { $(id).classList.add('check'); log.textContent += '🔍 ' + type + ' is ' + t + '? '; });
+      fns.push(() => {
+        $(id).classList.remove('check');
+        $(id).classList.add(ok ? 'hit' : 'miss');
+        log.textContent += ok ? 'HAAN ✅ → yahi catch chalega, baaki ignore\n' : 'nahi ❌ → agla dekho\n';
+      });
+      if (ok) found = true;
+    });
+    run('catch', fns, 650);
+  }
+
+  // ---- throw vs throw ex ----
+  function playRethrow(mode) {
+    if (mode !== 'throwex') mode = 'throw';
+    const log = $('rtLog');
+    ['s1', 's2', 's3'].forEach(id => { $(id).className = 'frame'; });
+    log.textContent = '';
+    const fns = [
+      () => { $('s3').classList.add('boom'); log.textContent = '💥 Repository.Find() line 42 pe NullReferenceException\n'; },
+      () => { $('s2').classList.add('pass'); log.textContent += '⚙️ Service ne catch kiya, log kiya, ab ' + (mode === 'throw' ? 'throw;' : 'throw ex;') + '\n'; },
+      () => {
+        $('s1').classList.add('pass');
+        if (mode === 'throw') {
+          ['s1', 's2', 's3'].forEach(id => $(id).classList.add('keep'));
+          log.textContent += '\n📜 Stack trace (asli jagah safe ✅):\n   at OrderRepository.Find()       line 42\n   at OrderService.GetOrder()      line 18\n   at OrdersController.Get()       line 25';
+        } else {
+          $('s3').classList.remove('boom'); $('s3').classList.add('lost');
+          log.textContent += '\n📜 Stack trace (asli jagah GAYAB ❌):\n   at OrderService.GetOrder()      line 18\n   at OrdersController.Get()       line 25\n\n😵 Ab lagta hai bug Service mein hai, jabki asli bug Repository line 42 pe tha!';
+        }
+      }
+    ];
+    run('rt', fns, 1000);
+  }
+
+  // ---- ASP.NET Core pipeline ----
+  function playPipe() {
+    const log = $('pipeLog');
+    ['p0', 'p1', 'p2', 'p3'].forEach(id => { $(id).className = 'pnode'; });
+    $('pResp').classList.remove('show');
+    log.textContent = '';
+    const fns = [
+      () => { $('p0').classList.add('go'); log.textContent = '🌐 GET /orders/7 aaya\n'; },
+      () => { $('p1').classList.add('go'); log.textContent += '🛡️ ExceptionHandler middleware ne aage ka pipeline try mein wrap kiya\n'; },
+      () => { $('p2').classList.add('go'); log.textContent += '🔐 Auth pass\n'; },
+      () => { $('p3').classList.add('boom'); log.textContent += '💥 Controller: throw new OrderNotFoundException(7)\n'; },
+      () => { $('p2').classList.remove('go'); $('p2').classList.add('back'); log.textContent += '⬅️ exception pipeline mein wapas upar bubble hui\n'; },
+      () => { $('p1').classList.remove('go'); $('p1').classList.add('save'); log.textContent += '✅ GlobalExceptionHandler.TryHandleAsync(): 404 map kiya, log kiya, true return\n'; },
+      () => { $('pResp').classList.add('show'); log.textContent += '📦 Client ko clean ProblemDetails JSON mila, koi stack trace leak nahi'; }
+    ];
+    run('pipe', fns, 900);
+  }
+
+  // ---- Deep dive: two-pass SEH ----
+  function playSehPasses() {
+    const ids = ['seh1', 'seh2', 'seh3', 'seh4'];
+    const log = $('sehLog'), ph = $('sehPhase');
+    ids.forEach(id => { $(id).className = 'seh-f'; });
+    log.textContent = '';
+    ph.textContent = '💥 throw';
+    const cls = (id, c) => () => { $(id).classList.add(c); };
+    const say = (m, p) => () => { log.textContent += m + '\n'; if (p) ph.textContent = p; };
+    const fns = [
+      () => { $('seh4').classList.add('boom'); log.textContent = '💥 Repo.Save(): throw new OrderException() (stack trace capture)\n'; },
+      say('🔎 PASS 1 shuru: sirf dekhna, kuch unwind nahi', '🔎 Pass 1: handler search'),
+      () => { $('seh3').classList.add('scan'); log.textContent += '   PaymentClient: koi catch nahi (finally abhi NAHI chala)\n'; },
+      () => { $('seh3').classList.remove('scan'); $('seh3').classList.add('nope'); $('seh2').classList.add('scan'); log.textContent += '   OrderService: catch (IOException) when(...) → type match nahi\n'; },
+      () => { $('seh2').classList.remove('scan'); $('seh2').classList.add('nope'); $('seh1').classList.add('scan'); log.textContent += '   Controller: catch (OrderException) → MATCH ✅\n'; },
+      () => { $('seh1').classList.remove('scan'); $('seh1').classList.add('found'); },
+      say('🧹 PASS 2 shuru: neeche se upar unwind', '🧹 Pass 2: unwind + finally'),
+      () => { $('seh4').classList.remove('boom'); $('seh4').classList.add('gone'); log.textContent += '   Repo frame pop\n'; },
+      () => { $('seh3').classList.remove('nope'); $('seh3').classList.add('unwind'); log.textContent += '   PaymentClient finally → conn.Dispose() chala\n'; },
+      () => { $('seh3').classList.remove('unwind'); $('seh3').classList.add('gone'); $('seh2').classList.remove('nope'); $('seh2').classList.add('unwind'); log.textContent += '   OrderService finally → log chala\n'; },
+      () => { $('seh2').classList.remove('unwind'); $('seh2').classList.add('gone'); },
+      say('✅ Controller ka catch block ab chala. Dono pass = asli cost', '✅ catch executed')
+    ];
+    run('seh', fns, 750);
+  }
+
+  // ---- Deep dive: await unwrap ----
+  function playAwaitUnwrap(mode) {
+    if (mode !== 'wait' && mode !== 'prop') mode = 'await';
+    const log = $('awLog');
+    ['awAgg', 'awE1', 'awE2'].forEach(id => { $(id).className = 'aw-chip'; });
+    $('awTask').classList.remove('faulted');
+    log.textContent = '';
+    const fns = [
+      () => { $('awTask').classList.add('faulted'); $('awE1').classList.add('in'); log.textContent = '💥 t1 fail: InvalidOperationException\n'; },
+      () => { $('awE2').classList.add('in'); log.textContent += '💥 t2 fail: HttpRequestException\n'; },
+      () => { $('awAgg').classList.add('wrap'); log.textContent += '📦 Task Faulted: dono exceptions AggregateException mein store\n'; }
+    ];
+    if (mode === 'await') {
+      fns.push(() => { $('awAgg').classList.add('dim'); $('awE2').classList.add('dim'); $('awE1').classList.add('out'); log.textContent += '\n⏳ await all → unwrap → catch (InvalidOperationException) mila\n⚠️ HttpRequestException dikhi hi nahi! (all.Exception mein padi hai)'; });
+    } else if (mode === 'wait') {
+      fns.push(() => { $('awAgg').classList.add('out'); log.textContent += '\n🧱 all.Wait() → AggregateException throw (2 InnerExceptions)\n⚠️ catch (InvalidOperationException) MATCH nahi karega + thread block'; });
+    } else {
+      fns.push(() => { $('awE1').classList.add('out'); $('awE2').classList.add('out'); log.textContent += '\n🔍 all.Exception.InnerExceptions → [0] InvalidOperation, [1] HttpRequest\n✅ Saari failures log kar sakte ho'; });
+    }
+    run('aw', fns, 800);
+  }
+
+  // ---- Deep dive: IExceptionHandler chain ----
+  function playHandlerChain(type) {
+    const map = { ValidationException: 'hc1', OrderNotFoundException: 'hc2' };
+    if (typeof type !== 'string' || !(type in map || type === 'NullReferenceException')) type = 'ValidationException';
+    const log = $('hcLog');
+    const ids = ['hc1', 'hc2', 'hc3'];
+    ids.forEach(id => { $(id).className = 'hc-n'; });
+    $('hcEx').textContent = type;
+    log.textContent = '💥 ' + type + ' → UseExceptionHandler middleware\n';
+    const target = map[type] || 'hc3';
+    const status = { hc1: '400 ValidationProblemDetails', hc2: '404 ProblemDetails', hc3: '500 ProblemDetails (generic message + traceId)' };
+    const names = { hc1: 'ValidationHandler', hc2: 'NotFoundHandler', hc3: 'GlobalHandler' };
+    const fns = [];
+    for (const id of ids) {
+      const hit = id === target;
+      fns.push(() => { $(id).classList.add('ask'); log.textContent += '🔍 ' + names[id] + '.TryHandleAsync() → '; });
+      fns.push(() => {
+        $(id).classList.remove('ask');
+        $(id).classList.add(hit ? (id === 'hc3' ? 'dflt' : 'yes') : 'no');
+        log.textContent += hit ? 'true ✅ chain STOP\n📦 Response: ' + status[id] : 'false ❌ agla handler\n';
+      });
+      if (hit) break;
+    }
+    run('hc', fns, 700);
+  }
+
+  renderQuiz('quiz', [
+    { q: "catch block mein original stack trace ke saath rethrow kaise karte hain?", o: ["throw ex;", "throw;", "throw new Exception(ex.Message);", "return ex;"], a: 1, why: "throw; stack trace safe rakhta hai. throw ex; use reset kar deta hai (CA2200)." },
+    { q: "catch (Exception) ko catch (ArgumentException) se PEHLE likha to kya hoga?", o: ["Dono chalenge", "Runtime pe crash", "Compile error CS0160", "Kuch fark nahi"], a: 2, why: "General catch pehle ho to specific wala unreachable hai, compiler mana kar deta hai." },
+    { q: "Custom exception kis class se derive karni chahiye?", o: ["ApplicationException", "SystemException", "Exception (ya koi meaningful built-in)", "Object"], a: 2, why: "Microsoft guidance: ApplicationException se koi fayda nahi, seedha Exception se derive karo." },
+    { q: ".NET 8 mein global exception handling ke liye kaunsa interface implement karte hain?", o: ["IMiddleware", "IExceptionHandler", "IErrorHandler", "IDisposable"], a: 1, why: "IExceptionHandler.TryHandleAsync + AddExceptionHandler&lt;T&gt;() + app.UseExceptionHandler()." },
+    { q: "User input \"abc\" ko number mein badalna hai. Best tarika?", o: ["int.Parse ko try/catch mein", "int.TryParse", "Convert.ToInt32 aur catch (Exception)", "async void method"],     a: 1, why: "Expected invalid input ke liye exception nahi, TryParse pattern. Fast aur clean." },
+        { q: "await Task.WhenAll(t1, t2) mein dono task fail hue. catch mein kya milega?", o: ["AggregateException dono ke saath", "Sirf pehli inner exception (baaki all.Exception mein)", "Koi exception nahi", "Sirf aakhri exception"], a: 1, why: "await unwrap karke pehli inner exception deta hai; saari Task.Exception.InnerExceptions mein hoti hain." },
+        { q: "Static constructor ne exception throw ki. Us type ko dobara access karne pe kya hoga?", o: ["Static constructor dobara chalega", "Phir se TypeInitializationException", "Default values milengi", "Compile error"], a: 1, why: "Static ctor ek hi baar chalta hai; failure cache hota hai aur type process bhar ke liye unusable." },
+        { q: ".NET 6+ mein BackgroundService.ExecuteAsync se unhandled exception aaye to default behaviour?", o: ["Chupchaap ignore", "Sirf woh worker restart", "Log hokar poora host stop (StopHost)", "Process turant FailFast"], a: 2, why: "HostOptions.BackgroundServiceExceptionBehavior default StopHost hai; .NET 5 tak Ignore jaisa behaviour tha." }
+  ]);
+</script>
+</body>
+</html>

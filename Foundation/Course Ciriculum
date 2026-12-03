@@ -1,0 +1,217 @@
+1. C# and .NET Core
+Must prepare
+C# fundamentals
+- [ ] OOP - Encapsulation, Abstraction, Inheritance, Polymorphism
+- [ ] Classes, Objects, Structs and Interfaces
+- [ ] Abstract Class vs Interface
+- [ ] Value Types vs Reference Types
+- [ ] Boxing and Unboxing
+- [ ] Generics and Collections
+- [ ] Delegates, Events, Lambda Expressions
+- [ ] Exception Handling
+- [ ] LINQ - IEnumerable vs IQueryable
+- [ ] Extension Methods
+- [ ] SOLID Principles
+- [ ] Design Patterns – Factory, Repository, Strategy, Singleton
+Advanced C#
+- [ ] Async and Await
+- [ ] Task vs Thread
+- [ ] Task.WhenAll()
+- [ ] Parallel Programming
+- [ ] Multithreading and Concurrency
+- [ ] Thread Safety and Locking
+- [ ] Garbage Collection
+- [ ] IDisposable and IAsyncDisposable
+- [ ] Memory Management
+- [ ] Performance Optimization
+2. ASP.NET Core Web API
+Must prepare
+- [ ] ASP.NET Core Architecture
+- [ ] Request-Response Lifecycle
+- [ ] Middleware Pipeline
+- [ ] Custom Middleware
+- [ ] Dependency Injection
+- [ ] Transient vs Scoped vs Singleton
+- [ ] Service Lifetime Management
+- [ ] Global Exception Handling
+- [ ] Filters – Action, Authorization, Exception
+- [ ] Configuration and appsettings.json
+- [ ] Environment-based Configuration
+- [ ] Logging using ILogger
+- [ ] REST API Architecture
+- [ ] HTTP Methods – GET, POST, PUT, PATCH, DELETE
+- [ ] HTTP Status Codes
+- [ ] Routing and Attribute Routing
+- [ ] Model Binding and Validation
+- [ ] DTOs
+- [ ] API Versioning
+- [ ] Swagger / OpenAPI
+- [ ] API Documentation
+- [ ] API Performance Optimization
+- [ ] External API Integration
+- [ ] HttpClient and IHttpClientFactory
+3. API Security and Authentication
+Must prepare
+- [ ] Authentication vs Authorization
+- [ ] OAuth 2.0
+- [ ] OpenID Connect
+- [ ] JWT Architecture
+- [ ] JWT Token Validation
+- [ ] Access Token vs Refresh Token
+- [ ] Claims-based Authorization
+- [ ] Role-based Authorization (RBAC)
+- [ ] Policy-based Authorization
+- [ ] Authorization Code Flow
+- [ ] PKCE
+- [ ] Client Credentials Flow
+- [ ] Token Expiration and Renewal
+- [ ] Secure API Communication
+- [ ] HTTPS and TLS
+- [ ] CORS
+- [ ] SQL Injection
+- [ ] OWASP API Security
+4. Microsoft Azure
+Critical – prepare practically
+Azure App Service
+- [ ] What is Azure App Service?
+- [ ] Deploy ASP.NET Core Web API
+- [ ] App Service Plan
+- [ ] Web App Configuration
+- [ ] Application Settings
+- [ ] Connection Strings
+- [ ] Deployment Slots
+- [ ] Scaling Up vs Scaling Out
+- [ ] Environment Variables
+- [ ] Production Deployment
+- [ ] Troubleshooting Deployment Failures
+Azure Application Insights
+- [ ] What is Application Insights?
+- [ ] Telemetry
+- [ ] Application Logs
+- [ ] Request Tracking
+- [ ] Dependency Tracking
+- [ ] Exception Tracking
+- [ ] Performance Monitoring
+- [ ] Distributed Tracing
+- [ ] Custom Events and Metrics
+- [ ] KQL Queries
+- [ ] Diagnosing Production Issues
+Azure Configuration and Security
+- [ ] Azure Key Vault
+- [ ] Secrets Management
+- [ ] Managed Identity
+- [ ] Environment Configuration
+- [ ] Azure SQL Connectivity
+- [ ] Azure Monitor
+5. SQL Server / Azure SQL
+Must prepare
+SQL Fundamentals
+- [ ] SQL Joins
+- [ ] Subqueries
+- [ ] CTE
+- [ ] Temporary Tables
+- [ ] Views
+- [ ] Stored Procedures
+- [ ] Functions
+- [ ] Triggers
+- [ ] Aggregate Functions
+- [ ] Window Functions
+- [ ] ROW_NUMBER, RANK, DENSE_RANK
+Database Design
+- [ ] Primary Key and Foreign Key
+- [ ] Constraints
+- [ ] Normalization
+- [ ] Relationships
+- [ ] Database Schema Design
+- [ ] Data Integrity
+Performance and Transactions
+- [ ] Clustered and Non-clustered Indexes
+- [ ] Execution Plans
+- [ ] Query Optimization
+- [ ] Index Optimization
+- [ ] Transactions
+- [ ] ACID Properties
+- [ ] Isolation Levels
+- [ ] Deadlocks
+- [ ] Blocking
+- [ ] Optimistic and Pessimistic Concurrency
+- [ ] Stored Procedure Optimization
+.NET Database Integration
+- [ ] Entity Framework Core
+- [ ] ADO.NET
+- [ ] Dapper fundamentals
+- [ ] LINQ Queries
+- [ ] Change Tracking
+- [ ] AsNoTracking
+- [ ] Repository Pattern
+- [ ] Database Transactions
+6. Microservices and Backend Architecture
+Preferred – important advantage
+- [ ] Monolithic vs Microservices
+- [ ] Microservices Architecture
+- [ ] Service-to-Service Communication
+- [ ] Synchronous vs Asynchronous Communication
+- [ ] REST-based Integration
+- [ ] API Gateway
+- [ ] Event-driven Architecture
+- [ ] Message Queues
+- [ ] RabbitMQ Fundamentals
+- [ ] Azure Service Bus Fundamentals
+- [ ] Distributed Caching
+- [ ] Redis
+- [ ] Circuit Breaker Pattern
+- [ ] Retry Pattern
+- [ ] Timeout Handling
+- [ ] Polly
+- [ ] Distributed Transactions
+- [ ] Eventual Consistency
+- [ ] Service Reliability
+7. Git, Azure DevOps and CI/CD
+Must prepare
+- [ ] Git Fundamentals
+- [ ] Git Branching
+- [ ] Merge and Rebase
+- [ ] Pull Requests
+- [ ] Code Reviews
+- [ ] Azure Repos
+- [ ] Azure Pipelines
+- [ ] CI/CD Concepts
+- [ ] Build Pipelines
+- [ ] Release Pipelines
+- [ ] YAML Pipelines
+- [ ] Environment Management
+- [ ] Deployment Approvals
+- [ ] Rollback Strategies
+- [ ] Production Release Management
+8. Technical Leadership and Delivery
+Must prepare
+- [ ] Feature Ownership
+- [ ] Backend Component Ownership
+- [ ] Technical Design Discussions
+- [ ] Effort Estimation
+- [ ] Code Review Best Practices
+- [ ] Coding Standards
+- [ ] Mentoring Junior Developers
+- [ ] Agile / Scrum
+- [ ] Cross-functional Collaboration
+- [ ] Risk Identification
+- [ ] Technical Debt Management
+- [ ] Release Planning
+9. Production Troubleshooting and Scenario-Based Questions
+Very important for Senior Consultant
+Prepare these scenarios in depth:
+1. API response time suddenly increases. How do you investigate?
+2. An API works locally but fails after Azure deployment. What do you check?
+3. Azure App Service CPU utilization reaches 90%. How do you troubleshoot?
+4. Application Insights reports increasing dependency latency. What do you investigate?
+5. SQL query takes 20 seconds in production but 2 seconds locally. Why?
+6. Two users update the same database record simultaneously. How do you prevent data inconsistency?
+7. Your API receives multiple simultaneous requests. How do you ensure thread safety?
+8. An external API is unavailable. How do you handle failures?
+9. JWT validation fails intermittently. How do you investigate?
+10. An API is returning HTTP 500. How do you identify the root cause?
+11. How do you implement global exception handling?
+12. How do you optimize a slow stored procedure?
+13. How do you securely manage connection strings in Azure?
+14. How do you deploy a new API version without downtime?
+15. How do you investigate memory leaks in ASP.NET Core?

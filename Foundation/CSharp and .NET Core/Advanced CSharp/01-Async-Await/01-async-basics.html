@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧩 Async Basics | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  header { background: linear-gradient(135deg, #14532d, #1e3a8a); }
+  /* Code view highlight */
+  .codeview { font-family: Consolas, monospace; font-size: clamp(.7rem, 2vw, .85rem); background: #0b1120; border-radius: 8px; padding: 8px; border: 1px solid #334155; overflow-x: auto; }
+  .codeview div { padding: 3px 8px; border-radius: 4px; white-space: pre; transition: background .3s; }
+  .codeview div.hl { background: #1e3a8a; }
+  .codeview div.paused { background: #3b2f0b; }
+  /* Timeline grid */
+  .tl { display: grid; grid-template-columns: minmax(70px, 22%) 1fr; gap: 6px 8px; align-items: center; margin-top: 10px; }
+  .tl .lbl2 { font-family: Consolas, monospace; font-size: .72rem; color: var(--muted); text-align: right; }
+  .tl .cells { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; }
+  .tl .c { height: 22px; border-radius: 3px; background: #0b1120; border: 1px solid #1e293b; font-size: .6rem; display: flex; align-items: center; justify-content: center; overflow: hidden; transition: background .3s; }
+  .c.me { background: var(--green); color: #052e16; font-weight: 700; }
+  .c.other { background: var(--purple); color: #2e1065; }
+  .c.io { background: var(--orange); color: #431407; }
+  .c.idle { background: #334155; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: .75rem; margin-top: 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: middle; background: var(--sw); }
+  /* Cancellation demo */
+  .bars { display: grid; gap: 6px; }
+  .bar { background: #0b1120; border-radius: 8px; height: 22px; position: relative; overflow: hidden; border: 1px solid #334155; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--green); transition: width .25s linear; }
+  .bar.cancel i { background: var(--red); }
+  .bar b { position: relative; font-size: .72rem; padding-left: 8px; line-height: 22px; font-weight: 600; }
+  .tokenbox { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+  .tok { padding: 4px 10px; border-radius: 14px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .75rem; transition: all .3s; }
+  .tok.fired { border-color: var(--red); background: #7f1d1d; }
+  /* Seq vs concurrent */
+  .race { display: grid; gap: 8px; }
+  .race .row2 { display: grid; grid-template-columns: minmax(80px, 26%) 1fr; gap: 8px; align-items: center; font-size: .78rem; }
+  .track2 { position: relative; height: 24px; background: #0b1120; border-radius: 6px; border: 1px solid #334155; }
+  .seg { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; width: 0; transition: width .9s linear; font-size: .65rem; color: #0f172a; font-weight: 700; overflow: hidden; white-space: nowrap; padding-left: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧩 Async Basics</h1>
+  <p>Advanced C# · Topic 01 · Part 1 · "await = ruko, thread chhodo, baad mein wahin se shuru"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-async-basics.html" class="active">🧩 Async Basics</a>
+    <a href="02-async-internals-pitfalls.html">🔬 Internals &amp; Pitfalls</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ async/await kya hai?</h2>
+    <p class="step"><b>async/await</b> C# 5 (2012) mein aaya ek language feature hai jo <b>asynchronous code ko synchronous jaisa seedha</b> likhne deta hai. Na callbacks, na <code>ContinueWith</code> ki ladi.</p>
+    <p class="step"><code>async</code> modifier method ko batata hai: "is method mein <code>await</code> use hoga, compiler isko <b>state machine</b> mein badal do". Khud <code>async</code> koi thread nahi banata.</p>
+    <p class="step"><code>await</code> operator ek <b>awaitable</b> (mostly <code>Task</code>) leta hai. Agar wo abhi complete nahi hua, to method ko <b>wahin pause</b> karta hai, <b>caller ko control wapas</b> deta hai, aur task complete hone pe <b>baaki method continue</b> karta hai.</p>
+    <p class="step">Ye pattern <b>TAP</b> (Task-based Asynchronous Pattern) kehlata hai. Purane patterns the: APM (<code>BeginXxx/EndXxx</code>) aur EAP (<code>XxxAsync</code> + <code>Completed</code> event). Aaj sab kuch TAP hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway ticket counter ka token</b>Counter pe form diya, clerk ne <b>token number</b> de diya (Task). Aap line mein khade nahi rehte, chai peene chale jaate ho. Display pe number aaya (task complete) to wapas aakar ticket le lete ho (<code>await</code> ke baad ka code).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Chai stall wala bhaiya</b>Ek bhaiya chai chadhata hai, ubalne tak doosre ka paan lagata hai, teesre ko change deta hai. Chai ubli (I/O complete) to cup mein daal deta hai. Bhaiya = thread, chai ka ubalna = I/O, bhaiya ka "beech mein doosra kaam" = thread pool ka doosri requests serve karna.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Pehla async method</h2>
+<pre class="step"><code><span class="cm">// Sync version: thread poore download tak blocked</span>
+<span class="kw">public string</span> GetPage(<span class="kw">string</span> url)
+{
+    <span class="kw">using var</span> wc = <span class="kw">new</span> <span class="ty">HttpClient</span>();
+    <span class="kw">return</span> wc.GetStringAsync(url).Result;   <span class="cm">// ❌ sync-over-async, mat karna</span>
+}
+
+<span class="cm">// Async version</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; GetPageLengthAsync(<span class="ty">HttpClient</span> http, <span class="kw">string</span> url)
+{
+    Console.WriteLine(<span class="st">"1. Request bhej raha hoon"</span>);       <span class="cm">// caller ke thread pe, synchronously</span>
+    <span class="kw">string</span> html = <span class="kw">await</span> http.GetStringAsync(url);   <span class="cm">// ⏸️ yahan pause, thread FREE</span>
+    Console.WriteLine(<span class="st">"2. Jawab aa gaya"</span>);              <span class="cm">// continuation: koi bhi pool thread</span>
+    <span class="kw">return</span> html.Length;                              <span class="cm">// int return, par method Task&lt;int&gt; deta hai</span>
+}
+
+<span class="cm">// Caller</span>
+<span class="kw">int</span> len = <span class="kw">await</span> GetPageLengthAsync(http, <span class="st">"https://example.com"</span>);</code></pre>
+    <ul>
+      <li class="step">Method ka return type <code>Task&lt;int&gt;</code> hai, lekin andar aap seedha <code>return html.Length;</code> (int) likhte ho. Compiler wrap kar deta hai.</li>
+      <li class="step">Pehle <code>await</code> tak ka code <b>synchronously caller ke thread pe</b> chalta hai. Bahut log sochte hain async method call karte hi naye thread pe chala jaata hai: <b>galat</b>.</li>
+      <li class="step"><code>await</code> pe agar task already complete hai (jaise cache hit), to method <b>bina ruke</b> aage chal deta hai. Koi thread switch nahi (fast path).</li>
+      <li class="step">Agar complete nahi hai, to method <b>incomplete Task</b> caller ko return kar deta hai, aur thread free. Caller bhi <code>await</code> karega to wo bhi pause, aise hi poori chain upar tak.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Mantra</b><b>await = "method ko pause karo, thread ko free karo, kaam poora hone pe wahin se continue karo"</b>. Thread pause nahi hota, <b>method</b> pause hota hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: await pe thread kaise release hota hai</h2>
+    <p class="step">Neeche ASP.NET Core request ka timeline hai. Hara = humari request ka code chal raha hai. Narangi = network/DB pe I/O (koi thread nahi). Baingani = wahi thread kisi <b>doosri request</b> ko serve kar raha hai.</p>
+    <div class="demo step" data-onshow="playTimeline">
+      <span class="tag">ANIMATION · thread release timeline</span>
+      <div class="codeview" id="tcode">
+        <div id="tl1">Log("start");                        // T1 pe</div>
+        <div id="tl2">var user = await db.Users.FindAsync(id);   // ⏸️ I/O #1</div>
+        <div id="tl3">Log("user mila");                    // continuation</div>
+        <div id="tl4">var orders = await http.GetFromJsonAsync(..);  // ⏸️ I/O #2</div>
+        <div id="tl5">return Ok(new { user, orders });     // continuation</div>
+      </div>
+      <div class="tl">
+        <div class="lbl2">Thread T1</div><div class="cells" id="rowT1"></div>
+        <div class="lbl2">Thread T2</div><div class="cells" id="rowT2"></div>
+        <div class="lbl2">I/O (no thread)</div><div class="cells" id="rowIO"></div>
+      </div>
+      <div class="legend">
+        <span style="--sw:var(--green)">humari request</span>
+        <span style="--sw:var(--purple)">doosri request</span>
+        <span style="--sw:var(--orange)">I/O in flight</span>
+        <span style="--sw:#334155">idle in pool</span>
+      </div>
+      <div class="center"><button onclick="playTimeline()">▶ Phir se chalao</button></div>
+      <div class="log" id="tLog">// Request aa rahi hai...</div>
+    </div>
+    <ul>
+      <li class="step">Await #1 ke baad continuation <b>T2</b> pe chali, T1 pe nahi. ASP.NET Core mein koi <code>SynchronizationContext</code> nahi hai, to continuation <b>koi bhi free pool thread</b> utha leta hai.</li>
+      <li class="step">I/O ke dauran humari request ne <b>zero threads</b> pakde. T1 aur T2 ne us beech doosri requests serve ki. Yahi scalability hai.</li>
+      <li class="step">Isliye async code mein <b>thread-affine cheezein</b> (jaise <code>[ThreadStatic]</code> variable, thread ID pe logic, <code>Monitor</code> lock) <b>await ke paar kaam nahi karti</b>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Return types: Task, Task&lt;T&gt;, ValueTask, void</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Return type</th><th>Kab use karo</th><th>Note</th></tr>
+        <tr><td><code>Task</code></td><td>Kuch return nahi karna (async "void" ka sahi version)</td><td>Caller await kar sakta hai, exception pakad sakta hai</td></tr>
+        <tr><td><code>Task&lt;T&gt;</code></td><td>Value return karni hai</td><td>Default choice. Reference type, heap allocation</td></tr>
+        <tr><td><code>ValueTask</code> / <code>ValueTask&lt;T&gt;</code></td><td>Hot path jahan <b>zyadatar synchronously complete</b> hota hai (cache hit, buffered read)</td><td>Struct. Sync completion pe allocation nahi. <b>Sirf ek baar await</b> karo (Part 2)</td></tr>
+        <tr><td><code>void</code></td><td><b>Sirf event handlers</b> (<code>button_Click</code>)</td><td>Await nahi ho sakta, exceptions crash kar sakti hain</td></tr>
+        <tr><td><code>IAsyncEnumerable&lt;T&gt;</code></td><td>Async stream: items ek-ek karke async aate hain</td><td><code>await foreach</code> se consume (C# 8)</td></tr>
+        <tr><td>Custom awaitable (tasklike)</td><td>Library authors</td><td><code>[AsyncMethodBuilder]</code> attribute se</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Task: sirf "ho gaya" signal</span>
+<span class="kw">public async</span> <span class="ty">Task</span> SaveAsync(<span class="ty">Order</span> o) { _db.Add(o); <span class="kw">await</span> _db.SaveChangesAsync(); }
+
+<span class="cm">// Task&lt;T&gt;: value bhi</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetAsync(<span class="kw">int</span> id) =&gt; <span class="kw">await</span> _db.Orders.FindAsync(id);
+
+<span class="cm">// ValueTask&lt;T&gt;: 95% cache se turant, 5% DB se</span>
+<span class="kw">public</span> <span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>&gt; GetProductAsync(<span class="kw">int</span> id)
+{
+    <span class="kw">if</span> (_cache.TryGetValue(id, <span class="kw">out var</span> p))
+        <span class="kw">return</span> <span class="kw">new</span> <span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>&gt;(p);          <span class="cm">// ✅ zero allocation</span>
+    <span class="kw">return new</span> <span class="ty">ValueTask</span>&lt;<span class="ty">Product</span>&gt;(LoadAndCacheAsync(id)); <span class="cm">// slow path: Task wrap</span>
+}
+
+<span class="cm">// Bina async ke completed task return karna</span>
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; GetZeroAsync() =&gt; <span class="ty">Task</span>.FromResult(0);
+<span class="kw">public</span> <span class="ty">Task</span> NoOpAsync() =&gt; <span class="ty">Task</span>.CompletedTask;</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Default rule</b>Shak ho to <code>Task</code>/<code>Task&lt;T&gt;</code>. <code>ValueTask</code> tab, jab profiling se allocation problem dikhe aur sync completion common ho. .NET ke andar <code>Stream.ReadAsync(Memory&lt;byte&gt;)</code>, <code>IAsyncEnumerator.MoveNextAsync</code>, <code>DisposeAsync</code> ValueTask dete hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ async void: sirf event handlers ke liye</h2>
+<pre class="step"><code><span class="cm">// ✅ OK: event handler ka signature void hi maangta hai</span>
+<span class="kw">private async void</span> SaveButton_Click(<span class="kw">object</span> sender, <span class="ty">EventArgs</span> e)
+{
+    <span class="kw">try</span> { <span class="kw">await</span> _service.SaveAsync(); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { ShowError(ex.Message); }   <span class="cm">// andar hi pakdo!</span>
+}
+
+<span class="cm">// ❌ Galat: normal method async void</span>
+<span class="kw">public async void</span> SendEmail() { <span class="kw">await</span> _smtp.SendAsync(...); }
+
+<span class="kw">try</span> { SendEmail(); }                <span class="cm">// await kar hi nahi sakte</span>
+<span class="kw">catch</span> (<span class="ty">Exception</span>) { }               <span class="cm">// ❌ exception yahan KABHI nahi aayegi</span></code></pre>
+    <ul>
+      <li class="step"><b>Await nahi kar sakte</b>: caller ko pata hi nahi chalta kaam kab khatam hua. Unit test bhi wait nahi kar sakta.</li>
+      <li class="step"><b>Exception</b>: Task mein store hone ki jagah, method shuru hote waqt jo <code>SynchronizationContext</code> tha us pe raise hoti hai. Context nahi hai (ASP.NET Core, console) to thread pool pe raise hoti hai, aur <b>poora process crash</b> ho jaata hai.</li>
+      <li class="step">Async lambda jo <code>Action</code> mein convert hota hai wo bhi <b>async void</b> hai: <code>list.ForEach(async x =&gt; ...)</code>, <code>new Timer(async _ =&gt; ...)</code>. Ye bahut common bug hai (Part 2 mein detail).</li>
+    </ul>
+    <div class="box warn step"><b class="lbl">⚠️ Rule</b><code>async void</code> sirf tab jab signature aapke control mein na ho (event handler). Baaki har jagah <code>async Task</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ I/O-bound vs CPU-bound: kab await, kab Task.Run</h2>
+<pre class="step"><code><span class="cm">// 🌐 I/O-bound: async API ko seedha await. Koi thread nahi lagta.</span>
+<span class="kw">var</span> json  = <span class="kw">await</span> http.GetStringAsync(url);
+<span class="kw">var</span> users = <span class="kw">await</span> db.Users.ToListAsync();
+<span class="kw">var</span> text  = <span class="kw">await</span> <span class="ty">File</span>.ReadAllTextAsync(path);
+
+<span class="cm">// 🧮 CPU-bound (WPF/WinForms/MAUI): UI thread free rakhne ke liye offload</span>
+<span class="kw">var</span> hash = <span class="kw">await</span> <span class="ty">Task</span>.Run(() =&gt; ComputeSha256(bigFile));   <span class="cm">// pool thread pe chalega</span>
+resultLabel.Text = hash;                                      <span class="cm">// wapas UI thread pe</span>
+
+<span class="cm">// ❌ ASP.NET Core mein I/O ko Task.Run mein lapetna</span>
+<span class="kw">var</span> data = <span class="kw">await</span> <span class="ty">Task</span>.Run(() =&gt; repo.GetData());   <span class="cm">// ek thread chhoda, doosra pakda, ulta overhead</span>
+
+<span class="cm">// ❌ Fake async: sync kaam ko Task.Run se wrap karke library API banana</span>
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CalculateAsync() =&gt; <span class="ty">Task</span>.Run(() =&gt; Calculate());  <span class="cm">// caller ko decide karne do</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Situation</th><th>Kya karo</th><th>Kyun</th></tr>
+        <tr><td>DB/HTTP/File (koi bhi app)</td><td><code>await</code> native async API</td><td>Thread free rehta hai</td></tr>
+        <tr><td>CPU kaam, UI app</td><td><code>await Task.Run(...)</code></td><td>UI thread responsive rahe</td></tr>
+        <tr><td>CPU kaam, ASP.NET Core request</td><td>Seedha sync chalao (ya background queue)</td><td>Request already pool thread pe hai; Task.Run se sirf thread hop</td></tr>
+        <tr><td>Sync-only legacy library (ASP.NET Core)</td><td>Sync hi call karo (ya async alternative dhoondho)</td><td><code>Task.Run</code> se scalability nahi badhti</td></tr>
+        <tr><td>Bahut lamba CPU loop (minutes)</td><td>Dedicated thread / <code>TaskCreationOptions.LongRunning</code></td><td>Pool thread ko lambe time tak mat pakdo (Topic 02)</td></tr>
+      </table>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Task.Run = "doosre waiter ko bol do ye kaam kare". UI app mein useful (main waiter = UI thread customers se baat karta rahe). Server pe saare waiters ek hi pool se hain; ek se kaam lekar doosre ko dena bas extra bhaag-daud hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Async all the way, naming, async Main</h2>
+    <p class="step"><b>Async all the way</b>: ek baar async aaya to call chain mein <b>upar tak</b> async rakho: Controller → Service → Repository → EF Core. Beech mein <code>.Result</code>/<code>.Wait()</code> lagaya to chain toot jaati hai (deadlock ya starvation, Part 2).</p>
+<pre class="step"><code><span class="cm">// ✅ Poori chain async</span>
+[<span class="ty">HttpGet</span>(<span class="st">"{id}"</span>)]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Get(<span class="kw">int</span> id) =&gt; Ok(<span class="kw">await</span> _svc.GetOrderAsync(id));
+
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>&gt; GetOrderAsync(<span class="kw">int</span> id) =&gt; Map(<span class="kw">await</span> _repo.FindAsync(id));
+
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; FindAsync(<span class="kw">int</span> id) =&gt; _db.Orders.FirstOrDefaultAsync(o =&gt; o.Id == id);</code></pre>
+    <p class="step"><b>Naming convention</b>: Task/awaitable return karne wale method ke naam ke end mein <code>Async</code>: <code>GetOrderAsync</code>, <code>SaveChangesAsync</code>. Exceptions: ASP.NET Core controller actions (route naam ke liye mostly suffix nahi lagate) aur event handlers.</p>
+    <div class="box tip step"><b class="lbl">💡 Sync + async dono overloads</b>Library mein dono ho to: <code>Save()</code> aur <code>SaveAsync()</code>. Agar sirf async hai to bhi naam <code>SaveAsync</code> hi rakho, consistency ke liye.</div>
+<pre class="step"><code><span class="cm">// async Main (C# 7.1+)</span>
+<span class="kw">static async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; Main(<span class="kw">string</span>[] args)
+{
+    <span class="kw">await</span> RunAsync();
+    <span class="kw">return</span> 0;                       <span class="cm">// exit code</span>
+}
+
+<span class="cm">// Top-level statements (C# 9+): seedha await likho, compiler async Main bana deta hai</span>
+<span class="kw">using var</span> http = <span class="kw">new</span> <span class="ty">HttpClient</span>();
+Console.WriteLine(<span class="kw">await</span> http.GetStringAsync(<span class="st">"https://example.com"</span>));</code></pre>
+    <p class="step">Andar se compiler ek chhota sync <code>&lt;Main&gt;</code> entry point banata hai jo <code>Main(args).GetAwaiter().GetResult()</code> karta hai. Console app mein <code>SynchronizationContext</code> nahi hota, isliye yahan block karna safe hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Task.Delay vs Thread.Sleep</h2>
+<pre class="step"><code><span class="ty">Thread</span>.Sleep(2000);          <span class="cm">// ❌ async code mein: thread 2 sec ke liye BLOCKED</span>
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(2000);     <span class="cm">// ✅ timer register, thread FREE, 2 sec baad continuation</span>
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(<span class="ty">TimeSpan</span>.FromSeconds(2), ct);   <span class="cm">// cancel bhi ho sakta hai</span>
+
+<span class="cm">// Retry with backoff</span>
+<span class="kw">for</span> (<span class="kw">int</span> attempt = 1; attempt &lt;= 3; attempt++)
+{
+    <span class="kw">try</span> { <span class="kw">return await</span> CallApiAsync(ct); }
+    <span class="kw">catch</span> (<span class="ty">HttpRequestException</span>) <span class="kw">when</span> (attempt &lt; 3)
+    {
+        <span class="kw">await</span> <span class="ty">Task</span>.Delay(<span class="ty">TimeSpan</span>.FromMilliseconds(200 * <span class="ty">Math</span>.Pow(2, attempt)), ct);
+    }
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>Thread.Sleep</code></th><th><code>Task.Delay</code></th></tr>
+        <tr><td>Thread</td><td>Block karta hai</td><td>Free rehta hai (timer callback)</td></tr>
+        <tr><td>Return</td><td><code>void</code></td><td><code>Task</code> (await karo)</td></tr>
+        <tr><td>Cancellation</td><td>Nahi</td><td><code>CancellationToken</code> le sakta hai</td></tr>
+        <tr><td>UI app mein</td><td>UI freeze</td><td>UI responsive</td></tr>
+        <tr><td>Kahan theek</td><td>Dedicated background thread, quick test</td><td>Async code mein hamesha</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Bonus</b>Periodic kaam ke liye .NET 6+ mein <code>PeriodicTimer</code>: <code>while (await timer.WaitForNextTickAsync(ct)) { ... }</code>. Testability ke liye .NET 8 <code>TimeProvider</code> le sakte ho: <code>Task.Delay(span, timeProvider, ct)</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Cancellation: CancellationToken</h2>
+    <p class="step">Async operation ko beech mein rokna ho (user ne tab band kiya, timeout ho gaya, app shutdown) to .NET ka <b>cooperative cancellation</b> model hai: <code>CancellationTokenSource</code> (CTS) cancel karta hai, <code>CancellationToken</code> sunta hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ka caterer</b>Host (CTS) ke paas remote hai. Har waiter (method) ke paas ek pager (token). Host ne button dabaya, saare pagers bajte hain. Lekin waiter ko khud check karke kaam rokna padta hai: koi zabardasti haath se plate nahi cheenta. Isliye "cooperative".</div>
+<pre class="step"><code><span class="cm">// 1️⃣ Token ko neeche tak PASS karo (last parameter, default value ke saath)</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Report</span>&gt; BuildReportAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+{
+    <span class="kw">var</span> rows = <span class="kw">await</span> _db.Sales.Where(s =&gt; s.ShopId == id).ToListAsync(ct);  <span class="cm">// EF ko diya</span>
+    <span class="kw">var</span> rate = <span class="kw">await</span> _http.GetFromJsonAsync&lt;<span class="ty">Rate</span>&gt;(<span class="st">"/fx"</span>, ct);         <span class="cm">// HttpClient ko diya</span>
+
+    <span class="kw">foreach</span> (<span class="kw">var</span> r <span class="kw">in</span> rows)
+    {
+        ct.ThrowIfCancellationRequested();      <span class="cm">// 2️⃣ CPU loop mein khud check</span>
+        Crunch(r, rate);
+    }
+    <span class="kw">return</span> ...;
+}
+
+<span class="cm">// 3️⃣ Timeout: CTS khud cancel ho jaaye</span>
+<span class="kw">using var</span> cts = <span class="kw">new</span> <span class="ty">CancellationTokenSource</span>(<span class="ty">TimeSpan</span>.FromSeconds(5));
+<span class="cm">// ya: cts.CancelAfter(5000);</span>
+<span class="kw">try</span>
+{
+    <span class="kw">var</span> report = <span class="kw">await</span> BuildReportAsync(42, cts.Token);
+}
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>)       <span class="cm">// TaskCanceledException bhi isi ka child hai</span>
+{
+    _logger.LogWarning(<span class="st">"Report timeout/cancel hua"</span>);
+}</code></pre>
+<pre class="step"><code><span class="cm">// 4️⃣ Linking: request abort YA apna timeout, jo pehle ho</span>
+[<span class="ty">HttpGet</span>]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Search(<span class="kw">string</span> q, <span class="ty">CancellationToken</span> ct)  <span class="cm">// ASP.NET Core = HttpContext.RequestAborted</span>
+{
+    <span class="kw">using var</span> linked = <span class="ty">CancellationTokenSource</span>.CreateLinkedTokenSource(ct);
+    linked.CancelAfter(<span class="ty">TimeSpan</span>.FromSeconds(3));
+    <span class="kw">var</span> hits = <span class="kw">await</span> _search.QueryAsync(q, linked.Token);
+    <span class="kw">return</span> Ok(hits);
+}
+
+<span class="cm">// 5️⃣ Non-cancellable API pe timeout lagana (.NET 6+)</span>
+<span class="kw">var</span> result = <span class="kw">await</span> LegacyCallAsync().WaitAsync(<span class="ty">TimeSpan</span>.FromSeconds(2), ct);
+<span class="cm">// ⚠️ ye sirf INTEZAAR chhodta hai; LegacyCallAsync background mein chalta rehta hai</span>
+
+<span class="cm">// 6️⃣ Cancel hone pe callback (cleanup / legacy API ko abort)</span>
+<span class="kw">using</span> <span class="ty">CancellationTokenRegistration</span> reg = ct.Register(() =&gt; socket.Close());</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>API</th><th>Kaam</th></tr>
+        <tr><td><code>new CancellationTokenSource(TimeSpan)</code> / <code>CancelAfter</code></td><td>Timeout ke baad auto-cancel</td></tr>
+        <tr><td><code>cts.Cancel()</code> / <code>CancelAsync()</code> (.NET 8)</td><td>Manually cancel. Registered callbacks chalte hain</td></tr>
+        <tr><td><code>CreateLinkedTokenSource(a, b)</code></td><td>Koi bhi parent cancel ho to child cancel. <b>Dispose zaroor karo</b> (parent pe registration rehta hai)</td></tr>
+        <tr><td><code>token.ThrowIfCancellationRequested()</code></td><td>Cancel hua to <code>OperationCanceledException</code></td></tr>
+        <tr><td><code>token.IsCancellationRequested</code></td><td>Bina exception ke check (graceful exit)</td></tr>
+        <tr><td><code>CancellationToken.None</code> / <code>default</code></td><td>Kabhi cancel nahi hoga</td></tr>
+        <tr><td><code>cts.TryReset()</code> (.NET 6)</td><td>Cancel nahi hua ho to CTS reuse</td></tr>
+      </table>
+    </div>
+    <div class="demo step" data-onshow="playCancel">
+      <span class="tag">ANIMATION · timeout + linked token</span>
+      <div class="tokenbox">
+        <span class="tok" id="tokReq">RequestAborted</span>
+        <span class="tok" id="tokTime">CancelAfter(3s)</span>
+        <span>→</span>
+        <span class="tok" id="tokLinked">linked.Token</span>
+      </div>
+      <div class="bars">
+        <div class="bar" id="cb1"><i></i><b>ToListAsync(ct)</b></div>
+        <div class="bar" id="cb2"><i></i><b>GetFromJsonAsync(ct)</b></div>
+        <div class="bar" id="cb3"><i></i><b>foreach + ThrowIfCancellationRequested</b></div>
+      </div>
+      <div class="center">
+        <button onclick="playCancel()">▶ Timeout scenario</button>
+        <button class="danger" onclick="cancelNow()">✋ User ne tab band kiya</button>
+      </div>
+      <div class="log" id="cLog">// Report ban rahi hai...</div>
+    </div>
+    <ul>
+      <li class="step">Koi bhi source (timeout ya request abort) fire hua to <b>linked token</b> fire. Jo operation chal raha tha wahi <code>OperationCanceledException</code> phenkta hai, aage ke steps chalte hi nahi.</li>
+      <li class="step">Cancellation <b>failure nahi hai</b>. Isko alag catch karo aur error log mat bharo: <code>catch (OperationCanceledException) when (ct.IsCancellationRequested)</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Progress reporting: IProgress&lt;T&gt;</h2>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">Task</span> UploadAllAsync(<span class="ty">IReadOnlyList</span>&lt;<span class="kw">string</span>&gt; files,
+                                <span class="ty">IProgress</span>&lt;<span class="kw">int</span>&gt;? progress = <span class="kw">null</span>,
+                                <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; files.Count; i++)
+    {
+        <span class="kw">await</span> _blob.UploadAsync(files[i], ct);
+        progress?.Report((i + 1) * 100 / files.Count);   <span class="cm">// % batao</span>
+    }
+}
+
+<span class="cm">// UI side (WPF/WinForms): Progress&lt;T&gt; banate waqt UI ka SynchronizationContext capture hota hai</span>
+<span class="kw">var</span> progress = <span class="kw">new</span> <span class="ty">Progress</span>&lt;<span class="kw">int</span>&gt;(pct =&gt; progressBar.Value = pct);  <span class="cm">// handler UI thread pe chalega</span>
+<span class="kw">await</span> UploadAllAsync(files, progress, cts.Token);</code></pre>
+    <ul>
+      <li class="step"><code>Progress&lt;T&gt;</code> constructor ke waqt current <code>SynchronizationContext</code> capture karta hai aur handler ko us pe <b>Post</b> karta hai. Isliye UI control safely update hota hai, bina <code>Dispatcher.Invoke</code> ke.</li>
+      <li class="step">Post asynchronous hai: handler <b>baad mein</b> chalta hai. Mutable object (jaise same <code>List</code>) report mat karo; immutable value/record bhejo.</li>
+      <li class="step">ASP.NET Core mein UI thread nahi hai, to progress usually SignalR/websocket ya job-status table se client ko bhejte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ Async streams: IAsyncEnumerable&lt;T&gt; + await foreach</h2>
+    <p class="step">C# 8 / .NET Core 3.0: <code>Task&lt;List&lt;T&gt;&gt;</code> mein poori list aane ka wait karna padta hai. <code>IAsyncEnumerable&lt;T&gt;</code> mein items <b>ek-ek karke</b> async aate hain: <code>yield return</code> + <code>await</code> ek saath.</p>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">Order</span>&gt; ReadOrdersAsync(
+    [<span class="ty">EnumeratorCancellation</span>] <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+{
+    <span class="kw">int</span> page = 0;
+    <span class="kw">while</span> (<span class="kw">true</span>)
+    {
+        <span class="kw">var</span> batch = <span class="kw">await</span> _api.GetPageAsync(page++, ct);   <span class="cm">// network se ek page</span>
+        <span class="kw">if</span> (batch.Count == 0) <span class="kw">yield break</span>;
+        <span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> batch) <span class="kw">yield return</span> o;        <span class="cm">// turant consumer ko</span>
+    }
+}
+
+<span class="cm">// Consumer</span>
+<span class="kw">await foreach</span> (<span class="kw">var</span> order <span class="kw">in</span> ReadOrdersAsync().WithCancellation(ct))
+{
+    <span class="kw">await</span> ProcessAsync(order);       <span class="cm">// pehla page aate hi kaam shuru</span>
+}
+
+<span class="cm">// EF Core: rows stream karo, poori table memory mein mat lao</span>
+<span class="kw">await foreach</span> (<span class="kw">var</span> u <span class="kw">in</span> _db.Users.AsNoTracking().AsAsyncEnumerable().WithCancellation(ct))
+    <span class="kw">await</span> writer.WriteLineAsync(u.Email);</code></pre>
+    <ul>
+      <li class="step"><code>[EnumeratorCancellation]</code> attribute: <code>.WithCancellation(ct)</code> se diya token iterator ke <code>ct</code> parameter mein aa jaata hai.</li>
+      <li class="step"><code>await foreach</code> andar <code>GetAsyncEnumerator()</code> + <code>await MoveNextAsync()</code> (ValueTask&lt;bool&gt;) + <code>await DisposeAsync()</code> karta hai.</li>
+      <li class="step">ASP.NET Core (.NET 6+) controller se <code>IAsyncEnumerable&lt;T&gt;</code> return karo to System.Text.Json response ko <b>stream</b> karta hai, poora buffer nahi karta.</li>
+      <li class="step">LINQ chahiye? .NET 10 se <code>System.Linq.AsyncEnumerable</code> built-in hai; purane versions mein <code>System.Linq.Async</code> NuGet package.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🏭 Real ASP.NET Core + EF Core example</h2>
+<pre class="step"><code>[<span class="ty">ApiController</span>]
+[<span class="ty">Route</span>(<span class="st">"api/orders"</span>)]
+<span class="kw">public class</span> <span class="ty">OrdersController</span>(<span class="ty">AppDbContext</span> db, <span class="ty">IHttpClientFactory</span> httpFactory,
+                              <span class="ty">ILogger</span>&lt;<span class="ty">OrdersController</span>&gt; log) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpGet</span>(<span class="st">"{customerId:int}"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ActionResult</span>&lt;<span class="ty">CustomerOrdersDto</span>&gt;&gt; Get(<span class="kw">int</span> customerId, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="cm">// 1. DB (EF Core): async + no tracking + token</span>
+        <span class="kw">var</span> orders = <span class="kw">await</span> db.Orders
+            .AsNoTracking()
+            .Where(o =&gt; o.CustomerId == customerId)
+            .OrderByDescending(o =&gt; o.CreatedAt)
+            .Take(20)
+            .ToListAsync(ct);
+
+        <span class="kw">if</span> (orders.Count == 0) <span class="kw">return</span> NotFound();
+
+        <span class="cm">// 2. External API (named HttpClient, factory se: socket exhaustion se bachao)</span>
+        <span class="kw">var</span> http = httpFactory.CreateClient(<span class="st">"loyalty"</span>);
+        <span class="kw">using var</span> resp = <span class="kw">await</span> http.GetAsync(<span class="st">$"points/</span>{customerId}<span class="st">"</span>, ct);
+        <span class="kw">int</span> points = resp.IsSuccessStatusCode
+            ? <span class="kw">await</span> resp.Content.ReadFromJsonAsync&lt;<span class="kw">int</span>&gt;(ct)
+            : 0;
+
+        log.LogInformation(<span class="st">"Customer {Id}: {Count} orders"</span>, customerId, orders.Count);
+        <span class="kw">return</span> <span class="kw">new</span> <span class="ty">CustomerOrdersDto</span>(customerId, points, orders.Select(OrderDto.From).ToList());
+    }
+
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Create(<span class="ty">CreateOrder</span> cmd, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> order = <span class="ty">Order</span>.From(cmd);
+        db.Orders.Add(order);                 <span class="cm">// Add sync hai (sirf memory) ✅</span>
+        <span class="kw">await</span> db.SaveChangesAsync(ct);        <span class="cm">// DB round trip async</span>
+        <span class="kw">return</span> CreatedAtAction(<span class="kw">nameof</span>(Get), <span class="kw">new</span> { customerId = order.CustomerId }, order.Id);
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Action ka <code>CancellationToken ct</code> ASP.NET Core automatically <code>HttpContext.RequestAborted</code> se bind karta hai. Client ne connection tod diya to DB query bhi cancel.</li>
+      <li class="step"><code>db.Add()</code> ka sync version use karo. <code>AddAsync</code> sirf special value generators (jaise HiLo) ke liye hai, docs bhi yahi kehti hain.</li>
+      <li class="step">⚠️ <b>Ek DbContext pe do queries parallel mat chalao</b> (<code>Task.WhenAll</code> same context pe). DbContext thread-safe nahi; EF error deta hai: "A second operation was started on this context instance before a previous operation completed". Hamesha ek ke baad ek <code>await</code>, ya alag context (<code>IDbContextFactory</code>).</li>
+      <li class="step"><code>HttpClient</code> ko <code>new</code> karke har request pe dispose mat karo (socket exhaustion). <code>IHttpClientFactory</code> ya ek long-lived static instance (<code>PooledConnectionLifetime</code> ke saath).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Sequential vs concurrent await</h2>
+    <p class="step">Async ka matlab "automatic parallel" nahi. Do independent calls ko ek ke baad ek <code>await</code> karoge to time <b>jud jaayega</b>.</p>
+<pre class="step"><code><span class="cm">// ❌ Sequential: ~1s + ~1s = ~2s</span>
+<span class="kw">var</span> user    = <span class="kw">await</span> GetUserAsync(id);       <span class="cm">// 1s</span>
+<span class="kw">var</span> weather = <span class="kw">await</span> GetWeatherAsync(city);  <span class="cm">// 1s (user se koi lena-dena nahi)</span>
+
+<span class="cm">// ✅ Concurrent: dono pehle START karo, phir await → ~1s</span>
+<span class="ty">Task</span>&lt;<span class="ty">User</span>&gt; userTask       = GetUserAsync(id);       <span class="cm">// chal pada</span>
+<span class="ty">Task</span>&lt;<span class="ty">Weather</span>&gt; weatherTask = GetWeatherAsync(city);  <span class="cm">// ye bhi chal pada</span>
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(userTask, weatherTask);
+<span class="kw">var</span> (u, w) = (userTask.Result, weatherTask.Result);  <span class="cm">// ✅ yahan .Result safe: already complete</span></code></pre>
+    <div class="demo step" data-onshow="playRace">
+      <span class="tag">ANIMATION · sequential vs WhenAll</span>
+      <div class="race">
+        <div class="row2"><span>❌ Sequential</span><div class="track2"><div class="seg" id="sq1" style="left:0;background:var(--blue)">GetUser</div><div class="seg" id="sq2" style="left:50%;background:var(--purple)">GetWeather</div></div></div>
+        <div class="row2"><span>✅ Concurrent</span><div class="track2"><div class="seg" id="cc1" style="left:0;top:2px;bottom:12px;background:var(--blue)"></div><div class="seg" id="cc2" style="left:0;top:12px;bottom:2px;background:var(--purple)"></div></div></div>
+      </div>
+      <div class="center"><button onclick="playRace()">▶ Race chalao</button></div>
+      <div class="log" id="raceLog">// Dono 1-1 second ke I/O calls hain...</div>
+    </div>
+    <ul>
+      <li class="step">Concurrent tabhi jab calls <b>independent</b> hon aur shared resource (jaise same DbContext) na ho.</li>
+      <li class="step">Bahut saari calls (1000 URLs) ek saath mat chhodo: throttle karo (<code>SemaphoreSlim</code>, <code>Parallel.ForEachAsync</code> with <code>MaxDegreeOfParallelism</code>). Detail Topic 03 (Task.WhenAll) mein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Task ke states aur "hot" tasks</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>TaskStatus</th><th>Matlab</th></tr>
+        <tr><td><code>Created</code></td><td><code>new Task(...)</code> se bana, <code>Start()</code> nahi hua (cold). Real code mein almost kabhi nahi</td></tr>
+        <tr><td><code>WaitingForActivation</code></td><td>Async method / promise task: andar kuch complete hone ka wait</td></tr>
+        <tr><td><code>WaitingToRun</code> / <code>Running</code></td><td>Scheduler ki queue mein / chal raha (Task.Run wale)</td></tr>
+        <tr><td><code>RanToCompletion</code></td><td>✅ Success</td></tr>
+        <tr><td><code>Faulted</code></td><td>❌ Exception. <code>task.Exception</code> mein <code>AggregateException</code></td></tr>
+        <tr><td><code>Canceled</code></td><td>🚫 <code>OperationCanceledException</code> (token wale) se khatam</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Async methods se mile tasks <b>hot</b> hote hain: method call hote hi kaam shuru. <code>await</code> kaam shuru nahi karta, sirf <b>result ka intezaar</b> karta hai.</li>
+      <li class="step"><code>task.IsCompletedSuccessfully</code> (.NET Core 2.0+) check karke sync fast path likh sakte ho. <code>IsCompleted</code> faulted/canceled pe bhi true hota hai.</li>
+      <li class="step"><code>await</code> ke baad exception aaye to wo <b>original exception</b> deta hai (AggregateException nahi). <code>.Wait()</code>/<code>.Result</code> <code>AggregateException</code> mein lapet ke deta hai. Detail Part 2 mein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Cancellation ki baariki</h2>
+    <ul>
+      <li class="step"><b>OperationCanceledException vs TaskCanceledException</b>: TCE, OCE ki subclass hai. Hamesha <code>OperationCanceledException</code> catch karo, dono pakde jaayenge.</li>
+      <li class="step"><b>HttpClient timeout</b> (<code>HttpClient.Timeout</code>, default 100s) <code>TaskCanceledException</code> deta hai. .NET 5+ mein timeout ho to uska <code>InnerException</code> <code>TimeoutException</code> hota hai; isse user-cancel aur timeout mein fark kar sakte ho.</li>
+      <li class="step"><b>Canceled vs Faulted</b>: <code>async</code> method se koi bhi OCE bahar nikle to task <b>Canceled</b> state mein jaata hai. <code>Task.Run(fn, ct)</code> mein OCE tabhi Canceled banata hai jab uska token wahi <code>ct</code> ho, warna Faulted. Aur <code>ct</code> start se pehle hi cancel ho to delegate chalta hi nahi.</li>
+      <li class="step"><b>CTS Dispose karo</b>: timer wale (<code>CancelAfter</code>) aur linked CTS internal timer/registration rakhte hain. <code>using var cts = ...</code> lagao.</li>
+      <li class="step"><b>Token check ki frequency</b>: har loop iteration mein <code>ThrowIfCancellationRequested</code> sasta hai (ek volatile read). Bahut tight loop ho to har N iterations pe.</li>
+      <li class="step"><b>Cleanup ke liye token mat use karo</b>: <code>finally</code> mein ya cancel ke baad compensation (rollback, log) ko <code>CancellationToken.None</code> do, warna wo bhi turant cancel ho jaayega.</li>
+    </ul>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="kw">await</span> _api.CallAsync(ct);
+}
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>) <span class="kw">when</span> (ct.IsCancellationRequested)
+{
+    <span class="cm">// caller ne cancel kiya: normal, rethrow ya quietly return</span>
+    <span class="kw">throw</span>;
+}
+<span class="kw">catch</span> (<span class="ty">TaskCanceledException</span> ex) <span class="kw">when</span> (ex.InnerException <span class="kw">is</span> <span class="ty">TimeoutException</span>)
+{
+    <span class="cm">// HttpClient.Timeout laga: ye asli problem hai, log + retry</span>
+    _log.LogError(ex, <span class="st">"Loyalty API timeout"</span>);
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: TAP design guidelines (achha async API kaise likhein)</h2>
+    <ul>
+      <li class="step"><b>Naam</b>: <code>XxxAsync</code>. <b>Return</b>: <code>Task</code>/<code>Task&lt;T&gt;</code>/<code>ValueTask</code>, kabhi <code>null</code> task return mat karo (await pe NullReferenceException).</li>
+      <li class="step"><b>CancellationToken</b>: last parameter, <code>= default</code> ke saath. Agar API cancel support nahi karta to token parameter mat do (jhooti umeed).</li>
+      <li class="step"><b>Argument validation eager</b>: async method mein <code>throw</code> bhi Task mein store hota hai, caller ko await pe hi pata chalta hai. Turant chahiye to non-async wrapper + async local function (wahi pattern jo iterators mein).</li>
+      <li class="step"><b>Fake async mat do</b>: sync kaam ko <code>Task.Run</code> mein lapet ke <code>XxxAsync</code> naam mat do. Caller ko decide karne do.</li>
+      <li class="step"><b>Library code</b> mein <code>ConfigureAwait(false)</code> (Part 2) aur kabhi bhi <code>.Result</code>/<code>.Wait()</code> nahi.</li>
+      <li class="step"><b>Progress</b> chahiye to <code>IProgress&lt;T&gt;</code> parameter (null allowed). <b>Streaming</b> chahiye to <code>IAsyncEnumerable&lt;T&gt;</code>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Invoice</span>&gt; GetInvoiceAsync(<span class="kw">string</span> number, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+{
+    <span class="ty">ArgumentException</span>.ThrowIfNullOrEmpty(number);   <span class="cm">// ✅ call pe turant throw (.NET 7+)</span>
+    <span class="kw">return</span> Core();
+
+    <span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="ty">Invoice</span>&gt; Core()
+    {
+        <span class="kw">var</span> dto = <span class="kw">await</span> _http.GetFromJsonAsync&lt;<span class="ty">InvoiceDto</span>&gt;(<span class="st">$"invoices/</span>{number}<span class="st">"</span>, ct);
+        <span class="kw">return</span> dto!.ToDomain();
+    }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Async aur synchronous code ka milan</h2>
+    <ul>
+      <li class="step"><b>Constructor async nahi ho sakta</b>. Pattern: static factory <code>public static async Task&lt;Foo&gt; CreateAsync()</code>, ya lazy init (<code>Lazy&lt;Task&lt;T&gt;&gt;</code>), ya DI mein <code>IHostedService</code> se startup pe initialize.</li>
+      <li class="step"><b>Property async nahi</b> ho sakti. Method banao: <code>GetValueAsync()</code>.</li>
+      <li class="step"><b><code>lock</code> ke andar <code>await</code> allowed nahi</b> (compile error CS1996), kyunki <code>Monitor</code> thread-affine hai aur continuation doosre thread pe aa sakta hai. Async lock ke liye <code>SemaphoreSlim(1,1)</code> + <code>await WaitAsync()</code> (Topic 06).</li>
+      <li class="step"><b><code>using</code> aur <code>try/finally</code></b> async ke saath perfectly kaam karte hain: dispose/finally await ke <b>baad</b>, continuation mein chalta hai. Async dispose ke liye <code>await using</code> (<code>IAsyncDisposable</code>, Topic 08).</li>
+      <li class="step"><b>ref/out/in parameters</b> async methods mein allowed nahi; <code>Span&lt;T&gt;</code> local await ke paar nahi ja sakta (C# 13 se ref locals allowed hain, bas await ke paar use nahi).</li>
+      <li class="step">Sync context se async call <b>majboori</b> mein (console Main, legacy interface): <code>GetAwaiter().GetResult()</code> (ye AggregateException mein wrap nahi karta). Lekin samjho iska risk: deadlock/starvation (Part 2).</li>
+    </ul>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">PriceCache</span>
+{
+    <span class="kw">private</span> <span class="ty">PriceCache</span>(<span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">decimal</span>&gt; data) =&gt; _data = data;
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">decimal</span>&gt; _data;
+
+    <span class="cm">// ✅ async factory: constructor ki jagah</span>
+    <span class="kw">public static async</span> <span class="ty">Task</span>&lt;<span class="ty">PriceCache</span>&gt; CreateAsync(<span class="ty">IPriceApi</span> api, <span class="ty">CancellationToken</span> ct)
+        =&gt; <span class="kw">new</span>(<span class="kw">await</span> api.LoadAllAsync(ct));
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ <code>async void</code> normal methods mein → ✅ <code>async Task</code>. (Exception = process crash.)</li>
+      <li class="step">❌ <code>.Result</code> / <code>.Wait()</code> / <code>GetAwaiter().GetResult()</code> async code ke beech → ✅ async all the way.</li>
+      <li class="step">❌ Async method mein <code>Thread.Sleep</code> → ✅ <code>await Task.Delay</code>.</li>
+      <li class="step">❌ Task return kiya par <b>await bhoole</b> (warning CS4014) → kaam background mein, exception gayab. ✅ await karo ya jaan-boojh ke discard (<code>_ = ...</code>) aur safe fire-and-forget pattern (Part 2).</li>
+      <li class="step">❌ Independent calls ek ke baad ek await → ✅ pehle start karo, <code>Task.WhenAll</code>.</li>
+      <li class="step">❌ Ek DbContext pe <code>Task.WhenAll</code> se parallel queries → ✅ sequential await ya alag context.</li>
+      <li class="step">❌ ASP.NET Core mein I/O ko <code>Task.Run</code> mein lapetna → ✅ native async API.</li>
+      <li class="step">❌ CancellationToken le liya par neeche pass nahi kiya → ✅ har async call ko <code>ct</code> do (analyzer CA2016 pakadta hai).</li>
+      <li class="step">❌ <code>async</code> lagaya par andar koi <code>await</code> nahi (warning CS1998) → method poora sync chalta hai, bas state machine ka overhead. ✅ <code>Task.FromResult</code> return karo ya async hatao.</li>
+      <li class="step">❌ Har jagah <code>ValueTask</code> "performance ke liye" → ✅ default <code>Task</code>; ValueTask sirf measured hot path pe.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: print order</span>
+<span class="kw">static async</span> <span class="ty">Task</span> Main()
+{
+    Console.Write(<span class="st">"A "</span>);
+    <span class="ty">Task</span> t = DoAsync();
+    Console.Write(<span class="st">"C "</span>);
+    <span class="kw">await</span> t;
+    Console.Write(<span class="st">"E"</span>);
+}
+<span class="kw">static async</span> <span class="ty">Task</span> DoAsync()
+{
+    Console.Write(<span class="st">"B "</span>);
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(100);
+    Console.Write(<span class="st">"D "</span>);
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A B C D E</b>. <code>DoAsync()</code> call hote hi pehle <code>await</code> tak <b>synchronously</b> chala (B), phir incomplete task return kiya. Main ne C print kiya, phir <code>await t</code> pe ruka. 100ms baad D, phir E.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: async without await</span>
+<span class="kw">static async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CalcAsync()
+{
+    Console.Write(<span class="st">"calc "</span>);
+    <span class="kw">return</span> 42;           <span class="cm">// koi await nahi</span>
+}
+<span class="kw">var</span> t = CalcAsync();
+Console.Write(<span class="st">"after "</span>);
+Console.Write(t.IsCompleted + <span class="st">" "</span> + <span class="kw">await</span> t);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>calc after True 42</b>. Bina <code>await</code> ke async method <b>poora synchronously</b> chalta hai aur already-completed task return karta hai (compiler warning CS1998 deta hai). Koi naya thread nahi.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: kitna time lagega?</span>
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+Console.Write(sw.Elapsed.Seconds + <span class="st">" | "</span>);
+
+sw.Restart();
+<span class="ty">Task</span> a = <span class="ty">Task</span>.Delay(1000), b = <span class="ty">Task</span>.Delay(1000);
+<span class="kw">await</span> a; <span class="kw">await</span> b;
+Console.Write(sw.Elapsed.Seconds);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>2 | 1</b> (approx). Pehle case mein doosra delay pehle ke khatam hone ke baad shuru hua. Doosre case mein dono tasks <b>pehle start</b> ho gaye (hot tasks), <code>await a; await b;</code> sirf intezaar hai. <code>await</code> kaam start nahi karta!</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: Thread.Sleep before first await</span>
+<span class="kw">static async</span> <span class="ty">Task</span> Work()
+{
+    <span class="ty">Thread</span>.Sleep(1000);          <span class="cm">// sync block</span>
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+}
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(<span class="ty">Enumerable</span>.Range(0, 3).Select(_ =&gt; Work()));
+Console.Write(<span class="ty">Math</span>.Round(sw.Elapsed.TotalSeconds));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>4</b>. Har <code>Work()</code> call pehle await tak calling thread pe sync chalti hai: 3 × Sleep(1000) = 3s <b>sequential</b>. Delays overlap hote hain, aakhri delay 3s pe start hokar 4s pe khatam. Lesson: async method ke "pehle await se pehle" wala hissa blocking ho to concurrency mar jaati hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: async void + try/catch</span>
+<span class="kw">static async void</span> Boom()
+{
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);
+    <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"boom"</span>);
+}
+<span class="kw">try</span> { Boom(); Console.WriteLine(<span class="st">"called"</span>); }
+<span class="kw">catch</span> (<span class="ty">Exception</span>) { Console.WriteLine(<span class="st">"caught"</span>); }
+<span class="kw">await</span> <span class="ty">Task</span>.Delay(500);
+Console.WriteLine(<span class="st">"end"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>"called"</b> print hota hai, phir ~10ms baad <b>process crash</b> (unhandled exception thread pool pe). <b>"caught" kabhi nahi</b>, aur "end" tak pahunchte hi nahi. async void ki exception caller ke try/catch mein nahi aati; console app mein SynchronizationContext nahi to wo thread pool pe re-throw hoti hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: cancellation exception type</span>
+<span class="kw">using var</span> cts = <span class="kw">new</span> <span class="ty">CancellationTokenSource</span>(100);
+<span class="kw">try</span> { <span class="kw">await</span> <span class="ty">Task</span>.Delay(5000, cts.Token); }
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span> ex)
+{
+    Console.WriteLine(ex.GetType().Name + <span class="st">" "</span> + (ex.CancellationToken == cts.Token));
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>TaskCanceledException True</b>. <code>Task.Delay</code> cancel hone pe <code>TaskCanceledException</code> deta hai jo <code>OperationCanceledException</code> ki subclass hai, isliye OCE wala catch pakad leta hai. Exception ke andar wahi token hota hai.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: async keyword naya thread banata hai?</b> → Nahi. Sirf compiler ko state machine banane ko kehta hai. Thread sirf <code>Task.Run</code>/scheduler se aata hai.</li>
+      <li class="step"><b>Q: await ke baad code kis thread pe chalega?</b> → Captured <code>SynchronizationContext</code> ho (UI) to usi pe, warna (ASP.NET Core, console) koi bhi pool thread.</li>
+      <li class="step"><b>Q: await na lagao to kya hoga?</b> → Task chal jaata hai, par caller wait nahi karta, exception unobserved reh jaati hai. Warning CS4014.</li>
+      <li class="step"><b>Q: Constructor mein await kar sakte ho?</b> → Nahi. Static <code>CreateAsync</code> factory ya async initialization pattern.</li>
+      <li class="step"><b>Q: lock ke andar await?</b> → Compile error CS1996. <code>SemaphoreSlim.WaitAsync</code> use karo.</li>
+      <li class="step"><b>Q: Task.Run aur async method mein fark?</b> → Task.Run kaam pool thread pe <b>queue</b> karta hai (CPU ke liye). Async method usi thread pe pehle await tak chalta hai aur I/O pe thread chhodta hai.</li>
+      <li class="step"><b>Q: Cancel hone pe Task ka status?</b> → <code>Canceled</code>, aur await karne pe <code>OperationCanceledException</code> (aksar <code>TaskCanceledException</code>).</li>
+      <li class="step"><b>Q: ValueTask kab?</b> → Jab method zyadatar sync complete hota hai aur allocation measured problem hai. Ek hi baar await.</li>
+      <li class="step"><b>Q: IAsyncEnumerable aur Task&lt;List&lt;T&gt;&gt; mein kya choose karoge?</b> → Bada/paged/streaming data ya pehla item jaldi chahiye to IAsyncEnumerable; chhota result jo poora chahiye to Task&lt;List&gt;.</li>
+      <li class="step"><b>Q: Main method async ho sakta hai?</b> → Haan, C# 7.1 se <code>async Task</code>/<code>async Task&lt;int&gt;</code> Main, aur top-level statements mein seedha await.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. async aur await kya karte hain? Simple shabdon mein samjhao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Railway token: token lo (Task), chai piyo (thread free), number aaye to wapas aao (continuation).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>async</code> ek modifier hai jo compiler ko batata hai ki is method ko state machine mein convert karna hai aur isme <code>await</code> use ho sakta hai. <code>await</code> ek awaitable, usually <code>Task</code>, ka wait karta hai. Agar task complete nahi hua to method wahin pause hota hai, current thread caller ko wapas mil jaata hai, aur task complete hone pe method wahi se continue hota hai. Isse hum asynchronous, non-blocking code ko bilkul synchronous jaisa readable likh sakte hain, bina callbacks ke. Important baat ye hai ki <code>async</code> khud koi naya thread nahi banata."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Method pause hota hai, thread nahi" ye line zaroor bolo. Phir "no new thread" se misconception clear karo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Task, Task&lt;T&gt;, ValueTask aur async void mein kab kya use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Task = receipt, Task&lt;T&gt; = receipt + parcel, ValueTask = "maal counter pe hi hai to receipt ki zaroorat nahi", async void = bina receipt ka courier.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab method kuch return nahi karta to <code>Task</code>, value return karta hai to <code>Task&lt;T&gt;</code>; ye default choice hai. <code>ValueTask&lt;T&gt;</code> ek struct hai jo hot paths ke liye hai jahan result aksar synchronously available hota hai, jaise cache hit, taaki har call pe Task allocate na ho; lekin isko sirf ek baar await karna chahiye aur store karke baar-baar use nahi karna chahiye. <code>async void</code> sirf event handlers ke liye hai, kyunki use await nahi kar sakte aur uski unhandled exception process crash kar sakti hai. Baaki sab jagah main <code>async Task</code> use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har type ke saath "kab" bolo, sirf definition nahi. ValueTask ke saath "measure first" add karo.</div>
+    </details>
+
+    <details class="step"><summary>Q3. async void kyun avoid karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Bina tracking number ka parcel: kab pahuncha, toota ya nahi, kuch pata nahi. Aur agar parcel phat gaya to poora godown (process) jal jaata hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"async void ke teen problems hain. Pehla, caller ise await nahi kar sakta, to completion ka pata nahi chalta aur unit test bhi properly wait nahi kar sakta. Doosra, exception Task mein store nahi hoti; wo us SynchronizationContext pe raise hoti hai jo method start pe active tha, aur agar context nahi hai, jaise ASP.NET Core ya console mein, to thread pool pe raise hokar poora process crash kar deti hai. Teesra, caller ke try/catch se wo exception kabhi nahi pakdi jaati. Isliye main sirf event handlers mein async void use karta hoon aur unke andar poora body try/catch mein rakhta hoon. Dhyan rahe, <code>List.ForEach(async x =&gt; ...)</code> jaisa async lambda bhi chupke se async void ban jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Teen problems" bolke count karo: structured lagta hai. Hidden async void lambda ka example bonus point hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. await ke time actually kya hota hai? Thread kahan jaata hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Waiter order kitchen ko deta hai aur doosre table pe chala jaata hai. Ghanti baji to jo waiter free hai wo serve kar deta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>await</code> pe pehle check hota hai ki task already complete hai ya nahi. Agar complete hai to method bina ruke synchronously aage chal deta hai. Agar nahi, to compiler ka banaya state machine apni current state aur local variables save karta hai, task pe continuation register karta hai, aur method incomplete Task return kar deta hai, jisse thread free hokar thread pool mein wapas chala jaata hai ya UI thread messages process karta hai. I/O ke dauran koi thread block nahi hota; OS ka I/O completion port jawab aane pe notify karta hai. Tab continuation schedule hota hai: UI app mein captured SynchronizationContext pe, aur ASP.NET Core mein kisi bhi pool thread pe."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do branches bolo: "already complete → fast path" aur "incomplete → continuation". Ye detail senior jaisa lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. I/O-bound aur CPU-bound kaam ko async mein kaise handle karte ho? ASP.NET Core mein Task.Run kab?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>I/O = kitchen ka wait (waiter free). CPU = waiter khud sabzi kaat raha (koi to busy rahega). Task.Run = doosre waiter ko kaam dena.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"I/O-bound kaam ke liye main native async APIs ko await karta hoon, jaise EF Core ka <code>ToListAsync</code> ya <code>HttpClient.GetAsync</code>; isme koi extra thread use nahi hota. CPU-bound kaam desktop ya UI app mein <code>Task.Run</code> se background thread pe bhejta hoon taaki UI freeze na ho. ASP.NET Core mein request already thread pool thread pe chal rahi hai, to <code>Task.Run</code> lagane se ek thread chhod ke doosra pakadna padta hai, extra overhead hota hai aur scalability nahi badhti. Isliye wahan I/O ke liye kabhi Task.Run nahi, aur bhaari CPU kaam ko background queue, jaise BackgroundService aur Channel, ya alag worker service mein bhejta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>App type (UI vs server) ke hisaab se jawab badlo. Ye "it depends + reason" senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. "Async all the way" ka kya matlab hai? Beech mein .Result lagane mein kya problem hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Relay race mein ek runner ruk ke baith gaya (blocking) to poori team ka fayda khatam.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Async all the way ka matlab hai ki agar neeche koi async I/O call hai to uske upar ki poori call chain, controller se repository tak, async honi chahiye aur har level pe <code>await</code> ho. Beech mein <code>.Result</code> ya <code>.Wait()</code> lagane se sync-over-async ho jaata hai: thread block hota hai to async ka scalability benefit khatam. UI ya purane ASP.NET mein jahan SynchronizationContext hai, wahan isse classic deadlock bhi ho sakta hai, aur ASP.NET Core mein load ke under thread pool starvation. Exceptions bhi <code>AggregateException</code> mein wrap ho jaati hain. Isliye main poori chain async rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen consequences: lost scalability, deadlock (context wale apps), starvation (Core). Detail Part 2 mein ready rakho.</div>
+    </details>
+
+    <details class="step"><summary>Q7. CancellationToken kaise kaam karta hai? Timeout kaise lagaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Host ka remote (CTS), waiters ke pager (token). Pager baja to waiter khud kaam rokta hai: cooperative.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>".NET mein cancellation cooperative hai. <code>CancellationTokenSource</code> cancel signal deta hai, aur uska <code>Token</code> hum har async method ko last parameter ke roop mein pass karte hain. Framework APIs jaise EF Core aur HttpClient token milne pe operation abort karke <code>OperationCanceledException</code> phenkte hain; apne CPU loops mein main <code>ThrowIfCancellationRequested</code> se check karta hoon. Timeout ke liye <code>new CancellationTokenSource(TimeSpan)</code> ya <code>CancelAfter</code>, aur agar request ke abort token ke saath combine karna hai to <code>CreateLinkedTokenSource</code>. ASP.NET Core action mein <code>CancellationToken</code> parameter automatically <code>RequestAborted</code> se bind hota hai. CTS ko dispose karta hoon, aur cancellation ko error ki tarah log nahi karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Cooperative" shabd pehle bolo, phir timeout + linked token + RequestAborted. Teen practical cheezein = production experience.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Task.Delay aur Thread.Sleep mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sleep = waiter kursi pe so gaya (kisi kaam ka nahi). Delay = alarm lagaya aur doosre kaam pe chala gaya.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Thread.Sleep</code> current thread ko us duration ke liye block kar deta hai; thread kuch aur nahi kar sakta. <code>Task.Delay</code> ek timer register karke Task return karta hai; jab hum use await karte hain to thread free ho jaata hai aur timer fire hone pe continuation chalta hai. Delay cancellation token bhi leta hai. Async code mein main hamesha <code>await Task.Delay</code> use karta hoon, jaise retry backoff mein. Sleep UI app mein UI freeze karta hai aur server pe pool thread waste karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Retry/backoff ka example do, aur bonus mein <code>PeriodicTimer</code> ya .NET 8 <code>TimeProvider</code> ka naam lo.</div>
+    </details>
+
+    <details class="step"><summary>Q9. IAsyncEnumerable kya hai? Kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Task&lt;List&gt; = poori thaali ek saath aayegi. IAsyncEnumerable = buffet: jo bana wo turant plate mein.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>IAsyncEnumerable&lt;T&gt;</code> C# 8 mein aaya async stream hai, jisme har item asynchronously aata hai. Producer method mein <code>await</code> aur <code>yield return</code> dono use kar sakte hain, aur consumer <code>await foreach</code> se padhta hai. Main ise tab use karta hoon jab data bada ho ya pages mein aaye, jaise paginated API ya EF Core se lakhon rows, taaki poora data memory mein na aaye aur pehla item jaldi process ho. Cancellation ke liye iterator ke token parameter pe <code>[EnumeratorCancellation]</code> lagata hoon aur consumer <code>WithCancellation</code> se token deta hai. ASP.NET Core .NET 6 se IAsyncEnumerable response ko stream bhi karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Real use-case (paged API / bulk export) se shuru karo, phir syntax.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Do independent API calls hain. Kaise call karoge taaki fast ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do dukaanon pe order ek saath bhejo, dono ka wait parallel. Ek ke baad ek bhejoge to time jud jaayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar dono calls independent hain to main dono ko pehle start karta hoon, yaani tasks variables mein le leta hoon, aur phir <code>await Task.WhenAll(t1, t2)</code> karta hoon. Isse total time dono mein se zyada wala hota hai, sum nahi. Async tasks hot hote hain, isliye method call karte hi kaam shuru ho jaata hai; <code>await</code> sirf result ka wait hai. Dhyan rakhta hoon ki dono same DbContext use na karein, kyunki DbContext concurrent operations support nahi karta. Aur agar calls sau-hazaar mein hain to <code>SemaphoreSlim</code> ya <code>Parallel.ForEachAsync</code> se concurrency limit karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>DbContext warning aur throttling dono bolo. Interviewer ke do follow-up pehle hi khatam.</div>
+    </details>
+
+    <details class="step"><summary>Q11. (Production) API slow ho gayi, CPU 15% hai par response time 30 sec. Async code hai. Kya check karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kitchen khaali, waiters sab gate pe khade ho ke kisi ka intezaar kar rahe: low CPU + high latency = threads block.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Low CPU aur high latency ka pattern mujhe thread pool starvation ya kisi downstream dependency ka slow hona lagta hai. Pehle main <code>dotnet-counters monitor</code> se ThreadPool Thread Count aur Queue Length dekhunga; agar thread count lagatar badh raha hai aur queue lambi hai to starvation hai. Phir <code>dotnet-stack</code> ya <code>dotnet-dump</code> se dekhunga ki threads kahan atke hain; aksar <code>.Result</code>, <code>.Wait()</code>, <code>Thread.Sleep</code> ya sync DB/HTTP calls milti hain. Application Insights mein dependency durations bhi check karunga. Fix: blocking call ko async all the way banana, missing CancellationToken/timeouts lagana, aur temporary relief ke liye <code>ThreadPool.SetMinThreads</code>, lekin wo sirf band-aid hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tools ke naam (dotnet-counters, dotnet-stack, dotnet-dump, App Insights) aur "SetMinThreads sirf band-aid" bolna senior production experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. (Production) User ne report download shuru karke tab band kar diya, par server pe query 2 minute chalti rahi. Kaise fix karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Customer chala gaya par kitchen abhi bhi uska khana bana raha hai. Pager (token) kitchen tak pahuncha hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye cancellation token flow na hone ka case hai. ASP.NET Core action mein main <code>CancellationToken</code> parameter add karunga, jo <code>HttpContext.RequestAborted</code> se bind hota hai, aur use service, repository se hote hue EF Core ke <code>ToListAsync(ct)</code> aur HttpClient calls tak pass karunga. Agar beech mein CPU-heavy loop hai to usme <code>ThrowIfCancellationRequested</code> lagaunga. Saath mein linked token se ek max timeout bhi lagaunga. Analyzer CA2016 enable karke ensure karunga ki koi call token bhoole nahi. Cancel hone pe <code>OperationCanceledException</code> ko error ki tarah log nahi karunga. Aur bahut bhaari reports ko background job plus 'ready hone pe notify' pattern mein shift karunga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Fix + prevention (analyzer) + architecture improvement (background job): teen layers mein jawab do.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step"><code>async</code> = compiler ko state machine banane ka signal; koi naya thread nahi. <code>await</code> = method pause, thread free, baad mein continue.</li>
+      <li class="step">Pehle <code>await</code> tak code caller ke thread pe sync chalta hai. Task already complete → bina ruke aage (fast path).</li>
+      <li class="step">Return types: <code>Task</code>, <code>Task&lt;T&gt;</code> (default), <code>ValueTask</code> (hot path, ek baar await), <code>void</code> sirf event handlers, <code>IAsyncEnumerable&lt;T&gt;</code> streams.</li>
+      <li class="step">I/O → await native async. CPU → UI app mein <code>Task.Run</code>. ASP.NET Core mein I/O ke liye Task.Run kabhi nahi.</li>
+      <li class="step">Async all the way, <code>Async</code> suffix, async Main (C# 7.1) / top-level await.</li>
+      <li class="step"><code>Task.Delay</code> (free) vs <code>Thread.Sleep</code> (block). <code>PeriodicTimer</code> for loops.</li>
+      <li class="step">Cancellation cooperative: CTS → token pass karo, <code>CancelAfter</code>, <code>CreateLinkedTokenSource</code>, <code>ThrowIfCancellationRequested</code>, catch <code>OperationCanceledException</code>, CTS dispose.</li>
+      <li class="step"><code>IProgress&lt;T&gt;</code>: <code>Progress&lt;T&gt;</code> context capture karke UI thread pe report karta hai.</li>
+      <li class="step">Independent calls: start first, <code>WhenAll</code>. Same DbContext pe kabhi parallel nahi. HttpClient via factory.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-async-internals-pitfalls.html">Agla: 🔬 Internals &amp; Pitfalls ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Timeline animation ----------
+  let tlTimers = [];
+  function tlBuild() {
+    ['rowT1', 'rowT2', 'rowIO'].forEach(id => {
+      const r = document.getElementById(id);
+      if (!r) return;
+      let h = '';
+      for (let i = 0; i < 12; i++) h += '<div class="c" id="' + id + '_' + i + '"></div>';
+      r.innerHTML = h;
+    });
+  }
+  function tlCell(row, i, cls, txt) {
+    const c = document.getElementById(row + '_' + i);
+    if (c) { c.className = 'c ' + cls; c.textContent = txt || ''; }
+  }
+  function tlLine(n, cls) {
+    for (let i = 1; i <= 5; i++) { const d = document.getElementById('tl' + i); if (d) d.className = ''; }
+    const d = document.getElementById('tl' + n);
+    if (d && cls) d.className = cls;
+  }
+  function playTimeline() {
+    tlTimers.forEach(clearTimeout); tlTimers = [];
+    const log = document.getElementById('tLog');
+    if (!log) return;
+    tlBuild(); tlLine(0);
+    log.textContent = '// Request #1 aayi, pool ne T1 diya\n';
+    const at = (ms, fn) => tlTimers.push(setTimeout(fn, ms));
+    const s = 650;
+    const plan = [
+      [0, () => { tlLine(1, 'hl'); tlCell('rowT1', 0, 'me', 'R1'); tlCell('rowT2', 0, 'idle'); log.textContent += 'T1: Log("start") chala\n'; }],
+      [1, () => { tlLine(2, 'paused'); tlCell('rowT1', 1, 'me', 'R1'); tlCell('rowT2', 1, 'other', 'R7'); log.textContent += 'T1: FindAsync shuru, task incomplete → await → T1 FREE\n'; }],
+      [2, () => { tlCell('rowIO', 2, 'io', 'DB'); tlCell('rowT1', 2, 'other', 'R8'); tlCell('rowT2', 2, 'other', 'R7'); log.textContent += 'DB kaam kar raha. T1 ab request R8 serve kar raha 💜\n'; }],
+      [3, () => { tlCell('rowIO', 3, 'io', 'DB'); tlCell('rowT1', 3, 'other', 'R8'); tlCell('rowT2', 3, 'idle'); }],
+      [4, () => { tlCell('rowIO', 4, 'io', '✓'); tlCell('rowT1', 4, 'other', 'R8'); tlCell('rowT2', 4, 'idle'); log.textContent += '🔔 DB complete → continuation pool mein queue\n'; }],
+      [5, () => { tlLine(3, 'hl'); tlCell('rowT2', 5, 'me', 'R1'); tlCell('rowT1', 5, 'other', 'R8'); log.textContent += 'T2 ne continuation uthaya: Log("user mila") (thread badal gaya!)\n'; }],
+      [6, () => { tlLine(4, 'paused'); tlCell('rowT2', 6, 'me', 'R1'); tlCell('rowT1', 6, 'idle'); log.textContent += 'T2: HTTP call → await → T2 FREE\n'; }],
+      [7, () => { tlCell('rowIO', 7, 'io', 'HTTP'); tlCell('rowT2', 7, 'other', 'R9'); tlCell('rowT1', 7, 'other', 'R10'); }],
+      [8, () => { tlCell('rowIO', 8, 'io', 'HTTP'); tlCell('rowT2', 8, 'other', 'R9'); tlCell('rowT1', 8, 'other', 'R10'); log.textContent += 'HTTP in flight: humari request ke paas ZERO threads\n'; }],
+      [9, () => { tlCell('rowIO', 9, 'io', '✓'); tlCell('rowT2', 9, 'idle'); tlCell('rowT1', 9, 'idle'); log.textContent += '🔔 HTTP complete\n'; }],
+      [10, () => { tlLine(5, 'hl'); tlCell('rowT1', 10, 'me', 'R1'); log.textContent += 'T1 ne continuation chalaya: return Ok(...)\n'; }],
+      [11, () => { tlLine(0); tlCell('rowT1', 11, 'idle'); log.textContent += '\n✔ 12 slots mein se humari request ne sirf 4 slots thread use kiya. Baaki time threads doosri requests ke kaam aaye.'; }]
+    ];
+    plan.forEach(([slot, fn]) => at(300 + slot * s, fn));
+  }
+
+  // ---------- Cancellation animation ----------
+  let cTimers = [], cState = { running: false };
+  function cBar(n, pct, cancelled) {
+    const b = document.getElementById('cb' + n);
+    if (!b) return;
+    b.classList.toggle('cancel', !!cancelled);
+    b.querySelector('i').style.width = pct + '%';
+  }
+  function cReset() {
+    cTimers.forEach(clearTimeout); cTimers = [];
+    ['tokReq', 'tokTime', 'tokLinked'].forEach(id => { const t = document.getElementById(id); if (t) t.className = 'tok'; });
+    for (let i = 1; i <= 3; i++) cBar(i, 0, false);
+  }
+  function cFire(sourceId, reason) {
+    if (!cState.running) return;
+    cState.running = false;
+    cTimers.forEach(clearTimeout); cTimers = [];
+    const log = document.getElementById('cLog');
+    const src = document.getElementById(sourceId), lk = document.getElementById('tokLinked');
+    if (src) src.className = 'tok fired';
+    if (lk) lk.className = 'tok fired';
+    const n = cState.stage;
+    cBar(n, cState.pct, true);
+    log.textContent += '\n🚫 ' + reason + ' → linked token cancel\n' +
+      'Stage ' + n + ' ne OperationCanceledException phenka. Aage ke stages chale hi nahi.\n' +
+      'catch (OperationCanceledException) → LogWarning, 499/408 return';
+  }
+  function playCancel() {
+    cReset();
+    const log = document.getElementById('cLog');
+    if (!log) return;
+    cState = { running: true, stage: 1, pct: 0 };
+    log.textContent = '// linked = CreateLinkedTokenSource(RequestAborted); linked.CancelAfter(3s)\n';
+    const names = ['', 'ToListAsync', 'GetFromJsonAsync', 'foreach Crunch'];
+    let t = 0;
+    const step = 150;
+    for (let stage = 1; stage <= 3; stage++) {
+      const len = stage === 3 ? 20 : 6;
+      for (let k = 1; k <= len; k++) {
+        t += step;
+        const pct = Math.round(k / len * 100), st = stage;
+        cTimers.push(setTimeout(() => {
+          if (!cState.running) return;
+          cState.stage = st; cState.pct = pct;
+          cBar(st, pct, false);
+          if (pct === 100) log.textContent += '✔ ' + names[st] + ' done\n';
+        }, t));
+      }
+    }
+    cTimers.push(setTimeout(() => cFire('tokTime', '⏱️ 3s timeout'), 3000));
+  }
+  function cancelNow() {
+    if (!cState.running) { playCancel(); cTimers.push(setTimeout(() => cFire('tokReq', '👤 Client ne connection tod diya (RequestAborted)'), 1200)); return; }
+    cFire('tokReq', '👤 Client ne connection tod diya (RequestAborted)');
+  }
+
+  // ---------- Sequential vs concurrent race ----------
+  let raceTimers = [];
+  function playRace() {
+    raceTimers.forEach(clearTimeout); raceTimers = [];
+    const ids = ['sq1', 'sq2', 'cc1', 'cc2'];
+    const log = document.getElementById('raceLog');
+    if (!log) return;
+    ids.forEach(id => { const e = document.getElementById(id); if (e) { e.style.transition = 'none'; e.style.width = '0'; } });
+    log.textContent = '// t=0: start\n';
+    const at = (ms, fn) => raceTimers.push(setTimeout(fn, ms));
+    at(60, () => ids.forEach(id => { const e = document.getElementById(id); if (e) e.style.transition = 'width .9s linear'; }));
+    at(100, () => {
+      document.getElementById('sq1').style.width = '50%';
+      document.getElementById('cc1').style.width = '50%';
+      document.getElementById('cc2').style.width = '50%';
+    });
+    at(1050, () => { log.textContent += 't=1s: ✅ Concurrent DONE (WhenAll). Sequential abhi GetWeather shuru kar raha...\n'; document.getElementById('sq2').style.width = '50%'; });
+    at(2000, () => { log.textContent += 't=2s: ❌ Sequential DONE. Concurrent ne 50% time bachaya.'; });
+  }
+
+  renderQuiz('quiz', [
+    { q: '<code>async</code> keyword lagane se kya hota hai?', o: ['Method naye thread pe chalta hai', 'Compiler method ko state machine mein badalta hai aur await allow karta hai', 'Method automatically parallel ho jaata hai', 'Method ka result cache hota hai'], a: 1, why: '<code>async</code> sirf compiler ko signal hai. Thread <code>Task.Run</code>/scheduler se aata hai, async se nahi.' },
+    { q: 'Async method mein pehle <code>await</code> se pehle ka code kahan chalta hai?', o: ['Naye thread pe', 'Caller ke thread pe, synchronously', 'UI thread pe hamesha', 'Thread pool ki queue mein'], a: 1, why: 'Pehle incomplete await tak sab synchronous hai. Isliye wahan Thread.Sleep ya bhaari kaam concurrency maar deta hai.' },
+    { q: '<code>async void</code> kab theek hai?', o: ['Fire-and-forget background jobs', 'Event handlers', 'Controller actions', 'Library public APIs'], a: 1, why: 'Sirf event handlers ka signature void maangta hai. Baaki jagah exception process crash kar sakti hai aur await nahi ho sakta.' },
+    { q: 'ASP.NET Core controller mein DB call ke liye sahi kya hai?', o: ['await Task.Run(() => repo.Get())', 'repo.GetAsync().Result', 'await repo.GetAsync(ct)', 'Thread.Sleep + polling'], a: 2, why: 'Native async API + token. Task.Run sirf thread hop hai, .Result sync-over-async hai.' },
+    { q: 'Do independent 1-second calls. Kaunsa ~1 second mein khatam hoga?', o: ['await A(); await B();', 'var a = A(); var b = B(); await Task.WhenAll(a, b);', 'A().Wait(); B().Wait();', 'Teeno same time lenge'], a: 1, why: 'Tasks hot hote hain: dono pehle start ho gaye. Pehla option sequential hai (~2s).' },
+    { q: '<code>Task.Delay(5000, token)</code> cancel hone pe kaunsi exception milti hai?', o: ['TimeoutException', 'TaskCanceledException (OperationCanceledException ki subclass)', 'AggregateException hamesha', 'Koi exception nahi, bas false'], a: 1, why: 'Await pe <code>TaskCanceledException</code>. Catch hamesha <code>OperationCanceledException</code> se karo, dono pakde jaate hain.' },
+    { q: 'Request abort aur 3s timeout dono pe cancel chahiye. Kya use karoge?', o: ['Do alag tokens alag methods ko', 'CancellationTokenSource.CreateLinkedTokenSource(ct) + CancelAfter(3s)', 'Thread.Abort()', 'Task.WaitAll with timeout'], a: 1, why: 'Linked CTS: koi bhi parent cancel ho to child cancel. Use <code>using</code> se dispose karo.' },
+    { q: '<code>IAsyncEnumerable&lt;T&gt;</code> ka sabse bada fayda?', o: ['Items parallel process hote hain', 'Items ek-ek karke async aate hain, poora data memory mein nahi', 'Exceptions nahi aati', 'Sirf EF Core mein kaam karta hai'], a: 1, why: 'Streaming: <code>await foreach</code> pehla item aate hi kaam shuru, memory kam. Paged APIs/bulk export ke liye perfect.' }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>♟️ Strategy Pattern | Design Patterns in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  .chipbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
+  .schip { padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: .85rem; background: #0b1120; border: 2px solid #334155; transition: transform .35s, border-color .35s, opacity .35s; }
+  .schip.picked { transform: translateY(14px) scale(.9); opacity: .35; border-color: var(--purple); }
+  .checkout { margin: 0 auto; max-width: 420px; border: 3px solid var(--purple); border-radius: 14px; padding: 12px; background: #2a1a3f; text-align: center; }
+  .checkout h4 { margin: 0 0 8px; color: var(--purple); }
+  .slot { margin: 6px auto; width: min(260px, 100%); min-height: 54px; border: 2px dashed var(--purple); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: Consolas, monospace; font-size: .85rem; padding: 6px; }
+  .slot.plug { animation: plug .55s cubic-bezier(.34,1.56,.64,1); border-style: solid; background: #0b1120; }
+  @keyframes plug { 0% { transform: translateY(-30px) rotateX(90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .bill { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; font-size: .85rem; }
+  .bill span { background: #0b1120; padding: 4px 10px; border-radius: 8px; }
+  .bill .total { background: var(--green); color: #052e16; font-weight: 700; transition: transform .3s; }
+  .bill .total.bump { transform: scale(1.15); }
+  .reg { display: flex; flex-direction: column; gap: 6px; max-width: 460px; margin: 0 auto; }
+  .regrow { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .8rem; transition: border-color .25s, background .25s, opacity .25s; }
+  .regrow.scan { border-color: var(--yellow); }
+  .regrow.no { opacity: .4; }
+  .regrow.yes { border-color: var(--green); background: #14532d; }
+  .regrow.err { border-color: var(--red); background: #3f1717; }
+  /* UML diagram */
+  .uml { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; }
+  .uml-col { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1 1 200px; max-width: 300px; }
+  .uml-box { width: 100%; background: #0b1120; border: 2px solid var(--accent); border-radius: 8px; font-family: Consolas, monospace; font-size: .78rem; }
+  .uml-box .nm { background: #2a1a3f; padding: 6px; text-align: center; font-weight: 700; border-bottom: 1px solid var(--accent); }
+  .uml-box .nm i { display: block; font-weight: 400; color: var(--muted); font-size: .7rem; }
+  .uml-box .mb { padding: 6px 8px; }
+  .uml-box.client { border-style: dashed; border-color: var(--blue); }
+  .uml-row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .uml-row .uml-box { flex: 1 1 80px; width: auto; }
+  .uml-arrow, .uml-link { color: var(--muted); font-size: .75rem; text-align: center; line-height: 1.2; }
+  .uml-arrow b, .uml-link b { display: block; font-size: 1.25rem; color: var(--accent); }
+  .uml-link { flex: 0 1 110px; }
+  /* Config → keyed DI → strategy animation */
+  .kd-wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+  .kd-json { flex: 1 1 200px; max-width: 300px; background: #0b1120; border: 2px solid var(--yellow); border-radius: 10px; padding: 10px; font-family: Consolas, monospace; font-size: .8rem; transition: border-color .3s; }
+  .kd-json.flash { animation: kdflash .7s; }
+  .kd-json.err { border-color: var(--red); }
+  #kdCfg { color: var(--yellow); font-weight: 700; }
+  @keyframes kdflash { 0% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 22px var(--yellow); } 100% { box-shadow: 0 0 0 transparent; } }
+  .kd-reg { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; }
+  .kd-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 7px 10px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; font-family: Consolas, monospace; font-size: .76rem; transition: border-color .25s, background .25s, opacity .25s; }
+  .kd-row.no { opacity: .4; }
+  .kd-row.yes { border-color: var(--green); background: #14532d; }
+  .kd-cart { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: .85rem; }
+  .kd-track { flex: 1 1 160px; height: 14px; background: #0b1120; border: 1px solid #334155; border-radius: 7px; overflow: hidden; }
+  .kd-bar { height: 100%; width: 100%; background: var(--green); transition: width .8s ease, background .3s; }
+  .kd-bar.err { background: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>♟️ Strategy Pattern</h1>
+  <p>Behavioral Pattern · "Algorithm ko plug-in ki tarah runtime pe badlo"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-factory.html">🏭 Factory</a>
+    <a href="02-repository.html">🗄️ Repository</a>
+    <a href="03-strategy.html" class="active">♟️ Strategy</a>
+    <a href="04-singleton.html">☝️ Singleton</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Strategy Pattern kya hai?</h2>
+    <p class="step">Strategy pattern mein <b>ek kaam ke kai tarike (algorithms)</b> ko alag-alag classes mein band karte hain, sabko <b>ek common interface</b> dete hain, aur <b>runtime pe</b> jo chahiye wo plug kar dete hain.</p>
+    <p class="step">GoF definition: <i>"Define a family of algorithms, encapsulate each one, and make them interchangeable."</i> Matlab: algorithms ki family, har ek alag box mein, aur aapas mein swap ho sakein.</p>
+    <p class="step"><b>Problem jo solve hoti hai:</b> ek method mein bada <code>if/else</code> ya <code>switch</code> jo har payment type / discount type ke liye alag logic chalata hai. Har naye type pe <b>wahi method edit</b> karna padta hai, aur wo method 500 line ka monster ban jaata hai.</p>
+    <ul>
+      <li class="step">🎯 <b>Context</b>: wo class jo kaam karwati hai (jaise <code>CheckoutService</code>). Use sirf interface pata hai.</li>
+      <li class="step">📜 <b>Strategy interface</b>: common contract (jaise <code>IPaymentStrategy.PayAsync()</code>).</li>
+      <li class="step">🧩 <b>Concrete strategies</b>: <code>UpiPayment</code>, <code>CardPayment</code>, <code>WalletPayment</code>. Har ek apna algorithm.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Google Maps ka route</b>Destination same hai, lekin aap chunte ho: 🚗 Car, 🛵 Bike, 🚶 Walk, 🚌 Bus. Har mode ka route nikaalne ka <b>algorithm alag</b> hai, lekin app ka button same: "Start". Mode = Strategy, app = Context.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Mobile charger ke adapters</b>Phone (context) same hai. Aap Type-C, wireless ya fast charger lagate ho. Sabka <b>socket ek jaisa</b> (interface), andar ka tarika alag. Naya charger aaye to <b>phone nahi badalna padta</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Runtime pe strategy swap</h2>
+    <p class="step">Checkout machine same hai. Upar se payment strategy chuno, wo slot mein <b>plug</b> hogi, aur same <code>PayAsync(1000)</code> call alag result degi.</p>
+    <div class="demo step" data-onshow="strategyDemo">
+      <span class="tag">ANIMATION · strategy chuno</span>
+      <div class="chipbar">
+        <span class="schip" id="s-upi">📲 UpiPayment</span>
+        <span class="schip" id="s-card">💳 CardPayment</span>
+        <span class="schip" id="s-wallet">👛 WalletPayment</span>
+      </div>
+      <div class="checkout">
+        <h4>🛒 CheckoutService (Context)</h4>
+        <div class="slot" id="slot">IPaymentStrategy = ?</div>
+        <div class="bill"><span>Amount ₹1000</span><span id="fee">Fee ₹0</span><span id="cb">Cashback ₹0</span><span class="total" id="tot">Total ₹1000</span></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="plugStrategy('upi')">📲 UPI</button>
+        <button onclick="plugStrategy('card')">💳 Card</button>
+        <button onclick="plugStrategy('wallet')">👛 Wallet</button>
+        <button class="ghost" onclick="strategyDemo()">▶ Auto swap</button>
+      </div>
+      <div class="log" id="stLog">// Strategy chuno</div>
+    </div>
+    <p class="step">Dekha? <b>CheckoutService ka code ek baar bhi nahi badla</b>. Sirf plugged strategy badli, aur behaviour badal gaya. Yahi Strategy ki taakat hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: if/else monster ❌ vs Strategy ✅</h2>
+    <h3 class="step">❌ Kharab tarika</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">CheckoutService</span>
+{
+    <span class="kw">public decimal</span> Pay(<span class="kw">string</span> method, <span class="kw">decimal</span> amount)
+    {
+        <span class="kw">if</span> (method == <span class="st">"UPI"</span>)        { <span class="cm">/* 40 line UPI logic */</span>    <span class="kw">return</span> amount; }
+        <span class="kw">else if</span> (method == <span class="st">"Card"</span>)  { <span class="cm">/* 60 line card + 2% fee */</span> <span class="kw">return</span> amount * 1.02m; }
+        <span class="kw">else if</span> (method == <span class="st">"Wallet"</span>){ <span class="cm">/* 50 line wallet logic */</span> <span class="kw">return</span> amount - 50; }
+        <span class="cm">// naya "BNPL" aaya? 😩 phir yahi file kholo, phir test karo sab kuch</span>
+        <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>();
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b>Har naye method pe ye class badlegi (<b>OCP violation</b>). Ek class ke 5 reasons to change (<b>SRP violation</b>). Card ka bug fix karte waqt UPI toot sakta hai.</div>
+    <h3 class="step">✅ Strategy pattern</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPaymentStrategy</span>
+{
+    <span class="kw">string</span> Method { <span class="kw">get</span>; }                      <span class="cm">// "UPI", "Card"... selection ke liye</span>
+    <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; PayAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct);
+}
+
+<span class="kw">public sealed class</span> <span class="ty">UpiPayment</span> : <span class="ty">IPaymentStrategy</span>
+{
+    <span class="kw">public string</span> Method =&gt; <span class="st">"UPI"</span>;
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; PayAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct)
+        =&gt; <span class="ty">Task</span>.FromResult(<span class="ty">PaymentResult</span>.Ok(total: amount));          <span class="cm">// koi fee nahi</span>
+}
+
+<span class="kw">public sealed class</span> <span class="ty">CardPayment</span> : <span class="ty">IPaymentStrategy</span>
+{
+    <span class="kw">public string</span> Method =&gt; <span class="st">"Card"</span>;
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; PayAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct)
+        =&gt; <span class="ty">Task</span>.FromResult(<span class="ty">PaymentResult</span>.Ok(total: amount * 1.02m));   <span class="cm">// 2% gateway fee</span>
+}
+
+<span class="kw">public sealed class</span> <span class="ty">WalletPayment</span> : <span class="ty">IPaymentStrategy</span>
+{
+    <span class="kw">public string</span> Method =&gt; <span class="st">"Wallet"</span>;
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; PayAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct)
+        =&gt; <span class="ty">Task</span>.FromResult(<span class="ty">PaymentResult</span>.Ok(total: amount - 50));      <span class="cm">// ₹50 cashback</span>
+}
+
+<span class="cm">// Context: strategy bahar se milti hai, andar koi if/else nahi</span>
+<span class="kw">public class</span> <span class="ty">Checkout</span>(<span class="ty">IPaymentStrategy</span> strategy)
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; CompleteAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct)
+        =&gt; strategy.PayAsync(amount, ct);
+}</code></pre>
+    <ul>
+      <li class="step">Naya <b>BNPL</b> method? Bas <code>class BnplPayment : IPaymentStrategy</code> likho. Purana code <b>touch nahi hota</b>. Ye hai <b>Open/Closed Principle</b>: extension ke liye open, modification ke liye closed.</li>
+      <li class="step">Har strategy alag class hai, to <b>alag unit test</b>. Card ka bug fix UPI ko tod nahi sakta.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ DI ke saath: IEnumerable&lt;IPaymentStrategy&gt; se selection</h2>
+    <p class="step">ASP.NET Core mein ek interface ke <b>multiple implementations register</b> karo. Constructor mein <code>IEnumerable&lt;IPaymentStrategy&gt;</code> maango, to DI <b>saari</b> registered strategies de dega. Phir request ke hisaab se sahi wali chuno.</p>
+<pre class="step"><code><span class="cm">// Program.cs</span>
+builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">UpiPayment</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">CardPayment</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">WalletPayment</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">PaymentService</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">PaymentService</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IPaymentStrategy</span>&gt; strategies)
+{
+    <span class="cm">// ek baar dictionary bana lo: O(1) lookup, case-insensitive</span>
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">IPaymentStrategy</span>&gt; _map =
+        strategies.ToDictionary(s =&gt; s.Method, <span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; PayAsync(<span class="kw">string</span> method, <span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct)
+        =&gt; _map.TryGetValue(method, <span class="kw">out var</span> strategy)
+            ? strategy.PayAsync(amount, ct)
+            : <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"Payment method '{method}' support nahi hai"</span>);
+}</code></pre>
+    <div class="demo step" data-onshow="selectDemo">
+      <span class="tag">ANIMATION · IEnumerable selection</span>
+      <p class="center" style="margin:0 0 8px">DI ne inject kiya: <code>IEnumerable&lt;IPaymentStrategy&gt;</code></p>
+      <div class="reg">
+        <div class="regrow" id="r-UPI"><span>[0] UpiPayment</span><span>Method = "UPI"</span></div>
+        <div class="regrow" id="r-Card"><span>[1] CardPayment</span><span>Method = "Card"</span></div>
+        <div class="regrow" id="r-Wallet"><span>[2] WalletPayment</span><span>Method = "Wallet"</span></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="selectRun('Wallet')">PayAsync("Wallet")</button>
+        <button onclick="selectRun('Card')">PayAsync("Card")</button>
+        <button class="danger" onclick="selectRun('Crypto')">PayAsync("Crypto")</button>
+        <button class="ghost" onclick="selectDemo()">▶ Auto</button>
+      </div>
+      <div class="log" id="selLog">// Service request ka method dekh ke sahi strategy dhoondhti hai</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Alternative (.NET 8+)</b>Keyed services bhi use kar sakte ho: <code>AddKeyedScoped&lt;IPaymentStrategy, UpiPayment&gt;("UPI")</code> aur <code>sp.GetRequiredKeyedService&lt;IPaymentStrategy&gt;(method)</code>. <code>IEnumerable</code> wala tarika tab best hai jab strategy <b>khud decide kare</b> wo handle kar sakti hai ya nahi (jaise <code>bool CanHandle(Order o)</code>).</div>
+    <div class="box tip step"><b class="lbl">💡 Lightweight strategy: delegates</b>Chhote algorithms ke liye poori class zaroori nahi. <code>Func&lt;decimal, decimal&gt; discount = x =&gt; x * 0.8m;</code> bhi strategy hai! LINQ ka <code>OrderBy(keySelector)</code> aur <code>List.Sort(IComparer&lt;T&gt;)</code> isi idea pe chalte hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Strategy vs Factory (aur dono saath mein)</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>🏭 Factory</th><th>♟️ Strategy</th></tr>
+        <tr><td>Category</td><td>Creational</td><td>Behavioral</td></tr>
+        <tr><td>Sawal kya hai?</td><td>"<b>Kaunsa object</b> banaun?"</td><td>"Kaam <b>kis tarike</b> se karun?"</td></tr>
+        <tr><td>Output</td><td>Ek object deti hai, phir kaam khatam</td><td>Object ka behaviour (algorithm) hi main cheez hai</td></tr>
+        <tr><td>Kab badalta hai?</td><td>Creation time pe decide</td><td>Runtime pe swap ho sakti hai (same context, nayi strategy)</td></tr>
+        <tr><td>Example</td><td><code>NotificationFactory.Create(Channel.Sms)</code></td><td><code>checkout.SetStrategy(new CardPayment())</code></td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Dono saath mein:</b> real projects mein aksar <b>factory sahi strategy chunti hai</b>, aur context us strategy ko chalata hai. Upar wala <code>PaymentService</code> ka dictionary lookup ek tarah ki <b>factory</b> hi hai jo <b>strategy</b> return kar rahi hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Factory = <b>HR</b> jo sahi banda hire karke deta hai. Strategy = <b>wo banda</b> jo apne tarike se kaam karta hai. HR ka kaam hire karte hi khatam, bande ka kaam roz chalta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein: Discount Engine</h2>
+    <p class="step">E-commerce mein festive sale, premium member, first order: sabke discount rules alag. Har rule ek strategy, aur <code>CanApply</code> batata hai kab lagega.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">int</span> Priority { <span class="kw">get</span>; }
+    <span class="kw">bool</span> CanApply(<span class="ty">Cart</span> cart);
+    <span class="kw">decimal</span> Apply(<span class="ty">Cart</span> cart);
+}
+
+<span class="kw">public sealed class</span> <span class="ty">FestiveDiscount</span>(<span class="ty">TimeProvider</span> clock) : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public int</span> Priority =&gt; 1;
+    <span class="kw">public bool</span> CanApply(<span class="ty">Cart</span> c) =&gt; clock.GetUtcNow().Month <span class="kw">is</span> 10 <span class="kw">or</span> 11;   <span class="cm">// Diwali season</span>
+    <span class="kw">public decimal</span> Apply(<span class="ty">Cart</span> c) =&gt; c.Total * 0.20m;
+}
+
+<span class="kw">public sealed class</span> <span class="ty">PremiumMemberDiscount</span> : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public int</span> Priority =&gt; 2;
+    <span class="kw">public bool</span> CanApply(<span class="ty">Cart</span> c) =&gt; c.Customer.IsPremium;
+    <span class="kw">public decimal</span> Apply(<span class="ty">Cart</span> c) =&gt; 150m;                                     <span class="cm">// flat ₹150</span>
+}
+
+<span class="kw">public class</span> <span class="ty">PricingService</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IDiscountStrategy</span>&gt; discounts)
+{
+    <span class="cm">// pehli applicable strategy (priority order mein) lagao, koi na mile to 0</span>
+    <span class="kw">public decimal</span> FinalPrice(<span class="ty">Cart</span> cart)
+    {
+        <span class="kw">var</span> best = discounts.OrderBy(d =&gt; d.Priority).FirstOrDefault(d =&gt; d.CanApply(cart));
+        <span class="kw">return</span> cart.Total - (best?.Apply(cart) ?? 0m);
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Marketing team ne naya "First Order 10%" maanga? Ek nayi class + ek <code>AddScoped</code> line. <b>PricingService untouched</b>.</li>
+      <li class="step"><code>TimeProvider</code> (.NET 8) inject kiya, to test mein <code>FakeTimeProvider</code> se "Diwali" simulate kar sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan / Kab use NAHI karna ⚠️</h2>
+    <ul>
+      <li class="step">❌ Sirf 2 simple cases jo kabhi nahi badlenge: Strategy over-engineering hai. Ek <code>switch</code> expression zyada readable hai.</li>
+      <li class="step">❌ Strategy selection ka <code>switch</code> context ke andar hi rakh dena. Phir pattern ka fayda adha. Selection ko DI / dictionary / factory mein le jao.</li>
+      <li class="step">❌ Strategies mein <b>shared mutable state</b> rakhna aur unhe singleton register karna. Concurrent requests mein data mix hoga.</li>
+      <li class="step">❌ Har strategy ka interface alag-alag shape ka banana. Saari strategies <b>ek hi contract</b> follow karein, tabhi interchangeable hain (LSP).</li>
+      <li class="step">❌ Same <code>Method</code> key wali do strategies register karna: <code>ToDictionary</code> startup pe <code>ArgumentException</code> dega. Duplicate keys check karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: UML structure, participants aur Pros/Cons</h2>
+    <p class="step">Whiteboard pe "Strategy ka structure draw karo" bola jaaye to <b>4 participants</b> yaad rakho: <b>Context</b> (kaam karwata hai), <b>Strategy</b> (interface / contract), <b>ConcreteStrategy</b> (asli algorithms) aur <b>Client</b> (jo decide karta hai kaunsi strategy lagani hai, aksar DI ya config).</p>
+    <div class="demo step">
+      <span class="tag">UML · Strategy (Shipping cost)</span>
+      <div class="uml">
+        <div class="uml-col">
+          <div class="uml-box client"><div class="nm">Program.cs / Resolver<i>Client</i></div><div class="mb">strategy chunta hai aur Context ko deta hai</div></div>
+          <div class="uml-arrow"><b>↓</b>inject / SetStrategy()</div>
+          <div class="uml-box"><div class="nm">ShippingCalculator<i>Context</i></div><div class="mb">- _strategy: IShippingStrategy<br>+ Quote(p): decimal<br>+ SetStrategy(s)</div></div>
+        </div>
+        <div class="uml-link"><b>◆──▶</b>has-a (composition)<br>sirf interface jaanta hai</div>
+        <div class="uml-col">
+          <div class="uml-box"><div class="nm">IShippingStrategy<i>«interface» Strategy</i></div><div class="mb">+ Calculate(p: Parcel): decimal</div></div>
+          <div class="uml-arrow"><b>▲</b>implements</div>
+          <div class="uml-row">
+            <div class="uml-box"><div class="nm">Standard<i>ConcreteStrategy A</i></div></div>
+            <div class="uml-box"><div class="nm">Express<i>ConcreteStrategy B</i></div></div>
+            <div class="uml-box"><div class="nm">Free<i>ConcreteStrategy C</i></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="center" style="font-size:.8rem;color:var(--muted)">Context ──delegates──▶ strategy.Calculate(p) · Strategies ek doosre ko jaanti bhi nahi</p>
+    </div>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Parcel</span>(<span class="kw">decimal</span> WeightKg);
+
+<span class="kw">public interface</span> <span class="ty">IShippingStrategy</span> { <span class="kw">decimal</span> Calculate(<span class="ty">Parcel</span> p); }
+
+<span class="kw">public sealed class</span> <span class="ty">StandardShipping</span> : <span class="ty">IShippingStrategy</span> { <span class="kw">public decimal</span> Calculate(<span class="ty">Parcel</span> p) =&gt; 40m + p.WeightKg * 10m; }
+<span class="kw">public sealed class</span> <span class="ty">ExpressShipping</span>  : <span class="ty">IShippingStrategy</span> { <span class="kw">public decimal</span> Calculate(<span class="ty">Parcel</span> p) =&gt; 100m + p.WeightKg * 25m; }
+<span class="kw">public sealed class</span> <span class="ty">FreeShipping</span>     : <span class="ty">IShippingStrategy</span> { <span class="kw">public decimal</span> Calculate(<span class="ty">Parcel</span> p) =&gt; 0m; }
+
+<span class="cm">// Context: algorithm khud nahi jaanta, bas delegate karta hai</span>
+<span class="kw">public sealed class</span> <span class="ty">ShippingCalculator</span>(<span class="ty">IShippingStrategy</span> initial)
+{
+    <span class="kw">private</span> <span class="ty">IShippingStrategy</span> _strategy = initial;
+    <span class="kw">public void</span> SetStrategy(<span class="ty">IShippingStrategy</span> s) =&gt; _strategy = s;   <span class="cm">// runtime swap (setter injection)</span>
+    <span class="kw">public decimal</span> Quote(<span class="ty">Parcel</span> p) =&gt; _strategy.Calculate(p);
+}
+
+<span class="kw">var</span> calc = <span class="kw">new</span> <span class="ty">ShippingCalculator</span>(<span class="kw">new</span> <span class="ty">StandardShipping</span>());
+<span class="ty">Console</span>.WriteLine(calc.Quote(<span class="kw">new</span>(2m)));     <span class="cm">// 60</span>
+calc.SetStrategy(<span class="kw">new</span> <span class="ty">ExpressShipping</span>());
+<span class="ty">Console</span>.WriteLine(calc.Quote(<span class="kw">new</span>(2m)));     <span class="cm">// 150</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Strategy ko data kaise milta hai?</b>Do tarike: (1) <b>parameters pass karo</b> (<code>Calculate(Parcel p)</code>): loose coupling, best default. (2) <b>Context khud pass karo</b> (<code>Calculate(this)</code>): strategy ko bahut saara data chahiye to theek, lekin strategy context se coupled ho jaati hai.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Senior gotcha</b><code>SetStrategy()</code> wala mutable context agar <b>singleton / shared</b> hai to ek request ka swap doosri request ko dikhega (race condition). Web apps mein <b>constructor injection + per-call selection</b> (resolver se strategy lo, call karo) zyada safe hai.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>✅ Pros</th><th>❌ Cons</th></tr>
+        <tr><td>if/else / switch monster khatam, har algorithm apni class (SRP)</td><td>Classes ki ginti badhti hai; 2 simple cases mein over-engineering</td></tr>
+        <tr><td>Naya algorithm = nayi class, context untouched (OCP)</td><td>Client ko strategies ka fark pata hona chahiye (kaunsi kab chunni hai)</td></tr>
+        <tr><td>Runtime pe swap: config, user choice, feature flag</td><td>Saari strategies ek hi interface share karein, to kuch ko unused parameters milte hain</td></tr>
+        <tr><td>Har strategy alag unit test; context ko fake strategy se test karo</td><td>Indirection: debug karte waqt "kaunsi strategy chali?" dhoondhna padta hai (logging rakho)</td></tr>
+        <tr><td>Inheritance ki jagah composition: hierarchy explosion nahi</td><td>Selection logic (key, CanHandle) galat hua to runtime error, compile time nahi</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Delegate strategies aur runtime selection (config, keyed services, dictionary)</h2>
+    <p class="step">C# mein strategy ke liye <b>class zaroori nahi</b>. Agar algorithm ek hi function hai aur koi dependency nahi, to <code>Func&lt;decimal, decimal&gt;</code> hi poori strategy hai. Ek method wala interface = ek delegate.</p>
+<pre class="step"><code><span class="cm">// Strategy = ek function</span>
+<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; noDiscount = p =&gt; p;
+<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; festive    = p =&gt; p * 0.80m;
+<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; premium    = p =&gt; <span class="ty">Math</span>.Max(0m, p - 150m);
+
+<span class="kw">decimal</span> Checkout(<span class="kw">decimal</span> price, <span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; discount) =&gt; discount(price);
+
+<span class="ty">Console</span>.WriteLine(Checkout(1000m, festive));   <span class="cm">// 800.00</span>
+<span class="ty">Console</span>.WriteLine(Checkout(1000m, premium));   <span class="cm">// 850</span>
+
+<span class="cm">// Dictionary of delegates: key se strategy, na mile to fallback (Null Object)</span>
+<span class="kw">var</span> rules = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt;&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase)
+{
+    [<span class="st">"none"</span>] = noDiscount, [<span class="st">"festive"</span>] = festive, [<span class="st">"premium"</span>] = premium
+};
+<span class="kw">var</span> pick = rules.GetValueOrDefault(userCode, noDiscount);
+
+<span class="cm">// Readability ke liye named delegate bhi bana sakte ho</span>
+<span class="kw">public delegate decimal</span> <span class="ty">DiscountRule</span>(<span class="kw">decimal</span> price);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Class vs delegate</b>Delegate: chhota, stateless, ek method, koi DI dependency nahi. Class: DI dependencies chahiye (<code>TimeProvider</code>, <code>DbContext</code>), multiple methods (<code>CanApply</code> + <code>Apply</code>), naam se discoverable, alag test file.</div>
+    <p class="step"><b>Runtime selection ke 3 tarike:</b> (1) <b>appsettings / config</b> se key padho, (2) <b>.NET 8 keyed services</b> se us key ki strategy resolve karo, (3) <b>dictionary lookup</b> (<code>IEnumerable</code> se bana map, section 5 mein dekha). Neeche config + keyed combo:</p>
+<pre class="step"><code><span class="cm">// appsettings.json</span>
+{ <span class="st">"Pricing"</span>: { <span class="st">"DiscountStrategy"</span>: <span class="st">"festive"</span> } }
+
+<span class="kw">public interface</span> <span class="ty">IPriceStrategy</span> { <span class="kw">decimal</span> Apply(<span class="kw">decimal</span> price); }
+
+<span class="cm">// Program.cs (.NET 8+): har strategy ek key ke saath</span>
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPriceStrategy</span>, <span class="ty">NoDiscountStrategy</span>&gt;(<span class="st">"none"</span>);
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPriceStrategy</span>, <span class="ty">FestiveStrategy</span>&gt;(<span class="st">"festive"</span>);
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPriceStrategy</span>, <span class="ty">PremiumStrategy</span>&gt;(<span class="st">"premium"</span>);
+
+<span class="cm">// Config wali "active" strategy: normal IPriceStrategy ko keyed pe map karo</span>
+builder.Services.AddScoped&lt;<span class="ty">IPriceStrategy</span>&gt;(sp =&gt;
+{
+    <span class="kw">var</span> key = sp.GetRequiredService&lt;<span class="ty">IConfiguration</span>&gt;()[<span class="st">"Pricing:DiscountStrategy"</span>] ?? <span class="st">"none"</span>;
+    <span class="kw">return</span> sp.GetRequiredKeyedService&lt;<span class="ty">IPriceStrategy</span>&gt;(key);   <span class="cm">// har naye scope pe config dobara padha</span>
+});
+
+<span class="cm">// (a) Key compile time pe pata hai: attribute se inject</span>
+<span class="kw">public sealed class</span> <span class="ty">FestiveBanner</span>([<span class="ty">FromKeyedServices</span>(<span class="st">"festive"</span>)] <span class="ty">IPriceStrategy</span> festive) { }
+
+<span class="cm">// (b) Key request ke data se aati hai: IServiceProvider SIRF resolver ke andar</span>
+<span class="kw">public sealed class</span> <span class="ty">PriceStrategyResolver</span>(<span class="ty">IServiceProvider</span> sp)
+{
+    <span class="kw">public</span> <span class="ty">IPriceStrategy</span> For(<span class="kw">string</span> code) =&gt;
+        sp.GetKeyedService&lt;<span class="ty">IPriceStrategy</span>&gt;(code.ToLowerInvariant())
+        ?? sp.GetRequiredKeyedService&lt;<span class="ty">IPriceStrategy</span>&gt;(<span class="st">"none"</span>);       <span class="cm">// fallback</span>
+}
+
+<span class="cm">// Minimal API: active strategy seedha inject</span>
+app.MapGet(<span class="st">"/price/{amount:decimal}"</span>, (<span class="kw">decimal</span> amount, <span class="ty">IPriceStrategy</span> active) =&gt; active.Apply(amount));</code></pre>
+    <div class="demo step" data-onshow="keyedDiscountDemo">
+      <span class="tag">ANIMATION · config → keyed DI → strategy</span>
+      <div class="kd-wrap">
+        <div class="kd-json" id="kdJson"><b>📄 appsettings.json</b><br>"Pricing": {<br>&nbsp;&nbsp;"DiscountStrategy": <span id="kdCfg">"?"</span><br>}</div>
+        <div class="kd-reg">
+          <div class="kd-row" id="kd-none"><span>key "none"</span><span>NoDiscount · p =&gt; p</span></div>
+          <div class="kd-row" id="kd-festive"><span>key "festive"</span><span>Festive · p =&gt; p * 0.80m</span></div>
+          <div class="kd-row" id="kd-premium"><span>key "premium"</span><span>Premium · p =&gt; p - 150m</span></div>
+        </div>
+      </div>
+      <div class="kd-cart"><span>🛒 Cart ₹1000</span><div class="kd-track"><div class="kd-bar" id="kdBar"></div></div><b id="kdPrice">₹1000</b></div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="kdRun('festive')">"festive"</button>
+        <button onclick="kdRun('premium')">"premium"</button>
+        <button onclick="kdRun('none')">"none"</button>
+        <button class="danger" onclick="kdRun('Festive')">"Festive" (capital F)</button>
+        <button class="ghost" onclick="keyedDiscountDemo()">▶ Auto</button>
+      </div>
+      <div class="log" id="kdLog">// Config value chuno: code nahi, sirf appsettings badlega</div>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Gotcha: keys case-sensitive hain</b>Config ki <b>keys</b> (<code>Pricing:DiscountStrategy</code>) case-insensitive hain, lekin <b>values</b> nahi. Keyed services key ko <code>Equals</code> se match karte hain, to <code>"Festive" ≠ "festive"</code> aur <code>GetRequiredKeyedService</code> <code>InvalidOperationException</code> deta hai. Fix: key normalize karo, startup pe validate karo (<code>ValidateOnStart()</code>), ya fallback rakho.</div>
+    <div class="box tip step"><b class="lbl">💡 Bina restart strategy badalni hai?</b><code>IOptionsMonitor&lt;PricingOptions&gt;</code> (reloadOnChange) ya <b>feature flags</b> (<code>Microsoft.FeatureManagement</code>, Azure App Configuration) se key padho. Singleton mein key cache mat karo, warna nayi value kabhi pick nahi hogi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Strategy + Factory combo, aur similar patterns se fark</h2>
+    <p class="step">Real code mein Strategy akeli kam aati hai. Aksar <b>Factory / Resolver strategy CHUNTA hai</b> aur <b>Context use CHALATA hai</b>. Jab selection ek simple key se nahi, balki <b>order ke data</b> se ho, to har strategy khud batati hai "main handle kar sakti hoon ya nahi" (<code>CanHandle</code>).</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IShippingStrategy</span>
+{
+    <span class="kw">int</span> Order { <span class="kw">get</span>; }                         <span class="cm">// pehle kaun check ho</span>
+    <span class="kw">bool</span> CanHandle(<span class="ty">Shipment</span> s);
+    <span class="kw">decimal</span> Calculate(<span class="ty">Shipment</span> s);
+}
+
+<span class="cm">// Factory / Resolver: sahi strategy CHUNTA hai</span>
+<span class="kw">public sealed class</span> <span class="ty">ShippingStrategyResolver</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IShippingStrategy</span>&gt; all)
+{
+    <span class="kw">private readonly</span> <span class="ty">IShippingStrategy</span>[] _ordered = all.OrderBy(s =&gt; s.Order).ToArray();
+
+    <span class="kw">public</span> <span class="ty">IShippingStrategy</span> Resolve(<span class="ty">Shipment</span> s) =&gt;
+        _ordered.FirstOrDefault(x =&gt; x.CanHandle(s))
+        ?? <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">$"Shipment {s.Id} ke liye koi strategy nahi"</span>);
+}
+
+<span class="cm">// Context: chuni hui strategy CHALATA hai</span>
+<span class="kw">public sealed class</span> <span class="ty">OrderService</span>(<span class="ty">ShippingStrategyResolver</span> resolver, <span class="ty">ILogger</span>&lt;<span class="ty">OrderService</span>&gt; log)
+{
+    <span class="kw">public decimal</span> ShippingFor(<span class="ty">Shipment</span> s)
+    {
+        <span class="kw">var</span> strategy = resolver.Resolve(s);
+        log.LogInformation(<span class="st">"Shipment {Id} → {Strategy}"</span>, s.Id, strategy.GetType().Name);   <span class="cm">// debug ke liye</span>
+        <span class="kw">return</span> strategy.Calculate(s);
+    }
+}</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Hospital ka <b>reception (Factory/Resolver)</b> symptoms dekh ke sahi doctor ke paas bhejta hai. <b>Doctor (Strategy)</b> apne tarike se ilaaj karta hai. Reception ilaaj nahi karta, doctor patient dhoondhta nahi.</div>
+<pre class="step"><code><span class="cm">// State pattern (compare karo): state object KHUD next state set karta hai</span>
+<span class="kw">public interface</span> <span class="ty">IOrderState</span> { <span class="kw">void</span> Next(<span class="ty">OrderContext</span> o); }
+<span class="kw">public sealed class</span> <span class="ty">Draft</span> : <span class="ty">IOrderState</span> { <span class="kw">public void</span> Next(<span class="ty">OrderContext</span> o) =&gt; o.State = <span class="kw">new</span> <span class="ty">Paid</span>(); }
+<span class="kw">public sealed class</span> <span class="ty">Paid</span>  : <span class="ty">IOrderState</span> { <span class="kw">public void</span> Next(<span class="ty">OrderContext</span> o) =&gt; o.State = <span class="kw">new</span> <span class="ty">Shipped</span>(); }
+<span class="cm">// Strategy mein ye kabhi nahi hota: FestiveDiscount ko PremiumDiscount ka pata hi nahi</span>
+
+<span class="cm">// Template Method (compare karo): skeleton base class mein, steps subclass override kare (inheritance)</span>
+<span class="kw">public abstract class</span> <span class="ty">ReportExporter</span>
+{
+    <span class="kw">public string</span> Export(<span class="ty">Report</span> r) =&gt; Header() + Body(r) + Footer();   <span class="cm">// fixed order</span>
+    <span class="kw">protected virtual string</span> Header() =&gt; <span class="st">"=== Report ===\n"</span>;
+    <span class="kw">protected abstract string</span> Body(<span class="ty">Report</span> r);
+    <span class="kw">protected virtual string</span> Footer() =&gt; <span class="st">"\n=== End ==="</span>;
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>🆚 Pattern</th><th>Core sawal</th><th>Kaun choose karta hai?</th><th>Mechanism</th><th>.NET example</th></tr>
+        <tr><td>♟️ Strategy</td><td>"Kaam <b>kis algorithm</b> se karun?"</td><td>Client / config / DI, bahar se</td><td>Composition (has-a interface)</td><td><code>IComparer&lt;T&gt;</code>, <code>JsonNamingPolicy</code></td></tr>
+        <tr><td>🚦 State</td><td>"Main <b>abhi kis haalat</b> mein hoon?"</td><td>State objects <b>khud</b> transition karte hain</td><td>Composition + transitions</td><td>Order Draft → Paid → Shipped workflow</td></tr>
+        <tr><td>📋 Template Method</td><td>"Skeleton fixed, kuch <b>steps</b> badlo"</td><td>Subclass, compile time pe</td><td>Inheritance (abstract/virtual override)</td><td><code>BackgroundService.ExecuteAsync</code></td></tr>
+        <tr><td>📨 Command</td><td>"Request ko <b>object</b> bana do" (queue, undo, log)</td><td>Invoker ko command object milta hai</td><td>Object = action + uska data</td><td>MediatR <code>IRequest</code>, MAUI/WPF <code>ICommand</code></td></tr>
+        <tr><td>🏭 Factory</td><td>"<b>Kaunsa object</b> banaun?"</td><td>Factory, input dekh ke</td><td>Creation (creational)</td><td><code>IHttpClientFactory</code></td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ki line</b>Strategy aur State ka <b>structure same</b> hai, <b>intent alag</b>. Strategy = <b>composition</b> se algorithm swap, Template Method = <b>inheritance</b> se step swap. Command = <b>"kya karna hai"</b> ko object banana, Strategy = <b>"kaise karna hai"</b> ko object banana.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Framework mein Strategy (IComparer, Auth schemes, Polly, JsonNamingPolicy)</h2>
+    <p class="step">.NET framework <b>Strategy se bhara pada hai</b>. Interview mein "pattern kahan dekha?" ka sabse strong jawab yahi hai: <b>aap roz use karte ho</b>.</p>
+<pre class="step"><code><span class="cm">// 1) IComparer&lt;T&gt;: sorting ka algorithm same, comparison ki strategy alag</span>
+<span class="kw">public record</span> <span class="ty">Product</span>(<span class="kw">string</span> Name, <span class="kw">decimal</span> Price);
+<span class="kw">var</span> items = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Product</span>&gt; { <span class="kw">new</span>(<span class="st">"Pen"</span>, 20m), <span class="kw">new</span>(<span class="st">"bag"</span>, 900m), <span class="kw">new</span>(<span class="st">"Book"</span>, 350m) };
+
+items.Sort(<span class="ty">Comparer</span>&lt;<span class="ty">Product</span>&gt;.Create((a, b) =&gt; a.Price.CompareTo(b.Price)));      <span class="cm">// price strategy</span>
+items.Sort((a, b) =&gt; <span class="ty">StringComparer</span>.OrdinalIgnoreCase.Compare(a.Name, b.Name));     <span class="cm">// naam strategy</span>
+
+<span class="kw">public sealed class</span> <span class="ty">ByPriceDesc</span> : <span class="ty">IComparer</span>&lt;<span class="ty">Product</span>&gt;                         <span class="cm">// reusable class strategy</span>
+{
+    <span class="kw">public int</span> Compare(<span class="ty">Product</span>? x, <span class="ty">Product</span>? y) =&gt; (y?.Price ?? 0m).CompareTo(x?.Price ?? 0m);
+}
+<span class="kw">var</span> set  = <span class="kw">new</span> <span class="ty">SortedSet</span>&lt;<span class="ty">Product</span>&gt;(<span class="kw">new</span> <span class="ty">ByPriceDesc</span>());                    <span class="cm">// collection ka behaviour strategy se</span>
+<span class="kw">var</span> dict = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);   <span class="cm">// IEqualityComparer bhi strategy</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Gotcha</b><code>SortedSet</code> / <code>SortedDictionary</code> mein comparer <code>0</code> return kare to item <b>duplicate maan ke drop</b> ho jaata hai. Same price ke do products? Ek gaayab! Tie-breaker (jaise Name) add karo.</div>
+<pre class="step"><code><span class="cm">// 2) JsonNamingPolicy: property naam convert karne ki strategy</span>
+<span class="kw">var</span> opts = <span class="kw">new</span> <span class="ty">JsonSerializerOptions</span> { PropertyNamingPolicy = <span class="ty">JsonNamingPolicy</span>.SnakeCaseLower };   <span class="cm">// .NET 8+</span>
+<span class="ty">JsonSerializer</span>.Serialize(<span class="kw">new</span> { OrderId = 7, TotalAmount = 99.5m }, opts);
+<span class="cm">// {"order_id":7,"total_amount":99.5}   (CamelCase, KebabCaseLower, SnakeCaseUpper bhi built-in)</span>
+
+<span class="kw">public sealed class</span> <span class="ty">UpperCasePolicy</span> : <span class="ty">JsonNamingPolicy</span>                          <span class="cm">// apni strategy</span>
+{
+    <span class="kw">public override string</span> ConvertName(<span class="kw">string</span> name) =&gt; name.ToUpperInvariant();
+}</code></pre>
+<pre class="step"><code><span class="cm">// 3) ASP.NET Core Authentication: har scheme = ek strategy (IAuthenticationHandler)</span>
+builder.Services.AddAuthentication(<span class="ty">JwtBearerDefaults</span>.AuthenticationScheme)        <span class="cm">// default strategy</span>
+    .AddJwtBearer(o =&gt; o.Authority = <span class="st">"https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0"</span>)
+    .AddCookie(<span class="st">"Cookies"</span>)
+    .AddScheme&lt;<span class="ty">AuthenticationSchemeOptions</span>, <span class="ty">ApiKeyHandler</span>&gt;(<span class="st">"ApiKey"</span>, <span class="kw">null</span>);       <span class="cm">// custom strategy</span>
+
+<span class="kw">public sealed class</span> <span class="ty">ApiKeyHandler</span>(<span class="ty">IOptionsMonitor</span>&lt;<span class="ty">AuthenticationSchemeOptions</span>&gt; options,
+    <span class="ty">ILoggerFactory</span> logger, <span class="ty">UrlEncoder</span> encoder)
+    : <span class="ty">AuthenticationHandler</span>&lt;<span class="ty">AuthenticationSchemeOptions</span>&gt;(options, logger, encoder)   <span class="cm">// .NET 8: ISystemClock wala ctor obsolete</span>
+{
+    <span class="kw">protected override</span> <span class="ty">Task</span>&lt;<span class="ty">AuthenticateResult</span>&gt; HandleAuthenticateAsync()
+    {
+        <span class="kw">if</span> (!Request.Headers.TryGetValue(<span class="st">"X-Api-Key"</span>, <span class="kw">out var</span> key) || !IsValid(key))
+            <span class="kw">return</span> <span class="ty">Task</span>.FromResult(<span class="ty">AuthenticateResult</span>.Fail(<span class="st">"Invalid API key"</span>));
+        <span class="kw">var</span> id = <span class="kw">new</span> <span class="ty">ClaimsIdentity</span>([<span class="kw">new</span> <span class="ty">Claim</span>(<span class="ty">ClaimTypes</span>.Name, <span class="st">"partner"</span>)], Scheme.Name);
+        <span class="kw">return</span> <span class="ty">Task</span>.FromResult(<span class="ty">AuthenticateResult</span>.Success(<span class="kw">new</span> <span class="ty">AuthenticationTicket</span>(<span class="kw">new</span> <span class="ty">ClaimsPrincipal</span>(id), Scheme.Name)));
+    }
+    <span class="kw">private static bool</span> IsValid(<span class="ty">StringValues</span> k) =&gt; <span class="cm">/* Key Vault / options se compare */</span> !<span class="ty">StringValues</span>.IsNullOrEmpty(k);
+}
+
+[<span class="ty">Authorize</span>(AuthenticationSchemes = <span class="st">"ApiKey"</span>)]     <span class="cm">// is endpoint pe ye strategy chalegi</span>
+<span class="kw">public class</span> <span class="ty">PartnerController</span> : <span class="ty">ControllerBase</span> { }</code></pre>
+<pre class="step"><code><span class="cm">// 4) Polly v8 / Microsoft.Extensions.Resilience: naam hi "strategies" hai</span>
+builder.Services.AddResiliencePipeline(<span class="st">"payments"</span>, pipeline =&gt; pipeline
+    .AddRetry(<span class="kw">new</span> <span class="ty">RetryStrategyOptions</span>
+    {
+        MaxRetryAttempts = 3,
+        BackoffType = <span class="ty">DelayBackoffType</span>.Exponential,   <span class="cm">// Constant / Linear / Exponential: backoff bhi ek strategy</span>
+        UseJitter = <span class="kw">true</span>,
+        Delay = <span class="ty">TimeSpan</span>.FromMilliseconds(200)
+    })
+    .AddTimeout(<span class="ty">TimeSpan</span>.FromSeconds(5)));
+
+<span class="kw">public sealed class</span> <span class="ty">PaymentClient</span>(<span class="ty">ResiliencePipelineProvider</span>&lt;<span class="kw">string</span>&gt; provider)
+{
+    <span class="kw">private readonly</span> <span class="ty">ResiliencePipeline</span> _pipeline = provider.GetPipeline(<span class="st">"payments"</span>);
+
+    <span class="kw">public</span> <span class="ty">ValueTask</span>&lt;<span class="kw">string</span>&gt; ChargeAsync(<span class="ty">CancellationToken</span> ct) =&gt;
+        _pipeline.ExecuteAsync(<span class="kw">async</span> token =&gt; <span class="kw">await</span> CallGatewayAsync(token), ct);
+
+    <span class="kw">private</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; CallGatewayAsync(<span class="ty">CancellationToken</span> ct) =&gt; <span class="ty">Task</span>.FromResult(<span class="st">"ok"</span>);   <span class="cm">// asli HTTP call</span>
+}
+<span class="cm">// HttpClient ke liye ready-made pipeline: builder.Services.AddHttpClient&lt;GatewayClient&gt;().AddStandardResilienceHandler();</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Framework example</th><th>Strategy interface</th><th>Context</th><th>Selection kaise?</th></tr>
+        <tr><td>Sorting</td><td><code>IComparer&lt;T&gt;</code> / <code>Comparison&lt;T&gt;</code></td><td><code>List.Sort</code>, <code>SortedSet</code>, <code>OrderBy</code></td><td>Constructor / method argument</td></tr>
+        <tr><td>JSON naming</td><td><code>JsonNamingPolicy</code></td><td><code>JsonSerializer</code></td><td><code>JsonSerializerOptions.PropertyNamingPolicy</code></td></tr>
+        <tr><td>Authentication</td><td><code>IAuthenticationHandler</code></td><td>Authentication middleware</td><td>Scheme name (string key), <code>[Authorize(AuthenticationSchemes=...)]</code></td></tr>
+        <tr><td>Resilience</td><td>Retry / Timeout / CircuitBreaker strategies</td><td><code>ResiliencePipeline</code></td><td>Pipeline key + builder config</td></tr>
+        <tr><td>Equality</td><td><code>IEqualityComparer&lt;T&gt;</code></td><td><code>Dictionary</code>, <code>HashSet</code>, <code>Distinct</code></td><td>Constructor argument</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Interview gold</b>Authentication mein <code>IAuthenticationHandlerProvider</code> scheme name se sahi handler <b>resolve</b> karta hai (Factory), aur middleware use <b>chalata</b> hai (Strategy). Yani framework khud <b>Strategy + Factory combo</b> use karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao / bug dhoondho</h2>
+    <p class="step">Interviewer code dikha ke poochta hai "kya hoga?". Pehle khud socho, phir jawab kholo.</p>
+    <div class="step"><pre><code><span class="kw">var</span> rules = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt;&gt;();
+<span class="kw">for</span> (<span class="kw">var</span> i = 1; i &lt;= 3; i++)
+    rules.Add(p =&gt; p - i * 10);       <span class="cm">// 10, 20, 30 off wali 3 strategies?</span>
+
+<span class="kw">foreach</span> (<span class="kw">var</span> r <span class="kw">in</span> rules) <span class="ty">Console</span>.Write(r(100m) + <span class="st">" "</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Output: <code>60 60 60</code>. <code>for</code> loop ka <code>i</code> <b>ek hi variable</b> hai jo teeno lambdas capture karte hain; loop khatam hone pe <code>i = 4</code>, to har rule <code>100 - 40</code>. Fix: loop ke andar copy lo (<code>var off = i;</code>) ya <code>foreach (var i in Enumerable.Range(1, 3))</code> use karo (C# 5 se foreach har iteration naya variable deta hai).</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">UpiPayment</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">CardPayment</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IPaymentStrategy</span>, <span class="ty">WalletPayment</span>&gt;();
+
+<span class="kw">public class</span> <span class="ty">Checkout</span>(<span class="ty">IPaymentStrategy</span> strategy) { }
+<span class="cm">// Checkout ko kaunsi strategy milegi? Aur Add ki jagah TryAddScoped likha hota to?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>WalletPayment</b>: single service maangne pe <b>last registration jeetti hai</b>. <code>IEnumerable&lt;IPaymentStrategy&gt;</code> maango to teeno milti. <code>TryAddScoped</code> hota to sirf <b>UpiPayment</b> register hoti (baaki skip, kyunki service type pehle se hai), aur <code>IEnumerable</code> mein bhi sirf ek! Multiple strategies ke liye safe tarika: <code>TryAddEnumerable(ServiceDescriptor.Scoped&lt;IPaymentStrategy, CardPayment&gt;())</code>, jo same implementation dobara add nahi karta.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="kw">public sealed class</span> <span class="ty">CouponStrategy</span> : <span class="ty">IPriceStrategy</span>
+{
+    <span class="kw">private string</span>? _coupon;                          <span class="cm">// request ka data field mein!</span>
+    <span class="kw">public void</span> Use(<span class="kw">string</span> coupon) =&gt; _coupon = coupon;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> p) =&gt; _coupon == <span class="st">"DIWALI20"</span> ? p * 0.8m : p;
+}
+builder.Services.AddSingleton&lt;<span class="ty">CouponStrategy</span>&gt;();
+
+<span class="cm">// Request A: Use("DIWALI20") ... await kuch ... Apply(1000)</span>
+<span class="cm">// Request B (same time): Use("NONE")</span>
+<span class="cm">// Request A ko kitna price milega?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Pakka nahi pata</b>: kabhi 800, kabhi 1000. Singleton strategy <b>sab requests mein shared</b> hai aur <code>_coupon</code> mutable state hai, to B ne A ka coupon overwrite kar diya (race condition). Fix: strategy ko <b>stateless</b> rakho, data parameter mein do: <code>Apply(decimal p, string? coupon)</code>. Stateless strategy singleton ho sakti hai; state chahiye to Scoped/Transient.</div></details>
+    </div>
+    <div class="step"><pre><code>builder.Services.AddKeyedScoped&lt;<span class="ty">IPriceStrategy</span>, <span class="ty">FestiveStrategy</span>&gt;(<span class="st">"festive"</span>);
+<span class="cm">// appsettings.json: "Pricing": { "DiscountStrategy": "Festive" }</span>
+
+<span class="kw">var</span> key = config[<span class="st">"pricing:discountstrategy"</span>];          <span class="cm">// lowercase path</span>
+<span class="kw">var</span> s   = sp.GetRequiredKeyedService&lt;<span class="ty">IPriceStrategy</span>&gt;(key!);
+<span class="cm">// Kya hoga?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Config path lowercase hone se koi problem nahi (config <b>keys case-insensitive</b> hain), <code>key = "Festive"</code> milega. Lekin keyed service ki key <code>Equals</code> se match hoti hai, aur <code>"Festive" ≠ "festive"</code>, to <code>InvalidOperationException</code> (No service for type 'IPriceStrategy' registered). Fix: <code>key.ToLowerInvariant()</code>, startup pe options validate karo, ya <code>GetKeyedService</code> + fallback strategy.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>"Strategy kaun select karega: client ya context?"</b> Ideally <b>client / resolver / DI</b>. Context ke andar selection ka switch rakha to wahi if/else wapas aa gaya.</li>
+      <li class="step"><b>"Strategy stateless honi chahiye?"</b> Haan, best practice. Stateless strategy ko <b>singleton</b> bhi kar sakte ho. Per-request data hamesha <b>parameter</b> se do, field mein nahi.</li>
+      <li class="step"><b>"Koi strategy match na kare to?"</b> Do options: clear exception (<code>NotSupportedException</code>) ya <b>Null Object</b> fallback (<code>NoDiscountStrategy</code>). Business se poocho ki silent fallback chalega ya nahi.</li>
+      <li class="step"><b>"Multiple strategies ek saath lagani ho (stacking discounts)?"</b> <b>Composite strategy</b> banao jo list chalaye, ya pipeline/Chain of Responsibility. Polly ki resilience pipeline yahi karti hai (retry + timeout + circuit breaker).</li>
+      <li class="step"><b>"50 strategies ho gayi, 50 classes?"</b> Agar sirf numbers alag hain (10%, 20%) to <b>data-driven</b> karo: ek <code>PercentageDiscount(decimal rate)</code> + DB/config rules. Classes tab jab <b>logic</b> alag ho.</li>
+      <li class="step"><b>"Bina deploy strategy badalni hai?"</b> <code>IOptionsMonitor</code> + reloadOnChange, ya feature flags (<code>Microsoft.FeatureManagement</code>, Azure App Configuration). Singleton mein key cache mat karo.</li>
+      <li class="step"><b>"Unit test kaise karoge?"</b> Har concrete strategy ka apna test (input → output). Context/resolver ko <b>fake strategy</b> (ya Moq) do aur verify karo sahi strategy call hui. Time-based strategy mein <code>FakeTimeProvider</code>.</li>
+      <li class="step"><b>"Strategy aur Dependency Injection mein kya rishta hai?"</b> DI <b>mechanism</b> hai (strategy kaise milegi), Strategy <b>design</b> hai (algorithm interchangeable). DI container strategies inject karne ka sabse aasaan tarika hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Strategy pattern kya hai? Example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Algorithms ki family, common interface, runtime pe swap. Google Maps ke travel modes.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Strategy ek behavioral pattern hai jisme hum ek kaam ke alag-alag algorithms ko alag classes mein encapsulate karte hain, sab ek common interface implement karti hain, aur context class runtime pe kisi bhi strategy ko use kar sakti hai bina apna code badle. Mere project mein payment module mein <code>IPaymentStrategy</code> tha, jiske <code>UpiPayment</code>, <code>CardPayment</code> aur <code>WalletPayment</code> implementations the. Pehle ek bada if-else tha; Strategy ke baad naya payment method add karna sirf ek nayi class likhna tha, aur har strategy alag se unit test ho jaati thi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pehle kya tha → baad mein kya hua" (before/after) story bolo. Improvement dikhana impact dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Strategy pattern Open/Closed Principle se kaise related hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Naya behaviour = nayi class (extension). Purani class untouched (closed for modification).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Strategy OCP ka sabse direct implementation hai. Context class interface pe depend karti hai, to naya behaviour add karne ke liye hum nayi strategy class likhte hain, existing context ya doosri strategies ko modify nahi karte. Yaani system extension ke liye open hai aur modification ke liye closed. Saath hi ye DIP bhi follow karta hai, kyunki context abstraction pe depend karta hai, concrete class pe nahi, aur SRP bhi, kyunki har algorithm ki apni class hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>OCP ke saath <b>DIP aur SRP</b> bhi jod do. Ek pattern se teen principles connect karna strong impression deta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Strategy aur Factory mein kya fark hai? Kya dono saath use hote hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Factory = kaunsa object (creation). Strategy = kaise karna hai (behaviour). HR vs employee.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Factory creational pattern hai, uska sawal hai 'kaunsa object banana hai', aur object dene ke baad uska kaam khatam. Strategy behavioral pattern hai, uska focus 'kaam kis algorithm se ho' pe hai, aur strategy runtime pe swap bhi ho sakti hai. Real projects mein dono aksar saath aate hain: ek factory ya DI-based resolver request ke input ke basis pe sahi strategy chunta hai, aur context us strategy ko execute karta hai. Jaise mere payment service mein dictionary lookup se strategy select hoti thi, jo practically ek factory hi tha."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehle <b>fark</b>, phir <b>"dono saath kaise"</b>. Interviewer ka asli follow-up yahi hota hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. ASP.NET Core mein multiple strategies DI se kaise inject karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Same interface multiple baar register → <code>IEnumerable&lt;T&gt;</code> mein sab milti hain. Ya .NET 8 keyed services.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core ke DI mein ek interface ko multiple implementations ke saath register kar sakte hain. Agar constructor mein sirf <code>IPaymentStrategy</code> maango to last registered milti hai, lekin <code>IEnumerable&lt;IPaymentStrategy&gt;</code> maango to saari registration order mein milti hain. Main unhe ek dictionary mein convert karta hoon jiski key strategy ki <code>Method</code> property hoti hai, taaki O(1) lookup ho. Agar selection logic complex ho to har strategy ek <code>CanHandle</code> method expose karti hai. .NET 8 ke baad keyed services bhi ek clean option hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Single maango to <b>last registered</b> milti hai" wala detail bahut kam log jaante hain. Ye bolo, impression banega.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Kya delegate (Func) bhi Strategy hai? Kab class aur kab delegate?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Haan, ek method wali strategy = delegate. Zyada methods / dependencies / state = class.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, C# mein <code>Func</code> ya lambda bhi strategy ka lightweight roop hai. LINQ mein <code>OrderBy</code> ko key selector dena, ya <code>List.Sort</code> ko comparer dena, yahi pattern hai. Agar algorithm ek chhota function hai aur koi dependency nahi chahiye, to delegate kaafi hai. Lekin agar strategy ko DI se dependencies chahiye, multiple methods hain jaise <code>CanApply</code> aur <code>Apply</code>, ya alag se unit test karna hai, to interface aur class better hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Framework ke examples (LINQ, IComparer) do. Ye dikhata hai tum pattern ko har jagah pehchaan sakte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Strategy aur State pattern mein kya fark hai? Dono ka structure to same lagta hai.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Strategy = Google Maps mein <b>aap</b> mode chunte ho (car/bike). State = traffic light <b>khud</b> green → yellow → red badalti hai. Structure same, control alag.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Structure dono ka almost same hai: context ek interface reference rakhta hai aur kaam use delegate karta hai. Fark intent aur control mein hai. Strategy mein client, config ya DI decide karta hai ki kaunsa algorithm chalega, strategies ek doosre ko jaanti bhi nahi, aur aam taur pe ek operation ke liye ek strategy fix rehti hai. State pattern mein object ka behaviour uski internal state ke saath badalta hai, aur state objects khud transition karte hain, jaise order Draft se Paid aur Paid se Shipped, isliye states ek doosre ko jaanti hain. Simple rule: sawal 'kaam kaise karun' hai to Strategy, sawal 'main abhi kis haalat mein hoon' hai to State."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehli line hi <b>"structure same, intent alag"</b> bolo, phir "kaun switch karta hai" ka contrast do. Ye trick question hai, confident jawab bahut impress karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Live coding: discount strategy implement karo.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Steps: interface → 2-3 concrete strategies → Null Object fallback → selection (keyed DI / dictionary) → context → tests.
+<pre><code><span class="kw">public interface</span> <span class="ty">IDiscountStrategy</span> { <span class="kw">string</span> Code { <span class="kw">get</span>; } <span class="kw">decimal</span> Apply(<span class="kw">decimal</span> total); }
+
+<span class="kw">public sealed class</span> <span class="ty">NoDiscount</span> : <span class="ty">IDiscountStrategy</span>
+{ <span class="kw">public string</span> Code =&gt; <span class="st">"none"</span>; <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> t) =&gt; t; }
+
+<span class="kw">public sealed class</span> <span class="ty">PercentageDiscount</span>(<span class="kw">decimal</span> rate) : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public string</span> Code =&gt; <span class="st">"festive"</span>;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> t) =&gt; <span class="ty">Math</span>.Round(t * (1 - rate), 2);
+}
+
+<span class="kw">public sealed class</span> <span class="ty">FlatDiscount</span>(<span class="kw">decimal</span> off) : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public string</span> Code =&gt; <span class="st">"flat"</span>;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> t) =&gt; <span class="ty">Math</span>.Max(0m, t - off);     <span class="cm">// negative total kabhi nahi</span>
+}
+
+<span class="kw">public sealed class</span> <span class="ty">DiscountService</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IDiscountStrategy</span>&gt; all)
+{
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">IDiscountStrategy</span>&gt; _map =
+        all.ToDictionary(s =&gt; s.Code, <span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+
+    <span class="kw">public decimal</span> Final(<span class="kw">decimal</span> total, <span class="kw">string</span>? code) =&gt;
+        (_map.GetValueOrDefault(code ?? <span class="st">"none"</span>) ?? _map[<span class="st">"none"</span>]).Apply(total);
+}
+
+<span class="cm">// Program.cs</span>
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>, <span class="ty">NoDiscount</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>&gt;(<span class="kw">new</span> <span class="ty">PercentageDiscount</span>(0.20m));
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>&gt;(<span class="kw">new</span> <span class="ty">FlatDiscount</span>(150m));
+builder.Services.AddSingleton&lt;<span class="ty">DiscountService</span>&gt;();   <span class="cm">// sab stateless, singleton safe</span></code></pre></div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main pehle <code>IDiscountStrategy</code> interface banaunga jisme ek <code>Code</code> aur <code>Apply(total)</code> hai. Phir concrete strategies: <code>NoDiscount</code> jo Null Object fallback hai, <code>PercentageDiscount</code> aur <code>FlatDiscount</code>; flat wale mein <code>Math.Max(0, ...)</code> taaki total negative na ho, aur percentage mein rounding. Selection ke liye <code>DiscountService</code> constructor mein <code>IEnumerable&lt;IDiscountStrategy&gt;</code> leta hai aur case-insensitive dictionary banata hai; unknown ya null code pe <code>none</code> strategy lagti hai. Strategies stateless hain, isliye singleton safe hai. Tests mein check karunga: har strategy ka math, unknown code pe fallback, flat discount total se bada ho to 0, aur duplicate Code pe startup fail ho. Naya discount = nayi class + ek registration line, service untouched."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code likhte waqt <b>bolte raho</b>: edge cases (negative total, rounding, unknown code, duplicate key) khud bolo. Interviewer ko process aur sochne ka tarika chahiye, sirf compile hone wala code nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Runtime pe config ya feature flag se strategy kaise select karoge? Keyed services kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>appsettings mein key → keyed DI mein us key ki strategy. Compile time key = <code>[FromKeyedServices]</code>, runtime key = <code>GetRequiredKeyedService</code>.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>".NET 8 se main strategies ko keyed services ke saath register karta hoon, jaise <code>AddKeyedScoped&lt;IPriceStrategy, FestiveStrategy&gt;("festive")</code>. Agar consumer ko fixed strategy chahiye to constructor parameter pe <code>[FromKeyedServices("festive")]</code> lagata hoon. Agar key config ya request se aati hai, to ek chhota resolver ya factory registration banata hoon jo <code>IConfiguration</code> ya <code>IOptionsMonitor</code> se key padhe aur <code>GetRequiredKeyedService</code> se resolve kare. Do baatein dhyaan rakhta hoon: keyed keys case-sensitive hain to normalize karta hoon, aur startup pe config validate karta hoon taaki galat key production mein runtime pe na phate. Bina deploy switch chahiye to Azure App Configuration ke feature flags use karta hoon. <code>IServiceProvider</code> sirf resolver mein, har jagah nahi, warna service locator ban jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do scenarios (<b>compile-time key vs runtime key</b>) alag karke bolo, phir <b>case-sensitivity + validation</b> wala gotcha. Ye production experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. .NET framework mein Strategy pattern kahan use hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Jahan bhi "behaviour plug karo" wala parameter hai: <code>IComparer</code>, <code>IEqualityComparer</code>, <code>JsonNamingPolicy</code>, auth handlers, Polly strategies.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Framework mein kaafi jagah. <code>List.Sort</code> aur <code>SortedSet</code> ko <code>IComparer&lt;T&gt;</code> dete hain, sorting algorithm same rehta hai, comparison strategy badalti hai; <code>Dictionary</code> ko <code>StringComparer.OrdinalIgnoreCase</code> dena bhi equality strategy hai. <code>System.Text.Json</code> mein <code>JsonNamingPolicy</code>, jaise .NET 8 ka <code>SnakeCaseLower</code>, naming strategy hai. ASP.NET Core authentication mein har scheme, JWT, Cookie ya custom API key, ek <code>AuthenticationHandler</code> strategy hai jo scheme name se select hoti hai. Aur Polly v8 mein retry, timeout, circuit breaker ko literally 'resilience strategies' kehte hain, jinhe pipeline mein compose karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Kam se kam <b>teen examples</b> do aur ek ka "kya badalta hai, kya same rehta hai" samjhao. Polly mein naam hi "strategy" hai, ye line yaad rehti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Strategy vs Template Method: composition vs inheritance. Kab kaunsa?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Template Method = recipe fixed, sirf masala badlo (subclass). Strategy = poori recipe hi swap karo (alag object). "Favor composition over inheritance".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Template Method mein algorithm ka skeleton base class mein fixed hota hai aur subclasses kuch steps override karti hain, yaani variation inheritance se aur compile time pe decide hoti hai. .NET mein <code>BackgroundService</code> iska example hai jahan hum sirf <code>ExecuteAsync</code> override karte hain. Strategy mein poora algorithm ek alag object hai jo composition se inject hota hai, aur runtime pe swap ho sakta hai. Jab steps ka order fixed ho aur sirf chhote hisse badlein, aur code reuse chahiye, tab Template Method theek hai. Jab behaviour runtime pe badalna ho, ya combinations zyada hon jinse subclass explosion ho, tab Strategy, kyunki composition flexible hai aur testing aasaan."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>"Favor composition over inheritance"</b> (GoF ki line) quote karo aur ek-ek .NET example do. Balanced jawab: dono ki jagah hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">♟️ Strategy = <b>algorithms ki family</b>, common interface, runtime pe swap. Behavioral pattern.</li>
+      <li class="step">🧩 Participants: <b>Context</b> (has-a) · <b>IStrategy</b> · <b>ConcreteStrategies</b> · <b>Client</b> (chunta hai).</li>
+      <li class="step">📐 Principles: <b>OCP</b> (nayi class, context untouched), <b>SRP</b>, <b>DIP</b>, composition over inheritance.</li>
+      <li class="step">⚙️ Selection: <code>IEnumerable&lt;T&gt;</code> + dictionary, <code>CanHandle</code> resolver, .NET 8 <b>keyed services</b> (<code>[FromKeyedServices]</code>, <code>GetRequiredKeyedService</code>), config / feature flags.</li>
+      <li class="step">🪶 Chhoti strategy = <code>Func&lt;decimal, decimal&gt;</code>; dependencies / multiple methods = class.</li>
+      <li class="step">🆚 State = khud transition · Template Method = inheritance steps · Command = request as object · Factory = kaunsa object.</li>
+      <li class="step">🏛️ Framework: <code>IComparer&lt;T&gt;</code>, <code>JsonNamingPolicy</code>, auth scheme handlers, Polly resilience strategies.</li>
+      <li class="step">⚠️ Gotchas: single inject = last registered, singleton + mutable state = race, keyed keys case-sensitive, for-loop closure, 2 cases pe pattern = over-engineering.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="02-repository.html">◀ Pichhla: 🗄️ Repository</a>
+    <a href="04-singleton.html">Agla: ☝️ Singleton ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let stTimers = [];
+  const strategies = {
+    upi:    { name: 'UpiPayment',    icon: '📲', fee: 0,  cb: 0,  note: 'UPI: koi fee nahi' },
+    card:   { name: 'CardPayment',   icon: '💳', fee: 20, cb: 0,  note: 'Card: 2% gateway fee' },
+    wallet: { name: 'WalletPayment', icon: '👛', fee: 0,  cb: 50, note: 'Wallet: ₹50 cashback' }
+  };
+  function plugStrategy(key) {
+    const s = strategies[key], slot = document.getElementById('slot'), tot = document.getElementById('tot');
+    Object.keys(strategies).forEach(k => document.getElementById('s-' + k).classList.toggle('picked', k === key));
+    slot.classList.remove('plug'); void slot.offsetWidth; slot.classList.add('plug');
+    slot.textContent = s.icon + ' IPaymentStrategy = new ' + s.name + '()';
+    const total = 1000 + s.fee - s.cb;
+    document.getElementById('fee').textContent = 'Fee ₹' + s.fee;
+    document.getElementById('cb').textContent = 'Cashback ₹' + s.cb;
+    tot.textContent = 'Total ₹' + total;
+    tot.classList.remove('bump'); void tot.offsetWidth; tot.classList.add('bump');
+    stTimers.push(setTimeout(() => tot.classList.remove('bump'), 350));
+    document.getElementById('stLog').textContent = '🔌 Plugged: ' + s.name + '\n▶ checkout.CompleteAsync(1000) → strategy.PayAsync(1000)\n✅ ' + s.note + ' → Total ₹' + total + '\n// CheckoutService ka code: 0 line change';
+  }
+  function strategyDemo() {
+    stTimers.forEach(clearTimeout); stTimers = [];
+    ['upi', 'card', 'wallet'].forEach((k, i) => stTimers.push(setTimeout(() => plugStrategy(k), 200 + i * 1900)));
+  }
+
+  let selTimers = [];
+  function selectRun(method, keep) {
+    if (!keep) { selTimers.forEach(clearTimeout); selTimers = []; }
+    const keys = ['UPI', 'Card', 'Wallet'], log = document.getElementById('selLog');
+    keys.forEach(k => document.getElementById('r-' + k).classList.remove('scan', 'no', 'yes', 'err'));
+    log.textContent = '🔍 _map.TryGetValue("' + method + '", out var strategy)';
+    let found = false;
+    keys.forEach((k, i) => selTimers.push(setTimeout(() => {
+      if (found) return;
+      const el = document.getElementById('r-' + k);
+      if (k === method) { found = true; el.classList.add('yes'); log.textContent += '\n✅ Mil gayi: ' + k + 'Payment → strategy.PayAsync(amount) chala'; }
+      else { el.classList.add('no'); log.textContent += '\n   "' + k + '" ≠ "' + method + '"'; }
+    }, 300 + i * 550)));
+    if (!keys.includes(method)) selTimers.push(setTimeout(() => {
+      keys.forEach(k => document.getElementById('r-' + k).classList.add('err'));
+      log.textContent += '\n❌ NotSupportedException: Payment method \'' + method + '\' support nahi hai\n→ Naya method chahiye? Bas ek nayi class + AddScoped line.';
+    }, 300 + keys.length * 550));
+  }
+  function selectDemo() {
+    selTimers.forEach(clearTimeout); selTimers = [];
+    ['Wallet', 'Crypto'].forEach((m, i) => selTimers.push(setTimeout(() => selectRun(m, true), i * 3200)));
+  }
+
+  let kdTimers = [];
+  const kdStrats = {
+    none:    { cls: 'NoDiscountStrategy', fn: 'p => p',         calc: p => p },
+    festive: { cls: 'FestiveStrategy',    fn: 'p => p * 0.80m', calc: p => p * 0.8 },
+    premium: { cls: 'PremiumStrategy',    fn: 'p => p - 150m',  calc: p => p - 150 }
+  };
+  function kdClear() { kdTimers.forEach(clearTimeout); kdTimers = []; }
+  function kdRun(key, keep) {
+    if (!keep) kdClear();
+    const cfg = document.getElementById('kdCfg'), json = document.getElementById('kdJson'), log = document.getElementById('kdLog');
+    const bar = document.getElementById('kdBar'), price = document.getElementById('kdPrice');
+    if (!cfg) return;
+    const keys = Object.keys(kdStrats);
+    keys.forEach(k => document.getElementById('kd-' + k).classList.remove('yes', 'no'));
+    json.classList.remove('err', 'flash'); bar.classList.remove('err');
+    void json.offsetWidth; json.classList.add('flash');
+    cfg.textContent = '"' + key + '"';
+    bar.style.width = '100%'; price.textContent = '₹1000';
+    log.textContent = '📄 Pricing:DiscountStrategy = "' + key + '"\n🔍 sp.GetRequiredKeyedService<IPriceStrategy>("' + key + '")';
+    keys.forEach((k, i) => kdTimers.push(setTimeout(() => {
+      document.getElementById('kd-' + k).classList.add(k === key ? 'yes' : 'no');
+      log.textContent += '\n   key "' + k + '" ' + (k === key ? '== ✅' : '≠ "' + key + '"');
+    }, 600 + i * 380)));
+    kdTimers.push(setTimeout(() => {
+      const s = Object.prototype.hasOwnProperty.call(kdStrats, key) ? kdStrats[key] : null;
+      if (!s) {
+        json.classList.add('err'); bar.classList.add('err'); bar.style.width = '100%'; price.textContent = '💥 Error';
+        log.textContent += '\n❌ InvalidOperationException: No service for type IPriceStrategy (key "' + key + '")' +
+          '\n→ Keys case-sensitive hain! Fix: key.ToLowerInvariant(), startup validation ya fallback "none".';
+        return;
+      }
+      const final = s.calc(1000);
+      bar.style.width = (final / 10) + '%';
+      price.textContent = '₹' + final;
+      log.textContent += '\n✅ Resolve hua: ' + s.cls + '  (' + s.fn + ')\n💰 Apply(1000) → ₹' + final +
+        '\n// PricingService ka code: 0 line change, sirf appsettings badla';
+    }, 600 + keys.length * 380 + 200));
+  }
+  function keyedDiscountDemo() {
+    kdClear();
+    ['festive', 'premium', 'Festive'].forEach((k, i) => kdTimers.push(setTimeout(() => kdRun(k, true), i * 3400)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Strategy pattern kis category ka hai?", o: ["Creational", "Structural", "Behavioral", "Architectural"], a: 2, why: "Strategy algorithms / behaviour ko encapsulate karta hai, isliye Behavioral." },
+    { q: "Naya payment method add karne pe Strategy pattern mein kya karna padta hai?", o: ["Context class ka if/else badlo", "Nayi strategy class likho aur DI mein register karo", "Saari strategies edit karo", "Interface delete karo"], a: 1, why: "Yahi OCP hai: extension se naya behaviour, existing code modify nahi." },
+    { q: "Constructor mein IEnumerable&lt;IPaymentStrategy&gt; maangne pe DI kya deta hai?", o: ["Sirf pehli registration", "Sirf last registration", "Saari registered implementations", "Exception"], a: 2, why: "Single IPaymentStrategy maango to last registered milti hai; IEnumerable maango to sab." },
+    { q: "Factory aur Strategy ka sabse sahi fark kya hai?", o: ["Dono same hain", "Factory 'kaunsa object banaun', Strategy 'kaam kis algorithm se karun'", "Strategy object banata hai, Factory algorithm chalata hai", "Factory sirf static hoti hai"], a: 1, why: "Creational vs Behavioral. Aksar factory hi strategy select karti hai." },
+    { q: "Strategy aur State pattern ka sabse sahi fark kya hai?", o: ["Strategy creational hai, State behavioral", "Structure same; Strategy client/config chunta hai, State mein state objects khud transition karte hain", "State mein interface nahi hota", "Dono bilkul same hain, sirf naam alag"], a: 1, why: "Structure same, intent alag: Strategy = 'kaise karun', State = 'abhi kis haalat mein hoon'." },
+    { q: "for (var i = 1; i &lt;= 3; i++) rules.Add(p =&gt; p - i * 10); ke baad har rule(100m) ka output?", o: ["90 80 70", "60 60 60", "70 70 70", "Compile error"], a: 1, why: "for loop ka i ek hi shared variable hai; loop ke baad i = 4, to har lambda 100 - 40 = 60 deta hai. Fix: andar copy lo ya foreach use karo." }
+  ]);
+</script>
+</body>
+</html>

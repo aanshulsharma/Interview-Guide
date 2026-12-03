@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 Delegates | C# Delegates, Events &amp; Lambda</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  .remote { width: min(170px, 100%); padding: 14px; border-radius: 22px; background: #0b1120; border: 3px solid var(--orange); text-align: center; }
+  .remote .screen { font-family: Consolas, monospace; font-size: .8rem; background: #1c1917; color: var(--orange); padding: 6px; border-radius: 6px; margin-top: 6px; min-height: 2.4em; word-break: break-word; }
+  .remote.press { animation: press .35s; }
+  @keyframes press { 50% { transform: scale(.93); } }
+  .devices { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .dev { width: min(120px, 42vw); padding: 10px; border-radius: 12px; text-align: center; background: #0b1120; border: 2px solid #334155; opacity: .45; transition: opacity .3s, border-color .3s, box-shadow .3s, transform .3s; }
+  .dev .big { font-size: 2rem; display: block; }
+  .dev.target { opacity: 1; border-style: dashed; border-color: var(--orange); }
+  .dev.fire { opacity: 1; border-style: solid; border-color: var(--green); box-shadow: 0 0 22px var(--green); transform: scale(1.08); }
+  .beam { font-size: 1.6rem; transition: transform .3s; }
+  .beam.go { animation: beam .6s; }
+  @keyframes beam { 0% { transform: translateX(-10px); opacity: .2; } 100% { transform: translateX(10px); opacity: 1; } }
+  .ilist { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 48px; padding: 8px; border: 2px dashed #475569; border-radius: 10px; margin-top: 10px; }
+  .chip { padding: 6px 12px; border-radius: 20px; background: #431407; border: 2px solid var(--orange); font-family: Consolas, monospace; font-size: .85rem; animation: pop .4s cubic-bezier(.34,1.56,.64,1); transition: box-shadow .25s, background .25s; }
+  .chip.run { background: #14532d; border-color: var(--green); box-shadow: 0 0 16px var(--green); }
+  .chip.out { animation: out .4s forwards; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes out { to { transform: scale(0); opacity: 0; } }
+  .lbl2 { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 6px; }
+  .cb-row { margin: 8px 0; }
+  .cb-title { font-size: .82rem; color: var(--muted); margin-bottom: 4px; font-family: Consolas, monospace; word-break: break-word; }
+  .cb-lane { display: flex; flex-wrap: wrap; gap: 8px; min-height: 42px; padding: 6px; border: 2px dashed #475569; border-radius: 10px; }
+  .cb-chip { padding: 5px 11px; border-radius: 18px; background: #0b1120; border: 2px solid #475569; font-family: Consolas, monospace; font-size: .8rem; transition: background .3s, border-color .3s, box-shadow .3s, opacity .3s; }
+  .cb-chip.ok { background: #14532d; border-color: var(--green); box-shadow: 0 0 12px var(--green); }
+  .cb-chip.boom { background: #7f1d1d; border-color: var(--red); box-shadow: 0 0 14px var(--red); animation: cbShake .45s; }
+  .cb-chip.caught { background: #3b2f0b; border-color: var(--yellow); box-shadow: 0 0 12px var(--yellow); }
+  .cb-chip.skip { opacity: .35; text-decoration: line-through; }
+  @keyframes cbShake { 0%,100% { transform: translateX(0); } 25%,75% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎯 Delegates</h1>
+  <p>Topic 07 · Part 1 · "Method ko bhi variable mein rakh sakte ho"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-delegates.html" class="active">🎯 Delegates</a>
+    <a href="02-events.html">📢 Events</a>
+    <a href="03-lambda.html">➡️ Lambda</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Delegate kya hai?</h2>
+    <p class="step"><b>Delegate</b> ek <b>type</b> hai jo kisi <b>method ka reference</b> rakhta hai. Isse method ko variable mein store kar sakte ho, parameter mein pass kar sakte ho, aur baad mein call kar sakte ho.</p>
+    <p class="step">Isko <b>type-safe function pointer</b> bolte hain. "Type-safe" kyunki delegate sirf wahi method accept karega jiska <b>signature</b> (parameters + return type) match kare. Galat method diya to <b>compile error</b>.</p>
+    <p class="step">Andar se har delegate ek <b>class</b> hai jo <code>System.MulticastDelegate</code> se derive hoti hai. Wo do cheezein yaad rakhta hai: <code>Target</code> (kis object pe call karna hai) aur <code>Method</code> (kaunsa method).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: TV ka universal remote</b>Remote khud kuch nahi chalata. Wo bas <b>kisi device ki taraf point karta hai</b>. Aaj TV pe point kiya to TV on, kal AC pe kiya to AC on. Remote = <b>delegate</b>, devices = <b>methods</b>. Shart sirf ek: device ka "button layout" (signature) remote se match hona chahiye.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Visiting card</b>Aap kisi ko apna visiting card dete ho: "jab kaam ho, is number pe call karna". Aapne <b>khud ko</b> nahi diya, sirf <b>call karne ka tarika</b> diya. Delegate bhi method ka "visiting card" hai, jisse koi baad mein call back kar sake (callback).</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: Remote control delegate</h2>
+    <p class="step">Ek delegate variable <code>r</code> hai: <code>Action r;</code>. Neeche buttons se usko alag-alag methods pe point karo, phir <code>r()</code> se invoke karo.</p>
+    <div class="demo step" data-onshow="remoteDemo">
+      <span class="tag">ANIMATION · buttons dabao</span>
+      <div class="row">
+        <div class="remote" id="remote">📱 <b>Action r</b><div class="screen" id="rscreen">r = null</div></div>
+        <div class="beam" id="beam">〰️➡️</div>
+        <div class="devices">
+          <div class="dev" id="d-tv"><span class="big">📺</span>tv.TurnOn()</div>
+          <div class="dev" id="d-ac"><span class="big">❄️</span>ac.TurnOn()</div>
+          <div class="dev" id="d-light"><span class="big">💡</span>light.TurnOn()</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="pointTo('tv')">r = tv.TurnOn</button>
+        <button onclick="pointTo('ac')">r = ac.TurnOn</button>
+        <button onclick="pointTo('light')">r = light.TurnOn</button>
+        <button class="ok" onclick="invokeRemote()">▶ r()</button>
+        <button class="danger" onclick="pointTo(null)">r = null</button>
+        <button class="alt" onclick="remoteDemo()">↺ Auto replay</button>
+      </div>
+      <div class="log" id="rlog">// Remote ko kisi device pe point karo, phir r() dabao</div>
+    </div>
+    <p class="step">Dekha? <b>Calling code (<code>r()</code>) kabhi nahi badla</b>, sirf delegate jis method ko point kar raha tha wo badla. Yahi delegate ki power hai: <b>"kya chalana hai" runtime pe decide hota hai</b>.</p>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Custom delegate declare aur use karna</h2>
+    <p class="step">Teen steps: <b>declare</b> (type banao) → <b>instantiate</b> (method assign karo) → <b>invoke</b> (call karo).</p>
+<pre class="step"><code><span class="cm">// 1. Declare: ek naya delegate TYPE banaya (signature: decimal leta hai, decimal deta hai)</span>
+<span class="kw">public delegate decimal</span> <span class="ty">DiscountRule</span>(<span class="kw">decimal</span> amount);
+
+<span class="kw">public static class</span> <span class="ty">Discounts</span>
+{
+    <span class="kw">public static decimal</span> Festive(<span class="kw">decimal</span> a)  =&gt; a * 0.80m;   <span class="cm">// 20% off</span>
+    <span class="kw">public static decimal</span> Member(<span class="kw">decimal</span> a)   =&gt; a - 100;
+    <span class="kw">public static string</span>  Greet(<span class="kw">string</span> name) =&gt; <span class="st">$"Hi {name}"</span>;
+}
+
+<span class="cm">// 2. Instantiate: method ka reference delegate mein daala (method group conversion)</span>
+<span class="ty">DiscountRule</span> rule = Discounts.Festive;        <span class="cm">// purana tarika: new DiscountRule(Discounts.Festive)</span>
+
+<span class="cm">// 3. Invoke: normal method ki tarah call karo</span>
+<span class="kw">decimal</span> final1 = rule(1000);                    <span class="cm">// 800</span>
+<span class="kw">decimal</span> final2 = rule.Invoke(1000);             <span class="cm">// same cheez, explicit Invoke</span>
+
+rule = Discounts.Member;                         <span class="cm">// ab doosre method pe point karo</span>
+Console.WriteLine(rule(1000));                   <span class="cm">// 900</span>
+
+<span class="cm">// rule = Discounts.Greet;   ❌ compile error: signature match nahi karta (type-safe!)</span></code></pre>
+    <ul>
+      <li class="step"><code>delegate</code> keyword se ek <b>naya type</b> banta hai, variable nahi. Isliye usko class ki tarah namespace level pe declare kar sakte ho.</li>
+      <li class="step"><b>Static aur instance</b>, dono tarah ke methods assign ho sakte hain. Instance method ke case mein delegate us object ka reference bhi pakad ke rakhta hai (<code>Target</code>).</li>
+      <li class="step">Null delegate ko call kiya to <code>NullReferenceException</code>. Safe tarika: <code>rule?.Invoke(1000)</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Multicast delegate: ek call, kai methods</h2>
+    <p class="step">Ek delegate ek se zyada methods ko bhi hold kar sakta hai. Ye list <b>invocation list</b> kehlaati hai.</p>
+    <p class="step"><code>+=</code> se method list mein <b>add</b> hota hai, <code>-=</code> se <b>remove</b>. Invoke karne pe saare methods <b>usi order mein</b> chalte hain jisme add kiye the.</p>
+    <p class="step">Agar delegate kuch <b>return</b> karta hai, to tumhe sirf <b>last method ki return value</b> milti hai. Baaki ki values kho jaati hain!</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: WhatsApp broadcast list</b>Aapne broadcast list mein Mummy, Papa, Bhai add kiye (<code>+=</code>). Ek message bhejo, teeno ko jaata hai, order mein. Bhai ko hataya (<code>-=</code>), ab sirf do ko. Aur agar sab reply karein to screen pe sirf <b>last wala reply</b> dikhe, wahi multicast ka return value hai.</div>
+    <div class="demo step" data-onshow="multicastDemo">
+      <span class="tag">ANIMATION · invocation list</span>
+      <div class="center"><code>Func&lt;string, string&gt; notify;</code></div>
+      <div class="ilist" id="ilist"></div>
+      <div class="lbl2">⬆️ notify.GetInvocationList()</div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="mcAdd('SendEmail')">+= SendEmail</button>
+        <button onclick="mcAdd('SendSms')">+= SendSms</button>
+        <button onclick="mcAdd('WriteLog')">+= WriteLog</button>
+        <button class="danger" onclick="mcRemove('SendSms')">-= SendSms</button>
+        <button class="ok" onclick="mcInvoke()">▶ var r = notify("Order #42")</button>
+        <button class="alt" onclick="multicastDemo()">↺ Auto replay</button>
+      </div>
+      <div class="log" id="mlog">// += se methods jodo, phir invoke karo</div>
+    </div>
+<pre class="step"><code><span class="ty">Func</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt; notify = SendEmail;
+notify += SendSms;                     <span class="cm">// list: [SendEmail, SendSms]</span>
+notify += WriteLog;                    <span class="cm">// list: [SendEmail, SendSms, WriteLog]</span>
+notify -= SendSms;                     <span class="cm">// list: [SendEmail, WriteLog]</span>
+
+<span class="kw">string</span> result = notify(<span class="st">"Order #42"</span>);  <span class="cm">// dono chale, lekin result = sirf WriteLog ka return</span>
+
+<span class="cm">// Har method ka result chahiye? Invocation list pe khud loop karo</span>
+<span class="kw">foreach</span> (<span class="ty">Func</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt; f <span class="kw">in</span> notify.GetInvocationList())
+{
+    <span class="kw">try</span> { Console.WriteLine(f(<span class="st">"Order #42"</span>)); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { Console.WriteLine(<span class="st">$"Ek handler fail hua: {ex.Message}"</span>); }
+}</code></pre>
+    <ul>
+      <li class="step">Delegates <b>immutable</b> hote hain. <code>+=</code> purane delegate ko badalta nahi, <code>Delegate.Combine</code> se <b>naya delegate object</b> banata hai.</li>
+      <li class="step">Agar list ka koi method <b>exception</b> phenke, to baaki ke methods <b>chalenge hi nahi</b>. Isliye critical jagah pe <code>GetInvocationList()</code> + try/catch use karo.</li>
+      <li class="step">Jo method list mein hai hi nahi, uska <code>-=</code> karne pe koi error nahi aata, bas kuch nahi hota.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Built-in delegates: Func, Action, Predicate</h2>
+    <p class="step">Har baar apna <code>delegate</code> type declare karna zaroori nahi. .NET ne generic ready-made delegates diye hain, aur modern code mein <b>yahi sabse zyada use hote hain</b>.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Delegate</th><th>Return</th><th>Kab use karein</th><th>Example</th></tr>
+        <tr><td><code>Action</code>, <code>Action&lt;T1..T16&gt;</code></td><td><code>void</code></td><td>Sirf kaam karna hai, kuch wapas nahi chahiye</td><td><code>Action&lt;string&gt; log = Console.WriteLine;</code></td></tr>
+        <tr><td><code>Func&lt;T1..T16, TResult&gt;</code></td><td>Last type param (<code>TResult</code>)</td><td>Kuch calculate karke wapas dena hai</td><td><code>Func&lt;int, int, int&gt; add = (a, b) =&gt; a + b;</code></td></tr>
+        <tr><td><code>Predicate&lt;T&gt;</code></td><td><code>bool</code></td><td>Ek condition check (haan/na)</td><td><code>Predicate&lt;int&gt; isEven = n =&gt; n % 2 == 0;</code></td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="ty">Action</span> sayHi = () =&gt; Console.WriteLine(<span class="st">"Namaste!"</span>);          <span class="cm">// koi input nahi, koi output nahi</span>
+<span class="ty">Action</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; repeat = (s, n) =&gt; Console.WriteLine(<span class="kw">string</span>.Concat(Enumerable.Repeat(s, n)));
+
+<span class="ty">Func</span>&lt;<span class="kw">int</span>&gt; dice = () =&gt; Random.Shared.Next(1, 7);           <span class="cm">// sirf output</span>
+<span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; gst = (amt, rate) =&gt; amt * rate / 100; <span class="cm">// 2 input, LAST = output</span>
+
+<span class="ty">Predicate</span>&lt;<span class="kw">string</span>&gt; isEmpty = <span class="kw">string</span>.IsNullOrWhiteSpace;
+<span class="kw">var</span> names = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; { <span class="st">"Asha"</span>, <span class="st">""</span>, <span class="st">"Ravi"</span> };
+names.RemoveAll(isEmpty);                                     <span class="cm">// List.RemoveAll Predicate leta hai</span>
+
+<span class="cm">// LINQ ka Where Func&lt;T, bool&gt; leta hai, Predicate&lt;T&gt; nahi</span>
+<span class="kw">var</span> longNames = names.Where(n =&gt; n.Length &gt; 3);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ki trick</b><b>Action = Action lo, kuch wapas mat do</b> (void). <b>Func = Function, result deta hai</b> (last type = return). <b>Predicate = Prashn (sawaal)</b>, jawab sirf haan/na (bool).</div>
+    <div class="box warn step"><b class="lbl">⚠️ Dhyan do</b><code>Predicate&lt;int&gt;</code> aur <code>Func&lt;int, bool&gt;</code> ka signature same hai, lekin ye <b>alag types</b> hain. Ek ka variable seedha doosre mein assign nahi hoga. Delegate types mein naam matter karta hai, sirf shape nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Delegates as callbacks aur strategy</h2>
+    <p class="step"><b>Callback</b>: "Mera kaam khatam ho jaye to ye method chala dena." Method khud nahi jaanta ki baad mein kya hoga, caller decide karta hai.</p>
+    <p class="step"><b>Strategy</b>: algorithm ka ek hissa bahar se plug karo. Interface + class banane ki jagah ek <code>Func</code> pass kar do.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">PriceCalculator</span>
+{
+    <span class="cm">// Strategy: discount ka rule bahar se aayega</span>
+    <span class="kw">public decimal</span> Calculate(<span class="kw">decimal</span> price, <span class="ty">Func</span>&lt;<span class="kw">decimal</span>, <span class="kw">decimal</span>&gt; discount)
+        =&gt; discount(price);
+}
+
+<span class="kw">public class</span> <span class="ty">FileDownloader</span>
+{
+    <span class="cm">// Callback: progress batane ka kaam caller ka</span>
+    <span class="kw">public async</span> <span class="ty">Task</span> DownloadAsync(<span class="kw">string</span> url, <span class="ty">Action</span>&lt;<span class="kw">int</span>&gt;? onProgress = <span class="kw">null</span>)
+    {
+        <span class="kw">for</span> (<span class="kw">int</span> p = 0; p &lt;= 100; p += 25)
+        {
+            <span class="kw">await</span> <span class="ty">Task</span>.Delay(100);        <span class="cm">// asli download ki jagah</span>
+            onProgress?.Invoke(p);          <span class="cm">// caller ko batao</span>
+        }
+    }
+}
+
+<span class="kw">var</span> calc = <span class="kw">new</span> <span class="ty">PriceCalculator</span>();
+calc.Calculate(1000, p =&gt; p * 0.9m);       <span class="cm">// Diwali sale strategy</span>
+calc.Calculate(1000, p =&gt; p - 50);         <span class="cm">// coupon strategy</span>
+
+<span class="kw">await new</span> <span class="ty">FileDownloader</span>().DownloadAsync(<span class="st">"https://x.com/a.zip"</span>,
+    p =&gt; Console.WriteLine(<span class="st">$"{p}% ho gaya"</span>));</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kab interface, kab delegate?</b>Sirf <b>ek method</b> ka behaviour chahiye aur state nahi → <code>Func</code>/<code>Action</code>. Kai related methods, state, ya DI se register karna hai → <b>interface</b> (Strategy pattern ka class version).</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein (ASP.NET Core)</h2>
+    <p class="step">ASP.NET Core ki neev hi delegates pe hai. Har middleware ek <code>RequestDelegate</code> hai: <code>public delegate Task RequestDelegate(HttpContext context);</code></p>
+<pre class="step"><code><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+
+<span class="cm">// Options pattern: Configure ek Action&lt;T&gt; leta hai (callback jo options set karta hai)</span>
+builder.Services.Configure&lt;<span class="ty">SmtpOptions</span>&gt;(o =&gt; { o.Host = <span class="st">"smtp.mail.com"</span>; o.Port = 587; });
+
+<span class="cm">// HttpClient retry/config bhi Action&lt;HttpClient&gt; se</span>
+builder.Services.AddHttpClient(<span class="st">"payments"</span>, c =&gt; c.BaseAddress = <span class="kw">new</span> <span class="ty">Uri</span>(<span class="st">"https://pay.example.com"</span>));
+
+<span class="kw">var</span> app = builder.Build();
+
+<span class="cm">// Middleware: (context, next) ek delegate hai. next bhi ek delegate hai (agla middleware)</span>
+app.Use(<span class="kw">async</span> (context, next) =&gt;
+{
+    <span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+    <span class="kw">await</span> next(context);                         <span class="cm">// pipeline mein aage bhejo</span>
+    app.Logger.LogInformation(<span class="st">"{Path} took {Ms} ms"</span>, context.Request.Path, sw.ElapsedMilliseconds);
+});
+
+<span class="cm">// Minimal API endpoint handler bhi ek delegate hai</span>
+app.MapGet(<span class="st">"/health"</span>, () =&gt; <span class="ty">Results</span>.Ok(<span class="st">"Sab theek hai"</span>));
+app.Run();</code></pre>
+    <ul>
+      <li class="step"><b>Middleware pipeline</b> = delegates ki chain. Har middleware ko <code>next</code> milta hai, jo agle middleware ka delegate hai.</li>
+      <li class="step"><b>Options / DI config</b> (<code>Configure</code>, <code>AddHttpClient</code>, <code>AddDbContext(o =&gt; ...)</code>) sab <code>Action&lt;T&gt;</code> callbacks hain.</li>
+      <li class="step"><b>Factory delegates</b>: <code>services.AddScoped&lt;IRepo&gt;(sp =&gt; new Repo(...))</code> mein <code>Func&lt;IServiceProvider, T&gt;</code> pass hota hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ Null delegate ko seedha <code>handler()</code> call karna. Koi method assign nahi hua to crash. <code>handler?.Invoke()</code> use karo.</li>
+      <li class="step">❌ Multicast delegate se saare return values ki umeed rakhna. Sirf <b>last</b> wali milti hai.</li>
+      <li class="step">❌ Ye sochna ki ek handler fail hone ke baad baaki chalenge. Exception aate hi invocation <b>ruk jaata hai</b>.</li>
+      <li class="step">❌ <code>=</code> aur <code>+=</code> mein confusion. <code>notify = X;</code> poori list ko <b>replace</b> kar deta hai, pichle saare handlers gaye.</li>
+      <li class="step">❌ Har jagah naya custom <code>delegate</code> type banana jab <code>Func</code>/<code>Action</code> kaafi hai. Custom tab banao jab naam se meaning clear ho (jaise <code>RequestDelegate</code>) ya <code>ref</code>/<code>out</code> params chahiye.</li>
+      <li class="step">❌ Long-lived delegate mein instance method rakhna aur bhool jaana. Delegate <code>Target</code> object ko zinda rakhta hai (GC collect nahi karega).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Compiler delegate ke liye kya banata hai?</h2>
+    <p class="step">Jab aap ek line ka <code>delegate</code> declare karte ho, compiler peeche ek poori <b>sealed class</b> generate karta hai jo <code>System.MulticastDelegate</code> se derive hoti hai (aur wo <code>System.Delegate</code> se).</p>
+<pre class="step"><code><span class="cm">// Aap ye likhte ho:</span>
+<span class="kw">public delegate decimal</span> <span class="ty">DiscountRule</span>(<span class="kw">decimal</span> amount);
+
+<span class="cm">// Compiler (simplified) ye class banata hai:</span>
+<span class="kw">public sealed class</span> <span class="ty">DiscountRule</span> : System.<span class="ty">MulticastDelegate</span>
+{
+    <span class="kw">public</span> DiscountRule(<span class="kw">object</span>? target, <span class="ty">IntPtr</span> method);   <span class="cm">// Target object + method ka pointer</span>
+    <span class="kw">public virtual decimal</span> Invoke(<span class="kw">decimal</span> amount);          <span class="cm">// rule(1000) → rule.Invoke(1000)</span>
+    <span class="kw">public virtual</span> <span class="ty">IAsyncResult</span> BeginInvoke(<span class="kw">decimal</span> amount, <span class="ty">AsyncCallback</span>? cb, <span class="kw">object</span>? state);
+    <span class="kw">public virtual decimal</span> EndInvoke(<span class="ty">IAsyncResult</span> result);
+}</code></pre>
+    <ul>
+      <li class="step"><b>sealed</b> hai, isliye aap delegate type se inherit nahi kar sakte. Aur khud <code>class X : Delegate</code> likhna bhi allowed nahi (CS0644), ye sirf compiler kar sakta hai.</li>
+      <li class="step">Har delegate type <code>MulticastDelegate</code> se aata hai, matlab C# mein <b>har delegate multicast ho sakta hai</b>. "Single-cast" delegate alag cheez nahi hai.</li>
+      <li class="step">Delegate ek <b>reference type</b> hai: heap pe allocate hota hai, null ho sakta hai.</li>
+    </ul>
+<pre class="step"><code><span class="ty">DiscountRule</span> r1 = Discounts.Festive;                 <span class="cm">// static method</span>
+Console.WriteLine(r1.Target == <span class="kw">null</span>);                <span class="cm">// True: static method ka koi object nahi</span>
+Console.WriteLine(r1.Method.Name);                     <span class="cm">// Festive (MethodInfo milta hai)</span>
+
+<span class="kw">var</span> cart = <span class="kw">new</span> <span class="ty">Cart</span>();
+<span class="ty">Action</span> r2 = cart.Clear;                                <span class="cm">// instance method</span>
+Console.WriteLine(<span class="kw">ReferenceEquals</span>(r2.Target, cart));  <span class="cm">// True: delegate ne cart ko pakad rakha hai</span>
+
+<span class="cm">// ❌ .NET Core / .NET 5+ pe: PlatformNotSupportedException (runtime pe, compile ho jaata hai!)</span>
+<span class="cm">// r1.BeginInvoke(1000, null, null);</span>
+
+<span class="cm">// ✅ Modern tarika: Task-based async</span>
+<span class="kw">decimal</span> result = <span class="kw">await</span> <span class="ty">Task</span>.Run(() =&gt; r1(1000));</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Member</th><th>Kya karta hai</th><th>Interview point</th></tr>
+        <tr><td><code>Invoke(...)</code></td><td>Synchronous call. <code>d(x)</code> isi ka shortcut hai</td><td><code>d?.Invoke(x)</code> ke liye explicit Invoke chahiye</td></tr>
+        <tr><td><code>BeginInvoke</code> / <code>EndInvoke</code></td><td>Purana APM async pattern (.NET Framework)</td><td>.NET Core+ mein <code>PlatformNotSupportedException</code>. <code>Task.Run</code> use karo</td></tr>
+        <tr><td><code>Target</code></td><td>Instance method ka object (static ho to <code>null</code>)</td><td>Isi se memory leak hota hai: Target zinda rehta hai</td></tr>
+        <tr><td><code>Method</code></td><td><code>MethodInfo</code> (reflection info)</td><td>Lambda ka naam compiler-generated hota hai, jaise <code>&lt;Main&gt;b__0_0</code></td></tr>
+        <tr><td><code>GetInvocationList()</code></td><td>Multicast list ka <code>Delegate[]</code> copy</td><td>Har handler alag se call karna ho tab</td></tr>
+        <tr><td><code>DynamicInvoke(object[])</code></td><td>Late-bound (reflection) call</td><td>Slow + boxing. Typed cast karke call karo</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Immutability, thread-safety aur exception chain</h2>
+    <p class="step">Delegate object <b>kabhi badalta nahi</b>. <code>a += B</code> asal mein <code>a = (Action)Delegate.Combine(a, B)</code> hai: ek <b>naya</b> delegate banta hai aur variable usko point karne lagta hai.</p>
+<pre class="step"><code><span class="ty">Action</span> a = A;
+<span class="ty">Action</span> before = a;          <span class="cm">// same object ka doosra reference</span>
+a += B;                      <span class="cm">// Delegate.Combine → NAYA object, 'before' purane ko hi point karta hai</span>
+
+Console.WriteLine(<span class="kw">ReferenceEquals</span>(a, before));  <span class="cm">// False</span>
+before();                    <span class="cm">// sirf A chalega</span>
+a();                         <span class="cm">// A, B</span>
+
+a -= A; a -= B;              <span class="cm">// list khaali ho gayi to result null hota hai (empty delegate nahi)</span>
+Console.WriteLine(a == <span class="kw">null</span>); <span class="cm">// True</span></code></pre>
+    <p class="step"><b>Thread-safety ka twist:</b> delegate object immutable hai, lekin <b>field pe <code>+=</code> atomic nahi</b> hai. Ye read → combine → write teen steps hain. Do threads ek saath <code>+=</code> karein to ek handler kho sakta hai.</p>
+    <p class="step">Field-like <code>event</code> ke liye compiler add/remove mein <code>Interlocked.CompareExchange</code> loop daalta hai, isliye <b>event ka += thread-safe hai</b>, plain delegate field ka nahi. Plain field ke liye khud yahi pattern likho:</p>
+<pre class="step"><code><span class="kw">private</span> <span class="ty">Action</span>? _handlers;
+
+<span class="kw">public void</span> AddHandlerSafe(<span class="ty">Action</span> h)
+{
+    <span class="ty">Action</span>? current, updated;
+    <span class="kw">do</span>
+    {
+        current = _handlers;                                    <span class="cm">// 1. abhi ki value padho</span>
+        updated = (<span class="ty">Action</span>?)<span class="ty">Delegate</span>.Combine(current, h);         <span class="cm">// 2. naya delegate banao</span>
+    } <span class="cm">// 3. agar beech mein kisi ne nahi badla to likh do, warna retry</span>
+    <span class="kw">while</span> (<span class="ty">Interlocked</span>.CompareExchange(<span class="kw">ref</span> _handlers, updated, current) != current);
+}</code></pre>
+    <h3 class="step">💥 Multicast chain mein exception</h3>
+    <p class="step">Normal invoke mein handlers ek <code>for</code> loop ki tarah chalte hain. Kisi ek ne exception phenka to loop <b>wahin toot jaata hai</b>, aage wale handlers chalte hi nahi. Animation dekho:</p>
+    <div class="demo step" data-onshow="chainBreakDemo">
+      <span class="tag">ANIMATION · exception in invocation list</span>
+      <div class="cb-row"><div class="cb-title">❌ onOrder(order); &nbsp;(seedha invoke)</div><div class="cb-lane" id="cbA"></div></div>
+      <div class="cb-row"><div class="cb-title">✅ foreach (var d in onOrder.GetInvocationList()) try { ... }</div><div class="cb-lane" id="cbB"></div></div>
+      <div class="center" style="margin-top:8px"><button class="alt" onclick="chainBreakDemo()">↺ Replay</button></div>
+      <div class="log" id="cblog">// Dekho SendEmail fail hone pe UpdateCache ka kya hota hai</div>
+    </div>
+<pre class="step"><code><span class="kw">var</span> results = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">bool</span>&gt;();
+<span class="kw">var</span> errors  = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Exception</span>&gt;();
+
+<span class="kw">foreach</span> (<span class="ty">Delegate</span> d <span class="kw">in</span> validators.GetInvocationList())
+{
+    <span class="kw">var</span> v = (<span class="ty">Func</span>&lt;<span class="ty">Order</span>, <span class="kw">bool</span>&gt;)d;            <span class="cm">// typed cast (DynamicInvoke se kahin fast)</span>
+    <span class="kw">try</span>   { results.Add(v(order)); }             <span class="cm">// HAR validator ka result mila, sirf last ka nahi</span>
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { errors.Add(ex); }     <span class="cm">// ek fail hua, baaki chalte rahenge</span>
+}
+<span class="kw">if</span> (errors.Count &gt; 0) <span class="kw">throw new</span> <span class="ty">AggregateException</span>(errors);
+<span class="kw">bool</span> allValid = results.All(r =&gt; r);
+
+<span class="cm">// .NET 9+: allocation-free tarika (array copy nahi banta)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> v <span class="kw">in</span> <span class="ty">Delegate</span>.EnumerateInvocationList(validators)) { <span class="cm">/* v already typed hai */</span> }</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b><code>GetInvocationList()</code> teen kaam ka hai: (1) <b>har handler ka return value</b> lena, (2) <b>har handler ka exception alag</b> handle karna, (3) handlers ko <b>parallel ya timeout</b> ke saath chalana.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Method group conversion aur variance</h2>
+    <p class="step"><b>Method group conversion</b>: method ka naam bina <code>()</code> ke likho, compiler khud <code>new Func&lt;...&gt;(Method)</code> bana deta hai (C# 2 se). Overloads ho to compiler delegate ke signature se sahi overload chunta hai.</p>
+    <p class="step"><b>Variance</b>: delegate ko method ka signature <b>exactly</b> match karna zaroori nahi, "compatible" kaafi hai (sirf reference types ke liye):</p>
+    <ul>
+      <li class="step"><b>Covariance (return type)</b>: method zyada specific type return kare (<code>string</code>), delegate kam specific maange (<code>object</code>) → ✅. Generic mein <code>out</code> keyword: <code>Func&lt;out TResult&gt;</code>.</li>
+      <li class="step"><b>Contravariance (parameter)</b>: method zyada general type le (<code>object</code>), delegate specific de (<code>string</code>) → ✅. Generic mein <code>in</code> keyword: <code>Action&lt;in T&gt;</code>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">static string</span> GetName() =&gt; <span class="st">"Asha"</span>;
+<span class="kw">static void</span> PrintAny(<span class="kw">object</span> o) =&gt; Console.WriteLine(o);
+
+<span class="ty">Func</span>&lt;<span class="kw">string</span>&gt; f1 = GetName;            <span class="cm">// method group conversion</span>
+<span class="ty">Func</span>&lt;<span class="kw">object</span>&gt; f2 = GetName;            <span class="cm">// ✅ covariance: string IS-A object</span>
+<span class="ty">Action</span>&lt;<span class="kw">string</span>&gt; a1 = PrintAny;         <span class="cm">// ✅ contravariance: jo object le sakta hai, string bhi le lega</span>
+
+<span class="cm">// Generic delegate variance (delegate se delegate)</span>
+<span class="ty">Func</span>&lt;<span class="kw">string</span>&gt; fs = () =&gt; <span class="st">"hi"</span>;
+<span class="ty">Func</span>&lt;<span class="kw">object</span>&gt; fo = fs;                 <span class="cm">// ✅ out T</span>
+<span class="ty">Action</span>&lt;<span class="kw">object</span>&gt; ao = o =&gt; Console.WriteLine(o);
+<span class="ty">Action</span>&lt;<span class="kw">string</span>&gt; asr = ao;              <span class="cm">// ✅ in T</span>
+
+<span class="cm">// ❌ Value types pe variance nahi (int → object ke liye boxing chahiye)</span>
+<span class="cm">// Func&lt;int&gt; fi = () =&gt; 5;  Func&lt;object&gt; fx = fi;   // CS0029</span>
+
+<span class="cm">// ❌ Same signature, alag delegate types: seedha assign nahi</span>
+<span class="ty">Predicate</span>&lt;<span class="kw">int</span>&gt; p = n =&gt; n &gt; 0;
+<span class="cm">// Func&lt;int, bool&gt; bad = p;                        // CS0029</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>, <span class="kw">bool</span>&gt; ok = p.Invoke;                  <span class="cm">// ✅ method group trick</span>
+
+<span class="cm">// Apne generic delegate pe variance declare karo</span>
+<span class="kw">public delegate</span> TOut <span class="ty">Mapper</span>&lt;<span class="kw">in</span> TIn, <span class="kw">out</span> TOut&gt;(TIn input);</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Courier wala</b>Aapko "koi bhi parcel" (object) chahiye tha, courier ne "kitaab" (string) di → chalega (covariance). Aapko "kitaab utha ke le jaane wala" chahiye, mila "koi bhi saamaan utha lene wala" (object param) → wo kitaab bhi utha lega (contravariance).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Anonymous methods, ref/out aur delegate equality</h2>
+    <h3 class="step">📜 C# 1 → 2 → 3 ka safar</h3>
+<pre class="step"><code><span class="cm">// C# 1.0: sirf named method, aur 'new' zaroori</span>
+button.Click += <span class="kw">new</span> <span class="ty">EventHandler</span>(OnClick);
+
+<span class="cm">// C# 2.0: anonymous method ('delegate' keyword) + method group conversion</span>
+button.Click += OnClick;
+button.Click += <span class="kw">delegate</span> (<span class="kw">object</span>? s, <span class="ty">EventArgs</span> e) { Console.WriteLine(<span class="st">"Clicked"</span>); };
+button.Click += <span class="kw">delegate</span> { Console.WriteLine(<span class="st">"Params skip!"</span>); };   <span class="cm">// parameter list skip: sirf anonymous method mein</span>
+
+<span class="cm">// C# 3.0: lambda (type inference + expression trees)</span>
+button.Click += (s, e) =&gt; Console.WriteLine(<span class="st">"Clicked"</span>);</code></pre>
+    <h3 class="step">🔧 Func/Action mein ref/out kyun nahi? → Custom delegate</h3>
+    <p class="step">Generic type arguments mein <code>ref</code>, <code>out</code>, <code>in</code> modifiers nahi lag sakte. <code>Func&lt;string, out int, bool&gt;</code> likhna impossible hai. Aise signatures (jaise <code>TryParse</code>) ke liye <b>custom delegate</b> banao:</p>
+<pre class="step"><code><span class="kw">public delegate bool</span> <span class="ty">TryParser</span>&lt;T&gt;(<span class="kw">string</span> input, <span class="kw">out</span> T value);
+
+<span class="ty">TryParser</span>&lt;<span class="kw">int</span>&gt; parse = <span class="kw">int</span>.TryParse;                <span class="cm">// ✅ overload signature se chuna gaya</span>
+<span class="kw">if</span> (parse(<span class="st">"42"</span>, <span class="kw">out var</span> n)) Console.WriteLine(n);   <span class="cm">// 42</span>
+
+<span class="cm">// Custom delegate ke aur reasons: meaningful naam (RequestDelegate), params array,</span>
+<span class="cm">// optional parameters, ya 16 se zyada parameters</span>
+<span class="kw">public delegate void</span> <span class="ty">Logger</span>(<span class="kw">string</span> format, <span class="kw">params object</span>[] args);</code></pre>
+    <p class="step">Note: C# 13 / .NET 9 se <code>Func</code>/<code>Action</code> ke type params pe <code>allows ref struct</code> laga hai, to <code>Span&lt;T&gt;</code> jaise ref struct types as generic args chal sakte hain. Lekin <code>ref</code>/<code>out</code> modifiers ab bhi custom delegate se hi.</p>
+    <h3 class="step">⚖️ Delegate equality</h3>
+<pre class="step"><code><span class="kw">var</span> svc = <span class="kw">new</span> <span class="ty">PingService</span>();
+<span class="ty">Action</span> m1 = svc.Ping;
+<span class="ty">Action</span> m2 = svc.Ping;
+Console.WriteLine(m1 == m2);                  <span class="cm">// True: same Target + same Method</span>
+Console.WriteLine(<span class="kw">ReferenceEquals</span>(m1, m2));   <span class="cm">// False: do alag objects</span>
+
+<span class="ty">Action</span> l1 = () =&gt; Console.Write(<span class="st">"x"</span>);
+<span class="ty">Action</span> l2 = () =&gt; Console.Write(<span class="st">"x"</span>);
+Console.WriteLine(l1 == l2);                  <span class="cm">// False: compiler ne 2 alag hidden methods banaye</span></code></pre>
+    <p class="step">Isi equality rule se <code>-=</code> kaam karta hai: <code>-= svc.Ping</code> chalega (equal delegate mil gaya), lekin <code>-= () =&gt; ...</code> naya lambda kabhi match nahi karega. Multicast delegates tab equal hain jab invocation list <b>same order</b> mein same ho.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Delegate vs interface aur performance</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Delegate (<code>Func</code>/<code>Action</code>)</th><th>Single-method interface</th></tr>
+        <tr><td>Kitne methods</td><td>Ek</td><td>Ek ya zyada (baad mein badh sakte hain)</td></tr>
+        <tr><td>Inline likhna</td><td>✅ lambda se turant</td><td>❌ class banani padegi</td></tr>
+        <tr><td>State</td><td>Closure se (implicit)</td><td>Fields mein (explicit, clear)</td></tr>
+        <tr><td>DI register / mock</td><td>Possible, par awkward</td><td>✅ natural (<code>AddScoped&lt;IRule, Rule&gt;</code>, Moq)</td></tr>
+        <tr><td>Multicast</td><td>✅ built-in</td><td>❌ khud list rakho</td></tr>
+        <tr><td>Discoverability / naam</td><td><code>Func&lt;decimal, decimal&gt;</code> kuch nahi batata</td><td><code>IDiscountRule</code> self-documenting</td></tr>
+        <tr><td>Example</td><td>LINQ, callbacks, Options</td><td><code>IComparer&lt;T&gt;</code>, <code>IPaymentGateway</code></td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Performance ki asli baat:</b> delegate call lagbhag virtual call jitna sasta hai. Asli cost <b>allocation</b> ki hai: har delegate ek heap object hai, aur capturing lambda ke saath ek closure object bhi.</p>
+<pre class="step"><code><span class="cm">// 1. Non-capturing lambda: compiler static field mein CACHE karta hai → pehli baar hi allocation</span>
+orders.Where(o =&gt; o.Total &gt; 500);
+
+<span class="cm">// 2. Capturing lambda: HAR baar closure + delegate allocate (enclosing method jitni baar chale)</span>
+<span class="kw">decimal</span> limit = GetLimit();
+orders.Where(o =&gt; o.Total &gt; limit);
+
+<span class="cm">// 3. Hot path: delegate ek baar banao, field mein rakho</span>
+<span class="kw">private static readonly</span> <span class="ty">Func</span>&lt;<span class="ty">Order</span>, <span class="kw">bool</span>&gt; IsPaid = <span class="kw">static</span> o =&gt; o.Status == <span class="ty">OrderStatus</span>.Paid;
+
+<span class="cm">// 4. Instance method group: har conversion = naya delegate. (Static method group C# 11 se cached)</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) Run(<span class="kw">this</span>.Handle);   <span class="cm">// ❌ 1000 allocations</span>
+<span class="ty">Action</span> h = <span class="kw">this</span>.Handle;                              <span class="cm">// ✅ ek baar banao</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) Run(h);</code></pre>
+    <ul>
+      <li class="step">JIT delegate call ko normally <b>inline nahi</b> kar paata (.NET 8 ka Dynamic PGO kuch cases mein guarded devirtualization karta hai). Ultra-hot loops mein direct call ya generic struct pattern fast hai.</li>
+      <li class="step"><code>DynamicInvoke</code> reflection jaisa slow hai, avoid karo. Typed cast karke <code>Invoke</code> karo.</li>
+      <li class="step">Measure karo, guess mat karo: <b>BenchmarkDotNet</b> ke <code>[MemoryDiagnoser]</code> se allocations dikhte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: ASP.NET Core pipeline delegates se kaise banti hai</h2>
+    <p class="step">ASP.NET Core ka poora request pipeline ek hi delegate type pe khada hai: <code>RequestDelegate</code>. Har middleware asal mein ek <code>Func&lt;RequestDelegate, RequestDelegate&gt;</code> hai: "agla (next) do, main tumhe naya wrapped delegate deta hoon".</p>
+<pre class="step"><code><span class="kw">public delegate</span> <span class="ty">Task</span> <span class="ty">RequestDelegate</span>(<span class="ty">HttpContext</span> context);
+
+<span class="cm">// app.Use(...) andar se ye list bharta hai (ApplicationBuilder ka simplified version)</span>
+<span class="kw">var</span> components = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Func</span>&lt;<span class="ty">RequestDelegate</span>, <span class="ty">RequestDelegate</span>&gt;&gt;();
+components.Add(next =&gt; <span class="kw">async</span> ctx =&gt; { Console.WriteLine(<span class="st">"A in"</span>); <span class="kw">await</span> next(ctx); Console.WriteLine(<span class="st">"A out"</span>); });
+components.Add(next =&gt; <span class="kw">async</span> ctx =&gt; { Console.WriteLine(<span class="st">"B in"</span>); <span class="kw">await</span> next(ctx); Console.WriteLine(<span class="st">"B out"</span>); });
+
+<span class="cm">// Build(): aakhir mein 404 wala terminal, phir ULTE order mein wrap karo</span>
+<span class="ty">RequestDelegate</span> app = ctx =&gt; { ctx.Response.StatusCode = 404; <span class="kw">return</span> <span class="ty">Task</span>.CompletedTask; };
+<span class="kw">for</span> (<span class="kw">int</span> i = components.Count - 1; i &gt;= 0; i--)
+    app = components[i](app);                  <span class="cm">// A(B(404))</span>
+
+<span class="kw">await</span> app(httpContext);                         <span class="cm">// A in → B in → 404 → B out → A out</span></code></pre>
+    <p class="step">Isiliye middleware ka <b>order matter karta hai</b>: jo pehle register hua, wo sabse bahar wala wrapper hai (pehle chalta hai, sabse baad mein khatam hota hai). <code>next</code> call na karo to pipeline <b>short-circuit</b> ho jaati hai.</p>
+<pre class="step"><code><span class="cm">// Minimal API handler: aapka lambda → framework usko RequestDelegate mein convert karta hai</span>
+app.MapGet(<span class="st">"/users/{id}"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">IUserRepo</span> repo, <span class="ty">CancellationToken</span> ct) =&gt;
+    <span class="kw">await</span> repo.FindAsync(id, ct) <span class="kw">is</span> { } u ? <span class="ty">Results</span>.Ok(u) : <span class="ty">Results</span>.NotFound())
+   .AddEndpointFilter(<span class="kw">async</span> (efCtx, next) =&gt;          <span class="cm">// EndpointFilterDelegate: ye bhi delegate chain</span>
+   {
+       <span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+       <span class="kw">var</span> res = <span class="kw">await</span> next(efCtx);
+       Console.WriteLine(<span class="st">$"Handler: {sw.ElapsedMilliseconds} ms"</span>);
+       <span class="kw">return</span> res;
+   });</code></pre>
+    <ul>
+      <li class="step"><code>RequestDelegateFactory</code> runtime pe aapke lambda ke parameters dekh ke binding code banata hai: <code>id</code> route se, <code>IUserRepo</code> DI se, <code>CancellationToken</code> request se.</li>
+      <li class="step">.NET 8 ka <b>Request Delegate Generator</b> (source generator) yahi kaam <b>compile time</b> pe karta hai, jo Native AOT ke liye zaroori hai (reflection nahi).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo. Interviewer aise hi snippets dikhata hai.</p>
+    <div class="step"><pre><code><span class="ty">Func</span>&lt;<span class="kw">int</span>&gt; f = () =&gt; 1;
+f += () =&gt; 2;
+f += () =&gt; 3;
+Console.WriteLine(f());</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>3</b>. Teeno lambdas chale, lekin multicast delegate sirf <b>last</b> handler ki return value deta hai. Sab chahiye to <code>GetInvocationList()</code>.</div></details></div>
+    <div class="step"><pre><code><span class="ty">Action</span> a = () =&gt; Console.Write(<span class="st">"A "</span>);
+<span class="ty">Action</span> b = a;
+a += () =&gt; Console.Write(<span class="st">"B "</span>);
+b();</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A</b> (sirf). Delegates immutable hain: <code>+=</code> ne naya object banake <code>a</code> mein rakha. <code>b</code> abhi bhi purane (sirf A wale) delegate ko point kar raha hai.</div></details></div>
+    <div class="step"><pre><code><span class="kw">static void</span> A() =&gt; Console.Write(<span class="st">"A "</span>);
+<span class="kw">static void</span> B() =&gt; Console.Write(<span class="st">"B "</span>);
+
+<span class="ty">Action</span> x = A;
+x += B;
+x += A;
+x -= A;
+x();</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A B</b>. List thi <code>[A, B, A]</code>. <code>-=</code> (<code>Delegate.Remove</code>) <b>last occurrence</b> hataata hai, to bacha <code>[A, B]</code>.</div></details></div>
+    <div class="step"><pre><code><span class="ty">Action</span> a = () =&gt; Console.Write(<span class="st">"1 "</span>);
+a += () =&gt; <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>();
+a += () =&gt; Console.Write(<span class="st">"3 "</span>);
+<span class="kw">try</span> { a(); } <span class="kw">catch</span> { Console.Write(<span class="st">"caught"</span>); }</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1 caught</b>. Doosre handler ne exception phenka, chain wahin ruk gayi. Teesra handler (<code>3</code>) <b>kabhi nahi chala</b>. Fix: <code>GetInvocationList()</code> + per-handler try/catch.</div></details></div>
+    <div class="step"><pre><code><span class="kw">var</span> s = <span class="kw">new</span> <span class="ty">Svc</span>();
+<span class="ty">Action</span> m1 = s.Run, m2 = s.Run;
+<span class="ty">Action</span> l1 = () =&gt; s.Run(), l2 = () =&gt; s.Run();
+Console.WriteLine(<span class="st">$"{m1 == m2} {l1 == l2}"</span>);</code></pre><details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True False</b>. Method group delegates same <code>Target</code> + same <code>Method</code> pe point karte hain, to equal. Do lambdas compiler ke liye do <b>alag hidden methods</b> hain, to kabhi equal nahi. Isi liye event se naye lambda ka <code>-=</code> fail hota hai.</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Delegate value type hai ya reference type?</b><br>→ Reference type (sealed class). Heap pe banta hai, null ho sakta hai.</li>
+      <li class="step"><b>Kya delegate se inherit kar sakte ho?</b><br>→ Nahi. Generated class sealed hai, aur <code>class X : Delegate</code> likhna CS0644 error deta hai.</li>
+      <li class="step"><b><code>d()</code> aur <code>d.Invoke()</code> mein fark?</b><br>→ Koi nahi, compiler <code>d()</code> ko <code>Invoke</code> mein badalta hai. Null-safe call ke liye <code>d?.Invoke()</code> likhna padta hai.</li>
+      <li class="step"><b>.NET 8 mein <code>BeginInvoke</code> chalega?</b><br>→ Compile ho jaayega, lekin runtime pe <code>PlatformNotSupportedException</code>. <code>Task.Run(() =&gt; d())</code> use karo.</li>
+      <li class="step"><b>Delegate generic ho sakta hai?</b><br>→ Haan: <code>delegate T Transformer&lt;T&gt;(T x);</code>, aur <code>in</code>/<code>out</code> variance bhi declare kar sakte ho.</li>
+      <li class="step"><b>Func ke max kitne parameters?</b><br>→ 16 input + 1 return (<code>Func&lt;T1..T16, TResult&gt;</code>). Zyada chahiye to custom delegate ya parameter object.</li>
+      <li class="step"><b>List mein na ho aise method ka <code>-=</code>?</b><br>→ Koi error nahi, no-op. Aur last handler hatne pe delegate <code>null</code> ho jaata hai.</li>
+      <li class="step"><b><code>DynamicInvoke</code> kab?</b><br>→ Jab compile time pe delegate type pata hi na ho (plugin/reflection). Warna avoid: slow, boxing, exceptions <code>TargetInvocationException</code> mein wrap hote hain.</li>
+      <li class="step"><b>Delegate ke through private method call ho sakta hai?</b><br>→ Haan. Class khud apna private method delegate mein de de, to bahar wala use call kar sakta hai. Access check delegate <b>banate waqt</b> hota hai, call ke waqt nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Delegate kya hai? Simple example ke saath batao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Remote control wali analogy + "type-safe function pointer" + ek real use (callback ya middleware). Bas.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Delegate ek type hai jo method ka reference hold karta hai, isliye isko type-safe function pointer bolte hain. Iske through hum method ko variable mein store kar sakte hain, parameter mein pass kar sakte hain aur baad mein invoke kar sakte hain. Type-safe isliye kyunki sirf matching signature wala method assign ho sakta hai, warna compile error aata hai. Real life mein callbacks, LINQ ke <code>Where</code>/<code>Select</code>, aur ASP.NET Core ka middleware pipeline, jo <code>RequestDelegate</code> pe based hai, sab delegates hi hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition ke baad turant <b>ASP.NET Core ka example</b> do. Isse lagta hai aapne sirf padha nahi, use bhi kiya hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Multicast delegate kya hai? Return value ka kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>WhatsApp broadcast: sabko message jaata hai, lekin reply sirf last wala dikhta hai. Aur ek fail hua to baaki ruk jaate hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Multicast delegate ek se zyada methods ko hold karta hai, jinki list ko invocation list kehte hain. <code>+=</code> se method add hota hai aur <code>-=</code> se remove, aur invoke karne pe sab usi order mein chalte hain. Agar delegate ka return type void nahi hai, to sirf last method ki return value milti hai. Aur agar beech mein koi method exception throw kare, to baaki methods execute nahi hote. Isliye agar saare results chahiye ya har handler ko isolate karna hai, to <code>GetInvocationList()</code> pe loop karke try/catch ke saath call karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do "gotchas" (last return value + exception stops chain) bolna senior-level depth dikhata hai. Ek line mein solution bhi do.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Func, Action aur Predicate mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Action = void. Func = result deta hai (last generic param). Predicate = bool, ek input.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teeno built-in generic delegates hain, taaki hume har baar custom delegate declare na karna pade. <code>Action</code> ka return type void hota hai aur ye 0 se 16 parameters le sakta hai. <code>Func</code> hamesha kuch return karta hai, aur uska last type parameter return type hota hai, jaise <code>Func&lt;int, int, string&gt;</code> do int leta hai aur string deta hai. <code>Predicate&lt;T&gt;</code> ek input leke bool return karta hai, jo <code>List.Find</code> ya <code>RemoveAll</code> mein use hota hai. LINQ mein condition ke liye <code>Func&lt;T, bool&gt;</code> use hota hai, Predicate nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line (LINQ uses <code>Func&lt;T,bool&gt;</code>) bonus point hai. Ek chhota code example bol do: <code>Func&lt;int,int&gt; square = x =&gt; x * x;</code></div>
+    </details>
+
+    <details class="step"><summary>Q4. Delegate aur interface mein kab kya choose karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek kaam (single method) → delegate. Poora role (kai methods, state, DI) → interface.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Agar mujhe sirf ek chhota behaviour inject karna hai, jaise discount rule ya progress callback, to main <code>Func</code> ya <code>Action</code> use karta hoon, kyunki wo lightweight hai aur caller lambda se inline de sakta hai. Lekin agar behaviour mein multiple related methods hain, state hai, ya mujhe use DI container mein register karke mock karna hai, to interface better hai, jaise <code>IPaymentGateway</code>. Basically delegate single-method strategy hai, interface poora contract."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Trade-off based answer do ("depends on..."), aur dono ka ek-ek example. Interviewer ko decision-making dikhna chahiye.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Delegate andar se kya hota hai? Kya ye immutable hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Compiler ek sealed class banata hai jo <code>MulticastDelegate</code> se aati hai. <code>+=</code> naya object banata hai, purana nahi badalta.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab hum <code>delegate</code> declare karte hain, compiler ek sealed class generate karta hai jo <code>System.MulticastDelegate</code> se derive hoti hai, aur usme <code>Invoke</code> method hota hai (<code>BeginInvoke</code>/<code>EndInvoke</code> bhi generate hote hain, lekin .NET Core/.NET 5+ mein supported nahi hain, async ke liye <code>Task</code> use karte hain). Har delegate instance <code>Target</code> object aur <code>Method</code> info rakhta hai. Delegates immutable hain: <code>+=</code> internally <code>Delegate.Combine</code> call karke ek naya delegate instance return karta hai. Isi wajah se invoke karne se pehle local copy lena thread-safe hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Immutability ko thread-safety se jodo. Ye seedha events wale "<code>?.Invoke</code> kyun safe hai" sawaal ka bridge ban jaata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Real project mein delegates kahan use kiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Middleware, Options pattern, factory registration, retry helper. Ek concrete story ready rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Humare Web API mein ek custom middleware tha jo <code>app.Use(async (context, next) =&gt; ...)</code> se request timing aur correlation ID log karta tha, wo delegate-based hi hai. Ek generic retry helper banaya tha <code>ExecuteWithRetryAsync(Func&lt;Task&lt;T&gt;&gt; action, int retries)</code>, jisme koi bhi DB ya HTTP call pass kar sakte the. Isse retry logic ek jagah aa gaya aur 10-12 jagah ka duplicate code hat gaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>STAR</b> format use karo aur result mein number do ("duplicate code hata", "ek jagah logic").</div>
+    </details>
+
+    <details class="step"><summary>Q7. Delegate variance (covariance / contravariance) samjhao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Return mein "zyada specific" chalega (out), parameter mein "zyada general" chalega (in). Sirf reference types.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Delegate variance ka matlab hai ki method ka signature delegate se exactly match karna zaroori nahi, compatible hona kaafi hai. Covariance return type pe lagti hai: agar method <code>string</code> return karta hai to use <code>Func&lt;object&gt;</code> mein assign kar sakte hain. Contravariance parameters pe: <code>object</code> lene wala method <code>Action&lt;string&gt;</code> mein assign ho sakta hai. Generic delegates mein ye <code>out</code> aur <code>in</code> keywords se declare hota hai, jaise <code>Func&lt;in T, out TResult&gt;</code>, isliye <code>Func&lt;string&gt;</code> ko <code>Func&lt;object&gt;</code> variable mein daal sakte hain. Ye sirf reference types pe kaam karta hai, <code>Func&lt;int&gt;</code> se <code>Func&lt;object&gt;</code> nahi hoga kyunki boxing chahiye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line ka rule bolo: "out = output position = covariant, in = input position = contravariant". Phir value-type limitation bolke depth dikhao.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Func/Action kaafi hain to custom delegate kab banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ref/out/params, meaningful naam, 16+ params, ya public API ka domain meaning.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"By default main <code>Func</code> aur <code>Action</code> use karta hoon. Custom delegate tab banata hoon jab: pehla, <code>ref</code> ya <code>out</code> parameters chahiye, kyunki generic type arguments pe ye modifiers nahi lagte, jaise <code>delegate bool TryParser&lt;T&gt;(string s, out T value)</code>. Doosra, jab naam se intent clear karna ho, jaise ASP.NET Core ka <code>RequestDelegate</code>, jo <code>Func&lt;HttpContext, Task&gt;</code> se kahin zyada readable hai. Teesra, <code>params</code> ya optional parameters chahiye, ya parameters 16 se zyada hon. Public library API mein named delegate documentation ke liye bhi better hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Default Func/Action, exception ke liye custom" — ye decision rule pehle bolo, phir reasons gino. Practical lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. BeginInvoke / EndInvoke ka kya hua? Delegate ko async kaise chalaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Purana APM pattern, .NET Framework only. .NET Core pe <code>PlatformNotSupportedException</code>. Aaj Task.Run / async delegates.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler har delegate ke liye <code>BeginInvoke</code> aur <code>EndInvoke</code> abhi bhi generate karta hai, lekin ye remoting infrastructure pe depend karte the jo .NET Core mein nahi hai, isliye call karne pe runtime pe <code>PlatformNotSupportedException</code> aata hai. Agar synchronous delegate ko background mein chalana hai to <code>Task.Run(() =&gt; d(args))</code> use karta hoon. Aur agar operation naturally async hai, jaise I/O, to delegate type hi <code>Func&lt;Task&gt;</code> ya <code>Func&lt;CancellationToken, Task&lt;T&gt;&gt;</code> rakhta hoon taaki caller await kar sake, thread block na ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Migration ka angle do: ".NET Framework se .NET 8 migrate karte waqt BeginInvoke calls ko Task-based banana padta hai." Real-world experience lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Delegates ki performance cost kya hai? Kaise optimize karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Call sasta (virtual call jaisa). Allocation mehenga: delegate object + closure. Cache karo, static lambda, capture se bacho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Delegate invoke karna roughly virtual call jitna sasta hai, lekin JIT usko normally inline nahi kar pata. Asli cost allocation ki hai. Non-capturing lambda ko compiler ek static field mein cache kar leta hai, to wo ek hi baar allocate hota hai. Lekin capturing lambda har baar ek closure object aur ek delegate allocate karta hai, aur instance method group conversion bhi har baar naya delegate banata hai. Hot paths mein main delegates ko <code>static readonly</code> field mein cache karta hoon, <code>static</code> lambdas use karta hoon, aur jo APIs state parameter wala overload deti hain, wo use karta hoon. <code>DynamicInvoke</code> avoid karta hoon. Aur ye sab BenchmarkDotNet ke MemoryDiagnoser se measure karke hi karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Measure first" zaroor bolo. Senior interviewer premature optimization ke against hote hain.</div>
+    </details>
+
+    <details class="step"><summary>Q11. ASP.NET Core ka middleware pipeline delegates se kaise bana hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Russian dolls: har middleware = <code>Func&lt;RequestDelegate, RequestDelegate&gt;</code>. Ulte order mein wrap → A(B(C(404))).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pipeline ka core type <code>RequestDelegate</code> hai, jo <code>HttpContext</code> leke <code>Task</code> return karta hai. Har <code>app.Use</code> call ek <code>Func&lt;RequestDelegate, RequestDelegate&gt;</code> register karta hai, yaani 'next do, main wrapped delegate deta hoon'. <code>Build()</code> ke time framework ek terminal 404 delegate se start karke saare components ko reverse order mein wrap karta hai, to ek single <code>RequestDelegate</code> banta hai. Isiliye registration order matter karta hai, aur agar koi middleware <code>next</code> call na kare to pipeline short-circuit ho jaati hai. Minimal API handlers bhi <code>RequestDelegateFactory</code> se <code>RequestDelegate</code> mein convert hote hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Haath se "A in → B in → B out → A out" flow bolna ya whiteboard pe draw karna bahut impress karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Kya delegates thread-safe hain? Multithreaded += pe kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Object immutable = invoke safe. Field update (+=) read-modify-write = atomic nahi. Event ka += Interlocked se safe.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Delegate objects immutable hain, to ek delegate ko kai threads se ek saath invoke karna safe hai, aur local copy lekar invoke karna race-free hai. Lekin ek delegate field pe <code>+=</code> atomic operation nahi hai: wo field read karta hai, <code>Delegate.Combine</code> se naya delegate banata hai, phir write karta hai. Do threads ek saath karein to ek subscription lost ho sakta hai. Field-like events ke liye compiler add/remove accessors mein <code>Interlocked.CompareExchange</code> loop generate karta hai, isliye event subscription thread-safe hai. Plain field ke liye main lock ya wahi CompareExchange pattern use karta hoon. Ek baat aur: handlers khud thread-safe hain ya nahi, wo unke code pe depend karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do levels alag karo: "delegate object ki safety" vs "field update ki safety". Ye distinction hi senior answer hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Delegate = <b>type-safe function pointer</b>; compiler sealed class banata hai (<code>MulticastDelegate</code> se) with <code>Invoke</code>, <code>BeginInvoke</code>, <code>EndInvoke</code>; properties <code>Target</code> + <code>Method</code>.</li>
+      <li class="step"><code>BeginInvoke</code> .NET Core+ pe <code>PlatformNotSupportedException</code> → <code>Task.Run</code> ya <code>Func&lt;Task&gt;</code>.</li>
+      <li class="step">Immutable: <code>+=</code> = <code>Delegate.Combine</code> = naya object. Khaali list = <code>null</code>. <code>-=</code> last occurrence hataata hai.</li>
+      <li class="step">Multicast: return sirf last ka; exception chain tod deta hai → <code>GetInvocationList()</code> (.NET 9: <code>EnumerateInvocationList</code>) + try/catch.</li>
+      <li class="step">Field pe <code>+=</code> atomic nahi; event ka add/remove <code>Interlocked.CompareExchange</code> se safe.</li>
+      <li class="step">Variance: return covariant (<code>out</code>), params contravariant (<code>in</code>), sirf reference types. Same signature alag delegate types assignable nahi (<code>p.Invoke</code> trick).</li>
+      <li class="step">C# 1 named → C# 2 anonymous method (<code>delegate { }</code>, params skip) → C# 3 lambda.</li>
+      <li class="step">Custom delegate: <code>ref</code>/<code>out</code>, <code>params</code>, meaningful naam (<code>RequestDelegate</code>), 16+ params.</li>
+      <li class="step">Equality: same Target + Method = equal; do identical lambdas kabhi equal nahi.</li>
+      <li class="step">Perf: non-capturing lambda cached; capturing = closure + delegate allocation; hot path mein cache / <code>static</code> lambda; <code>DynamicInvoke</code> avoid.</li>
+      <li class="step">ASP.NET Core: middleware = <code>Func&lt;RequestDelegate, RequestDelegate&gt;</code>, reverse wrap, order matters; Minimal API lambda → <code>RequestDelegate</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-events.html">Agla: 📢 Events ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Remote control demo ----------
+  const devNames = { tv: 'tv.TurnOn', ac: 'ac.TurnOn', light: 'light.TurnOn' };
+  const devMsg = { tv: '📺 TV on ho gaya, news chal rahi hai', ac: '❄️ AC on, 24°C', light: '💡 Light on, kamra roshan' };
+  let target = null, remoteTimers = [];
+  function rlog(t) { document.getElementById('rlog').textContent = t; }
+  function pointTo(d) {
+    target = d;
+    Object.keys(devNames).forEach(k => document.getElementById('d-' + k).classList.remove('target', 'fire'));
+    if (d) document.getElementById('d-' + d).classList.add('target');
+    document.getElementById('rscreen').textContent = d ? 'r = ' + devNames[d] : 'r = null';
+    rlog(d ? '✅ r = ' + devNames[d] + ';  (sirf reference rakha, abhi call nahi hua)' : '⚪ r = null;  (remote kisi device pe point nahi kar raha)');
+  }
+  function invokeRemote() {
+    const rem = document.getElementById('remote'), beam = document.getElementById('beam');
+    rem.classList.remove('press'); beam.classList.remove('go'); void rem.offsetWidth; rem.classList.add('press'); beam.classList.add('go');
+    if (!target) { rlog('❌ r() → NullReferenceException!\n→ Safe tarika: r?.Invoke();  (null ho to kuch nahi hoga)'); return; }
+    const el = document.getElementById('d-' + target);
+    el.classList.remove('fire'); void el.offsetWidth; el.classList.add('fire');
+    rlog('▶ r() → ' + devNames[target] + '() chala\n' + devMsg[target]);
+  }
+  function remoteDemo() {
+    remoteTimers.forEach(clearTimeout); remoteTimers = [];
+    pointTo(null);
+    const seq = [['tv', 400], [null, 1300], ['ac', 2300], [null, 3200], ['light', 4200], [null, 5100]];
+    seq.forEach(([d, t]) => remoteTimers.push(setTimeout(() => d ? pointTo(d) : invokeRemote(), t)));
+  }
+
+  // ---------- Multicast demo ----------
+  let mcList = [], mcTimers = [];
+  const mcRet = { SendEmail: '"email-sent"', SendSms: '"sms-sent"', WriteLog: '"logged"' };
+  function mlog(t) { document.getElementById('mlog').textContent = t; }
+  function mcRender() {
+    const box = document.getElementById('ilist');
+    box.innerHTML = '';
+    if (!mcList.length) { box.innerHTML = '<span style="color:var(--muted)">null (khaali)</span>'; return; }
+    mcList.forEach(n => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = n; c.dataset.n = n; box.appendChild(c); });
+  }
+  function mcAdd(n) {
+    mcList.push(n); mcRender();
+    mlog('notify += ' + n + ';  → naya delegate bana, list: [' + mcList.join(', ') + ']');
+  }
+  function mcRemove(n) {
+    const i = mcList.lastIndexOf(n);
+    if (i < 0) { mlog('notify -= ' + n + ';  → list mein tha hi nahi, koi error nahi, kuch nahi hua'); return; }
+    const chip = document.querySelectorAll('#ilist .chip')[i];
+    chip.classList.add('out');
+    mcList.splice(i, 1);
+    setTimeout(mcRender, 400);
+    mlog('notify -= ' + n + ';  → list: [' + mcList.join(', ') + ']');
+  }
+  function mcInvoke() {
+    if (!mcList.length) { mlog('❌ notify("Order #42") → NullReferenceException (list khaali hai)\n→ notify?.Invoke(...) use karo'); return; }
+    const chips = Array.from(document.querySelectorAll('#ilist .chip'));
+    let out = '▶ notify("Order #42") invoke hua...\n';
+    mlog(out);
+    chips.forEach((c, i) => mcTimers.push(setTimeout(() => {
+      chips.forEach(x => x.classList.remove('run'));
+      c.classList.add('run');
+      out += '  ' + (i + 1) + '. ' + c.dataset.n + '("Order #42") → return ' + mcRet[c.dataset.n] + '\n';
+      mlog(out);
+    }, 500 + i * 700)));
+    mcTimers.push(setTimeout(() => {
+      chips.forEach(x => x.classList.remove('run'));
+      out += '✅ var r = ' + mcRet[mcList[mcList.length - 1]] + '  ← sirf LAST method ki value mili!';
+      mlog(out);
+    }, 500 + chips.length * 700));
+  }
+  function multicastDemo() {
+    mcTimers.forEach(clearTimeout); mcTimers = [];
+    mcList = []; mcRender(); mlog('// notify = null');
+    mcTimers.push(setTimeout(() => mcAdd('SendEmail'), 400));
+    mcTimers.push(setTimeout(() => mcAdd('SendSms'), 1100));
+    mcTimers.push(setTimeout(() => mcAdd('WriteLog'), 1800));
+    mcTimers.push(setTimeout(() => mcRemove('SendSms'), 2800));
+    mcTimers.push(setTimeout(mcInvoke, 3900));
+  }
+  mcRender();
+
+  // ---------- Exception chain demo ----------
+  let cbTimers = [];
+  const cbNames = ['LogToFile', 'SendEmail', 'UpdateCache'];
+  function cbBuild(id) {
+    const lane = document.getElementById(id);
+    lane.innerHTML = '';
+    cbNames.forEach((n, i) => { const c = document.createElement('span'); c.className = 'cb-chip'; c.id = id + '-' + i; c.textContent = n; lane.appendChild(c); });
+  }
+  function cbMark(id, cls) { const el = document.getElementById(id); if (el) el.classList.add(cls); }
+  function chainBreakDemo() {
+    cbTimers.forEach(clearTimeout); cbTimers = [];
+    cbBuild('cbA'); cbBuild('cbB');
+    const logEl = document.getElementById('cblog');
+    let out = '▶ onOrder(order) → list: [LogToFile, SendEmail, UpdateCache]\n';
+    logEl.textContent = out;
+    const at = (ms, fn) => cbTimers.push(setTimeout(fn, ms));
+    const add = t => { out += t + '\n'; logEl.textContent = out; };
+    at(500, () => { cbMark('cbA-0', 'ok'); add('  1. LogToFile ✅'); });
+    at(1100, () => { cbMark('cbA-1', 'boom'); add('  2. SendEmail 💥 SmtpException!'); });
+    at(1700, () => { cbMark('cbA-2', 'skip'); add('  3. UpdateCache ⛔ CHALA HI NAHI (exception ne chain tod di)'); });
+    at(2700, () => add('\n▶ foreach (Action<Order> h in onOrder.GetInvocationList()) try { h(order); } catch { ... }'));
+    at(3200, () => { cbMark('cbB-0', 'ok'); add('  1. LogToFile ✅'); });
+    at(3800, () => { cbMark('cbB-1', 'caught'); add('  2. SendEmail 💥 → catch mein pakda, errors list mein daala'); });
+    at(4400, () => { cbMark('cbB-2', 'ok'); add('  3. UpdateCache ✅ phir bhi chala!'); });
+    at(5000, () => add('✅ Result: ek handler ki galti baaki handlers ko nahi rokti'));
+  }
+  cbBuild('cbA'); cbBuild('cbB');
+
+  renderQuiz('quiz', [
+    { q: "Delegate ko 'type-safe' kyun kehte hain?", o: ["Kyunki wo hamesha static hota hai", "Kyunki sirf matching signature wala method assign ho sakta hai", "Kyunki wo kabhi null nahi hota", "Kyunki wo struct hai"], a: 1, why: "Signature (params + return type) match na ho to compile error aata hai." },
+    { q: "Func&lt;int, string, bool&gt; ka return type kya hai?", o: ["int", "string", "bool", "void"], a: 2, why: "Func ka LAST type parameter hamesha return type hota hai." },
+    { q: "Multicast delegate (3 methods, return type int) invoke karne pe result kya milega?", o: ["Teeno ka sum", "Pehle method ki value", "Last method ki value", "Compile error"], a: 2, why: "Sabhi chalte hain, lekin return sirf last wale ka milta hai. Sab chahiye to GetInvocationList()." },
+    { q: "notify = SendSms; (jab notify mein pehle se 2 methods the) kya karega?", o: ["SendSms ko list mein jod dega", "Poori list replace karke sirf SendSms rakhega", "Compile error", "SendSms ko hata dega"], a: 1, why: "= replace karta hai, += jodta hai. Isi galti se bachane ke liye event keyword hai." },
+    { q: "ASP.NET Core mein middleware pipeline kis cheez pe based hai?", o: ["Interfaces only", "RequestDelegate (ek delegate)", "Reflection", "Static classes"], a: 1, why: "public delegate Task RequestDelegate(HttpContext context); har middleware next ko call karta hai." },
+    { q: ".NET 8 app mein myDelegate.BeginInvoke(...) call kiya. Kya hoga?", o: ["Background thread pe chalega", "Compile error", "Runtime pe PlatformNotSupportedException", "Synchronously chalega"], a: 2, why: "BeginInvoke/EndInvoke generate to hote hain, lekin .NET Core+ mein supported nahi. Task.Run(() =&gt; d()) use karo." },
+    { q: "Func&lt;object&gt; f = GetName; (GetName string return karta hai) kyun compile hota hai?", o: ["Boxing ki wajah se", "Return type covariance", "Parameter contravariance", "Compile nahi hota"], a: 1, why: "Return type pe covariance: zyada specific (string) return karne wala method kam specific (object) delegate mein fit hota hai. Sirf reference types." },
+    { q: "int.TryParse ko delegate mein rakhna hai. Kya use karoge?", o: ["Func<string, out int, bool>", "Action<string, int>", "Custom delegate: delegate bool TryParser(string s, out int v);", "Predicate<string>"], a: 2, why: "Generic type arguments pe ref/out modifiers nahi lagte, isliye custom delegate chahiye." }
+  ]);
+</script>
+</body>
+</html>

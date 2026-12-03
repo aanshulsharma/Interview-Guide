@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏛️ SOLID Principles | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  p code, li code, td code, .box code { overflow-wrap: anywhere; }
+  .letters { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .letter { display: flex; flex-direction: column; align-items: center; gap: 6px; width: clamp(92px, 17vw, 130px); opacity: 0; transform: translateY(30px) scale(.6) rotate(-12deg); transition: opacity .45s, transform .55s cubic-bezier(.34,1.56,.64,1); }
+  .letter.on { opacity: 1; transform: none; }
+  .letter .ch { font-size: clamp(1.8rem, 6vw, 2.8rem); font-weight: 800; width: clamp(58px, 14vw, 84px); height: clamp(58px, 14vw, 84px); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #0f172a; box-shadow: 0 6px 18px #0007; }
+  .letter small { text-align: center; line-height: 1.25; font-size: .78rem; color: var(--muted); }
+  .letter small b { color: var(--text); display: block; font-size: .85rem; }
+  .mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .mod { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px 6px; text-align: center; font-weight: 600; font-size: .9rem; transition: background .3s, border-color .3s; }
+  .mod.changed { border-color: var(--yellow); background: #3b2f0b; }
+  .mod.broken { border-color: var(--red); background: #3f1717; animation: shake .5s; }
+  .mod.safe { border-color: var(--green); background: #0c3b2e; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .co-rows { display: flex; flex-direction: column; gap: 8px; }
+  .co-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; opacity: 0; transform: translateX(-24px); transition: opacity .45s, transform .45s cubic-bezier(.2,.8,.2,1); }
+  .co-row.on { opacity: 1; transform: none; }
+  .co-row .lt { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #0f172a; flex: 0 0 auto; }
+  .co-row .cls { background: #0b1120; border: 1px solid #334155; border-radius: 14px; padding: 2px 9px; font-family: Consolas, monospace; font-size: .76rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏛️ SOLID Principles, C# mein</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 11</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html" class="active">🏠 Shuruaat</a>
+    <a href="01-srp.html">S · SRP</a>
+    <a href="02-ocp.html">O · OCP</a>
+    <a href="03-lsp.html">L · LSP</a>
+    <a href="04-isp.html">I · ISP</a>
+    <a href="05-dip.html">D · DIP</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card">
+    <h2>👋 Is page ko kaise padhna hai?</h2>
+    <ul>
+      <li>Screen pe <b>kahin bhi click/tap karo</b>: agli line aayegi.</li>
+      <li>Keyboard pe <b>→ ya Space</b> se aage, <b>← ya Backspace</b> se peeche.</li>
+      <li>Jaldi revise karna hai? Upar <b>"Sab dikhao"</b> dabao.</li>
+      <li>Har principle ka alag page hai (S, O, L, I, D). Upar ke links se seedha wahan ja sakte ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🤔 SOLID hai kya, aur kyun chahiye?</h2>
+    <p class="step"><b>SOLID</b> 5 design principles ka group hai jo <b>Robert C. Martin (Uncle Bob)</b> ne popular kiye (acronym Michael Feathers ne banaya). Ye batate hain ki classes aur interfaces ko kaise design karein.</p>
+    <p class="step">Goal simple hai: code aisa ho jo <b>maintainable</b> (badalna aasaan), <b>testable</b> (unit test likhna aasaan) aur <b>flexible</b> (naya feature jodna aasaan) ho.</p>
+    <ul>
+      <li class="step">🔧 <b>Maintainable:</b> ek change ek hi jagah ho, poore project mein dhoondhna na pade.</li>
+      <li class="step">🧪 <b>Testable:</b> dependencies abstraction ke peeche hon, to fake/mock lagake test kar sako.</li>
+      <li class="step">🧩 <b>Flexible:</b> naya payment method, naya discount, naya database: purana code chhede bina plug karo.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Lego vs Fevicol wala khilona</b>Lego ke blocks alag-alag hain, standard joint se jude hain. Ek block badalna ho to nikaalo, naya lagao. Fevicol se chipka khilona? Ek hissa badla to poora tootega. <b>SOLID code = Lego</b>, <b>bina design ka code = Fevicol</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🦨 Code smells: kharab design ki pehchaan</h2>
+    <p class="step">Uncle Bob ne "rotting design" ke kuch lakshan bataye. SOLID inhi ka ilaaj hai:</p>
+    <ul>
+      <li class="step">🧱 <b>Rigidity (akdan):</b> ek chhota change karne ke liye 10 files chhedni padti hain. Estimate "2 ghante" bola, laga "2 din".</li>
+      <li class="step">💥 <b>Fragility (naazuk-pan):</b> ek jagah badla, aur bilkul alag module mein bug aa gaya. Team change karne se darti hai.</li>
+      <li class="step">🪨 <b>Immobility:</b> koi useful code dusre project mein reuse nahi kar sakte, kyunki wo 20 cheezon se chipka hai.</li>
+      <li class="step">🐌 <b>Viscosity:</b> sahi tarika mushkil hai aur "jugaad" aasaan, to log jugaad hi karte hain.</li>
+    </ul>
+    <div class="demo step" data-onshow="ripple">
+      <span class="tag">ANIMATION · Fragility dekho</span>
+      <p class="center" style="margin-top:0">Hum sirf <b>Billing</b> module mein tax ka ek rule badal rahe hain...</p>
+      <div class="mods">
+        <div class="mod" id="m0">💰 Billing</div>
+        <div class="mod" id="m1">📦 Orders</div>
+        <div class="mod" id="m2">📧 Email</div>
+        <div class="mod" id="m3">📊 Reports</div>
+        <div class="mod" id="m4">🔐 Auth</div>
+        <div class="mod" id="m5">🏬 Inventory</div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="danger" onclick="ripple('spaghetti')">🍝 Spaghetti code mein badlo</button>
+        <button class="ok" onclick="ripple('solid')">🧱 SOLID code mein badlo</button>
+      </div>
+      <div class="log" id="ripLog">// Button dabao</div>
+    </div>
+    <p class="step">Spaghetti code mein ek change ki <b>lehar (ripple)</b> poore system mein jaati hai. SOLID code mein change <b>ek dabbe ke andar</b> hi ruk jaata hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔠 S-O-L-I-D: 5 letters, 5 rules</h2>
+    <div class="demo step" data-onshow="solidLetters">
+      <span class="tag">ANIMATION</span>
+      <div class="letters">
+        <div class="letter" id="L0"><span class="ch" style="background:var(--blue)">S</span><small><b>Single Responsibility</b>Ek class, ek kaam</small></div>
+        <div class="letter" id="L1"><span class="ch" style="background:var(--green)">O</span><small><b>Open / Closed</b>Extend karo, modify nahi</small></div>
+        <div class="letter" id="L2"><span class="ch" style="background:var(--orange)">L</span><small><b>Liskov Substitution</b>Child, parent ki jagah fit ho</small></div>
+        <div class="letter" id="L3"><span class="ch" style="background:var(--yellow)">I</span><small><b>Interface Segregation</b>Chhote, focused interfaces</small></div>
+        <div class="letter" id="L4"><span class="ch" style="background:var(--purple)">D</span><small><b>Dependency Inversion</b>Abstraction pe depend karo</small></div>
+      </div>
+      <div class="center"><button onclick="solidLetters()">▶ Phir se dikhao</button></div>
+    </div>
+    <ul>
+      <li class="step"><b>S · SRP:</b> "A class should have only one reason to change." Ek class sirf ek actor/kaam ke liye badle.</li>
+      <li class="step"><b>O · OCP:</b> "Open for extension, closed for modification." Naya behaviour nayi class se jodo, purani class mat chhedo.</li>
+      <li class="step"><b>L · LSP:</b> "Subtypes must be substitutable for their base types." Child object parent ki jagah daalo, program ka behaviour na toote.</li>
+      <li class="step"><b>I · ISP:</b> "Clients should not be forced to depend on methods they do not use." Mota interface mat banao.</li>
+      <li class="step"><b>D · DIP:</b> "Depend on abstractions, not on concretions." High-level code interface pe depend kare, SQL class pe nahi.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ki trick</b>Har letter ka ek "ek-shabd" mantra: <b>S</b> = Akela kaam, <b>O</b> = Plug-in, <b>L</b> = Badli fit ho, <b>I</b> = Patla interface, <b>D</b> = Contract pe bharosa.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📚 Ab ek-ek principle detail mein padho</h2>
+    <div class="grid step">
+      <a class="tcard" href="01-srp.html"><span class="big">✂️</span><b>S · Single Responsibility</b><br>God class <code>InvoiceService</code> ko 3 classes mein todna</a>
+      <a class="tcard" href="02-ocp.html"><span class="big">🔌</span><b>O · Open/Closed</b><br>Discount ka <code>switch</code> hatao, <code>IDiscountStrategy</code> plug-in lagao</a>
+      <a class="tcard" href="03-lsp.html"><span class="big">🐧</span><b>L · Liskov Substitution</b><br>Rectangle/Square, Penguin.Fly() aur NotImplementedException</a>
+      <a class="tcard" href="04-isp.html"><span class="big">🖨️</span><b>I · Interface Segregation</b><br>Fat <code>IWorker</code> / <code>IMachine</code> ko chhote interfaces mein todna</a>
+      <a class="tcard" href="05-dip.html"><span class="big">🔄</span><b>D · Dependency Inversion</b><br>OrderService, IOrderRepository, DIP vs DI vs IoC, ASP.NET Core DI</a>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 SOLID aur OOP Pillars ka rishta</h2>
+    <p class="step">OOP pillars <b>tools</b> hain (hathiyaar). SOLID batata hai un tools ko <b>sahi tarike se kaise chalana</b> hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>OOP pillars = hathoda, aari, keel. SOLID = carpenter ke rules, jaise "lakdi ke grain ke saath kaato". Tools sabke paas hain, rules se hi furniture accha banta hai.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Principle</th><th>Kaunse OOP pillar pe tika hai?</th><th>Kaise?</th></tr>
+        <tr><td><b>SRP</b></td><td>💊 Encapsulation</td><td>Ek responsibility ka data aur logic ek class mein band, baaki se alag</td></tr>
+        <tr><td><b>OCP</b></td><td>🎭 Abstraction + 🦎 Polymorphism</td><td>Interface contract banao, nayi class runtime pe alag behaviour de</td></tr>
+        <tr><td><b>LSP</b></td><td>🌳 Inheritance + 🦎 Polymorphism</td><td>Inheritance tabhi sahi jab child parent ka promise poora kare</td></tr>
+        <tr><td><b>ISP</b></td><td>🎭 Abstraction</td><td>Abstraction ko chhote, client-specific contracts mein todo</td></tr>
+        <tr><td><b>DIP</b></td><td>🎭 Abstraction + 🦎 Polymorphism</td><td>High-level code interface pe depend kare, implementation baad mein inject ho</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Balance rakho</b>SOLID <b>guidelines</b> hain, kanoon nahi. 50 line ke script ya prototype mein 10 interfaces banana <b>over-engineering</b> hai. KISS aur YAGNI bhi utne hi important hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚖️ SOLID vs DRY / KISS / YAGNI / SoC / Cohesion &amp; Coupling</h2>
+    <p class="step">Interview mein aksar poochte hain: "SOLID aur DRY/KISS/YAGNI mein kya rishta hai? Kabhi takraate hain?" Ye table yaad kar lo:</p>
+    <div class="tbl step"><table>
+      <tr><th>Principle</th><th>Ek line mein</th><th>SOLID se rishta</th><th>Takraav / dhyan rakho</th></tr>
+      <tr><td><b>DRY</b> (Don't Repeat Yourself, Hunt &amp; Thomas)</td><td>Har <b>knowledge</b> ka ek hi authoritative source ho</td><td>SRP ke saath: ek rule ek jagah</td><td>Do actors ka "dikhne mein same" code jodna = accidental coupling (SRP tootega). "Duplication is far cheaper than the wrong abstraction" (Sandi Metz)</td></tr>
+      <tr><td><b>KISS</b> (Keep It Simple)</td><td>Sabse simple solution jo kaam kare</td><td>Overused OCP/DIP ka brake</td><td>Har cheez ke liye interface + factory = KISS violation</td></tr>
+      <tr><td><b>YAGNI</b> (You Aren't Gonna Need It, XP)</td><td>Future ke liye aaj code mat likho</td><td>OCP ka balance: abstraction tab, jab change dikhe</td><td>"Shayad kabhi Cosmos aayega" ke liye plugin system. Rule of three use karo</td></tr>
+      <tr><td><b>SoC</b> (Separation of Concerns, Dijkstra 1974)</td><td>Alag concerns (UI, business, data) alag rakho</td><td>SRP iska class-level, actor-based version; DIP layers ko alag rakhta hai</td><td>Bahut zyada layers (5 projects for CRUD) = ceremony</td></tr>
+      <tr><td><b>Cohesion</b> (Constantine)</td><td>Class ke andar ki cheezein kitni related</td><td>SRP + ISP cohesion badhate hain</td><td>Over-splitting se cohesion girta hai (shotgun surgery)</td></tr>
+      <tr><td><b>Coupling</b></td><td>Modules ek doosre pe kitna depend</td><td>DIP + ISP coupling ghatate hain; LSP safe substitution deta hai</td><td>Zero coupling possible nahi; goal = abstraction pe, kam aur stable coupling</td></tr>
+      <tr><td><b>Law of Demeter</b></td><td>"Sirf apne doston se baat karo": <code>a.B.C.D()</code> mat karo</td><td>Coupling kam, encapsulation (SRP) behtar</td><td>Fluent APIs / LINQ chains violation nahi (same object type)</td></tr>
+      <tr><td><b>Composition over Inheritance</b> (GoF)</td><td>"Has-a" se behaviour jodo</td><td>LSP violations kam, OCP via Strategy/Decorator</td><td>Framework base classes (<code>ControllerBase</code>) inherit karna theek</td></tr>
+    </table></div>
+    <div class="box tip step"><b class="lbl">💡 Ek line mein</b><b>SOLID = kaise todna hai</b> (structure), <b>KISS/YAGNI = kitna todna hai</b> (restraint), <b>DRY = kya ek jagah rakhna hai</b> (knowledge). Goal sabka ek: <b>high cohesion, low coupling</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🛒 SOLID ek real feature pe apply karo: Order Checkout</h2>
+    <p class="step"><b>Requirement:</b> "Checkout pe cart validate karo, discounts lagao, payment lo (Card / UPI / COD), order save karo, aur customer ko email/SMS bhejo."</p>
+    <div class="demo step" data-onshow="checkoutSolid">
+      <span class="tag">ANIMATION · checkout pe SOLID</span>
+      <div class="co-rows" id="coRows"></div>
+      <div class="center" style="margin-top:8px"><button onclick="checkoutSolid()">▶ Walkthrough phir se chalao</button></div>
+      <div class="log" id="coLog">// ...</div>
+    </div>
+    <h3 class="step">S · Har responsibility ki apni class, ek patla orchestrator</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">CheckoutHandler</span>(
+    <span class="ty">CartValidator</span> validator, <span class="ty">PriceCalculator</span> pricing, <span class="ty">IPaymentResolver</span> payments,
+    <span class="ty">IOrderWriter</span> orders, <span class="ty">IOrderNotifier</span> notifier)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">CheckoutResult</span>&gt; HandleAsync(<span class="ty">CheckoutCommand</span> cmd, <span class="ty">CancellationToken</span> ct)
+    {
+        validator.EnsureValid(cmd.Cart);                                   <span class="cm">// validation</span>
+        <span class="kw">var</span> total  = pricing.Total(cmd.Cart);                               <span class="cm">// pricing rules</span>
+        <span class="kw">var</span> paid   = <span class="kw">await</span> payments.For(cmd.PaymentMethod).ChargeAsync(total, ct);   <span class="cm">// payment</span>
+        <span class="kw">if</span> (!paid.Success) <span class="kw">return</span> <span class="ty">CheckoutResult</span>.Declined(paid.Reason);
+        <span class="kw">var</span> order  = <span class="ty">Order</span>.Place(cmd.Cart, total, paid.TransactionId);
+        <span class="kw">await</span> orders.AddAsync(order, ct);                                   <span class="cm">// persistence</span>
+        <span class="kw">await</span> notifier.OrderPlacedAsync(order, ct);                         <span class="cm">// notification</span>
+        <span class="kw">return</span> <span class="ty">CheckoutResult</span>.Ok(order.Id);
+    }
+}</code></pre>
+    <h3 class="step">O · Naya discount / naya payment = nayi class</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IDiscountRule</span> { <span class="kw">decimal</span> Apply(<span class="ty">Cart</span> cart, <span class="kw">decimal</span> runningTotal); }
+<span class="kw">public sealed class</span> <span class="ty">PriceCalculator</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IDiscountRule</span>&gt; rules)
+{
+    <span class="kw">public decimal</span> Total(<span class="ty">Cart</span> c) =&gt; rules.Aggregate(c.Subtotal, (t, r) =&gt; r.Apply(c, t));  <span class="cm">// closed</span>
+}
+<span class="cm">// 🆕 Festival sale? public sealed class FestivalDiscount : IDiscountRule { ... } + ek registration</span></code></pre>
+    <h3 class="step">L · Har payment method contract nibhaye (decline = result, exception nahi)</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IPaymentMethod</span>
+{
+    <span class="cm">/// Contract: card decline pe exception NAHI, PaymentResult(Success: false) lautao</span>
+    <span class="ty">Task</span>&lt;<span class="ty">PaymentResult</span>&gt; ChargeAsync(<span class="kw">decimal</span> amount, <span class="ty">CancellationToken</span> ct);
+}
+<span class="kw">public interface</span> <span class="ty">IRefundable</span> { <span class="ty">Task</span> RefundAsync(<span class="kw">string</span> txnId, <span class="ty">CancellationToken</span> ct); }
+
+<span class="kw">public sealed class</span> <span class="ty">CardPayment</span> : <span class="ty">IPaymentMethod</span>, <span class="ty">IRefundable</span> { <span class="cm">/* ... */</span> }
+<span class="kw">public sealed class</span> <span class="ty">CodPayment</span>  : <span class="ty">IPaymentMethod</span> { <span class="cm">/* refund ka jhootha promise nahi */</span> }</code></pre>
+    <h3 class="step">I · Checkout ko sirf write chahiye, dashboard ko sirf read</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IOrderWriter</span> { <span class="ty">Task</span> AddAsync(<span class="ty">Order</span> order, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IOrderReader</span> { <span class="ty">Task</span>&lt;<span class="ty">OrderDto</span>?&gt; GetAsync(<span class="ty">Guid</span> id, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IOrderNotifier</span> { <span class="ty">Task</span> OrderPlacedAsync(<span class="ty">Order</span> order, <span class="ty">CancellationToken</span> ct); }</code></pre>
+    <h3 class="step">D · Interfaces Application mein, details Infrastructure mein, wiring Program.cs mein</h3>
+<pre class="step"><code>builder.Services.AddScoped&lt;<span class="ty">CheckoutHandler</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">CartValidator</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">PriceCalculator</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountRule</span>, <span class="ty">CouponDiscount</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountRule</span>, <span class="ty">LoyaltyDiscount</span>&gt;();
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPaymentMethod</span>, <span class="ty">CardPayment</span>&gt;(<span class="st">"card"</span>);   <span class="cm">// .NET 8 keyed</span>
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPaymentMethod</span>, <span class="ty">UpiPayment</span>&gt;(<span class="st">"upi"</span>);
+builder.Services.AddKeyedScoped&lt;<span class="ty">IPaymentMethod</span>, <span class="ty">CodPayment</span>&gt;(<span class="st">"cod"</span>);
+builder.Services.AddScoped&lt;<span class="ty">IPaymentResolver</span>, <span class="ty">KeyedPaymentResolver</span>&gt;();   <span class="cm">// andar: sp.GetRequiredKeyedService (factory = boundary)</span>
+builder.Services.AddScoped&lt;<span class="ty">IOrderWriter</span>, <span class="ty">SqlOrderRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IOrderNotifier</span>, <span class="ty">EmailAndSmsNotifier</span>&gt;();</code></pre>
+    <ul>
+      <li class="step">🧪 <b>Testing:</b> <code>CheckoutHandler</code> ko fake payment (decline), fake writer, recording notifier ke saath test karo: koi DB, gateway, SMTP nahi.</li>
+      <li class="step">🔁 <b>Change scenarios:</b> naya wallet payment (O), SMS ki jagah WhatsApp (S + D), read replica for dashboard (I), Stripe se Razorpay (D): har change ek-do classes tak simit.</li>
+      <li class="step">⚖️ <b>Restraint:</b> <code>CartValidator</code> aur <code>PriceCalculator</code> concrete hain (pure logic, ek implementation): unke interfaces banana YAGNI hota.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A (general SOLID)</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. SOLID principles explain karo.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har letter ki ek line + ek mini example. Poora lecture mat do, 60-90 second mein khatam karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"SOLID 5 object-oriented design principles hain jo code ko maintainable aur testable banate hain. <b>S</b>, Single Responsibility: ek class ka change hone ka ek hi reason ho, jaise invoice calculation aur email bhejna alag classes mein. <b>O</b>, Open/Closed: naya behaviour nayi class se add ho, jaise naya discount ek nayi <code>IDiscountStrategy</code> class se. <b>L</b>, Liskov: derived class base ki jagah bina behaviour tode use ho sake. <b>I</b>, Interface Segregation: chhote focused interfaces, taaki koi class unused methods implement na kare. <b>D</b>, Dependency Inversion: high-level code abstractions pe depend kare, jo ASP.NET Core mein constructor injection se hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein bolo "inka combined fayda hai loose coupling aur high cohesion". Ye do shabd interviewer ko senior-level lagte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Aapne kaunsa principle sabse zyada use kiya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Honest jawab: .NET developer ke liye <b>DIP + SRP</b> roz ka kaam hai, kyunki ASP.NET Core ka poora DI system isi pe bana hai. Ek real story ready rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Daily basis pe sabse zyada Dependency Inversion aur Single Responsibility. ASP.NET Core mein mere controllers thin hote hain, wo sirf request lete hain aur <code>IOrderService</code> ko call karte hain. Service <code>IOrderRepository</code> aur <code>IPaymentGateway</code> jaise interfaces pe depend karti hai, jo <code>Program.cs</code> mein register hote hain. Iska direct fayda ye mila ki unit tests mein humne Moq se fake repository lagaya, aur jab payment provider badla to sirf ek nayi class likhi aur registration badla, business logic touch hi nahi hua."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Principle ka naam + project ki situation + measurable result ("provider badla, sirf ek class likhi"). Ye STAR style ka chhota version hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Kya SOLID har jagah follow karna chahiye? Over-engineering kab hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Interviewer dekhna chahta hai ki aap dogmatic ho ya pragmatic. Sahi jawab: "context dekh ke".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, SOLID guidelines hain, rules nahi. Agar har class ke liye interface bana diya jiska sirf ek implementation hai aur kabhi badalna nahi, ya do discount types ke liye poora strategy framework, to wo over-engineering hai. Main YAGNI follow karta hoon: pehle simple code, aur jab change ka pattern dikhe, jaise teesra discount type aaya, tab refactor karke abstraction nikaalta hoon. Lekin external dependencies jaise database, email, payment ke liye interface shuru se rakhta hoon, kyunki testing ke liye wo zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Rule of three" ya "YAGNI" ka naam lo. Balanced engineer ki image banti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. SOLID ka OOP pillars se kya rishta hai? Design patterns se?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pillars = tools, SOLID = tools chalane ke rules, Patterns = tested recipes jo in rules ko follow karti hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"OOP pillars, yaani encapsulation, abstraction, inheritance aur polymorphism, language ke features hain. SOLID batata hai in features ko kaise use karein ki design accha ho, jaise LSP batata hai ki inheritance kab sahi hai. Aur design patterns concrete solutions hain jo SOLID follow karte hain: Strategy pattern OCP ka example hai, Repository aur DI DIP ke examples hain, aur Adapter ISP aur DIP dono mein help karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen layers bolo: features → principles → patterns. Clear mental model dikhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. SOLID aur DRY / KISS / YAGNI kabhi takraate hain? Kaise balance karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>SOLID = structure, KISS/YAGNI = restraint, DRY = knowledge ek jagah. Takraav: premature abstraction (OCP vs YAGNI), wrong DRY (DRY vs SRP).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, kabhi-kabhi. OCP ke naam pe agar main har jagah pehle se abstraction bana doon, to wo YAGNI aur KISS ke against hai. Isliye main rule of three follow karta hoon: jab teesri baar same jagah change aaye, tab abstraction nikaalta hoon. DRY aur SRP mein bhi tension hoti hai: do alag actors ka code dikhne mein same ho sakta hai, jaise payroll aur hours report dono regular hours calculate karte hain, lekin unhe ek helper mein jod diya to ek ka change doosre ko tod dega. DRY knowledge ki duplication ke baare mein hai, text ki nahi. Mera balance: external boundaries pe abstraction shuru se, business logic mein simple shuru karke zaroorat pe refactor."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"DRY knowledge ke baare mein hai, text ke baare mein nahi" ek aisi line hai jo interviewer yaad rakhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Ek real feature (jaise checkout) pe paanchon principles kaise apply karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Checkout walkthrough: S (orchestrator + focused classes), O (discount rules / payment methods), L (payment contract), I (reader/writer), D (interfaces in Application, DI).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Checkout mein main ek patla <code>CheckoutHandler</code> rakhta hoon jo sirf flow chalata hai, aur validation, pricing, payment, persistence aur notification alag classes mein hote hain: ye SRP hai. Discounts <code>IDiscountRule</code> ki list hain aur payment methods keyed services, to naya festival discount ya wallet payment sirf nayi class se aata hai: OCP. Har payment method ka contract same hai, decline pe exception nahi balki result, aur jo refund support nahi karta wo <code>IRefundable</code> implement nahi karta: LSP. Checkout ko sirf <code>IOrderWriter</code> milta hai aur dashboard ko <code>IOrderReader</code>: ISP. Aur saare interfaces Application layer mein hain, Stripe, SQL aur SendGrid adapters Infrastructure mein, wiring Program.cs mein: DIP. Pure logic jaise <code>PriceCalculator</code> ka interface nahi banata, wo YAGNI hota."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har principle ke liye ek class ka naam bolo. Concrete naam = real experience ka signal.</div>
+    </details>
+
+    <details class="step"><summary>Q7. SOLID sirf OOP ke liye hai? Microservices ya functional code mein kya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ideas universal hain: SRP → service per capability, ISP → BFF / consumer-driven contracts, DIP → ports &amp; adapters, OCP → plugins / events, LSP → API versioning contracts.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Principles OOP ke context mein aaye, lekin ideas har level pe kaam karte hain. Microservices mein SRP ka matlab hai ek service ek business capability own kare. ISP ka matlab hai har consumer ko uski zaroorat ka API, jaise BFF pattern. DIP ports and adapters architecture mein dikhta hai. OCP event-driven systems mein dikhta hai jahan naya consumer subscribe karta hai aur publisher nahi badalta. Aur LSP API versioning mein: naya version purane clients ka contract na tode. Functional code mein bhi functions ko as parameters pass karna DIP aur OCP jaisa hi hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har principle ka architecture-level example dena senior / architect role ke liye strong answer hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Ek legacy codebase mein SOLID kaise laaoge bina sab tode?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Big-bang rewrite nahi. Tests pehle → hotspots (sabse zyada badalne wali files) → chhote refactors → boundaries pe interfaces → strangler fig.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main poora rewrite nahi karta. Pehle git history se hotspots dhoondhta hoon, yaani wo files jo sabse zyada badalti hain aur jinme bugs aate hain, kyunki wahan refactoring ka sabse zyada fayda hai. Un pe characterization tests likhta hoon. Phir chhote steps: extract method, extract class, aur external dependencies jaise database, HTTP aur time ko interfaces ke peeche rakh ke constructor injection. Naya code shuru se clean structure mein likhta hoon aur purane hisse ko strangler fig pattern se dheere-dheere replace karta hoon. Boy scout rule bhi follow karta hoon: jo file chhuo, use thoda behtar chhodo. Har step chhota PR, tests green."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Hotspots", "characterization tests" aur "strangler fig" teen shabd: risk-aware senior engineer ki image.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../10-Extension-Methods/index.html">◀ Pichla topic: 🔌 Extension Methods</a>
+    <a href="01-srp.html">Shuru karo: S · SRP ▶</a>
+  </div>
+
+</main>
+<footer>Next topic → 12: Design Patterns</footer>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const timers = {};
+  function clearT(k) { (timers[k] || []).forEach(clearTimeout); timers[k] = []; }
+  function at(k, ms, fn) { (timers[k] = timers[k] || []).push(setTimeout(fn, ms)); }
+
+  function solidLetters() {
+    clearT('letters');
+    const ids = ['L0','L1','L2','L3','L4'];
+    ids.forEach(id => document.getElementById(id).classList.remove('on'));
+    ids.forEach((id, i) => at('letters', 250 + i * 450, () => document.getElementById(id).classList.add('on')));
+  }
+
+  // Bina argument (data-onshow) call ho to dono mode ek ke baad ek chalte hain
+  function ripple(mode) {
+    clearT('rip2');
+    if (mode !== 'spaghetti' && mode !== 'solid') {
+      runRipple('spaghetti');
+      at('rip2', 4200, () => runRipple('solid'));
+    } else runRipple(mode);
+  }
+  function runRipple(mode) {
+    clearT('rip');
+    const m = n => document.getElementById('m' + n);
+    const log = document.getElementById('ripLog');
+    for (let i = 0; i < 6; i++) m(i).className = 'mod';
+    log.textContent = '✏️ Billing mein TaxRule badla...';
+    at('rip', 400, () => m(0).classList.add('changed'));
+    if (mode === 'spaghetti') {
+      [1, 3, 2].forEach((n, i) => at('rip', 1000 + i * 600, () => {
+        m(n).classList.add('broken');
+        log.textContent += `\n💥 ${m(n).textContent} toot gaya (wo Billing ki internal cheezein seedha use kar raha tha)`;
+      }));
+      at('rip', 3000, () => { log.textContent += '\n😱 Ek line badli, 3 modules toote = FRAGILITY + RIGIDITY'; });
+    } else {
+      at('rip', 1000, () => {
+        [1, 2, 3, 4, 5].forEach(n => m(n).classList.add('safe'));
+        log.textContent += '\n✅ Baaki modules sirf interface (contract) pe depend karte hain, unhe pata bhi nahi chala.\n🧱 Change Billing ke andar hi ruk gaya = SOLID ka fayda';
+      });
+    }
+  }
+
+  // Checkout walkthrough: har letter ke saath us principle se bani classes
+  function checkoutSolid() {
+    clearT('co');
+    const box = document.getElementById('coRows'), log = document.getElementById('coLog');
+    if (!box || !log) return;
+    const rows = [
+      { l: 'S', c: 'var(--blue)', cls: ['CheckoutHandler', 'CartValidator', 'PriceCalculator', 'IOrderNotifier'], why: 'Har kaam ki apni class, handler sirf flow chalata hai' },
+      { l: 'O', c: 'var(--green)', cls: ['IDiscountRule', 'FestivalDiscount 🆕', 'keyed IPaymentMethod'], why: 'Naya discount / payment = nayi class' },
+      { l: 'L', c: 'var(--orange)', cls: ['IPaymentMethod (decline = result)', 'IRefundable', 'CodPayment'], why: 'Har payment contract nibhaye; COD refund ka jhootha promise nahi' },
+      { l: 'I', c: 'var(--yellow)', cls: ['IOrderWriter', 'IOrderReader'], why: 'Checkout ko sirf write, dashboard ko sirf read' },
+      { l: 'D', c: 'var(--purple)', cls: ['Application: interfaces', 'Infrastructure: Stripe/SQL/SendGrid', 'Program.cs'], why: 'Policy interfaces own kare, details implement karein' }
+    ];
+    box.innerHTML = rows.map((r, i) => '<div class="co-row" id="cor' + i + '"><span class="lt" style="background:' + r.c + '">' + r.l + '</span>' +
+      r.cls.map(c => '<span class="cls">' + c + '</span>').join('') + '</div>').join('');
+    log.textContent = '🛒 Requirement: validate → discount → payment → save → notify';
+    rows.forEach((r, i) => at('co', 500 + i * 1000, () => {
+      const el = document.getElementById('cor' + i);
+      if (el) el.classList.add('on');
+      log.textContent += '\n' + r.l + ': ' + r.why;
+    }));
+    at('co', 500 + rows.length * 1000, () => { log.textContent += '\n✅ Ek feature, paanchon principles. Har future change 1-2 classes tak simit.'; });
+  }
+
+  renderQuiz('quiz', [
+    { q: "SOLID ka 'L' kis principle ke liye hai?", o: ["Loose Coupling", "Liskov Substitution", "Layered Architecture", "Lazy Loading"], a: 1, why: "Barbara Liskov ke naam pe: child class parent ki jagah bina tode fit honi chahiye." },
+    { q: "Ek jagah change kiya aur alag module mein bug aa gaya. Ye kaunsa smell hai?", o: ["Rigidity", "Fragility", "Immobility", "Viscosity"], a: 1, why: "Fragility = naazuk design, ek change door ki cheez tod deta hai." },
+    { q: "Strategy pattern se discount types add karna mainly kaunsa principle hai?", o: ["SRP", "OCP", "ISP", "LSP"], a: 1, why: "Nayi class add karo, purana code modify mat karo: Open/Closed." },
+    { q: "ASP.NET Core ka built-in DI container sabse direct kis principle ko support karta hai?", o: ["Dependency Inversion", "Interface Segregation", "Liskov Substitution", "Single Responsibility"], a: 0, why: "Classes interfaces maangti hain, container concrete implementation inject karta hai." },
+    { q: "Sirf 2 discount types hain aur badalne ki koi ummeed nahi. Phir bhi plugin framework banaya. Kaunsa principle toota?", o: ["SRP", "YAGNI / KISS", "LSP", "DRY"], a: 1, why: "Premature abstraction. Rule of three: zaroorat dikhe tab abstraction." },
+    { q: "Do alag actors (payroll, hours report) ka dikhne mein same code ek helper mein jod diya. Kya risk hai?", o: ["Koi risk nahi, DRY follow hua", "Accidental coupling: ek actor ka change doosre ko tod sakta hai (SRP violation)", "Performance girti hai", "LSP violation"], a: 1, why: "DRY knowledge ki duplication ke baare mein hai, text ki nahi." }
+  ]);
+</script>
+</body>
+</html>

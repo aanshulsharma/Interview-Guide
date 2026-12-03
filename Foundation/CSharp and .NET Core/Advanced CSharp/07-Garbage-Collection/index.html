@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>♻️ Garbage Collection | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  header { background: linear-gradient(135deg, #065f46, #1e3a8a); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  /* Bump allocation */
+  .heapbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding-top: 18px; }
+  .cell { width: clamp(42px, 12vw, 64px); height: 54px; border: 2px solid #334155; border-radius: 8px; background: #0b1120; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .7rem; font-family: Consolas, monospace; position: relative; transition: background .3s, border-color .3s; }
+  .cell small { color: var(--muted); font-size: .6rem; }
+  .cell.full { background: #1e3a8a; border-color: var(--blue); animation: pop .35s; }
+  .cell.ptr { border-style: dashed; border-color: var(--yellow); }
+  .cell.ptr::before { content: '▼ next'; position: absolute; top: -17px; font-size: .62rem; color: var(--yellow); white-space: nowrap; }
+  .cell.boom { border-color: var(--red); box-shadow: 0 0 14px #f8717188; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 96px; border: 1px solid #334155; }
+  .meter b { display: block; font-size: 1.3rem; color: var(--yellow); }
+  /* Mark / sweep / compact */
+  .lane { background: #0b1120; border: 1px solid #334155; border-radius: 10px; padding: 8px; margin: 8px 0; }
+  .lane h4 { margin: 0 0 6px; font-size: .8rem; color: var(--blue); font-family: Consolas, monospace; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-items: center; }
+  .obj { padding: 4px 9px; border-radius: 10px; font-size: .74rem; font-family: Consolas, monospace; background: #273449; border: 2px solid #475569; text-align: center; transition: background .3s, border-color .3s, opacity .4s; }
+  .obj small { display: block; color: var(--muted); font-size: .6rem; }
+  .obj.root { border-color: var(--purple); background: #2a1a3f; }
+  .obj.marked { border-color: var(--green); background: #14532d; animation: pop .35s; }
+  .obj.scan { border-color: var(--yellow); box-shadow: 0 0 12px #facc1588; }
+  .obj.dead { border-color: var(--red); background: #7f1d1d; text-decoration: line-through; }
+  .obj.gone { opacity: .12; }
+  .obj.moved { animation: pop .4s; border-color: var(--blue); }
+  .obj.free { background: transparent; border-style: dashed; color: var(--muted); }
+  .phases { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .phase { padding: 4px 10px; border-radius: 16px; background: #0b1120; border: 1px solid #334155; font-size: .78rem; }
+  .phase.on { background: var(--green); color: #052e16; font-weight: 700; }
+  /* Generations */
+  .gens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+  .gen { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 110px; transition: border-color .3s, box-shadow .3s; }
+  .gen h4 { margin: 0 0 6px; font-size: .82rem; color: var(--blue); font-family: Consolas, monospace; }
+  .gen.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  /* Finalizer lanes */
+  .flanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>♻️ Garbage Collection</h1>
+  <p>Advanced C# · Topic 07 · "Kachra kaun uthata hai, kab uthata hai, aur kitna time leta hai"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../06-Thread-Safety-Locking/index.html">◀ 06 Thread Safety</a>
+    <a href="index.html" class="active">♻️ 07 Garbage Collection</a>
+    <a href="../08-IDisposable-IAsyncDisposable/index.html">08 IDisposable ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ GC kya hai? Managed heap kyun?</h2>
+    <p class="step"><b>Garbage Collector (GC)</b> .NET runtime (CLR) ka automatic memory manager hai. Ye <b>managed heap</b> pe objects ke liye memory deta hai aur jab koi object <b>kisi ke kaam ka nahi rehta (unreachable)</b>, to uski memory wapas le leta hai.</p>
+    <p class="step">C/C++ mein <code>malloc/free</code> ya <code>new/delete</code> khud karna padta tha. C# mein aap sirf <code>new</code> likhte ho, <b>free kabhi nahi</b>. Free karna GC ka kaam hai.</p>
+    <p class="step">Isse teen badi bugs class gayab ho jaati hain: <b>dangling pointer</b> (free ki hui memory use karna), <b>double free</b> (do baar free), aur <b>bhool gaye free karna</b> wala classic leak.</p>
+    <p class="step">GC <b>tracing</b> collector hai, reference counting nahi. Matlab wo "kitne log point kar rahe hain" nahi ginta; wo <b>roots</b> se shuru karke dekhta hai ki kaun-kaun pahunch mein hai. Isliye circular references (A → B → A) bhi aaraam se collect ho jaate hain.</p>
+    <p class="step">GC sirf <b>managed memory</b> sambhalta hai. File handle, DB connection, socket, native memory jaise <b>unmanaged resources</b> ke liye <code>IDisposable</code> chahiye (Topic 08).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant ka waiter</b>Aap khana khate ho, plate table pe chhod ke chale jaate ho. Waiter (GC) round lagata hai, dekhta hai kaunsi table khaali hai (koi customer us plate ko use nahi kar raha), aur plate utha leta hai. Aapko plate dhona nahi padta. Lekin waiter har second nahi aata, wo tab aata hai jab tables bharne lagti hain.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Society ka kachra wala</b>Ghar mein jo cheez abhi bhi kisi drawer (reference) mein rakhi hai, wo kachra nahi hai, chahe aap use saalon se use na karo. Kachra wala sirf wahi uthata hai jo <b>kisi ke paas nahi hai</b>. Isiliye "use nahi ho raha, par reference pakda hua hai" = <b>memory leak</b>, GC ke hote hue bhi.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Problem</th><th>Manual memory (C/C++)</th><th>.NET GC</th></tr>
+        <tr><td>Free bhool gaye</td><td>Leak</td><td>✅ Unreachable hote hi GC le lega</td></tr>
+        <tr><td>Free ke baad use</td><td>Dangling pointer, crash/corruption</td><td>✅ Possible hi nahi (reachable object free nahi hota)</td></tr>
+        <tr><td>Double free</td><td>Heap corruption</td><td>✅ Possible nahi</td></tr>
+        <tr><td>Reference pakde rakha (static list, event handler)</td><td>Leak</td><td>❌ Abhi bhi leak! GC isko "zinda" maanta hai</td></tr>
+        <tr><td>Unmanaged resource (file, socket)</td><td>Manual close</td><td>❌ GC time pe close nahi karta, <code>Dispose()</code> chahiye</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ "GC hai to leak nahi hoga" galat hai</b>Static <code>List</code> mein items daalte rehna, event subscribe karke unsubscribe na karna, bina expiry ka cache: ye sab <b>managed leaks</b> hain. GC sirf <b>unreachable</b> ko uthata hai, "unused" ko nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Allocation: bump pointer (bahut fast)</h2>
+    <p class="step">.NET mein <code>new</code> karna <b>bahut sasta</b> hai. Heap ek lambi continuous memory jaisa hai, aur GC ke paas ek <b>"next free" pointer</b> hota hai. Naya object = pointer jahan hai wahan rakh do, aur pointer ko object ke size jitna aage <b>bump</b> kar do. Bas.</p>
+    <p class="step">Har thread ka apna chhota <b>allocation context</b> (chhota sa memory chunk) hota hai, isliye allocation ke liye lock bhi nahi lagta. Chunk khatam to GC se naya chunk milta hai (slow path). Memory pehle se <b>zeroed</b> hoti hai, isliye fields default value (0/null) ke saath milti hain.</p>
+    <div class="demo step" data-onshow="playAlloc">
+      <span class="tag">ANIMATION · bump pointer allocation</span>
+      <div class="heapbar" id="allocHeap"></div>
+      <div class="meters">
+        <div class="meter"><small>next pointer</small><b id="allocPtr">0x00</b></div>
+        <div class="meter"><small>Gen0 budget used</small><b id="allocUsed">0 / 10</b></div>
+      </div>
+      <div class="center"><button onclick="playAlloc()">▶ Phir se allocate karo</button></div>
+      <div class="log" id="allocLog">// new Order() ... new string ... dekhte hain pointer kaise bhaagta hai</div>
+    </div>
+<pre class="step"><code><span class="kw">var</span> o1 = <span class="kw">new</span> <span class="ty">Order</span>();        <span class="cm">// pointer 0x00 pe rakha, pointer += size</span>
+<span class="kw">var</span> s  = <span class="st">"Chai"</span> + id;         <span class="cm">// naya string, wahi bump</span>
+<span class="kw">var</span> arr = <span class="kw">new int</span>[100];       <span class="cm">// 100 ints + header, phir bhi sirf pointer bump</span>
+<span class="cm">// Koi "free list" dhundhna nahi, koi lock nahi (per-thread allocation context)</span>
+<span class="cm">// Lekin: budget khatam → GC trigger. Allocation sasta, GC mehenga.</span></code></pre>
+    <ul>
+      <li class="step">Allocation itna fast hai ki C++ ke generic <code>malloc</code> se bhi tez ho sakta hai. <b>Asli cost baad mein</b> aati hai: jitna zyada allocate karoge, utni zyada GC.</li>
+      <li class="step">Bump allocation ka fayda tabhi milta hai jab heap <b>compact</b> ho (khaali jagah ek saath ho). Isliye GC objects ko <b>slide karke</b> compact karta hai (aage animation dekhenge).</li>
+      <li class="step">Ek saath allocate hue objects memory mein <b>paas-paas</b> hote hain, to CPU cache friendly hota hai (locality).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ GC kab trigger hota hai?</h2>
+    <p class="step">GC apni marzi se nahi chalta. Kuch specific conditions pe hi chalta hai:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Trigger</th><th>Kya hota hai</th><th>Kitna common</th></tr>
+        <tr><td>🔴 <b>Gen0 allocation budget</b> exceed</td><td>Gen0 ka budget (dynamic, CPU cache size aur app behaviour se tune hota hai) khatam → Gen0 GC</td><td>Sabse common, 95%+ GCs yahi</td></tr>
+        <tr><td>🟠 <b>LOH allocation budget</b> exceed</td><td>Bade objects (&ge; 85,000 bytes) ka budget khatam → <b>Gen2 (full) GC</b></td><td>Bade arrays/strings wale apps mein bahut</td></tr>
+        <tr><td>🟡 <b>Low memory</b></td><td>OS bole "memory kam hai" ya container ki memory limit ke paas pahunche → aggressive GC</td><td>Containers mein important</td></tr>
+        <tr><td>🔵 <code>GC.Collect()</code></td><td>Code se forced GC (default: full, blocking)</td><td>Rare hona chahiye</td></tr>
+        <tr><td>⚪ Others</td><td>Gen1 budget, runtime internals, <code>GC.TryStartNoGCRegion</code> se pehle</td><td>Kabhi-kabhi</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Ye loop har iteration mein naya string banata hai → Gen0 budget jaldi bhar jaata hai</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1_000_000; i++)
+{
+    <span class="kw">string</span> key = <span class="st">"user:"</span> + i;      <span class="cm">// allocation</span>
+    cache.TryGetValue(key, <span class="kw">out</span> _);
+}
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.CollectionCount(0));  <span class="cm">// dekho kitne Gen0 GC hue (dozens/hundreds)</span></code></pre>
+    <ul>
+      <li class="step">Dhyan do: GC <b>allocation ke waqt</b> trigger hota hai. Jo thread allocate kar raha tha aur budget tod diya, wahi GC shuru karwata hai (workstation GC mein usi thread pe GC chalta hai).</li>
+      <li class="step">Zero allocation = zero GC. Isliye performance work mein "allocations kam karo" sabse pehla mantra hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Roots aur reachability</h2>
+    <p class="step">GC ka sawal hamesha ek hi hai: <b>"Kya is object tak kisi root se pahuncha ja sakta hai?"</b> Haan → zinda. Nahi → kachra. <b>Roots</b> wo starting points hain jo hamesha zinda maane jaate hain:</p>
+    <ul>
+      <li class="step">🧵 <b>Stack locals aur parameters</b>: har thread ke stack pe jo live reference variables hain. (Sirf <b>live</b>: JIT jaanta hai variable aage use hoga ya nahi, Release mode mein ye important hai.)</li>
+      <li class="step">🧠 <b>CPU registers</b>: JIT ne kuch references register mein rakhe ho sakte hain. Inhe bhi roots maana jaata hai.</li>
+      <li class="step">📌 <b>Static fields</b>: <code>static</code> field mein rakha object app (AppDomain / AssemblyLoadContext) jitna lamba zinda rehta hai. Leak ka #1 source.</li>
+      <li class="step">🎫 <b>GC handles</b>: <code>GCHandle.Alloc</code> (strong handle) se native code ke liye object pakad ke rakha. Weak handles roots <b>nahi</b> hote.</li>
+      <li class="step">⏳ <b>F-reachable (finalization) queue</b>: jin dead objects ka finalizer chalna baaki hai, wo temporarily root ban jaate hain (Deep Dive 5).</li>
+      <li class="step">📍 <b>Pinned references</b>: <code>fixed</code> statement ya pinned <code>GCHandle</code>. Ye root bhi hain aur GC inhe <b>move nahi</b> kar sakta.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway family tree</b>Platform pe khade log (roots) apne bacchon ka haath pakde hain, bacche apne bhai-behen ka. Train aane se pehle TC (GC) platform ke logon se shuru karke haath-se-haath chain follow karta hai. Jo bhi kisi chain mein hai = family ka hissa. Jo akela khada hai aur kisi ka haath nahi pakde = "lavaris saamaan", utha liya jaayega.</div>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Shop</span>
+{
+    <span class="kw">static</span> <span class="ty">List</span>&lt;<span class="ty">Order</span>&gt; _history = <span class="kw">new</span>();   <span class="cm">// 📌 static root: _history ke saare items zinda</span>
+
+    <span class="kw">void</span> Process()
+    {
+        <span class="kw">var</span> order = <span class="kw">new</span> <span class="ty">Order</span>();            <span class="cm">// 🧵 stack local root (jab tak live hai)</span>
+        order.Customer = <span class="kw">new</span> <span class="ty">Customer</span>();    <span class="cm">// Customer reachable via order</span>
+        <span class="kw">var</span> temp = <span class="kw">new</span> <span class="ty">Invoice</span>();          <span class="cm">// koi use nahi kar raha → next GC mein jaa sakta hai</span>
+        _history.Add(order);                   <span class="cm">// ab order static se bhi reachable, method khatam hone ke baad bhi zinda</span>
+    }
+}
+<span class="cm">// A → B → A cycle, lekin koi root nahi → dono collect ✅ (tracing GC, ref-count nahi)</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview line</b>"GC <b>reachable</b> aur <b>unreachable</b> ki baat karta hai, <b>used</b> aur <b>unused</b> ki nahi. Agar root se rasta hai, chahe object kabhi use na ho, GC use nahi chhuega."</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Mark → Plan → Sweep → Compact</h2>
+    <p class="step">Ek GC ke andar mostly ye phases hote hain: <b>Mark</b> (roots se chal ke zinda objects pe nishaan), <b>Plan</b> (decide: compact karna hai ya sirf sweep, aur survivors ke naye address calculate), <b>Relocate</b> (saare references naye address pe update), aur <b>Compact</b> (objects ko slide karke ek saath karna) ya <b>Sweep</b> (dead jagah ko free list mein daalna).</p>
+    <p class="step">Animation dekho: roots se marking, dead objects saaf, aur survivors left side slide hote hain. Phir <b>references update</b> hote hain taaki code ko pata bhi na chale ki object hil gaya.</p>
+    <div class="demo step" data-onshow="playMarkCompact">
+      <span class="tag">ANIMATION · mark / plan / sweep / compact</span>
+      <div class="phases">
+        <span class="phase" id="ph0">⏸ App paused</span><span class="phase" id="ph1">1 Mark</span><span class="phase" id="ph2">2 Plan</span><span class="phase" id="ph3">3 Sweep</span><span class="phase" id="ph4">4 Compact + refs update</span>
+      </div>
+      <div class="lane"><h4>🌱 Roots</h4><div class="chips" id="mcRoots"></div></div>
+      <div class="lane"><h4>🗄️ Managed heap (address order)</h4><div class="chips" id="mcHeap"></div></div>
+      <div class="center"><button onclick="playMarkCompact()">▶ GC phir se chalao</button></div>
+      <div class="log" id="mcLog">// GC start hone wala hai...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Mark</b>: roots se shuru karke graph traverse (DFS jaisa). Har zinda object pe "mark bit". Jo mark nahi hua = garbage. GC kabhi garbage ko "dhundhta" nahi; wo sirf zinda ko dhundhta hai, baaki apne aap kachra hai.</li>
+      <li class="step"><b>Plan</b>: GC calculate karta hai ki compact karne se kitni jagah bachegi. Fragmentation kam hai to sirf <b>sweep</b> (sasta), zyada hai to <b>compact</b> (mehenga lekin heap saaf).</li>
+      <li class="step"><b>Sweep</b>: dead objects ki jagah "free" mark ho jaati hai (free list). Objects hilte nahi.</li>
+      <li class="step"><b>Compact</b>: survivors ko memory ke shuru mein slide karna, phir har reference (stack, statics, doosre objects ke fields) ko naye address pe update. Iske baad bump pointer phir se fast chalta hai.</li>
+      <li class="step">Pure blocking GC ke dauraan saare managed threads <b>pause</b> hote hain ("stop the world" / suspension). Isliye GC pause = request latency spike.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Phase</th><th>Kaam</th><th>Cost depend karta hai</th></tr>
+        <tr><td>Mark</td><td>Zinda objects dhundhna</td><td><b>Zinda</b> objects ki sankhya pe (dead pe nahi!)</td></tr>
+        <tr><td>Plan</td><td>Compact vs sweep decide, naye address</td><td>Survivors pe</td></tr>
+        <tr><td>Relocate</td><td>References update</td><td>References ki sankhya pe</td></tr>
+        <tr><td>Compact / Sweep</td><td>Memory copy / free list</td><td>Survivors ka size (copy) / gaps</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Isliye GC "dead objects pe sasta" hai</b>Gen0 GC mein 99% objects mar chuke hote hain, to mark karne ko bahut kam bachta hai. Short-lived objects lagbhag free hain. <b>Mehenge</b> wo objects hain jo thoda jee kar mar jaate hain (mid-life crisis): wo promote hote hain aur baad mein Gen2 GC mein saaf hote hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ 🎬 Generations: Gen0, Gen1, Gen2</h2>
+    <p class="step"><b>Generational hypothesis</b>: "zyada tar objects jawaani mein hi mar jaate hain". Request ka DTO, temporary string, LINQ iterator: milliseconds mein kaam khatam. Kuch hi objects (cache, singletons, config) lambe chalte hain.</p>
+    <p class="step">Isliye heap ko teen generations mein baanta gaya. Naye objects <b>Gen0</b> mein. Gen0 GC mein jo bache, wo <b>promote</b> ho kar <b>Gen1</b> mein. Gen1 GC mein bache to <b>Gen2</b>. Gen2 = purane, lambe jeene wale objects.</p>
+    <p class="step">Gen N ka GC = Gen N aur usse chhoti saari generations collect. Gen2 GC = <b>full GC</b> (LOH bhi saath mein). Gen0 aur Gen1 ko <b>ephemeral generations</b> kehte hain.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Office ki desk</b>Desk ke upar (Gen0) roz ke chhote kaagaz, shaam ko roz saaf. Drawer (Gen1) mein wo kaagaz jo ek din bach gaye, hafte mein ek baar saaf. Almirah (Gen2) mein important files, saal mein ek baar audit. Roz poori almirah saaf karoge to poora din usi mein jaayega!</div>
+    <div class="demo step" data-onshow="playGenerations">
+      <span class="tag">ANIMATION · promotion</span>
+      <div class="gens">
+        <div class="gen" id="g0"><h4>Gen0 (naye)</h4><div class="chips" id="g0c"></div></div>
+        <div class="gen" id="g1"><h4>Gen1 (buffer)</h4><div class="chips" id="g1c"></div></div>
+        <div class="gen" id="g2"><h4>Gen2 (purane)</h4><div class="chips" id="g2c"></div></div>
+      </div>
+      <div class="meters">
+        <div class="meter"><small>CollectionCount(0)</small><b id="gc0">0</b></div>
+        <div class="meter"><small>CollectionCount(1)</small><b id="gc1">0</b></div>
+        <div class="meter"><small>CollectionCount(2)</small><b id="gc2">0</b></div>
+      </div>
+      <div class="center"><button onclick="playGenerations()">▶ Phir se chalao</button></div>
+      <div class="log" id="genLog">// Requests aa rahi hain, objects ban rahe hain...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Generation</th><th>Kaun rehta hai</th><th>GC frequency</th><th>Typical pause</th></tr>
+        <tr><td>Gen0</td><td>Naye allocations (LOH/POH ko chhod ke)</td><td>Bahut frequent</td><td>Sub-millisecond se kuch ms</td></tr>
+        <tr><td>Gen1</td><td>Ek Gen0 GC survive karne wale; Gen0 aur Gen2 ke beech buffer</td><td>Kam</td><td>Chhota</td></tr>
+        <tr><td>Gen2</td><td>Long-lived objects + LOH (logically) + POH</td><td>Rare</td><td>Bada (full heap), isliye background GC</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">var</span> o = <span class="kw">new object</span>();
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetGeneration(o));   <span class="cm">// 0</span>
+<span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetGeneration(o));   <span class="cm">// 1 (survive kiya → promote)</span>
+<span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetGeneration(o));   <span class="cm">// 2</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.MaxGeneration);        <span class="cm">// 2 (isse upar kuch nahi)</span>
+<span class="cm">// Note: ye sirf demo hai. Production code mein GC.Collect() mat daalo.</span></code></pre>
+    <ul>
+      <li class="step"><b>Fayda</b>: zyada tar GC sirf chhote Gen0 ko dekhte hain, poore heap ko nahi. Fast aur frequent.</li>
+      <li class="step"><b>Danger</b>: agar aapke objects Gen2 tak pahunch ke marte hain (jaise "1 minute ka cache" ya bade request buffers), to Gen2 GC zyada hoga. Ye <b>mid-life crisis</b> pattern hai.</li>
+      <li class="step">GC promotion strictly fixed nahi hai: runtime kabhi-kabhi object ko <b>demote</b> ya promote na karne ka decision bhi le sakta hai (jaise pinning ke aas paas). Isliye <code>GetGeneration</code> pe exact production logic mat banao.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Card table aur write barrier</h2>
+    <p class="step">Problem: Gen0 GC sirf Gen0 ko scan karna chahta hai. Lekin agar kisi <b>Gen2 object ka field</b> naye Gen0 object ko point kar raha ho (old → young reference)? Gen2 scan nahi kiya to wo Gen0 object galti se mar jaayega!</p>
+    <p class="step">Solution: <b>card table</b>. Heap ko chhote-chhote ranges ("cards") mein baanta gaya hai. Jab bhi aap kisi heap object ke reference field mein likhte ho, JIT ek chhota sa <b>write barrier</b> code chalata hai jo us card ko "dirty" mark kar deta hai.</p>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Cache</span> { <span class="kw">public</span> <span class="ty">Item</span>? Latest; }   <span class="cm">// cache object purana hai → Gen2 mein</span>
+
+_cache.Latest = <span class="kw">new</span> <span class="ty">Item</span>();   <span class="cm">// Gen2 → Gen0 reference</span>
+<span class="cm">// JIT ye store aise karta hai (conceptually):</span>
+<span class="cm">//   _cache.Latest = item;</span>
+<span class="cm">//   if (item young hai) cardTable[address(_cache) &gt;&gt; shift] = dirty;   ← write barrier</span>
+<span class="cm">// Next Gen0 GC: roots + sirf DIRTY cards wale Gen2 objects scan → Item bach jaata hai</span></code></pre>
+    <ul>
+      <li class="step">Gen0 GC ko poora Gen2 scan nahi karna padta, sirf dirty cards. Ye generational GC ko practical banata hai.</li>
+      <li class="step">Cost: har reference write pe thoda extra kaam. Value types (struct fields, <code>int</code>) ke writes pe barrier nahi lagta. Isliye hot path mein purane objects mein naye references baar-baar likhna (jaise long-lived list mein naye objects add karna) Gen0 GC ko thoda mehenga karta hai.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Interview mein kitna bolna hai</b>Ek line kaafi hai: "Old-to-young references track karne ke liye CLR card table use karta hai, jo write barrier se update hoti hai, taaki ephemeral GC mein poora Gen2 scan na karna pade."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Large Object Heap (LOH) aur Pinned Object Heap (POH)</h2>
+    <p class="step"><b>LOH</b>: jo object <b>85,000 bytes ya usse bada</b> hai (object ka total size, header samet), wo seedha LOH mein jaata hai. Mostly bade arrays aur bade strings.</p>
+    <p class="step">LOH objects <b>logically Gen2</b> ka hissa hain: <code>GC.GetGeneration(bigArray)</code> = <b>2</b>. Ye sirf <b>Gen2 (full) GC</b> mein collect hote hain. Aur bade objects copy karna mehenga hai, isliye LOH <b>by default compact nahi</b> hota, sirf sweep (free list).</p>
+    <p class="step">Nateeja: <b>fragmentation</b>. Beech-beech mein khaali chhed ban jaate hain. Naya bada array kisi chhed mein fit na ho to heap badhta hai, memory badhti rehti hai, aur container mein OOM tak ja sakta hai.</p>
+<pre class="step"><code><span class="kw">var</span> small = <span class="kw">new byte</span>[84_000];   <span class="cm">// ~84,024 bytes (header samet) → SOH, Gen0</span>
+<span class="kw">var</span> big   = <span class="kw">new byte</span>[85_000];   <span class="cm">// ~85,024 bytes → LOH</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetGeneration(small)); <span class="cm">// 0</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetGeneration(big));   <span class="cm">// 2  ← LOH object Gen2 report hota hai</span>
+
+<span class="cm">// LOH ko ek baar compact karna ho (rare, maintenance window type situation):</span>
+<span class="ty">GCSettings</span>.LargeObjectHeapCompactionMode = <span class="ty">GCLargeObjectHeapCompactionMode</span>.CompactOnce;
+<span class="ty">GC</span>.Collect();   <span class="cm">// is full blocking GC mein LOH compact hoga, phir setting wapas Default</span></code></pre>
+<pre class="step"><code><span class="cm">// 📍 Pinned Object Heap (.NET 5+): jo buffers native/IO ko dene hain aur hamesha pinned rahenge</span>
+<span class="kw">byte</span>[] ioBuf = <span class="ty">GC</span>.AllocateArray&lt;<span class="kw">byte</span>&gt;(4096, pinned: <span class="kw">true</span>);
+<span class="kw">byte</span>[] fast  = <span class="ty">GC</span>.AllocateUninitializedArray&lt;<span class="kw">byte</span>&gt;(8192, pinned: <span class="kw">true</span>); <span class="cm">// zeroing skip</span>
+<span class="cm">// POH objects move hi nahi hote → SOH ke beech "pinned chhed" nahi bante → compaction smooth</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Heap</th><th>Kya jaata hai</th><th>Collect kab</th><th>Compact?</th></tr>
+        <tr><td>SOH (Gen0/1/2)</td><td>&lt; 85,000 bytes ke objects</td><td>Apni generation ke GC mein</td><td>Haan (zarurat pe)</td></tr>
+        <tr><td>LOH</td><td>&ge; 85,000 bytes</td><td>Sirf Gen2 GC</td><td>Default nahi; <code>CompactOnce</code> se on-demand</td></tr>
+        <tr><td>POH (.NET 5+)</td><td><code>GC.AllocateArray(..., pinned: true)</code></td><td>Gen2 GC</td><td>Kabhi nahi (pinned hi to hain)</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ LOH ka production dard</b>Har request pe 1 MB ka JSON string / byte[] banana = LOH allocation budget jaldi khatam = <b>baar-baar Gen2 GC</b> + fragmentation. Fix: <code>ArrayPool&lt;T&gt;.Shared</code>, streaming (<code>Stream</code>, <code>PipeReader</code>), <code>RecyclableMemoryStream</code>. Neeche production story mein detail.</div>
+    <div class="box tip step"><b class="lbl">💡 Pinning kyun bura hai SOH mein?</b>Pinned object hil nahi sakta, to compaction uske aas-paas rukti hai aur Gen0 mein chhed reh jaate hain. Chhote time ke liye <code>fixed</code> theek hai; lambe time ke liye POH use karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Workstation vs Server GC, Background GC, Containers</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Workstation GC</th><th>Server GC</th></tr>
+        <tr><td>Heaps</td><td>Ek heap</td><td>Har logical core pe ek heap (default)</td></tr>
+        <tr><td>GC kaun chalata hai</td><td>Jis user thread ne trigger kiya</td><td>Dedicated high-priority GC threads, parallel</td></tr>
+        <tr><td>Throughput</td><td>Kam</td><td>Zyada (multi-core pe)</td></tr>
+        <tr><td>Memory</td><td>Kam</td><td>Zyada (bade Gen0 budgets, multiple heaps)</td></tr>
+        <tr><td>Default</td><td>Console, desktop apps</td><td>ASP.NET Core (Web SDK default)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">&lt;!-- .csproj --&gt;</span>
+&lt;<span class="ty">PropertyGroup</span>&gt;
+  &lt;<span class="ty">ServerGarbageCollector</span>&gt;true&lt;/<span class="ty">ServerGarbageCollector</span>&gt;
+  &lt;<span class="ty">ConcurrentGarbageCollection</span>&gt;true&lt;/<span class="ty">ConcurrentGarbageCollection</span>&gt;  <span class="cm">&lt;!-- background GC, default true --&gt;</span>
+&lt;/<span class="ty">PropertyGroup</span>&gt;
+
+<span class="cm"># Environment variables (deploy time pe, bina rebuild)</span>
+DOTNET_gcServer=1
+DOTNET_gcConcurrent=1
+DOTNET_GCHeapHardLimit=0x20000000        <span class="cm"># 512 MB (hex value)</span>
+DOTNET_GCHeapHardLimitPercent=0x4B       <span class="cm"># 75% (hex)</span>
+
+<span class="cm">// runtimeconfig.json: "System.GC.Server": true, "System.GC.HeapHardLimit": 536870912</span>
+<span class="cm">// Runtime check:</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GCSettings</span>.IsServerGC);</code></pre>
+    <ul>
+      <li class="step"><b>Background GC</b> (purane "concurrent GC" ka naya roop): Gen2 GC ka zyada kaam app threads ke <b>saath-saath</b> background thread pe hota hai. Is dauraan Gen0/Gen1 (ephemeral, "foreground") GCs ho sakte hain. Gen0/Gen1 GC hamesha blocking hote hain, lekin chhote.</li>
+      <li class="step"><b>Containers</b>: .NET cgroup memory/CPU limits samajhta hai. Memory limit set ho to default <b>heap hard limit = max(20 MB, limit ka 75%)</b>. CPU limit se server GC heaps ki sankhya bhi kam hoti hai.</li>
+      <li class="step">Classic dikkat: 64-core node, chhota container, Server GC = bahut heaps, bahut memory, <b>OOMKilled</b>. Fix: CPU limit sahi set karo, <code>GCHeapCount</code> kam karo, ya DATAS.</li>
+      <li class="step"><b>DATAS</b> (Dynamic Adaptation To Application Sizes): Server GC heaps ki sankhya aur Gen0 budget ko <b>actual load ke hisaab se</b> badhata-ghatata hai. .NET 8 mein opt-in (<code>&lt;GarbageCollectionAdaptationMode&gt;1&lt;/GarbageCollectionAdaptationMode&gt;</code>), <b>.NET 9 mein Server GC ke saath default ON</b>. Memory kaafi kam, throughput thoda kam ho sakta hai.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ghar ki safai vs mall ki safai</b>Workstation GC = ghar mein ek hi banda jhaadu lagata hai, jab zarurat ho. Server GC = mall mein har floor pe alag safai team, sab ek saath kaam karte hain: tez, lekin staff (memory) zyada. DATAS = mall manager jo bheed dekh ke team size badhata-ghatata hai.</div>
+    <div class="box frame step"><b class="lbl">🎯 Senior answer pattern</b>"ASP.NET Core default Server GC deta hai. Kubernetes mein memory pressure dikha to pehle memory/CPU limits check karta hoon, phir .NET 8 pe DATAS enable ya <code>GCHeapHardLimit</code> tune, aur dotnet-counters se gc-heap-size aur time-in-gc compare karta hoon."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Latency modes, NoGCRegion, GC.Collect aur GC.KeepAlive</h2>
+<pre class="step"><code><span class="cm">// 🎚️ Latency mode: GC ko batao ki aapko pause se kitna dar hai</span>
+<span class="kw">var</span> old = <span class="ty">GCSettings</span>.LatencyMode;
+<span class="kw">try</span>
+{
+    <span class="ty">GCSettings</span>.LatencyMode = <span class="ty">GCLatencyMode</span>.SustainedLowLatency;  <span class="cm">// blocking full GC avoid karo (jab tak ho sake)</span>
+    RunTradingWindow();
+}
+<span class="kw">finally</span> { <span class="ty">GCSettings</span>.LatencyMode = old; }
+
+<span class="cm">// ⛔ No GC region: itni memory pehle se reserve, beech mein GC NAHI</span>
+<span class="kw">if</span> (<span class="ty">GC</span>.TryStartNoGCRegion(16 * 1024 * 1024))       <span class="cm">// 16 MB</span>
+{
+    <span class="kw">try</span> { ProcessCriticalFrame(); }               <span class="cm">// isme 16 MB se zyada allocate kiya to region khatam</span>
+    <span class="kw">finally</span>
+    {
+        <span class="kw">if</span> (<span class="ty">GCSettings</span>.LatencyMode == <span class="ty">GCLatencyMode</span>.NoGCRegion)
+            <span class="ty">GC</span>.EndNoGCRegion();
+    }
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>GCLatencyMode</th><th>Matlab</th></tr>
+        <tr><td><code>Batch</code></td><td>Background GC off; max throughput. Concurrent GC disable karne pe yahi.</td></tr>
+        <tr><td><code>Interactive</code></td><td>Workstation default (background GC on).</td></tr>
+        <tr><td><code>LowLatency</code></td><td>Gen2 GC rok do (sirf workstation, chhote time ke liye). Low memory pe phir bhi hoga.</td></tr>
+        <tr><td><code>SustainedLowLatency</code></td><td>Blocking full GC avoid, background GC chalega. Lambe low-latency kaam ke liye (trading, games).</td></tr>
+        <tr><td><code>NoGCRegion</code></td><td>Read-only value; <code>TryStartNoGCRegion</code> se set hota hai.</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🚫 GC.Collect() kyun mat bulao?</h3>
+    <ul>
+      <li class="step">Default <code>GC.Collect()</code> = <b>full, blocking, compacting</b> GC. Saare threads ruk jaate hain, poora heap scan.</li>
+      <li class="step">Jo objects abhi zinda the wo <b>promote</b> ho jaate hain (Gen0 → Gen1 → Gen2). Yaani aapne short-lived cheezon ko Gen2 mein dhakel diya, aage aur mehenge GC.</li>
+      <li class="step">GC ke paas self-tuning budgets hain; manual Collect unka data kharab karta hai. Valid cases bahut kam: benchmarks/tests, ek baar ka bada startup load khatam hone ke baad, LOH <code>CompactOnce</code>.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// 🧷 GC.KeepAlive: "is line tak object ko zinda maano"</span>
+<span class="kw">var</span> handle = <span class="kw">new</span> <span class="ty">NativeBuffer</span>();          <span class="cm">// iska finalizer native memory free karta hai</span>
+<span class="ty">IntPtr</span> p = handle.Pointer;
+NativeApi.Fill(p, 1024);                    <span class="cm">// Release mein: handle ka aakhri use upar tha!</span>
+                                            <span class="cm">// GC + finalizer yahin chal sakta hai → native memory free → crash 💥</span>
+<span class="ty">GC</span>.KeepAlive(handle);                       <span class="cm">// ✅ handle yahan tak "live" maana jaayega</span>
+<span class="cm">// KeepAlive khud kuch nahi karta (empty method); bas JIT ko lifetime extend karne pe majboor karta hai.</span>
+<span class="cm">// Better design: SafeHandle use karo (Topic 08), wo ye problem khud handle karta hai.</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Finalizers, f-reachable queue, resurrection</h2>
+    <p class="step"><b>Finalizer</b> (<code>~ClassName()</code>, internally <code>Finalize()</code> override) GC ka "aakhri mauka" hook hai unmanaged resource free karne ke liye. Lekin iski <b>cost</b> bahut hai.</p>
+    <div class="demo step" data-onshow="playFinalizer">
+      <span class="tag">ANIMATION · finalizer wale object ko 2 GC lagte hain</span>
+      <div class="flanes">
+        <div class="lane"><h4>🗄️ Heap</h4><div class="chips" id="fzHeap"></div></div>
+        <div class="lane"><h4>📋 Finalization queue</h4><div class="chips" id="fzFq"></div></div>
+        <div class="lane"><h4>⏳ F-reachable queue</h4><div class="chips" id="fzFr"></div></div>
+        <div class="lane"><h4>🧵 Finalizer thread</h4><div class="chips" id="fzThread"></div></div>
+        <div class="lane"><h4>🗑️ Memory free</h4><div class="chips" id="fzFree"></div></div>
+      </div>
+      <div class="center"><button onclick="playFinalizer()">▶ Phir se chalao</button></div>
+      <div class="log" id="fzLog">// FileWrapper (finalizer wala) vs Dto (bina finalizer)...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Allocation pe</b>: finalizer wala object banate hi uska pointer <b>finalization queue</b> mein register hota hai (allocation thoda slow).</li>
+      <li class="step"><b>GC #1</b>: object unreachable mila, lekin finalizer baaki hai. To GC use <b>f-reachable queue</b> mein daal deta hai. Ye queue root hai, to object (aur jo kuch wo point karta hai, poora graph!) <b>zinda</b> aur <b>promote</b> ho jaata hai.</li>
+      <li class="step"><b>Finalizer thread</b> (ek dedicated thread) queue se object nikaal ke <code>Finalize()</code> chalata hai. Order <b>guaranteed nahi</b>, timing guaranteed nahi.</li>
+      <li class="step"><b>GC #2</b> (us generation ka): ab object sach mein unreachable, memory free. Matlab finalizer = <b>kam se kam ek extra GC</b> zinda + promotion = Gen1/Gen2 pressure.</li>
+      <li class="step"><b>Resurrection</b>: finalizer ke andar <code>Global.Saved = this;</code> likh diya to object phir se reachable ho gaya. Ab finalizer dobara nahi chalega jab tak <code>GC.ReRegisterForFinalize(this)</code> na karo. Ye almost hamesha bug hai.</li>
+    </ul>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">FileWrapper</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private</span> <span class="ty">IntPtr</span> _handle;
+    <span class="kw">public void</span> Dispose()
+    {
+        ReleaseHandle();
+        <span class="ty">GC</span>.SuppressFinalize(<span class="kw">this</span>);   <span class="cm">// ✅ finalization queue se hatao → extra GC ki cost khatam</span>
+    }
+    ~<span class="ty">FileWrapper</span>() =&gt; ReleaseHandle();  <span class="cm">// safety net: agar kisi ne Dispose bhula</span>
+    <span class="kw">private void</span> ReleaseHandle() { <span class="cm">/* CloseHandle(_handle) */</span> }
+}
+<span class="cm">// Modern .NET: khud finalizer mat likho, SafeHandle use karo (detail Topic 08)</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Finalizer ke rules</b>(1) Doosre managed objects ko finalizer mein mat chhuo, wo pehle hi finalize ho chuke ho sakte hain. (2) Exception mat phenko: unhandled exception finalizer thread pe = <b>process crash</b>. (3) Blocking kaam mat karo: ek atka finalizer poori queue rok deta hai = memory leak. (4) .NET Core / .NET 5+ mein process exit pe finalizers <b>nahi chalte</b> (.NET Framework mein chalte the).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Weak references aur ConditionalWeakTable</h2>
+    <p class="step"><b>WeakReference</b> object ko point karta hai lekin use <b>zinda nahi rakhta</b>. GC chahe to object le jaaye; aapko baad mein pata chal jaayega ki wo gaya ya nahi.</p>
+<pre class="step"><code><span class="cm">// Cache jo memory pressure mein khud khaali ho sakta hai</span>
+<span class="kw">var</span> cache = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">WeakReference</span>&lt;<span class="kw">byte</span>[]&gt;&gt;();
+
+<span class="kw">byte</span>[] GetThumbnail(<span class="kw">string</span> id)
+{
+    <span class="kw">if</span> (cache.TryGetValue(id, <span class="kw">out var</span> wr) &amp;&amp; wr.TryGetTarget(<span class="kw">out var</span> img))
+        <span class="kw">return</span> img;                              <span class="cm">// ✅ abhi tak zinda, reuse</span>
+    <span class="kw">var</span> fresh = LoadFromDisk(id);              <span class="cm">// ❌ GC le gaya ya pehli baar</span>
+    cache[id] = <span class="kw">new</span> <span class="ty">WeakReference</span>&lt;<span class="kw">byte</span>[]&gt;(fresh);
+    <span class="kw">return</span> fresh;
+}
+<span class="cm">// Note: dictionary ki keys aur WeakReference objects khud strong hain, unhe bhi saaf karna padega.</span></code></pre>
+<pre class="step"><code><span class="cm">// ConditionalWeakTable: kisi object ke saath "extra data" chipkao, bina use zinda rakhe</span>
+<span class="kw">static readonly</span> <span class="ty">ConditionalWeakTable</span>&lt;<span class="ty">HttpRequestMessage</span>, <span class="ty">Stopwatch</span>&gt; _timers = <span class="kw">new</span>();
+
+_timers.Add(request, <span class="ty">Stopwatch</span>.StartNew());
+<span class="cm">// request mar gaya → uski entry (Stopwatch) bhi apne aap collect. Normal Dictionary hota to leak.</span></code></pre>
+    <ul>
+      <li class="step"><b>Short vs long weak</b>: <code>new WeakReference(obj, trackResurrection: true)</code> "long" weak reference hai jo finalization ke baad tak track karta hai. Normal (short) finalizer chalne se pehle hi null ho jaata hai.</li>
+      <li class="step">Weak refs <b>free nahi</b> hain: har ek GC handle hai, GC ko inhe process karna padta hai. Lakhon weak refs = slow GC. Real caches ke liye mostly <code>MemoryCache</code> (size limit + expiry) better hai.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Kab use karein?</b>Event aggregator / weak event pattern (subscriber leak na ho), metadata attach karna (<code>ConditionalWeakTable</code>), "accha ho agar mile, warna dobara bana lenge" type caches.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: GC vs IDisposable, aur GC ko monitor kaise karein</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>GC</th><th>IDisposable / Dispose</th></tr>
+        <tr><td>Kya free karta hai</td><td><b>Managed memory</b></td><td><b>Unmanaged resources</b> (handles, connections, sockets) aur expensive cheezein</td></tr>
+        <tr><td>Kab</td><td>Non-deterministic (GC ki marzi)</td><td>Deterministic (<code>using</code> ke end pe, turant)</td></tr>
+        <tr><td>Kaun bulata hai</td><td>Runtime</td><td>Aap (<code>using</code> / <code>await using</code>)</td></tr>
+        <tr><td>Memory free karta hai?</td><td>Haan</td><td><b>Nahi!</b> Dispose ke baad bhi object heap pe hai jab tak GC na aaye</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// 📊 Code se GC ka haal</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.CollectionCount(0));            <span class="cm">// ab tak kitne Gen0 GC</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.CollectionCount(2));            <span class="cm">// Gen2 (full) GC: ye badh raha ho to dhyan do</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetTotalMemory(<span class="kw">false</span>));        <span class="cm">// heap pe approx bytes (true = pehle GC karo, mat karo prod mein)</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetTotalAllocatedBytes());       <span class="cm">// process start se kitna allocate hua</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetAllocatedBytesForCurrentThread()); <span class="cm">// micro-benchmark mein useful</span>
+
+<span class="ty">GCMemoryInfo</span> info = <span class="ty">GC</span>.GetGCMemoryInfo();              <span class="cm">// last GC ki detail (.NET Core 3+ / 5+)</span>
+<span class="ty">Console</span>.WriteLine(info.HeapSizeBytes);
+<span class="ty">Console</span>.WriteLine(info.FragmentedBytes);                 <span class="cm">// fragmentation</span>
+<span class="ty">Console</span>.WriteLine(info.PauseTimePercentage);             <span class="cm">// % time GC pause mein</span>
+<span class="ty">Console</span>.WriteLine(info.TotalAvailableMemoryBytes);       <span class="cm">// container limit / hard limit dikhata hai</span></code></pre>
+<pre class="step"><code><span class="cm"># 🛠️ Tools (dotnet tool install -g dotnet-counters / dotnet-gcdump / dotnet-trace)</span>
+dotnet-counters monitor -p &lt;pid&gt; --counters System.Runtime
+<span class="cm">#  gen-0-gc-count, gen-1-gc-count, gen-2-gc-count, time-in-gc (%), alloc-rate,</span>
+<span class="cm">#  gc-heap-size, loh-size, poh-size, gc-fragmentation</span>
+<span class="cm">#  (.NET 9+ apps mein naye metric names: dotnet.gc.collections, dotnet.gc.pause.time,</span>
+<span class="cm">#   dotnet.gc.heap.total_allocated ...)</span>
+
+dotnet-gcdump collect -p &lt;pid&gt;                  <span class="cm"># heap snapshot: kaunse type kitni memory (VS / PerfView mein kholo)</span>
+dotnet-trace collect -p &lt;pid&gt; --profile gc-verbose  <span class="cm"># har GC ka reason, pause, generation</span></code></pre>
+    <ul>
+      <li class="step"><b>dotnet-counters</b>: live dashboard. Pehla stop. <code>time-in-gc</code> lagataar 10-20%+ ho, ya <code>gen-2-gc-count</code> tezi se badh raha ho = problem.</li>
+      <li class="step"><b>dotnet-gcdump</b>: "heap pe kya pada hai?" Do dump (pehle / baad) compare karo, jo type badhta jaaye wahi leak suspect.</li>
+      <li class="step"><b>PerfView</b>: GCStats view mein har GC ka reason (<code>AllocSmall</code>, <code>AllocLarge</code>, <code>Induced</code>, <code>LowMemory</code>), pause time, promoted bytes. Allocation stacks bhi.</li>
+      <li class="step"><b>Visual Studio</b>: Diagnostic Tools window (live memory graph, snapshots diff), .NET Object Allocation Tracking tool. Azure mein: App Insights / App Service diagnostics se memory dump.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>⚙️ GC pressure: kya badhata hai, kaise ghatayein</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>❌ Pressure ka source</th><th>Kyun</th><th>✅ Kam kaise karein</th></tr>
+        <tr><td>Hot loop mein allocations</td><td>Har iteration naye objects</td><td>Bahar allocate karo, reuse karo</td></tr>
+        <tr><td>LINQ hot path mein</td><td>Iterators, closures, delegates allocate</td><td>Simple <code>for</code>/<code>foreach</code> (benchmark karke)</td></tr>
+        <tr><td>String concat loop mein</td><td>Har <code>+</code> naya string</td><td><code>StringBuilder</code>, <code>string.Create</code>, interpolated handlers</td></tr>
+        <tr><td>Boxing</td><td><code>int</code> → <code>object</code> = heap allocation</td><td>Generics, <code>struct</code> constraint</td></tr>
+        <tr><td>Bade arrays / buffers (LOH)</td><td>Gen2 GC + fragmentation</td><td><code>ArrayPool&lt;T&gt;</code>, streaming</td></tr>
+        <tr><td>Substring / parsing</td><td>Naye strings</td><td><code>Span&lt;T&gt;</code>, <code>ReadOnlySpan&lt;char&gt;</code> slicing</td></tr>
+        <tr><td>Chhote temp objects</td><td>Heap pe class</td><td><code>struct</code> / <code>record struct</code> (soch-samajh ke)</td></tr>
+        <tr><td>Baar-baar same data</td><td>Har request rebuild</td><td>Caching (expiry ke saath)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Har request pe 1 MB buffer → LOH</span>
+<span class="kw">var</span> buffer = <span class="kw">new byte</span>[1024 * 1024];
+
+<span class="cm">// ✅ Pool se udhaar lo, wapas karo</span>
+<span class="kw">byte</span>[] rented = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Rent(1024 * 1024);
+<span class="kw">try</span> { <span class="kw">int</span> n = <span class="kw">await</span> stream.ReadAsync(rented.AsMemory(0, 1024 * 1024)); Process(rented.AsSpan(0, n)); }
+<span class="kw">finally</span> { <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Return(rented); }   <span class="cm">// Rent bada array de sakta hai, isliye length khud track karo</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Aage ke topics</b><code>Span</code>, <code>Memory</code>, <code>ArrayPool</code>, leaks detail mein: <b>Topic 09 Memory Management</b>. BenchmarkDotNet <code>[MemoryDiagnoser]</code> se allocations naapna: <b>Topic 10 Performance</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🏭 Real production story: time-in-gc 35%, LOH pe bade JSON strings</h2>
+    <p class="step"><b>Scene</b>: ASP.NET Core 8 "Orders Report" API, Kubernetes pe. Load badha to p99 latency 200 ms se <b>2.5 s</b>. CPU high, lekin business logic kuch khaas nahi kar raha tha. Pods kabhi-kabhi OOMKilled.</p>
+    <p class="step"><b>Investigation</b>: <code>dotnet-counters</code> mein <code>time-in-gc</code> ~35%, <code>gen-2-gc-count</code> har second badh raha, <code>loh-size</code> upar-neeche jhool raha. <code>dotnet-trace --profile gc-verbose</code> / PerfView GCStats: zyada tar Gen2 GC ka reason <b>AllocLarge</b>. <code>dotnet-gcdump</code>: heap pe 2-6 MB ke <code>string</code> aur <code>byte[]</code>.</p>
+<pre class="step"><code><span class="cm">// ❌ Pehle: downstream service ka poora JSON ek string mein</span>
+<span class="kw">var</span> json = <span class="kw">await</span> http.GetStringAsync(<span class="st">"/orders/export"</span>);   <span class="cm">// 4 MB string → LOH (UTF-16 = 8 MB!)</span>
+<span class="kw">var</span> orders = <span class="ty">JsonSerializer</span>.Deserialize&lt;<span class="ty">List</span>&lt;<span class="ty">Order</span>&gt;&gt;(json);
+<span class="kw">var</span> output = <span class="ty">JsonSerializer</span>.Serialize(Transform(orders));     <span class="cm">// ek aur bada string → LOH</span>
+<span class="kw">return</span> <span class="ty">Results</span>.Content(output, <span class="st">"application/json"</span>);</code></pre>
+<pre class="step"><code><span class="cm">// ✅ Baad mein: streaming end-to-end, koi bada string nahi</span>
+<span class="kw">using var</span> resp = <span class="kw">await</span> http.GetAsync(<span class="st">"/orders/export"</span>, <span class="ty">HttpCompletionOption</span>.ResponseHeadersRead, ct);
+<span class="kw">await using var</span> stream = <span class="kw">await</span> resp.Content.ReadAsStreamAsync(ct);
+
+<span class="cm">// DeserializeAsyncEnumerable: ek-ek Order padho (array ke top-level items)</span>
+<span class="kw">var</span> orders = <span class="ty">JsonSerializer</span>.DeserializeAsyncEnumerable&lt;<span class="ty">Order</span>&gt;(stream, cancellationToken: ct);
+<span class="kw">return</span> <span class="ty">Results</span>.Ok(TransformAsync(orders, ct));   <span class="cm">// IAsyncEnumerable → response pe seedha stream hota hai</span>
+
+<span class="cm">// Jahan raw buffer chahiye tha: ArrayPool&lt;byte&gt;.Shared.Rent(...) + Return(...)</span></code></pre>
+    <p class="step"><b>Result</b>: <code>time-in-gc</code> 35% → ~3%, Gen2 GC per minute 120 → 2-3, p99 wapas ~250 ms, memory steady, OOMKilled band.</p>
+    <div class="box say step"><b class="lbl">🎤 Interview mein ye story aise sunao</b>"Hamare report API mein p99 latency aur CPU spike aa raha tha. dotnet-counters se dikha time-in-gc 35% aur Gen2 GC bahut frequent. GC trace mein reason AllocLarge tha, aur gcdump mein MBs ke strings. Matlab har request pe poora JSON string mein load hokar LOH pe ja raha tha. Humne HttpClient se stream padha, System.Text.Json ka async streaming deserialize use kiya, buffers ArrayPool se liye. time-in-gc 3% pe aa gaya aur latency normal ho gayi."</div>
+    <div class="box frame step"><b class="lbl">🎯 Framing tip</b>Story ka structure: <b>Symptom → Metric → Tool → Root cause → Fix → Number</b>. Numbers (35% → 3%) bolne se story credible lagti hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ "Memory high hai, <code>GC.Collect()</code> laga do". Symptoms chhupte hain, objects promote hote hain, pauses badhte hain.</li>
+      <li class="step">❌ <code>obj = null;</code> har jagah likhna "GC help karne ke liye". Locals ke liye Release mein JIT already jaanta hai variable dead hai. (Fields / statics ke liye null karna kabhi-kabhi sahi hai.)</li>
+      <li class="step">❌ Har class mein finalizer likh dena "safety ke liye". Bina unmanaged resource ke finalizer = sirf cost (extra GC, promotion).</li>
+      <li class="step">❌ Ye sochna ki <code>Dispose()</code> memory free karta hai. Dispose resource chhodta hai; memory GC hi lega.</li>
+      <li class="step">❌ Static collections / events / bina-expiry cache mein cheezein daal ke bhool jaana = managed leak.</li>
+      <li class="step">❌ Har request pe bade arrays / strings (&ge; 85K) banana = LOH, Gen2 GCs, fragmentation.</li>
+      <li class="step">❌ Container mein memory limit diye bina Server GC chalana, ya bade node pe chhota pod: bahut heaps, OOMKilled.</li>
+      <li class="step">❌ Finalizer mein doosre managed objects use karna ya exception phenkna (process crash).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Maan ke chalo Release build hai, jab tak alag na likha ho.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: static field wala object</span>
+<span class="kw">class</span> <span class="ty">Registry</span> { <span class="kw">public static</span> <span class="ty">List</span>&lt;<span class="kw">object</span>&gt; Items = <span class="kw">new</span>(); }
+
+<span class="kw">var</span> data = <span class="kw">new byte</span>[1000];
+<span class="ty">Registry</span>.Items.Add(data);
+<span class="kw">var</span> wr = <span class="kw">new</span> <span class="ty">WeakReference</span>(data);
+data = <span class="kw">null</span>;
+<span class="ty">GC</span>.Collect(); <span class="ty">GC</span>.WaitForPendingFinalizers(); <span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(wr.IsAlive);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True</b>. Local <code>data</code> null ho gaya, lekin array abhi bhi <code>Registry.Items</code> (static field = root) se reachable hai. Kitne bhi <code>GC.Collect</code> karo, static se pakda object kabhi collect nahi hoga jab tak list se remove na karo. Yahi managed leak ka #1 pattern hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: GC.Collect ke baad WeakReference</span>
+<span class="kw">var</span> obj = <span class="kw">new object</span>();
+<span class="kw">var</span> wr = <span class="kw">new</span> <span class="ty">WeakReference</span>(obj);
+<span class="ty">Console</span>.WriteLine(wr.IsAlive);   <span class="cm">// A</span>
+obj = <span class="kw">null</span>;
+<span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(wr.IsAlive);   <span class="cm">// B</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A = True, B = False</b> (typical Release run). Pehle <code>obj</code> strong root tha. Null karne ke baad sirf weak reference bacha, jo object ko zinda nahi rakhta, to <code>GC.Collect()</code> ne le liya. Caveat: Debug build / debugger attached mein JIT locals ki lifetime method end tak badha deta hai aur temp copies reh sakti hain, to B kabhi <b>True</b> bhi dikh sakta hai. Reliable test ke liye allocation ek alag <code>[MethodImpl(MethodImplOptions.NoInlining)]</code> method mein karo.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: finalizer order</span>
+<span class="kw">class</span> <span class="ty">Parent</span> { <span class="kw">public</span> <span class="ty">Child</span> C = <span class="kw">new</span>(); ~<span class="ty">Parent</span>() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Parent"</span>); }
+<span class="kw">class</span> <span class="ty">Child</span>  { ~<span class="ty">Child</span>() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Child"</span>); }
+
+[<span class="ty">MethodImpl</span>(<span class="ty">MethodImplOptions</span>.NoInlining)] <span class="kw">static void</span> Make() =&gt; <span class="kw">new</span> <span class="ty">Parent</span>();
+Make();
+<span class="ty">GC</span>.Collect(); <span class="ty">GC</span>.WaitForPendingFinalizers();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Dono print honge, lekin <b>order guaranteed nahi</b>: "Parent, Child" ya "Child, Parent", dono possible. Dono ek hi GC mein unreachable hue, dono f-reachable queue mein gaye, finalizer thread unhe kisi bhi order mein chala sakta hai. Isliye Parent ke finalizer mein <code>C</code> ko use karna risky hai (wo already finalized ho sakta hai). Aur <code>WaitForPendingFinalizers</code> na hota to process exit pe .NET 5+ mein shayad <b>kuch bhi print na ho</b>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: 84,000 vs 85,000 bytes</span>
+<span class="kw">var</span> a = <span class="kw">new byte</span>[84_000];
+<span class="kw">var</span> b = <span class="kw">new byte</span>[85_000];
+<span class="kw">var</span> c = <span class="kw">new int</span>[21_250];     <span class="cm">// 21,250 × 4 = 85,000 bytes data</span>
+<span class="ty">Console</span>.WriteLine($<span class="st">"{GC.GetGeneration(a)} {GC.GetGeneration(b)} {GC.GetGeneration(c)}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>0 2 2</b>. Threshold object ke <b>total size</b> (data + ~24 byte header/length on 64-bit) pe hai, &ge; 85,000 bytes = LOH. <code>b</code> aur <code>c</code> dono LOH mein, aur LOH objects <code>GetGeneration</code> mein <b>2</b> report hote hain (naye hote hue bhi!). <code>a</code> normal Gen0. Trap: log sochte hain "count 85,000" se matlab hai; asli baat bytes ki hai, isliye <code>int[21_250]</code> bhi LOH.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: method khatam hone se pehle hi GC? (Release build)</span>
+<span class="kw">static void</span> Main()
+{
+    <span class="kw">var</span> timer = <span class="kw">new</span> <span class="ty">Timer</span>(_ =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"tick"</span>), <span class="kw">null</span>, 0, 500);
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 10; i++) { <span class="ty">Thread</span>.Sleep(500); <span class="ty">GC</span>.Collect(); }
+    <span class="cm">// GC.KeepAlive(timer);</span>
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Release mein shayad <b>1-2 "tick"</b> aur phir band! <code>timer</code> local ka aakhri use creation pe hi tha, to JIT use <b>dead</b> maanta hai (JIT liveness), method khatam hone se pehle hi. <code>System.Threading.Timer</code> ko koi aur root nahi pakadta, to GC usko collect kar leta hai aur timer ruk jaata hai. Debug mein JIT lifetime method end tak badha deta hai, isliye wahan 10+ ticks. Fix: <code>GC.KeepAlive(timer)</code> end mein, ya <code>using var timer</code>, ya field mein rakho.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: finalizer wala object kitni GC jhelega?</span>
+<span class="kw">class</span> <span class="ty">Heavy</span> { ~<span class="ty">Heavy</span>() { } }
+
+[<span class="ty">MethodImpl</span>(<span class="ty">MethodImplOptions</span>.NoInlining)]
+<span class="kw">static</span> <span class="ty">WeakReference</span> Make() =&gt; <span class="kw">new</span>(<span class="kw">new</span> <span class="ty">Heavy</span>(), trackResurrection: <span class="kw">true</span>);
+
+<span class="kw">var</span> wr = Make();
+<span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(wr.IsAlive);      <span class="cm">// A</span>
+<span class="ty">GC</span>.WaitForPendingFinalizers();
+<span class="ty">GC</span>.Collect();
+<span class="ty">Console</span>.WriteLine(wr.IsAlive);      <span class="cm">// B</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>A = True, B = False</b> (typical). Pehle GC mein <code>Heavy</code> unreachable mila, lekin finalizer baaki tha, to wo f-reachable queue mein gaya aur zinda raha (long weak ref usko track karta hai). Finalizer chalne ke baad doosre GC mein asli free hua. Yahi "finalizer = extra GC + promotion" cost hai. <code>trackResurrection: false</code> (short weak ref) hota to A bhi <b>False</b> hota, kyunki short weak ref finalization queue mein jaate hi clear ho jaata hai.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Struct stack pe hi hota hai na, GC se koi lena dena nahi?</b> → Hamesha nahi. Local struct stack pe, lekin class ka field, array element, ya boxed struct <b>heap</b> pe hai aur GC ke andar.</li>
+      <li class="step"><b>Q: GC kitni der ka pause deta hai?</b> → Gen0/Gen1 typically sub-ms se kuch ms. Blocking Gen2 bade heap pe 100s of ms ho sakta hai; background GC isko kaafi kam karta hai.</li>
+      <li class="step"><b>Q: Circular reference se leak hoga?</b> → Nahi. .NET tracing GC hai; cycle tak root se rasta nahi to poora cycle collect.</li>
+      <li class="step"><b>Q: <code>obj = null</code> karne se turant memory free?</b> → Nahi. Bas ek reference hata. Memory next GC (us generation ki) mein, wo bhi tab jab koi aur reference na ho.</li>
+      <li class="step"><b>Q: LOH ka threshold change kar sakte ho?</b> → Haan, <code>GCLOHThreshold</code> config (runtimeconfig <code>System.GC.LOHThreshold</code>) se badha sakte ho, 85,000 se kam nahi kar sakte. Rarely needed.</li>
+      <li class="step"><b>Q: Server GC hamesha better?</b> → Throughput ke liye haan, lekin memory zyada. Chhote containers / bahut saare processes ek machine pe ho to Workstation ya DATAS behtar.</li>
+      <li class="step"><b>Q: Finalizer kis thread pe chalta hai?</b> → Ek dedicated finalizer thread pe. Isliye wahan blocking ya thread-affine kaam (UI) mat karo.</li>
+      <li class="step"><b>Q: <code>GC.SuppressFinalize</code> kya karta hai?</b> → Object ko finalization queue se hata deta hai, to wo pehli hi GC mein collect ho sakta hai. <code>Dispose()</code> ke end mein bulate hain.</li>
+      <li class="step"><b>Q: Memory leak kaise confirm karoge?</b> → Steady load pe <code>gc-heap-size</code> Gen2 GCs ke baad bhi badhta rahe; do <code>dotnet-gcdump</code> compare karke badhta type aur uske roots (paths to root) dekho.</li>
+      <li class="step"><b>Q: <code>GC.AddMemoryPressure</code> kab?</b> → Jab chhota managed wrapper bada native memory hold kare (jaise image), to GC ko bata do ki asli cost zyada hai. Baad mein <code>RemoveMemoryPressure</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. .NET mein Garbage Collector kya hai aur kaise kaam karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + roots/reachability + mark/compact + generations. Chaar cheezein, ek flow mein.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"GC CLR ka automatic memory manager hai jo managed heap pe allocation aur cleanup dono sambhalta hai. Allocation bump-pointer se hota hai, isliye <code>new</code> bahut fast hai. Jab Gen0 ka allocation budget khatam hota hai, GC chalta hai: roots jaise stack locals, static fields, GC handles se shuru karke reachable objects mark karta hai. Jo mark nahi hue wo garbage hain; phir wo sweep ya compact karta hai aur references update karta hai. Heap generations mein bata hai, Gen0, Gen1, Gen2, kyunki zyada tar objects jaldi mar jaate hain, to zyada tar GC sirf chhote Gen0 pe hote hain aur fast rehte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Reachable vs unreachable" aur "generational hypothesis" dono shabd zaroor bolo. Ye senior signal hain.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Gen0, Gen1, Gen2 kya hain? Generations kyun banaye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Desk (roz saaf), drawer (hafte mein), almirah (saal mein). Sab kuch roz saaf karna = waste.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generations generational hypothesis pe based hain: zyada tar objects short-lived hote hain. Naye objects Gen0 mein aate hain; jo ek GC survive kare wo Gen1 mein promote hota hai, aur Gen1 ke survivors Gen2 mein. Gen0 GC bahut frequent aur sasta hai kyunki sirf chhota hissa scan hota hai aur wahan zyada objects dead hote hain. Gen2 GC full GC hai, LOH bhi saath mein collect hota hai, aur mehenga hai. Gen1 ek buffer hai taaki temporary objects galti se Gen2 tak na pahunchein. Old-to-young references card table aur write barrier se track hote hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein "mid-life crisis" bolo: objects jo Gen2 tak jaa ke marte hain, wahi asli performance dushman hain.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Large Object Heap kya hai? Isse kya problems aati hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Bade furniture ka godown: shift karna mehenga, isliye jagah pe hi chhod dete hain → beech mein khaali jagah bekaar.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jo objects 85,000 bytes ya usse bade hain, wo Large Object Heap pe allocate hote hain, mostly bade arrays aur strings. LOH logically Gen2 ka part hai, to ye sirf full GC mein collect hote hain, aur <code>GC.GetGeneration</code> inke liye 2 deta hai. Bade objects copy karna mehenga hai isliye LOH by default compact nahi hota, sirf sweep, jisse fragmentation hoti hai. Agar har request pe bade buffers banaye to LOH budget jaldi khatam hota hai aur baar-baar Gen2 GC chalti hai. Iska fix hai <code>ArrayPool</code>, streaming, aur zarurat pe <code>GCSettings.LargeObjectHeapCompactionMode = CompactOnce</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Threshold ke saath "bytes, header samet" bolo. Aur .NET 5 ka Pinned Object Heap mention karke modern knowledge dikhao.</div>
+    </details>
+
+    <details class="step"><summary>Q4. GC roots kya hote hain? Example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Platform pe khade log jinka haath pakad ke chain chalti hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Roots wo references hain jinhe GC hamesha live maanta hai aur jahan se marking shuru hoti hai. Isme har thread ke stack pe live local variables aur parameters, CPU registers, static fields, strong aur pinned GC handles, aur f-reachable queue aati hai. Ek important baat: Release mode mein JIT locals ki liveness track karta hai, to koi local variable apne aakhri use ke baad root nahi rehta, method khatam hone se pehle bhi. Isliye static fields mein cheezein daalna leaks ka sabse common reason hai, kyunki wo app jitna lamba root bana rehta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>JIT liveness wala point bolke Timer / GC.KeepAlive ka example de do. Interviewer impress hota hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Finalizer aur Dispose mein fark? Finalizer mehenga kyun hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dispose = khud bill pay karke nikalna. Finalizer = bhool gaye, to hotel staff baad mein dhoondh ke vasool karega, time aur mehnat zyada.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dispose deterministic hai: <code>using</code> ke end pe turant unmanaged resource release ho jaata hai. Finalizer non-deterministic safety net hai jo GC chalata hai. Finalizer wale objects allocation pe finalization queue mein register hote hain; jab unreachable hote hain to GC unhe free karne ke bajaye f-reachable queue mein daalta hai, finalizer thread unka <code>Finalize</code> chalata hai, aur memory agle GC mein free hoti hai. Matlab object aur uska poora graph ek extra GC zinda rehta hai aur promote hota hai. Isliye Dispose mein <code>GC.SuppressFinalize(this)</code> bulate hain, aur modern code mein khud finalizer likhne ke bajaye <code>SafeHandle</code> use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Order guaranteed nahi, .NET 5+ mein process exit pe nahi chalte" bol do: depth dikhti hai. Topic 08 se link karo.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Workstation vs Server GC? Background GC kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar ka ek safai wala vs mall ki har floor ki team.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Workstation GC mein ek heap hota hai aur GC usi thread pe chalta hai jisne trigger kiya; memory kam lagti hai. Server GC mein har core ka alag heap aur dedicated GC threads hote hain jo parallel kaam karte hain, to throughput zyada hai lekin memory bhi zyada. ASP.NET Core by default Server GC use karta hai. Background GC dono ke saath chalta hai: Gen2 collection ka bada hissa app threads ke saath concurrently hota hai, jabki Gen0/Gen1 blocking lekin chhote rehte hain. Config <code>ServerGarbageCollector</code> csproj property ya <code>DOTNET_gcServer</code> env variable se hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Containers aur DATAS (.NET 8 opt-in, .NET 9 Server GC default) jodo. Ye 2024-25 ka hot topic hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. GC.Collect() kab call karna chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har ghante poore ghar ki deep cleaning karwana: ghar waale kaam nahi kar paate aur faayda kam.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Almost kabhi nahi. Default <code>GC.Collect()</code> full blocking compacting GC karta hai, saare threads rok deta hai, aur jo objects us waqt zinda hain unhe promote kar deta hai, jisse baad mein Gen2 pe pressure aur badhta hai. GC ke apne self-tuning budgets hain jinhe manual call bigaad deta hai. Valid cases bahut limited hain: tests ya benchmarks, ek bada one-time startup ya batch phase khatam hone ke baad, ya LOH ko ek baar compact karna. Agar memory high lag rahi hai to Collect se symptom chhupane ke bajaye main dotnet-counters aur gcdump se root cause dhoondhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kabhi nahi" ke baad valid exceptions zaroor do; absolute jawab se zyada balanced jawab achha lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. GC hai to .NET mein memory leak kaise ho sakti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kachra wala sirf wahi uthata hai jo kisi ke paas nahi. Drawer mein bhar ke rakhoge to wo kabhi nahi le jaayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"GC sirf unreachable objects collect karta hai. Agar hum galti se reference pakde rakhein to object kabhi collect nahi hoga, chahe kaam ka na ho. Common reasons hain: static collections jo sirf badhti hain, events jinka subscribe kiya par unsubscribe nahi kiya, bina size limit ya expiry ka cache, closures jo bade objects capture kar lein, aur timers. Unmanaged leaks bhi hote hain jab Dispose nahi bulaya. Detect karne ke liye main steady load pe Gen2 ke baad bhi badhta heap dekhta hoon, phir do gcdumps compare karke paths-to-root dekhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Event handler leak ka example zaroor do (singleton publisher, scoped subscriber). Practical lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. WeakReference kya hai, kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dost ka phone number yaad hai, lekin wo shehar chhod ke chala gaya ho to number kaam nahi karega. Aap usko rok nahi rahe.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"WeakReference ek aisa reference hai jo object ko GC se nahi bachata. <code>WeakReference&lt;T&gt;.TryGetTarget</code> se check karte hain ki object abhi zinda hai ya nahi. Ye un caches ke liye useful hai jahan data dobara banaya ja sakta hai, aur weak event pattern ke liye jahan publisher ko subscriber zinda nahi rakhna chahiye. Kisi object ke saath extra data attach karna ho to <code>ConditionalWeakTable</code> best hai, kyunki key mar jaaye to value bhi chali jaati hai. Lekin weak refs ka bhi GC cost hai, aur normal caching ke liye main size-limit aur expiry wala <code>MemoryCache</code> prefer karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Use case + alternative (MemoryCache) dono bolo. Sirf definition se interviewer satisfy nahi hota.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Production: API ka p99 latency spike ho raha hai aur CPU high hai. GC ki wajah hai ya nahi, kaise pata karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Doctor pehle thermometer lagata hai (counters), phir blood test (trace), phir scan (dump). Seedha surgery (code change) nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Sabse pehle <code>dotnet-counters monitor</code> se System.Runtime counters dekhta hoon: <code>time-in-gc</code>, <code>alloc-rate</code>, <code>gen-2-gc-count</code> aur <code>loh-size</code>. Agar time-in-gc 10-20% se upar hai aur Gen2 GCs frequent hain to GC suspect hai. Phir <code>dotnet-trace</code> gc-verbose ya PerfView GCStats se GC reasons dekhta hoon, jaise AllocLarge matlab LOH allocations. <code>dotnet-gcdump</code> ya allocation profiling se pata chalta hai kaunsa type aur kaunsa code path allocate kar raha hai. Fix usually allocations kam karna hota hai: streaming, ArrayPool, Span, caching. Ek baar hamare API mein bade JSON strings LOH pe jaa rahe the; streaming deserialization se time-in-gc 35 se 3 percent aaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tools ka order bolo: counters → trace → dump. Aur end mein apni production story jod do.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Kubernetes pod OOMKilled ho raha hai lekin .NET heap chhota dikhta hai. Kya check karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar ka saaman (managed heap) kam hai, lekin kiraye ka godown (native memory, multiple GC heaps, reserved memory) bhara hua hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle confirm karta hoon ki container mein memory limit set hai, kyunki .NET usi se heap hard limit, default 75 percent, calculate karta hai. Server GC bade node pe har core ka heap bana sakta hai, to agar CPU limit nahi hai to heaps aur Gen0 budgets bahut bade ho jaate hain. Main <code>GC.GetGCMemoryInfo().TotalAvailableMemoryBytes</code> aur dotnet-counters se gc-heap-size vs working set compare karta hoon; fark bada hai to native memory, jaise undisposed streams, native libraries, ya thread stacks, suspect hain. Fixes: CPU aur memory limits sahi set karna, .NET 8 pe DATAS enable karna ya .NET 9 pe upgrade, <code>GCHeapHardLimit</code> tune karna, ya zarurat ho to Workstation GC."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Managed heap vs total process memory" ka fark explicitly bolo. Ye wo point hai jo zyada candidates miss karte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q12. GC.KeepAlive kya karta hai aur kab chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Guest ko bolna "jab tak main na bolun, jaana mat", chahe wo kuch kar na raha ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Release build mein JIT local variables ki liveness track karta hai, to object apne aakhri use ke baad hi GC ke liye eligible ho sakta hai, method khatam hone se pehle. Ye problem tab banti hai jab humne object se native handle ya pointer nikaal ke native code ko diya, aur beech mein GC aur finalizer chal gaya jo handle close kar de. <code>GC.KeepAlive(obj)</code> ek empty method hai jo JIT ko us point tak object ko live maanne pe majboor karta hai. Dusra classic case <code>System.Threading.Timer</code> hai jo local mein rakha ho to collect ho kar ruk sakta hai. Modern code mein <code>SafeHandle</code> ye problem khud solve karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Debug mein bug nahi dikhta, Release mein dikhta hai" ye line bolo: real debugging experience lagta hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">GC = tracing collector, <b>reachable</b> rakhta hai, <b>unreachable</b> uthata hai. Managed memory only; unmanaged ke liye Dispose.</li>
+      <li class="step">Allocation = <b>bump pointer</b>, per-thread allocation context, bahut fast. Cost GC mein aati hai.</li>
+      <li class="step">Triggers: <b>Gen0 budget</b> (most), LOH budget (Gen2), low memory, <code>GC.Collect</code>.</li>
+      <li class="step">Roots: stack locals (JIT liveness!), registers, statics, GC handles, f-reachable queue, pinned.</li>
+      <li class="step">Phases: <b>Mark → Plan → Relocate → Compact/Sweep</b>. Cost zinda objects pe depend.</li>
+      <li class="step">Gen0 → Gen1 → Gen2 promotion. Generational hypothesis. Card table + write barrier old→young refs ke liye.</li>
+      <li class="step"><b>LOH</b> &ge; 85,000 bytes, Gen2, default compact nahi, fragmentation. <b>POH</b> (.NET 5) pinned buffers.</li>
+      <li class="step">Workstation vs <b>Server</b> (ASP.NET default), background GC, containers 75% hard limit, <b>DATAS</b> (.NET 9 default with Server GC).</li>
+      <li class="step">Finalizer = extra GC + promotion, order random, exit pe nahi chalta. <code>SuppressFinalize</code>, <code>SafeHandle</code>.</li>
+      <li class="step">Monitor: <code>dotnet-counters</code> (time-in-gc, alloc-rate, gen-2 count), <code>dotnet-gcdump</code>, <code>dotnet-trace</code>, PerfView. Fix: kam allocate karo (pool, Span, streaming, struct, cache).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../06-Thread-Safety-Locking/index.html">◀ Pichla topic: 06 Thread Safety &amp; Locking</a>
+    <a href="../08-IDisposable-IAsyncDisposable/index.html">Agla topic: 08 IDisposable &amp; IAsyncDisposable ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // Har animation ke timers alag bucket mein, taaki replay pe purane clear ho jaayein
+  const gcTimers = {};
+  function gcClear(key) { (gcTimers[key] || []).forEach(clearTimeout); gcTimers[key] = []; }
+  function gcLater(key, fn, ms) { if (!gcTimers[key]) gcTimers[key] = []; gcTimers[key].push(setTimeout(fn, ms)); }
+  function gcEl(id) { return document.getElementById(id); }
+
+  /* ---------- 1. Bump pointer allocation ---------- */
+  function playAlloc() {
+    gcClear('alloc');
+    const heap = gcEl('allocHeap'), log = gcEl('allocLog');
+    if (!heap || !log) return;
+    const total = 10;
+    const objs = ['Order', 'string', 'int[]', 'Dto', 'List', 'string', 'Item', 'Task', 'string', 'Json'];
+    heap.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const c = document.createElement('div');
+      c.className = 'cell' + (i === 0 ? ' ptr' : '');
+      c.id = 'ac' + i;
+      c.innerHTML = '<small>0x' + (i * 16).toString(16).padStart(2, '0') + '</small>·';
+      heap.appendChild(c);
+    }
+    gcEl('allocPtr').textContent = '0x00';
+    gcEl('allocUsed').textContent = '0 / ' + total;
+    log.textContent = '// Gen0 allocation context khaali. Pointer 0x00 pe.';
+    objs.forEach((name, i) => gcLater('alloc', () => {
+      const c = gcEl('ac' + i);
+      if (!c) return;
+      c.classList.remove('ptr');
+      c.classList.add('full');
+      c.innerHTML = '<small>0x' + (i * 16).toString(16).padStart(2, '0') + '</small>' + name;
+      const next = gcEl('ac' + (i + 1));
+      if (next) next.classList.add('ptr');
+      gcEl('allocPtr').textContent = '0x' + ((i + 1) * 16).toString(16).padStart(2, '0');
+      gcEl('allocUsed').textContent = (i + 1) + ' / ' + total;
+      log.textContent += '\nnew ' + name + '() → yahin rakho, pointer += size  ⚡ (no search, no lock)';
+    }, 400 + i * 550));
+    gcLater('alloc', () => {
+      for (let i = 0; i < total; i++) { const c = gcEl('ac' + i); if (c) c.classList.add('boom'); }
+      log.textContent += '\n💥 new Cart() → jagah nahi! Gen0 budget khatam → GC TRIGGER.';
+    }, 400 + objs.length * 550 + 300);
+    gcLater('alloc', () => {
+      const alive = [3, 7];
+      for (let i = 0; i < total; i++) {
+        const c = gcEl('ac' + i);
+        if (!c) continue;
+        c.classList.remove('boom', 'full', 'ptr');
+        c.innerHTML = '<small>0x' + (i * 16).toString(16).padStart(2, '0') + '</small>·';
+      }
+      alive.forEach((src, k) => { const c = gcEl('ac' + k); if (c) { c.classList.add('full'); c.innerHTML = '<small>0x' + (k * 16).toString(16).padStart(2, '0') + '</small>' + objs[src]; } });
+      const p = gcEl('ac' + alive.length);
+      if (p) p.classList.add('ptr');
+      gcEl('allocPtr').textContent = '0x' + (alive.length * 16).toString(16).padStart(2, '0');
+      gcEl('allocUsed').textContent = '0 / ' + total;
+      log.textContent += '\n♻️ GC ke baad: sirf ' + objs[3] + ' aur ' + objs[7] + ' zinda the → compact karke shuru mein. Pointer wapas aage, budget reset. Phir se fast allocation!';
+    }, 400 + objs.length * 550 + 1700);
+  }
+
+  /* ---------- 2. Mark / Plan / Sweep / Compact ---------- */
+  const mcObjs = [
+    { id: 'A', refs: ['C'] }, { id: 'B', refs: [] }, { id: 'C', refs: ['F'] }, { id: 'D', refs: ['B'] },
+    { id: 'E', refs: [] }, { id: 'F', refs: [] }, { id: 'G', refs: ['E'] }, { id: 'H', refs: [] }
+  ];
+  const mcRootDefs = [{ name: 'stack: order', to: 'A' }, { name: 'static: _cache', to: 'G' }, { name: 'register', to: 'H' }];
+  function mcRender(order, cls) {
+    const heap = gcEl('mcHeap');
+    if (!heap) return;
+    heap.innerHTML = order.map((o, i) => {
+      if (!o) return '<span class="obj free">free<small>0x' + (i * 16).toString(16).padStart(2, '0') + '</small></span>';
+      const refs = o.refs.length ? '→' + o.refs.join(',') : '';
+      return '<span class="obj ' + (cls[o.id] || '') + '" id="mo' + o.id + '">' + o.id + refs + '<small>0x' + (i * 16).toString(16).padStart(2, '0') + '</small></span>';
+    }).join('');
+  }
+  function mcPhase(n) { for (let i = 0; i <= 4; i++) { const p = gcEl('ph' + i); if (p) p.classList.toggle('on', i === n); } }
+  function playMarkCompact() {
+    gcClear('mc');
+    const log = gcEl('mcLog'), roots = gcEl('mcRoots');
+    if (!log || !roots) return;
+    const cls = {};
+    roots.innerHTML = mcRootDefs.map(r => '<span class="obj root">' + r.name + ' → ' + r.to + '</span>').join('');
+    mcRender(mcObjs, cls);
+    mcPhase(-1);
+    log.textContent = '// Heap: A..H. Roots: stack → A, static → G, register → H';
+    const byId = {};
+    mcObjs.forEach(o => byId[o.id] = o);
+    // DFS order from roots
+    const markOrder = [], seen = {};
+    function visit(id) { if (seen[id]) return; seen[id] = 1; markOrder.push(id); byId[id].refs.forEach(visit); }
+    mcRootDefs.forEach(r => visit(r.to));
+    let t = 500;
+    gcLater('mc', () => { mcPhase(0); log.textContent += '\n⏸ Saare managed threads suspend (safe point pe).'; }, t);
+    t += 900;
+    gcLater('mc', () => { mcPhase(1); log.textContent += '\n1️⃣ MARK: roots se chalo...'; }, t);
+    markOrder.forEach(id => {
+      t += 650;
+      gcLater('mc', () => {
+        cls[id] = 'marked scan';
+        Object.keys(cls).forEach(k => { if (k !== id && cls[k] === 'marked scan') cls[k] = 'marked'; });
+        mcRender(mcObjs, cls);
+        log.textContent += '\n   ✅ ' + id + ' marked' + (byId[id].refs.length ? ' → iske refs follow: ' + byId[id].refs.join(',') : '');
+      }, t);
+    });
+    t += 900;
+    const dead = mcObjs.filter(o => !seen[o.id]).map(o => o.id);
+    gcLater('mc', () => {
+      Object.keys(cls).forEach(k => cls[k] = 'marked');
+      dead.forEach(id => cls[id] = 'dead');
+      mcRender(mcObjs, cls);
+      mcPhase(2);
+      log.textContent += '\n2️⃣ PLAN: unmarked = ' + dead.join(', ') + ' (D → B hai, lekin D tak koi root nahi, to dono dead). Fragmentation zyada → compact decide.';
+    }, t);
+    t += 1500;
+    gcLater('mc', () => {
+      dead.forEach(id => cls[id] = 'dead gone');
+      mcRender(mcObjs, cls);
+      mcPhase(3);
+      log.textContent += '\n3️⃣ SWEEP: dead objects ki jagah khaali (chhed ban gaye).';
+    }, t);
+    t += 1400;
+    gcLater('mc', () => {
+      const live = mcObjs.filter(o => seen[o.id]);
+      const after = live.concat(new Array(mcObjs.length - live.length).fill(null));
+      const c2 = {};
+      live.forEach(o => c2[o.id] = 'marked moved');
+      mcRender(after, c2);
+      mcPhase(4);
+      const moves = live.map((o, i) => {
+        const oldAddr = mcObjs.indexOf(o) * 16, newAddr = i * 16;
+        return oldAddr === newAddr ? null : o.id + ': 0x' + oldAddr.toString(16).padStart(2, '0') + ' → 0x' + newAddr.toString(16).padStart(2, '0');
+      }).filter(Boolean);
+      log.textContent += '\n4️⃣ COMPACT: survivors left slide → ' + moves.join(', ');
+      log.textContent += '\n   🔗 Relocate: stack, static, register aur A→C, C→F, G→E jaise fields naye address pe update.';
+    }, t);
+    t += 1400;
+    gcLater('mc', () => {
+      mcPhase(-1);
+      log.textContent += '\n▶ Threads resume. Heap compact, free space ek saath → bump pointer phir fast. Code ko pata bhi nahi chala objects hile!';
+    }, t);
+  }
+
+  /* ---------- 3. Generations + promotion ---------- */
+  function playGenerations() {
+    gcClear('gen');
+    const log = gcEl('genLog');
+    if (!log) return;
+    const gens = [[], [], []];
+    const counts = [0, 0, 0];
+    let seq = 0;
+    function render(busy) {
+      for (let g = 0; g < 3; g++) {
+        gcEl('g' + g + 'c').innerHTML = gens[g].map(o => '<span class="obj ' + (o.cls || '') + '">' + o.name + '</span>').join('');
+        gcEl('g' + g).classList.toggle('busy', busy === g);
+        gcEl('gc' + g).textContent = counts[g];
+      }
+    }
+    function alloc(names) {
+      names.forEach(n => gens[0].push({ name: n + (++seq), life: n === 'cache' || n === 'cfg' ? 99 : (n === 'buf' ? 2 : 0), cls: 'moved' }));
+    }
+    function collect(maxGen) {
+      for (let g = 0; g <= maxGen; g++) counts[g]++;
+      // survivors move up (gen2 stays)
+      const out = [[], [], gens[2].slice()];
+      for (let g = maxGen; g >= 0; g--) {
+        gens[g].forEach(o => {
+          if (o.life > 0) { o.life--; o.cls = 'marked'; out[Math.min(g + 1, 2)].push(o); }
+        });
+      }
+      for (let g = maxGen + 1; g < 3; g++) if (g < 2) out[g] = out[g].concat(gens[g]);
+      gens[0] = out[0]; gens[1] = out[1]; gens[2] = out[2];
+    }
+    function markDead(maxGen) {
+      for (let g = 0; g <= maxGen; g++) gens[g].forEach(o => { o.cls = o.life > 0 ? 'marked' : 'dead'; });
+    }
+    render(-1);
+    log.textContent = '// Har request: chhote temp objects (dto, str) + kabhi-kabhi long-lived (cache, cfg)';
+    const plan = [
+      () => { alloc(['dto', 'str', 'cache', 'str', 'dto']); render(0); log.textContent += '\n📥 Request 1-2: 5 naye objects Gen0 mein.'; },
+      () => { markDead(0); render(0); log.textContent += '\n💥 Gen0 budget khatam → Gen0 GC. Red = dead (zyada tar!).'; },
+      () => { collect(0); render(1); log.textContent += '\n♻️ Sirf cache bacha → promote Gen1. Gen0 khaali. Sasta GC!'; },
+      () => { alloc(['dto', 'buf', 'str', 'cfg']); render(0); log.textContent += '\n📥 Request 3-4: aur objects. (buf thoda lamba jeeyega)'; },
+      () => { markDead(0); render(0); log.textContent += '\n💥 Phir Gen0 GC.'; },
+      () => { collect(0); render(1); log.textContent += '\n♻️ buf aur cfg → Gen1.'; },
+      () => { alloc(['dto', 'str']); markDead(1); render(1); log.textContent += '\n💥 Gen1 budget bhi khatam → Gen1 GC (Gen0 + Gen1 dono collect).'; },
+      () => { collect(1); render(2); log.textContent += '\n♻️ Gen1 survivors (cache, cfg, buf) → Gen2. Inhe ab sirf full GC chhuega.'; },
+      () => { render(-1); log.textContent += '\n📊 Dekho: Gen0 GC zyada, Gen1 kam, Gen2 zero. Yahi generational hypothesis ka fayda. ⚠️ buf jaisa "mid-life" object Gen2 mein pahunch ke marega = mehenga full GC.'; }
+    ];
+    plan.forEach((fn, k) => gcLater('gen', fn, 500 + k * 1300));
+  }
+
+  /* ---------- 4. Finalizer: 2 GC ---------- */
+  function playFinalizer() {
+    gcClear('fz');
+    const log = gcEl('fzLog');
+    if (!log) return;
+    const lanes = { heap: 'fzHeap', fq: 'fzFq', fr: 'fzFr', th: 'fzThread', free: 'fzFree' };
+    const state = { heap: [], fq: [], fr: [], th: [], free: [] };
+    function render() {
+      Object.keys(lanes).forEach(k => {
+        gcEl(lanes[k]).innerHTML = state[k].map(o => '<span class="obj ' + (o.cls || '') + '">' + o.name + '</span>').join('');
+      });
+    }
+    render();
+    log.textContent = '// FileWrapper mein ~FileWrapper() hai, Dto mein nahi.';
+    const plan = [
+      () => { state.heap = [{ name: 'FileWrapper' }, { name: 'Dto' }]; state.fq = [{ name: '→FileWrapper', cls: 'root' }]; render(); log.textContent += '\n1️⃣ new FileWrapper() → heap + finalization queue mein entry (allocation thoda slow).\n   new Dto() → sirf heap.'; },
+      () => { state.heap = [{ name: 'FileWrapper', cls: 'dead' }, { name: 'Dto', cls: 'dead' }]; render(); log.textContent += '\n2️⃣ Dono unreachable ho gaye (method khatam).'; },
+      () => { state.heap = [{ name: 'FileWrapper', cls: 'marked' }]; state.fq = []; state.fr = [{ name: 'FileWrapper', cls: 'root' }]; state.free = [{ name: 'Dto', cls: 'gone' }]; render(); log.textContent += '\n3️⃣ GC #1: Dto turant free ✅. FileWrapper ka finalizer baaki → f-reachable queue (root!) → zinda + Gen1 mein PROMOTE 😬'; },
+      () => { state.fr = []; state.th = [{ name: 'Finalize()', cls: 'scan' }]; render(); log.textContent += '\n4️⃣ Finalizer thread: FileWrapper.Finalize() chala (kab? pata nahi; order? guaranteed nahi).'; },
+      () => { state.th = []; state.heap = [{ name: 'FileWrapper', cls: 'dead' }]; render(); log.textContent += '\n5️⃣ Ab FileWrapper sach mein unreachable.'; },
+      () => { state.heap = []; state.free = [{ name: 'Dto', cls: 'gone' }, { name: 'FileWrapper', cls: 'gone' }]; render(); log.textContent += '\n6️⃣ GC #2 (Gen1 ka): ab memory free. Total cost: 2 GC + promotion.\n💡 Dispose() + GC.SuppressFinalize(this) → step 3 pe hi free ho jaata.'; }
+    ];
+    plan.forEach((fn, k) => gcLater('fz', fn, 500 + k * 1500));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Inme se kya .NET GC prevent NAHI karta?", o: ["Dangling pointer", "Double free", "Static list mein objects jama hote rehna (managed leak)", "Free bhool jaana (unreachable object)"], a: 2, why: "Static field root hai. Reachable object GC kabhi nahi uthata, chahe kaam ka na ho." },
+    { q: "new byte[85_000] ka GC.GetGeneration() kya return karega?", o: ["0", "1", "2", "Exception"], a: 2, why: "Total size &ge; 85,000 bytes → LOH, aur LOH objects Gen2 report hote hain." },
+    { q: "Sabse common GC trigger kya hai?", o: ["GC.Collect()", "Gen0 allocation budget exceed hona", "Timer har 1 second", "Process exit"], a: 1, why: "95%+ GCs Gen0 budget se trigger hote hain, allocation ke waqt." },
+    { q: "Finalizer wala object (Dispose nahi hua) kam se kam kitne GCs ke baad free hota hai?", o: ["1", "2", "3", "Kabhi nahi"], a: 1, why: "GC #1 mein f-reachable queue + promote, finalizer chalta hai, GC #2 mein free. Isliye <code>GC.SuppressFinalize</code>." },
+    { q: "ASP.NET Core app ka default GC mode?", o: ["Workstation non-concurrent", "Server GC (background GC ke saath)", "LowLatency", "NoGCRegion"], a: 1, why: "Web SDK <code>ServerGarbageCollector</code> true set karta hai. .NET 9 mein DATAS bhi default on." },
+    { q: "Release build mein local variable ka object GC ke liye kab eligible ho sakta hai?", o: ["Sirf method return hone ke baad", "Uske aakhri use ke baad, method khatam hone se pehle bhi", "Kabhi nahi jab tak null na karo", "Sirf GC.Collect pe"], a: 1, why: "JIT liveness. Isliye Timer / native handle ke saath <code>GC.KeepAlive</code> ya <code>SafeHandle</code>." },
+    { q: "LOH fragmentation ka sabse sahi long-term fix?", o: ["Har request ke baad GC.Collect()", "ArrayPool / streaming se bade allocations kam karna", "Server GC band karna", "Finalizer add karna"], a: 1, why: "Root cause bade per-request allocations hain. <code>CompactOnce</code> sirf ek baar ka ilaaj hai." },
+    { q: "Kisi object ke saath extra data attach karna hai bina use zinda rakhe. Best choice?", o: ["static Dictionary", "ConditionalWeakTable", "GCHandle.Alloc (Normal)", "List of WeakReference"], a: 1, why: "<code>ConditionalWeakTable</code>: key mare to value bhi collect. Dictionary key ko strong pakad ke leak karti." }
+  ]);
+</script>
+</body>
+</html>

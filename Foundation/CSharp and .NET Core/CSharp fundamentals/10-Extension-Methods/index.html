@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔌 Extension Methods | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  header { background: linear-gradient(135deg, #9a3412, #6d28d9); }
+  /* plug-in stage */
+  .plugStage { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: flex-start; }
+  .tbox { background: #0b1120; border: 2px solid #334155; border-radius: 12px; padding: 10px 14px; width: min(280px, 100%); transition: box-shadow .4s, border-color .4s; }
+  .tbox h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .9rem; color: var(--yellow); overflow-wrap: anywhere; }
+  .tbox.sealedT { border-color: var(--blue); }
+  .tbox.glow { border-color: var(--orange); box-shadow: 0 0 22px #fb923c88; }
+  .mlist { list-style: none; padding: 0; margin: 0; font-family: Consolas, monospace; font-size: .82rem; }
+  .mlist li { margin: 3px 0; padding: 2px 8px; border-radius: 5px; background: #1e293b; overflow-wrap: anywhere; }
+  .mlist li.new { background: #7c2d12; color: #fed7aa; animation: pop .5s; }
+  @keyframes pop { 0%{transform:scale(.6);opacity:0} 70%{transform:scale(1.08)} 100%{transform:none;opacity:1} }
+  .plug { display: inline-block; padding: 5px 12px; border-radius: 20px; background: var(--orange); color: #0f172a; font-weight: 700; font-family: Consolas, monospace; font-size: .82rem; position: relative; z-index: 5; transition: transform 1s cubic-bezier(.5,0,.3,1), opacity .3s; }
+  /* rewrite */
+  .codeLine { font-family: Consolas, monospace; font-size: clamp(.78rem, 2.2vw, 1rem); background: #0b1120; border: 2px solid #334155; border-radius: 8px; padding: 10px 12px; margin: 8px auto; max-width: 520px; text-align: center; overflow-wrap: anywhere; transition: all .4s; }
+  .tok { padding: 1px 4px; border-radius: 4px; transition: background .3s, color .3s; }
+  .tok.hl1 { background: var(--blue); color: #0f172a; }
+  .tok.hl2 { background: var(--orange); color: #0f172a; }
+  .tok.hl3 { background: var(--green); color: #0f172a; }
+  .codeLine.hidden { opacity: 0; transform: translateY(-10px); }
+  .downArrow { text-align: center; font-size: 1.4rem; color: var(--muted); transition: opacity .3s; }
+  .downArrow.hidden { opacity: 0; }
+  /* resolver */
+  .rbox { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px 12px; width: min(300px, 100%); transition: all .35s; }
+  .rbox h4 { margin: 0 0 4px; font-size: .88rem; }
+  .rbox.check { border-color: var(--yellow); box-shadow: 0 0 14px #facc1555; }
+  .rbox.hit { border-color: var(--green); background: #14532d; }
+  .rbox.miss { opacity: .4; }
+  .rbox.skip { opacity: .25; filter: grayscale(1); }
+  /* DI expand */
+  .exp .eln { font-family: Consolas, monospace; font-size: clamp(.72rem, 1.9vw, .86rem); padding: 2px 8px 2px 22px; opacity: 0; transform: translateX(-10px); transition: all .4s; overflow-wrap: anywhere; }
+  .exp .eln.show { opacity: 1; transform: none; }
+  .exp { border-left: 3px solid var(--orange); margin: 6px 0 0 10px; padding: 4px 0; }
+  /* null demo */
+  .recv { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #0b1120; border: 2px dashed #475569; font-family: Consolas, monospace; transition: all .3s; }
+  .recv.good { border-color: var(--green); box-shadow: 0 0 16px #4ade8066; }
+  .recv.bad { border-color: var(--red); box-shadow: 0 0 16px #f8717188; animation: shake .45s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%,75%{transform:translateX(-6px)} 50%{transform:translateX(6px)} }
+  /* deep dive: namespace resolution ladder */
+  .nsLvl { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 6px 10px; margin: 6px 0 6px calc(var(--d, 0) * 10px); font-size: clamp(.74rem, 2vw, .88rem); transition: all .35s; overflow-wrap: anywhere; }
+  .nsLvl b { color: var(--yellow); }
+  .nsLvl code { font-size: .8rem; }
+  .nsLvl.check { border-color: var(--yellow); box-shadow: 0 0 14px #facc1555; }
+  .nsLvl.hit { border-color: var(--green); background: #14532d; }
+  .nsLvl.miss { opacity: .45; }
+  .nsLvl.amb { border-color: var(--red); background: #3f1717; animation: shake .45s; }
+  .nsLvl.skip { opacity: .22; filter: grayscale(1); }
+  /* deep dive: static binding lanes */
+  .sbCode { font-family: Consolas, monospace; text-align: center; margin: 4px 0 10px; color: var(--yellow); overflow-wrap: anywhere; }
+  .sbRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 8px 0; }
+  .sbChip { font-family: Consolas, monospace; font-size: clamp(.72rem, 1.9vw, .84rem); background: #0b1120; border: 2px solid #334155; border-radius: 16px; padding: 4px 10px; opacity: .35; transition: all .4s; overflow-wrap: anywhere; max-width: 100%; }
+  .sbChip.onv { opacity: 1; border-color: var(--blue); box-shadow: 0 0 12px #38bdf866; }
+  .sbChip.onx { opacity: 1; border-color: var(--orange); box-shadow: 0 0 12px #fb923c66; }
+  .sbArr { color: var(--muted); }
+  /* deep dive: struct by value vs ref */
+  .srStage { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: center; min-height: 110px; }
+  .srVar { width: min(160px, 100%); text-align: center; background: #0b1120; border: 2px solid #475569; border-radius: 12px; padding: 8px; transition: all .4s; }
+  .srVar small { display: block; color: var(--muted); font-family: Consolas, monospace; }
+  .srVar b { font-size: 2rem; font-family: Consolas, monospace; }
+  .srVar.srHide { opacity: 0; transform: scale(.6); }
+  .srVar.srHot { border-color: var(--orange); box-shadow: 0 0 18px #fb923c88; }
+  .srVar.srOk { border-color: var(--green); box-shadow: 0 0 18px #4ade8088; }
+  .srVar.srBump b { animation: pop .5s; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔌 Extension Methods</h1>
+  <p>Topic 10 · "Class ko chhuye bina usmein naya method jod do"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="../09-LINQ-IEnumerable-vs-IQueryable/index.html">◀ 09 LINQ</a>
+    <a href="index.html" class="active">🔌 Extension Methods</a>
+    <a href="../11-SOLID-Principles/index.html">11 SOLID ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <!-- 1 -->
+  <div class="card step">
+    <h2>1️⃣ Extension Method kya hai?</h2>
+    <p class="step">Extension method ek <b>static method</b> hai jo kisi <b>existing type</b> (jaise <code>string</code>, <code>int</code>, interface, ya kisi library ki class) ke object pe aise call hota hai <b>jaise wo uska apna instance method ho</b>.</p>
+    <p class="step">Aur ye sab <b>us type ka source code badle bina</b>, bina inherit kiye, aur bina recompile kiye hota hai. <code>sealed</code> class (jaise <code>string</code>) pe bhi chalta hai.</p>
+    <p class="step">Formula: <b>static class</b> + <b>static method</b> + <b>pehle parameter pe <code>this</code></b>. Bas.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Mobile ka back cover with stand</b>Aap phone ki company ko bol ke usmein stand nahi lagwa sakte (sealed). Lekin ek cover lagao jismein stand hai, aur ab lagta hai phone mein hi stand hai. Phone ke andar kuch nahi badla, bas bahar se feature jud gaya.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Plug-in adapter</b>Purane socket mein naya USB-C nahi hai. Ek adapter laga do, socket wahi hai, lekin ab USB-C bhi chalta hai. Extension method bhi aisa hi <b>adapter</b> hai jo type pe naya "socket" (method) jod deta hai.</div>
+  </div>
+
+  <!-- 2 -->
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: sealed <code>string</code> mein naya method plug karo</h2>
+    <p class="step"><code>string</code> ek <b>sealed</b> class hai: na inherit kar sakte ho, na uska code badal sakte ho. Phir bhi dekho kaise <code>WordCount()</code> jud jaata hai.</p>
+    <div class="demo step" data-onshow="playPlug">
+      <span class="tag">ANIMATION · plug-in</span>
+      <div class="plugStage">
+        <div class="tbox sealedT" id="strBox">
+          <h4>🔒 public sealed class String</h4>
+          <ul class="mlist" id="strList">
+            <li>Length</li>
+            <li>ToUpper()</li>
+            <li>Contains(string)</li>
+            <li>Split(char)</li>
+          </ul>
+        </div>
+        <div class="tbox" id="extBox">
+          <h4>static class StringExtensions</h4>
+          <div style="font-family:Consolas,monospace;font-size:.78rem;color:var(--muted);margin-bottom:8px">public static int WordCount(this string s)</div>
+          <span class="plug" id="plug">🔌 WordCount()</span>
+        </div>
+      </div>
+      <div class="center" style="margin-top:12px"><button onclick="playPlug()">▶ Phir se plug karo</button></div>
+      <div class="log" id="plugLog">// Dekho...</div>
+    </div>
+    <p class="step">String class ke andar <b>kuch nahi badla</b>. Bas IntelliSense aur compiler ko ab pata hai ki <code>string</code> pe <code>WordCount()</code> bhi call ho sakta hai.</p>
+  </div>
+
+  <!-- 3 -->
+  <div class="card step">
+    <h2>3️⃣ Syntax: pehla extension method</h2>
+<pre class="step"><code><span class="kw">namespace</span> MyApp.Extensions;
+
+<span class="kw">public static class</span> <span class="ty">StringExtensions</span>                 <span class="cm">// 1. static, non-generic, top-level class</span>
+{
+    <span class="kw">public static int</span> WordCount(<span class="kw">this string</span>? text)   <span class="cm">// 2. static method + 3. "this" pehle param pe</span>
+    {
+        <span class="kw">if</span> (<span class="kw">string</span>.IsNullOrWhiteSpace(text)) <span class="kw">return</span> 0;
+        <span class="kw">return</span> text.Split(<span class="st">' '</span>, <span class="ty">StringSplitOptions</span>.RemoveEmptyEntries).Length;
+    }
+
+    <span class="cm">// extra parameters bhi le sakte ho</span>
+    <span class="kw">public static string</span> Truncate(<span class="kw">this string</span> text, <span class="kw">int</span> max) =>
+        text.Length &lt;= max ? text : text[..max] + <span class="st">"..."</span>;
+}</code></pre>
+<pre class="step"><code><span class="kw">using</span> MyApp.Extensions;                <span class="cm">// ⚠️ namespace import zaroori, warna method dikhega hi nahi</span>
+
+<span class="kw">string</span> review = <span class="st">"Product bahut accha hai"</span>;
+<span class="kw">int</span> words = review.WordCount();         <span class="cm">// 4 → instance method jaisa feel</span>
+<span class="kw">string</span> shortText = review.Truncate(7);   <span class="cm">// "Product..."</span></code></pre>
+  </div>
+
+  <!-- 4 -->
+  <div class="card step">
+    <h2>4️⃣ Rules: compiler kya maangta hai?</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Rule</th><th>Matlab</th><th>Todne pe</th></tr>
+        <tr><td>Class <code>static</code> ho</td><td><code>public static class XyzExtensions</code></td><td>CS1106 error</td></tr>
+        <tr><td>Class <b>non-generic</b> ho</td><td><code>static class Ext&lt;T&gt;</code> allowed nahi (method generic ho sakta hai)</td><td>CS1106 error</td></tr>
+        <tr><td>Class <b>non-nested</b> (top-level) ho</td><td>Kisi doosri class ke andar nahi</td><td>CS1109 error</td></tr>
+        <tr><td>Method <code>static</code> ho, <code>this</code> sirf <b>pehle</b> parameter pe</td><td><code>Foo(this Order o, int x)</code></td><td>Compile error</td></tr>
+        <tr><td>Namespace import ho</td><td>Caller file mein <code>using MyApp.Extensions;</code> (ya global using)</td><td>Method dikhega hi nahi (CS1061)</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">✅ Method <b>generic</b> ho sakta hai: <code>public static bool IsIn&lt;T&gt;(this T value, params T[] items)</code>.</li>
+      <li class="step">✅ Struct ke liye <code>ref this</code> / <code>in this</code> bhi possible hai (copy bachane ke liye).</li>
+      <li class="step">💡 Convention: class ka naam <code>XxxExtensions</code>, aur type ke hisaab se group karo (<code>StringExtensions</code>, <code>DateTimeExtensions</code>).</li>
+    </ul>
+  </div>
+
+  <!-- 5 -->
+  <div class="card step">
+    <h2>5️⃣ 🎬 Andar ka sach: compiler call ko static call mein badal deta hai</h2>
+    <p class="step">Extension method sirf <b>syntactic sugar</b> hai. Compile hone ke baad IL mein ye ek normal <b>static method call</b> hai, receiver object pehla argument ban jaata hai.</p>
+    <div class="demo step" data-onshow="playRewrite">
+      <span class="tag">ANIMATION · compiler rewrite</span>
+      <div class="codeLine" id="rwA"><span class="tok" id="tRecv">review</span>.<span class="tok" id="tName">WordCount</span>()</div>
+      <div class="downArrow hidden" id="rwArrow">⬇️ compiler</div>
+      <div class="codeLine hidden" id="rwB"><span class="tok" id="tCls">StringExtensions</span>.<span class="tok" id="tName2">WordCount</span>(<span class="tok" id="tArg">review</span>)</div>
+      <div class="center"><button onclick="playRewrite()">▶ Phir se dikhao</button></div>
+      <div class="log" id="rwLog">// Compiler kya sochta hai...</div>
+    </div>
+<pre class="step"><code><span class="cm">// Dono bilkul same IL banate hain</span>
+<span class="kw">int</span> a = review.WordCount();                    <span class="cm">// extension syntax</span>
+<span class="kw">int</span> b = <span class="ty">StringExtensions</span>.WordCount(review);   <span class="cm">// seedha static call, ye bhi valid hai</span></code></pre>
+    <ul>
+      <li class="step">⚙️ Binding <b>compile-time</b> pe hoti hai, receiver ke <b>declared (static) type</b> se. Koi virtual dispatch / polymorphism nahi.</li>
+      <li class="step">🧪 Isliye <code>object x = "hi"; x.Describe();</code> mein <code>Describe(this object)</code> wala chalega, <code>Describe(this string)</code> wala nahi.</li>
+    </ul>
+  </div>
+
+  <!-- 6 -->
+  <div class="card step">
+    <h2>6️⃣ 🎬 Instance method hamesha jeetta hai</h2>
+    <p class="step">Agar type mein <b>same naam aur compatible signature</b> wala instance method already hai, to compiler use hi chunta hai. Extension method <b>chupchaap ignore</b> ho jaata hai, koi warning bhi nahi.</p>
+    <div class="demo step" data-onshow="playResolve">
+      <span class="tag">ANIMATION · method lookup</span>
+      <div class="row">
+        <div class="rbox" id="rb1"><h4>1️⃣ Report ke instance methods</h4><code>Print()</code></div>
+        <div class="rbox" id="rb2"><h4>2️⃣ Imported extension methods</h4><code>Print(this Report)</code><br><code>Export(this Report)</code></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playResolve('Print')">report.Print()</button>
+        <button class="alt" onclick="playResolve('Export')">report.Export()</button>
+      </div>
+      <div class="log" id="resLog">// Call choose karo</div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Report</span>
+{
+    <span class="kw">public string</span> Print() => <span class="st">"Instance Print"</span>;
+}
+
+<span class="kw">public static class</span> <span class="ty">ReportExtensions</span>
+{
+    <span class="kw">public static string</span> Print(<span class="kw">this</span> <span class="ty">Report</span> r)  => <span class="st">"Extension Print"</span>;   <span class="cm">// ❌ kabhi call nahi hoga</span>
+    <span class="kw">public static string</span> Export(<span class="kw">this</span> <span class="ty">Report</span> r) => <span class="st">"Extension Export"</span>;  <span class="cm">// ✅ instance mein nahi hai</span>
+}
+
+<span class="kw">var</span> report = <span class="kw">new</span> <span class="ty">Report</span>();
+report.Print();    <span class="cm">// "Instance Print"</span>
+report.Export();   <span class="cm">// "Extension Export"</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Future ka khatra</b>Aaj aapne kisi library type pe <code>ToJson()</code> extension banaya. Kal library ke naye version mein khud <code>ToJson()</code> instance method aa gaya. Ab aapka extension <b>bina bataye</b> call hona band ho jaayega, behaviour badal sakta hai.</div>
+  </div>
+
+  <!-- 7 -->
+  <div class="card step">
+    <h2>7️⃣ LINQ = extension methods ka sabse bada example</h2>
+    <p class="step"><code>Where</code>, <code>Select</code>, <code>OrderBy</code>, <code>First</code>... ye sab <code>IEnumerable&lt;T&gt;</code> ke instance methods nahi hain. Ye <code>System.Linq.Enumerable</code> static class ke <b>extension methods</b> hain.</p>
+<pre class="step"><code><span class="cm">// .NET ke andar (simplified)</span>
+<span class="kw">namespace</span> System.Linq;
+<span class="kw">public static class</span> <span class="ty">Enumerable</span>
+{
+    <span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">TSource</span>&gt; Where&lt;<span class="ty">TSource</span>&gt;(
+        <span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">TSource</span>&gt; source, <span class="ty">Func</span>&lt;<span class="ty">TSource</span>, <span class="kw">bool</span>&gt; predicate) { ... }
+}
+
+<span class="cm">// Aapka code: method chaining possible kyunki har method IEnumerable return karta hai</span>
+<span class="kw">var</span> names = orders.Where(o => o.Total > 1000)
+                   .OrderBy(o => o.Date)
+                   .Select(o => o.CustomerName);
+<span class="cm">// compiler ke liye: Enumerable.Select(Enumerable.OrderBy(Enumerable.Where(orders, ...), ...), ...)</span></code></pre>
+    <ul>
+      <li class="step">🔗 Interface (<code>IEnumerable&lt;T&gt;</code>) pe extension likhne se <b>har implementing type</b> (List, Array, HashSet...) ko method mil jaata hai, ek bhi class badle bina.</li>
+      <li class="step">🗃️ <code>IQueryable&lt;T&gt;</code> ke liye alag <code>System.Linq.Queryable</code> extensions hain, jo <code>Expression</code> lete hain (EF Core SQL banata hai). Yahi <b>IEnumerable vs IQueryable</b> ka fark hai (topic 09).</li>
+      <li class="step">⚠️ <code>using System.Linq;</code> hata do to <code>.Where()</code> gayab! (.NET 6+ templates mein ye implicit global using hai.)</li>
+    </ul>
+  </div>
+
+  <!-- 8 -->
+  <div class="card step">
+    <h2>8️⃣ Real project: <code>IServiceCollection</code> extension in ASP.NET Core</h2>
+    <p class="step">Bade project mein <code>Program.cs</code> mein 100 lines ki DI registration ho jaati hai. Solution: har module ka ek extension method, jaise <code>AddOrderModule()</code>. <code>AddControllers()</code>, <code>AddDbContext()</code> khud bhi isi pattern se bane hain.</p>
+    <div class="demo step" data-onshow="playDi">
+      <span class="tag">ANIMATION · ek line, andar poora module</span>
+      <div class="ln" style="font-family:Consolas,monospace;font-size:clamp(.74rem,2vw,.9rem);overflow-wrap:anywhere">builder.Services.<b style="color:var(--orange)">AddOrderModule</b>(builder.Configuration);</div>
+      <div class="exp" id="diExp">
+        <div class="eln">services.AddDbContext&lt;OrdersDb&gt;(...)</div>
+        <div class="eln">services.AddScoped&lt;IOrderRepository, OrderRepository&gt;()</div>
+        <div class="eln">services.AddScoped&lt;IOrderService, OrderService&gt;()</div>
+        <div class="eln">services.Configure&lt;OrderOptions&gt;(config.GetSection("Orders"))</div>
+        <div class="eln">services.AddHttpClient&lt;IPaymentClient, PaymentClient&gt;()</div>
+        <div class="eln">return services;  // chaining ke liye</div>
+      </div>
+      <div class="center"><button onclick="playDi()">▶ Phir se kholo</button></div>
+    </div>
+<pre class="step"><code><span class="cm">// Orders/OrderModuleExtensions.cs</span>
+<span class="kw">namespace</span> Microsoft.Extensions.DependencyInjection;   <span class="cm">// common convention: bina extra using ke dikh jaaye</span>
+
+<span class="kw">public static class</span> <span class="ty">OrderModuleExtensions</span>
+{
+    <span class="kw">public static</span> <span class="ty">IServiceCollection</span> AddOrderModule(
+        <span class="kw">this</span> <span class="ty">IServiceCollection</span> services, <span class="ty">IConfiguration</span> config)
+    {
+        services.AddDbContext&lt;<span class="ty">OrdersDb</span>&gt;(o => o.UseSqlServer(config.GetConnectionString(<span class="st">"Orders"</span>)));
+        services.AddScoped&lt;<span class="ty">IOrderRepository</span>, <span class="ty">OrderRepository</span>&gt;();
+        services.AddScoped&lt;<span class="ty">IOrderService</span>, <span class="ty">OrderService</span>&gt;();
+        services.Configure&lt;<span class="ty">OrderOptions</span>&gt;(config.GetSection(<span class="st">"Orders"</span>));
+        services.AddHttpClient&lt;<span class="ty">IPaymentClient</span>, <span class="ty">PaymentClient</span>&gt;();
+        <span class="kw">return</span> services;                                 <span class="cm">// fluent chaining ke liye wapas do</span>
+    }
+}</code></pre>
+<pre class="step"><code><span class="cm">// Program.cs: saaf aur readable</span>
+<span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+builder.Services
+       .AddControllers().Services                     <span class="cm">// framework ke apne extensions</span>
+       .AddOrderModule(builder.Configuration)          <span class="cm">// hamara extension</span>
+       .AddPaymentModule(builder.Configuration);
+
+<span class="kw">var</span> app = builder.Build();
+app.MapOrderEndpoints();                               <span class="cm">// IEndpointRouteBuilder pe extension</span>
+app.Run();</code></pre>
+    <ul>
+      <li class="step">🧩 <b>Interface pe extension:</b> <code>IServiceCollection</code> ek interface hai, to koi bhi implementation ho, method milega.</li>
+      <li class="step">🔁 <code>IServiceCollection</code> return karna = <b>fluent chaining</b>, framework ka standard style.</li>
+      <li class="step">🗺️ Same trick Minimal APIs mein: <code>public static IEndpointRouteBuilder MapOrderEndpoints(this IEndpointRouteBuilder app)</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 9 -->
+  <div class="card step">
+    <h2>9️⃣ 🎬 Null receiver: extension method null pe bhi call ho jaata hai!</h2>
+    <p class="step">Instance method null pe call karo to <code>NullReferenceException</code>. Lekin extension method to static call hai, null bas ek argument ban ke chala jaata hai. Crash tabhi hoga jab method ke andar aap null ko use karoge.</p>
+    <div class="demo step" data-onshow="nullDemo">
+      <span class="tag">DEMO · string? name = null;</span>
+      <div class="center"><span class="recv" id="recv">name = null</span></div>
+      <div class="center" style="margin-top:10px">
+        <button class="ok" onclick="nullDemo('ext')">name.IsBlank()</button>
+        <button class="danger" onclick="nullDemo('inst')">name.Trim()</button>
+        <button class="alt" onclick="nullDemo('linq')">nullList.Where(...)</button>
+      </div>
+      <div class="log" id="nullLog">// Button dabao</div>
+    </div>
+<pre class="step"><code><span class="kw">public static bool</span> IsBlank(<span class="kw">this string</span>? s) => <span class="kw">string</span>.IsNullOrWhiteSpace(s);   <span class="cm">// null-safe by design</span>
+
+<span class="kw">public static string</span> Initials(<span class="kw">this string</span> name)
+{
+    <span class="ty">ArgumentNullException</span>.ThrowIfNull(name);    <span class="cm">// ✅ fail fast, LINQ bhi yahi karta hai</span>
+    <span class="kw">return</span> <span class="kw">string</span>.Concat(name.Split(<span class="st">' '</span>).Select(w => w[0]));
+}
+
+<span class="kw">string</span>? name = <span class="kw">null</span>;
+name.IsBlank();     <span class="cm">// true, koi crash nahi</span>
+name.Trim();        <span class="cm">// 💥 NullReferenceException (instance method)</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Rule of thumb</b>Ya to method ko <b>null-friendly</b> banao (<code>this string?</code> + handle karo, naam se clear ho jaise <code>IsNullOrBlank</code>), ya shuruaat mein <code>ArgumentNullException.ThrowIfNull</code>. Beech ka raasta (andar NRE) mat chhodo.</div>
+  </div>
+
+  <!-- 10 -->
+  <div class="card step">
+    <h2>🔟 Private members access nahi ho sakte</h2>
+    <p class="step">Extension method class ke <b>bahar</b> ka code hai. Wo sirf wahi dekh sakta hai jo koi bhi bahar wala dekh sakta hai: <code>public</code> (aur same assembly mein <code>internal</code>). Encapsulation safe rehta hai.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Wallet</span>
+{
+    <span class="kw">private decimal</span> _balance = 500;
+    <span class="kw">public decimal</span> Balance => _balance;
+}
+
+<span class="kw">public static class</span> <span class="ty">WalletExtensions</span>
+{
+    <span class="cm">// ❌ w._balance → CS0122: inaccessible due to its protection level</span>
+    <span class="cm">// public static bool IsRich(this Wallet w) => w._balance > 100_000;</span>
+
+    <span class="cm">// ✅ public API se kaam chalao</span>
+    <span class="kw">public static bool</span> IsRich(<span class="kw">this</span> <span class="ty">Wallet</span> w) => w.Balance > 100_000;
+}</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise</b>Phone cover phone ke bahar lagta hai. Wo phone ki battery ke andar ke cells ko chhoo nahi sakta, sirf bahar ke buttons aur ports use kar sakta hai.</div>
+  </div>
+
+  <!-- 11 -->
+  <div class="card step">
+    <h2>1️⃣1️⃣ Naya syntax: C# 14 extension members (brief)</h2>
+    <p class="step">C# 14 (.NET 10) mein <code>extension</code> block aaya. Receiver ek baar declare karo, andar methods ke saath <b>extension properties</b> bhi likh sakte ho, jo pehle possible nahi tha. Purana <code>this</code> wala syntax bhi chalta rahega.</p>
+<pre class="step"><code><span class="kw">public static class</span> <span class="ty">StringExtensions</span>
+{
+    <span class="kw">extension</span>(<span class="kw">string</span>? text)                                  <span class="cm">// receiver yahan ek baar</span>
+    {
+        <span class="kw">public bool</span> IsBlank => <span class="kw">string</span>.IsNullOrWhiteSpace(text);   <span class="cm">// extension PROPERTY</span>
+        <span class="kw">public int</span> WordCount() =>
+            text?.Split(<span class="st">' '</span>, <span class="ty">StringSplitOptions</span>.RemoveEmptyEntries).Length ?? 0;
+    }
+}
+
+<span class="kw">if</span> (name.IsBlank) { ... }      <span class="cm">// property jaisa use, bina ()</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Interview mein</b>Bas itna batana kaafi hai: "C# 14 se extension members aaye, ab extension properties aur static extension members bhi likh sakte hain." Main focus classic <code>this</code> syntax pe rakho, wahi zyada codebases mein hai.</div>
+  </div>
+
+  <!-- 12 -->
+  <div class="card step">
+    <h2>1️⃣2️⃣ Best Practices ✅</h2>
+    <ul>
+      <li class="step">🎯 Tab use karo jab type <b>aapka nahi hai</b> (framework/library/sealed) ya <b>interface</b> pe common behaviour dena ho.</li>
+      <li class="step">🏠 Apni class hai to seedha usmein method daalo. Extension se logic bikhar jaata hai.</li>
+      <li class="step">📦 Namespace soch ke rakho: generic helpers alag namespace mein, taaki sirf zaroorat wali files import karein.</li>
+      <li class="step">🧼 Chhote, pure, side-effect free helpers best hain (formatting, mapping, guard). Hidden DB call ya heavy logic mat chhupao.</li>
+      <li class="step">🔁 Fluent APIs ke liye receiver type return karo (<code>return services;</code>).</li>
+      <li class="step">🛡️ Null handling clear rakho: null-safe ya <code>ThrowIfNull</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 13 -->
+  <div class="card step">
+    <h2>1️⃣3️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <code>using</code> bhool jaana, phir "method nahi mil raha" (CS1061) pe confuse hona.</li>
+      <li class="step">❌ Instance method ke same naam/signature wala extension banana: kabhi call nahi hoga.</li>
+      <li class="step">❌ <code>object</code> pe extension banana: har cheez ki IntelliSense mein kachra.</li>
+      <li class="step">❌ Polymorphism expect karna. Extension static type se bind hota hai, override nahi hota.</li>
+      <li class="step">❌ Do imported namespaces mein same signature ke extensions: <b>CS0121 ambiguous call</b>.</li>
+      <li class="step">❌ Private state chahiye thi isliye reflection laga dena. Matlab design galat hai, method class mein daalo.</li>
+      <li class="step">❌ Extension method ko mock karne ki koshish. Static hai, mock nahi hota; testable logic ho to interface + DI use karo.</li>
+    </ul>
+  </div>
+
+  <!-- DD1 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Method resolution order (compiler kis order mein dhoondhta hai?)</h2>
+    <p class="step">Jab aap <code>order.ToDto()</code> likhte ho, compiler ek <b>fixed order</b> follow karta hai. Senior interviews mein ye "closer namespace wins" wala sawal bahut aata hai.</p>
+    <ul>
+      <li class="step"><b>Step 1: Instance methods</b> (base classes ke bhi). Ek bhi <b>applicable</b> mila to wahin stop. Extension methods consider hi nahi hote, chahe extension zyada "better match" ho.</li>
+      <li class="step"><b>Step 2: Innermost namespace</b> se extension lookup shuru. Us level pe pehle us namespace ki <b>apni</b> static classes, phir usi level pe likhe <b>using directives</b>.</li>
+      <li class="step"><b>Step 3: Ek level bahar</b> jao: <code>MyApp.Orders.Api</code> → <code>MyApp.Orders</code> → <code>MyApp</code> → compilation unit (file ke top wale <code>using</code> + <code>global using</code>).</li>
+      <li class="step"><b>Step 4: Pehla level jahan applicable method mila, wahi jeetta hai</b> (closer namespace wins). Same level pe do candidates → normal overload resolution; tie hua to <b>CS0121 ambiguous</b>.</li>
+    </ul>
+    <div class="demo step" data-onshow="playNsResolve">
+      <span class="tag">ANIMATION · resolution ladder</span>
+      <div class="nsLvl" id="nsL0" style="--d:0"><b>1️⃣ Instance methods</b> · <code>class Order { Validate() }</code></div>
+      <div class="nsLvl" id="nsL1" style="--d:1"><b>2️⃣ namespace MyApp.Orders.Api</b> (current, innermost) · koi extension nahi</div>
+      <div class="nsLvl" id="nsL2" style="--d:2"><b>3️⃣ namespace MyApp.Orders</b> · <code>OrderExtensions.ToDto()</code></div>
+      <div class="nsLvl" id="nsL3" style="--d:3"><b>4️⃣ namespace MyApp</b> · koi extension nahi</div>
+      <div class="nsLvl" id="nsL4" style="--d:4"><b>5️⃣ Compilation unit</b> (<code>using Shared.Mapping; using Legacy.Json;</code> + global usings) · <code>MappingExtensions.ToDto() / ToCsv() / ToJson()</code>, <code>LegacyJsonExtensions.ToJson()</code></div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playNsResolve('inst')">order.Validate()</button>
+        <button onclick="playNsResolve('near')">order.ToDto()</button>
+        <button class="alt" onclick="playNsResolve('far')">order.ToCsv()</button>
+        <button class="danger" onclick="playNsResolve('amb')">order.ToJson()</button>
+      </div>
+      <div class="log" id="nsLog">// Call choose karo</div>
+    </div>
+<pre class="step"><code><span class="cm">// File: Shared/MappingExtensions.cs</span>
+<span class="kw">namespace</span> Shared.Mapping;
+<span class="kw">public static class</span> <span class="ty">MappingExtensions</span>
+{
+    <span class="kw">public static string</span> ToDto(<span class="kw">this</span> <span class="ty">Order</span> o) => <span class="st">"Shared ToDto"</span>;
+    <span class="kw">public static string</span> ToCsv(<span class="kw">this</span> <span class="ty">Order</span> o) => <span class="st">"Shared ToCsv"</span>;
+}
+
+<span class="cm">// File: Orders/OrderExtensions.cs</span>
+<span class="kw">namespace</span> MyApp.Orders;
+<span class="kw">public static class</span> <span class="ty">OrderExtensions</span>
+{
+    <span class="kw">public static string</span> ToDto(<span class="kw">this</span> <span class="ty">Order</span> o) => <span class="st">"Orders ToDto"</span>;
+}
+
+<span class="cm">// File: Orders/Api/OrderController.cs</span>
+<span class="kw">using</span> Shared.Mapping;                 <span class="cm">// compilation unit level = sabse bahar wala level</span>
+<span class="kw">namespace</span> MyApp.Orders.Api;
+<span class="kw">public class</span> <span class="ty">OrderController</span>
+{
+    <span class="kw">public string</span> Get(<span class="ty">Order</span> order) => order.ToDto();   <span class="cm">// "Orders ToDto" ✅ MyApp.Orders zyada paas hai</span>
+    <span class="kw">public string</span> Csv(<span class="ty">Order</span> order) => order.ToCsv();   <span class="cm">// "Shared ToCsv" (sirf wahi exist karta hai)</span>
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Situation</th><th>Result</th><th>Kyun</th></tr>
+        <tr><td>Instance method applicable</td><td>Instance chalega</td><td>Extension lookup shuru hi nahi hota</td></tr>
+        <tr><td>Enclosing namespace aur file-top <code>using</code> dono mein same extension</td><td>Enclosing namespace wala</td><td>Wo level andar (closer) hai</td></tr>
+        <tr><td>Do <code>using</code> same level pe, same signature</td><td>❌ CS0121</td><td>Same level pe tie</td></tr>
+        <tr><td><code>using</code> ko <code>namespace X;</code> ke neeche likha</td><td>Uski priority badh jaati hai</td><td>Ab wo namespace level pe hai, compilation unit pe nahi</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Ambiguity fix karne ke 3 tareeke</b>(1) Ek <code>using</code> hata do. (2) Static class ke naam se seedha call: <code>MappingExtensions.ToJson(order)</code>. (3) Jo jeetna chahiye uska <code>using</code> namespace ke andar move karo (closer level).</div>
+  </div>
+
+  <!-- DD2 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Static binding: extension methods polymorphic NAHI hote</h2>
+    <p class="step">Extension method compile time pe <b>declared (static) type</b> dekh ke choose hota hai. Variable mein runtime pe asal mein kaunsa object hai, isse koi farak nahi padta. Virtual method iska ulta hai: wo <b>runtime type</b> dekhta hai.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Animal</span> { <span class="kw">public virtual string</span> Speak() => <span class="st">"..."</span>; }
+<span class="kw">public class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span> { <span class="kw">public override string</span> Speak() => <span class="st">"Woof"</span>; }
+
+<span class="kw">public static class</span> <span class="ty">AnimalExtensions</span>
+{
+    <span class="kw">public static string</span> Describe(<span class="kw">this</span> <span class="ty">Animal</span> a) => <span class="st">"Animal ext"</span>;
+    <span class="kw">public static string</span> Describe(<span class="kw">this</span> <span class="ty">Dog</span> d)    => <span class="st">"Dog ext"</span>;
+    <span class="kw">public static string</span> TypeName&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">T</span> x) => <span class="kw">typeof</span>(<span class="ty">T</span>).Name + <span class="st">" / "</span> + x!.GetType().Name;
+}
+
+<span class="ty">Animal</span> a = <span class="kw">new</span> <span class="ty">Dog</span>();
+a.Speak();              <span class="cm">// "Woof"        → virtual: runtime type Dog dekha</span>
+a.Describe();           <span class="cm">// "Animal ext"  → extension: declared type Animal dekha</span>
+((<span class="ty">Dog</span>)a).Describe();   <span class="cm">// "Dog ext"     → cast se declared type badla</span>
+a.TypeName();           <span class="cm">// "Animal / Dog" → T compile time pe Animal infer hua, GetType() runtime pe Dog</span></code></pre>
+    <div class="demo step" data-onshow="playStaticBind">
+      <span class="tag">ANIMATION · declared vs runtime type</span>
+      <div class="sbCode">Animal a = new Dog();</div>
+      <div class="sbRow"><span class="sbChip" id="sb1a">a.Speak() · virtual</span><span class="sbArr">→</span><span class="sbChip" id="sb1b">RUNTIME: object asal mein Dog</span><span class="sbArr">→</span><span class="sbChip" id="sb1c">"Woof"</span></div>
+      <div class="sbRow"><span class="sbChip" id="sb2a">a.Describe() · extension</span><span class="sbArr">→</span><span class="sbChip" id="sb2b">COMPILE TIME: declared type Animal</span><span class="sbArr">→</span><span class="sbChip" id="sb2c">"Animal ext"</span></div>
+      <div class="center"><button onclick="playStaticBind()">▶ Phir se dikhao</button></div>
+      <div class="log" id="sbLog">// Dekho dono call alag tareeke se resolve hote hain</div>
+    </div>
+    <ul>
+      <li class="step">🚫 Extension method ko <code>virtual</code>, <code>abstract</code> ya <code>override</code> nahi bana sakte, kyunki wo <code>static</code> hai.</li>
+      <li class="step">✅ Polymorphism chahiye? Extension ke <b>andar</b> virtual member call karo (<code>a.Speak()</code>) ya pattern matching karo: <code>a switch { Dog d =&gt; ..., _ =&gt; ... }</code>. Decision runtime pe hoga.</li>
+      <li class="step">🎯 Interview line: "Extension methods are resolved at compile time using the static type of the receiver."</li>
+    </ul>
+  </div>
+
+  <!-- DD3 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Generic extensions, constraints &amp; kis-kis type pe extension</h2>
+    <p class="step">Class generic nahi ho sakti, lekin <b>method generic</b> ho sakta hai, aur <code>where</code> constraints ke saath ek hi method poori family of types ko serve karta hai.</p>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IEntity</span> { <span class="kw">int</span> Id { <span class="kw">get</span>; } <span class="kw">bool</span> IsDeleted { <span class="kw">get</span>; } }
+
+<span class="kw">public static class</span> <span class="ty">EntityExtensions</span>
+{
+    <span class="cm">// har IEntity collection pe chalega: List&lt;Order&gt;, Customer[], HashSet&lt;Product&gt;...</span>
+    <span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; NotDeleted&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; source)
+        <span class="kw">where</span> <span class="ty">T</span> : <span class="ty">IEntity</span>
+        => source.Where(e => !e.IsDeleted);
+
+    <span class="cm">// EF Core ke liye IQueryable version: SQL WHERE ban jaayega, memory mein filter nahi</span>
+    <span class="kw">public static</span> <span class="ty">IQueryable</span>&lt;<span class="ty">T</span>&gt; NotDeleted&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">IQueryable</span>&lt;<span class="ty">T</span>&gt; source)
+        <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>, <span class="ty">IEntity</span>
+        => source.Where(e => !e.IsDeleted);
+
+    <span class="kw">public static</span> <span class="ty">T</span>? FindById&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; source, <span class="kw">int</span> id)
+        <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>, <span class="ty">IEntity</span>
+        => source.FirstOrDefault(e => e.Id == id);
+}
+
+<span class="kw">var</span> active = db.Orders.NotDeleted().ToList();   <span class="cm">// IQueryable wala overload chuna gaya (zyada specific)</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ IEnumerable vs IQueryable overload</b>Agar sirf <code>IEnumerable&lt;T&gt;</code> wala extension hota, to <code>db.Orders.NotDeleted()</code> poori table memory mein laa ke filter karta. EF ke liye hamesha <code>IQueryable&lt;T&gt;</code> overload do (topic 09 yaad karo).</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Target type</th><th>Example signature</th><th>Note</th></tr>
+        <tr><td>Enum</td><td><code>ToDisplay(this OrderStatus s)</code></td><td>Enum mein methods likh hi nahi sakte, extension hi raasta hai</td></tr>
+        <tr><td>Saare enums</td><td><code>Has&lt;T&gt;(this T v, T f) where T : struct, Enum</code></td><td><code>Enum</code> constraint C# 7.3 se</td></tr>
+        <tr><td>Nullable value type</td><td><code>OrZero(this int? v)</code></td><td><code>null</code> pe bhi call hota hai</td></tr>
+        <tr><td>Interface</td><td><code>Area(this IShape s)</code></td><td>Har implementation ko mil jaata hai</td></tr>
+        <tr><td>Array</td><td><code>Swap&lt;T&gt;(this T[] arr, int i, int j)</code></td><td>Array reference type hai, in-place change dikhega</td></tr>
+        <tr><td><code>IEnumerable&lt;T&gt;</code></td><td><code>Batch&lt;T&gt;(this IEnumerable&lt;T&gt; src, int size)</code></td><td>List, array, <code>yield</code>, sab pe. LINQ isi tarah bana hai</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public enum</span> <span class="ty">OrderStatus</span> { Pending, Shipped, Delivered }
+
+<span class="kw">public static class</span> <span class="ty">MiscExtensions</span>
+{
+    <span class="kw">public static string</span> ToDisplay(<span class="kw">this</span> <span class="ty">OrderStatus</span> s) => s <span class="kw">switch</span>
+    {
+        <span class="ty">OrderStatus</span>.Pending   => <span class="st">"⏳ Pending"</span>,
+        <span class="ty">OrderStatus</span>.Shipped   => <span class="st">"🚚 Raaste mein"</span>,
+        <span class="ty">OrderStatus</span>.Delivered => <span class="st">"✅ Pahunch gaya"</span>,
+        _ => s.ToString()
+    };
+
+    <span class="kw">public static int</span> OrZero(<span class="kw">this int</span>? value) => value ?? 0;      <span class="cm">// nullable pe</span>
+
+    <span class="kw">public static void</span> Swap&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">T</span>[] arr, <span class="kw">int</span> i, <span class="kw">int</span> j) =>  <span class="cm">// array pe</span>
+        (arr[i], arr[j]) = (arr[j], arr[i]);
+}
+
+<span class="ty">OrderStatus</span>.Shipped.ToDisplay();   <span class="cm">// "🚚 Raaste mein"</span>
+<span class="kw">int</span>? qty = <span class="kw">null</span>; qty.OrZero();      <span class="cm">// 0, koi crash nahi</span></code></pre>
+  </div>
+
+  <!-- DD4 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Structs pe <code>this ref</code> / <code>this in</code> + performance</h2>
+    <p class="step">Normal <code>this</code> parameter <b>by value</b> hota hai. Struct pe iska matlab: method ko <b>copy</b> milti hai. Copy badlo, original waisa hi rahega. C# 7.2 se <code>this ref</code> (ya <code>ref this</code>) aur <code>this in</code> aaye.</p>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Counter</span> { <span class="kw">public int</span> Value; }
+
+<span class="kw">public static class</span> <span class="ty">CounterExtensions</span>
+{
+    <span class="kw">public static void</span> IncByValue(<span class="kw">this</span> <span class="ty">Counter</span> c) => c.Value++;   <span class="cm">// copy badli, original nahi</span>
+    <span class="kw">public static void</span> IncByRef(<span class="kw">this ref</span> <span class="ty">Counter</span> c) => c.Value++;  <span class="cm">// original hi badla</span>
+    <span class="kw">public static int</span> Doubled(<span class="kw">this in</span> <span class="ty">Counter</span> c) => c.Value * 2;   <span class="cm">// readonly ref: na copy, na modify</span>
+}
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">Counter</span>();
+c.IncByValue(); <span class="ty">Console</span>.WriteLine(c.Value);   <span class="cm">// 0</span>
+c.IncByRef();   <span class="ty">Console</span>.WriteLine(c.Value);   <span class="cm">// 1  (caller ko "ref" likhna nahi padta)</span>
+<span class="cm">// new Counter().IncByRef();  ❌ compile error: temporary value ka ref nahi ban sakta</span></code></pre>
+    <div class="demo step" data-onshow="playStructRef">
+      <span class="tag">ANIMATION · copy vs ref</span>
+      <div class="srStage">
+        <div class="srVar" id="srOrig"><small>original: c.Value</small><b id="srOrigVal">0</b></div>
+        <div class="srVar srHide" id="srCopy"><small>parameter ki copy</small><b id="srCopyVal">0</b></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="playStructRef('val')">c.IncByValue()</button>
+        <button class="ok" onclick="playStructRef('ref')">c.IncByRef()</button>
+        <button class="alt" onclick="playStructRef('both')">▶ Dono dikhao</button>
+      </div>
+      <div class="log" id="srLog">// Dekho...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Modifier</th><th>Kis type pe allowed</th><th>Receiver</th><th>Use case</th></tr>
+        <tr><td><code>this T</code></td><td>Koi bhi</td><td>Kuch bhi (literal bhi)</td><td>Default</td></tr>
+        <tr><td><code>this ref T</code></td><td>Sirf struct (ya <code>T : struct</code>)</td><td>Assignable variable hona chahiye</td><td>Struct ko in-place mutate karna</td></tr>
+        <tr><td><code>this in T</code></td><td>Sirf concrete struct (generic <code>T</code> nahi)</td><td>Kuch bhi, compiler temp bana leta hai</td><td>Bada struct bina copy ke padhna</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">⚡ <b>Performance:</b> extension method = plain static call. Koi wrapper object, reflection ya virtual dispatch nahi. JIT ise inline bhi kar sakta hai. Speed normal non-virtual method jitni hi hai.</li>
+      <li class="step">📦 <b>Boxing trap:</b> <code>this IComparable x</code> pe struct pass kiya to <b>boxing</b> hogi (heap allocation). Generic + constraint use karo: <code>Max&lt;T&gt;(this T a, T b) where T : IComparable&lt;T&gt;</code>, boxing nahi.</li>
+      <li class="step">🐘 Bada struct by value = har call pe poori copy. <code>this in</code> lagao, aur struct <code>readonly struct</code> ho to defensive copies bhi nahi banti.</li>
+    </ul>
+  </div>
+
+  <!-- DD5 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Fluent APIs: ASP.NET Core &amp; EF Core extension methods pe hi chalte hain</h2>
+    <p class="step"><code>Program.cs</code> ki lagbhag har line ek extension method hai. Pattern simple hai: <b>receiver lo, kaam karo, receiver (ya builder) wapas return karo</b> taaki chaining ho sake.</p>
+<pre class="step"><code><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+builder.Services.AddControllers();                     <span class="cm">// IServiceCollection extension (MVC)</span>
+builder.Services.AddDbContext&lt;<span class="ty">AppDb</span>&gt;(o => o.UseSqlServer(cs)); <span class="cm">// EF Core extension</span>
+builder.Logging.AddConsole();                          <span class="cm">// ILoggingBuilder extension</span>
+
+<span class="kw">var</span> app = builder.Build();
+app.UseHttpsRedirection();                             <span class="cm">// IApplicationBuilder extension</span>
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRequestTiming();                                <span class="cm">// 👈 hamara custom middleware extension</span>
+app.MapControllers();                                  <span class="cm">// IEndpointRouteBuilder extension</span>
+app.Run();</code></pre>
+<pre class="step"><code><span class="cm">// Custom middleware ko "UseXyz" style mein expose karo</span>
+<span class="kw">public static class</span> <span class="ty">RequestTimingExtensions</span>
+{
+    <span class="kw">public static</span> <span class="ty">IApplicationBuilder</span> UseRequestTiming(<span class="kw">this</span> <span class="ty">IApplicationBuilder</span> app)
+    {
+        <span class="ty">ArgumentNullException</span>.ThrowIfNull(app);              <span class="cm">// fail fast, param naam khud aa jaata hai</span>
+        <span class="kw">return</span> app.UseMiddleware&lt;<span class="ty">RequestTimingMiddleware</span>&gt;();  <span class="cm">// builder wapas → chaining</span>
+    }
+
+    <span class="cm">// Options callback pattern: AddXyz(o => { ... })</span>
+    <span class="kw">public static</span> <span class="ty">IServiceCollection</span> AddRequestTiming(
+        <span class="kw">this</span> <span class="ty">IServiceCollection</span> services, <span class="ty">Action</span>&lt;<span class="ty">TimingOptions</span>&gt;? configure = <span class="kw">null</span>)
+    {
+        <span class="ty">ArgumentNullException</span>.ThrowIfNull(services);
+        services.AddOptions&lt;<span class="ty">TimingOptions</span>&gt;().Configure(o => configure?.Invoke(o));
+        <span class="kw">return</span> services;
+    }
+}</code></pre>
+<pre class="step"><code><span class="cm">// EF Core ModelBuilder / EntityTypeBuilder pe fluent extensions</span>
+<span class="kw">public static class</span> <span class="ty">ModelBuilderExtensions</span>
+{
+    <span class="kw">public static</span> <span class="ty">ModelBuilder</span> ApplySoftDeleteFilter&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">ModelBuilder</span> mb) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>, <span class="ty">IEntity</span>
+    {
+        mb.Entity&lt;<span class="ty">T</span>&gt;().HasQueryFilter(e => !e.IsDeleted);
+        <span class="kw">return</span> mb;
+    }
+
+    <span class="kw">public static</span> <span class="ty">EntityTypeBuilder</span>&lt;<span class="ty">T</span>&gt; HasAuditColumns&lt;<span class="ty">T</span>&gt;(<span class="kw">this</span> <span class="ty">EntityTypeBuilder</span>&lt;<span class="ty">T</span>&gt; b) <span class="kw">where</span> <span class="ty">T</span> : <span class="kw">class</span>
+    {
+        b.Property&lt;<span class="ty">DateTime</span>&gt;(<span class="st">"CreatedAt"</span>);
+        b.Property&lt;<span class="ty">DateTime</span>?&gt;(<span class="st">"UpdatedAt"</span>);
+        <span class="kw">return</span> b;
+    }
+}
+
+<span class="cm">// OnModelCreating mein</span>
+modelBuilder.ApplySoftDeleteFilter&lt;<span class="ty">Order</span>&gt;()
+            .ApplySoftDeleteFilter&lt;<span class="ty">Customer</span>&gt;();
+modelBuilder.Entity&lt;<span class="ty">Order</span>&gt;().HasAuditColumns();</code></pre>
+    <h3 class="step">📁 Naming &amp; organisation best practices</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cheez</th><th>Convention</th><th>Example</th></tr>
+        <tr><td>Class naam</td><td><code>&lt;Type/Feature&gt;Extensions</code></td><td><code>StringExtensions</code>, <code>ServiceCollectionExtensions</code>, <code>OrderMappingExtensions</code></td></tr>
+        <tr><td>Folder</td><td><code>Extensions/</code> folder ya feature folder ke andar</td><td><code>Orders/OrderModuleExtensions.cs</code></td></tr>
+        <tr><td>Namespace</td><td>Feature-wise namespace, taaki sirf zaroorat wali files import karein</td><td><code>MyApp.Orders.Mapping</code></td></tr>
+        <tr><td>DI / middleware (library)</td><td>Framework ke namespace mein, taaki bina extra <code>using</code> dikhe</td><td><code>Microsoft.Extensions.DependencyInjection</code></td></tr>
+        <tr><td>Visibility</td><td>Sirf assembly ke andar chahiye to <code>internal static class</code></td><td>Public API saaf rehta hai</td></tr>
+        <tr><td>Method naam</td><td>Framework jaisa verb: <code>AddXyz</code> (DI), <code>UseXyz</code> (middleware), <code>MapXyz</code> (endpoints), <code>ToXyz</code> (conversion)</td><td><code>AddOrderModule</code>, <code>ToDto</code></td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">🛡️ Null guards (.NET 6+)</b><code>ArgumentNullException.ThrowIfNull(x)</code> (.NET 6), <code>ArgumentException.ThrowIfNullOrEmpty(s)</code> (.NET 7), <code>ArgumentException.ThrowIfNullOrWhiteSpace(s)</code> (.NET 8). <code>[CallerArgumentExpression]</code> ki wajah se parameter ka naam message mein khud aa jaata hai. Public extension methods ke shuru mein lagao.</div>
+  </div>
+
+  <!-- DD6 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Compiler ke "pattern" features, <code>dynamic</code> aur C# 14 extension members</h2>
+    <p class="step">Kuch C# features interface nahi, <b>method ka naam (pattern)</b> dhoondhte hain. Aur ye pattern <b>extension method se bhi</b> satisfy ho jaata hai. Matlab kisi bhi type ko bina chhuye awaitable / foreach-able / deconstructable bana sakte ho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Feature</th><th>Compiler kya dhoondhta hai</th><th>Extension se kab se</th></tr>
+        <tr><td><code>await x</code></td><td><code>GetAwaiter()</code></td><td>C# 5 se hi</td></tr>
+        <tr><td><code>foreach (var i in x)</code></td><td><code>GetEnumerator()</code></td><td>C# 9</td></tr>
+        <tr><td><code>var (a, b) = x;</code></td><td><code>Deconstruct(out ..., out ...)</code></td><td>C# 7</td></tr>
+        <tr><td><code>new X { 1, 2 }</code> collection initializer</td><td><code>Add(...)</code> (type <code>IEnumerable</code> ho)</td><td>C# 6</td></tr>
+        <tr><td>LINQ query syntax <code>from ... select</code></td><td><code>Select</code>, <code>Where</code>, <code>SelectMany</code>...</td><td>C# 3</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Product</span>(<span class="kw">string</span> Name, <span class="kw">decimal</span> Price);
+
+<span class="kw">public static class</span> <span class="ty">PatternExtensions</span>
+{
+    <span class="cm">// 1. TimeSpan ko awaitable banao</span>
+    <span class="kw">public static</span> <span class="ty">TaskAwaiter</span> GetAwaiter(<span class="kw">this</span> <span class="ty">TimeSpan</span> t) => <span class="ty">Task</span>.Delay(t).GetAwaiter();
+
+    <span class="cm">// 2. Range pe foreach (C# 9)</span>
+    <span class="kw">public static</span> <span class="ty">IEnumerator</span>&lt;<span class="kw">int</span>&gt; GetEnumerator(<span class="kw">this</span> <span class="ty">Range</span> r)
+    {
+        <span class="kw">for</span> (<span class="kw">int</span> i = r.Start.Value; i &lt; r.End.Value; i++) <span class="kw">yield return</span> i;
+    }
+
+    <span class="cm">// 3. DateTime ko deconstruct karo</span>
+    <span class="kw">public static void</span> Deconstruct(<span class="kw">this</span> <span class="ty">DateTime</span> d, <span class="kw">out int</span> year, <span class="kw">out int</span> month, <span class="kw">out int</span> day)
+        => (year, month, day) = (d.Year, d.Month, d.Day);
+
+    <span class="cm">// 4. Collection initializer ke liye custom Add</span>
+    <span class="kw">public static void</span> Add(<span class="kw">this</span> <span class="ty">List</span>&lt;<span class="ty">Product</span>&gt; list, <span class="kw">string</span> name, <span class="kw">decimal</span> price)
+        => list.Add(<span class="kw">new</span> <span class="ty">Product</span>(name, price));
+}
+
+<span class="kw">await</span> <span class="ty">TimeSpan</span>.FromSeconds(2);                          <span class="cm">// 2 second wait</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> i <span class="kw">in</span> 0..5) <span class="ty">Console</span>.Write(i);               <span class="cm">// 01234</span>
+<span class="kw">var</span> (y, m, d) = <span class="ty">DateTime</span>.Today;                       <span class="cm">// year, month, day alag</span>
+<span class="kw">var</span> cart = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Product</span>&gt; { { <span class="st">"Pen"</span>, 10m }, { <span class="st">"Book"</span>, 250m } };</code></pre>
+    <h3 class="step">⚠️ <code>dynamic</code> ke saath extension methods kaam NAHI karte</h3>
+<pre class="step"><code><span class="kw">dynamic</span> d = <span class="st">"hello world"</span>;
+d.WordCount();                       <span class="cm">// ✅ compile, 💥 runtime: RuntimeBinderException ('string' does not contain a definition for 'WordCount')</span>
+((<span class="kw">string</span>)d).WordCount();             <span class="cm">// ✅ cast karo, ab compile time binding</span>
+<span class="ty">StringExtensions</span>.WordCount(d);      <span class="cm">// ✅ static class se seedha call bhi chalta hai</span></code></pre>
+    <p class="step">Kyun? Extension lookup call-site ke <b>namespaces aur using directives</b> pe depend karta hai. Runtime binder ke paas ye compile-time context nahi hota, isliye wo sirf type ke apne members dekhta hai.</p>
+    <h3 class="step">🆕 C# 14 extension members (.NET 10): detail mein</h3>
+<pre class="step"><code><span class="kw">public static class</span> <span class="ty">EnumerableExtensions</span>
+{
+    <span class="kw">extension</span>&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; source)            <span class="cm">// receiver ka naam hai → instance-style members</span>
+    {
+        <span class="kw">public bool</span> IsEmpty => !source.Any();                  <span class="cm">// extension PROPERTY</span>
+        <span class="kw">public</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; WhereNot(<span class="ty">Func</span>&lt;<span class="ty">T</span>, <span class="kw">bool</span>&gt; p) => source.Where(x => !p(x));
+    }
+
+    <span class="kw">extension</span>&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt;)                   <span class="cm">// receiver naam nahi → STATIC extension members</span>
+    {
+        <span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; None => [];
+    }
+
+    <span class="kw">public static int</span> OldStyle(<span class="kw">this string</span> s) => s.Length;  <span class="cm">// purana "this" syntax isi class mein mix kar sakte ho</span>
+}
+
+<span class="kw">if</span> (orders.IsEmpty) { ... }                  <span class="cm">// property, bina ()</span>
+<span class="kw">var</span> empty = <span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt;.None;           <span class="cm">// type pe static member jaisa call</span></code></pre>
+    <ul>
+      <li class="step">🆕 <b>Naya kya mila:</b> extension properties, static extension methods/properties (type ke naam se call), aur receiver ek baar declare.</li>
+      <li class="step">🔁 <b>Compatible:</b> purane <code>this</code> methods waise hi chalte hain; extension block wale methods ko bhi static class se seedha call kar sakte ho. Migration optional hai.</li>
+      <li class="step">🚫 <b>Ab bhi nahi:</b> instance fields / state store karna (property ka backing field nahi hota), private members access, polymorphism. Resolution rules (instance pehle, closer namespace) same hain.</li>
+      <li class="step">⚙️ Chahiye: .NET 10 SDK / C# 14 (<code>LangVersion</code> 14 ya latest).</li>
+    </ul>
+  </div>
+
+  <!-- DD7 -->
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Design trade-offs, testing/mocking &amp; versioning hazard</h2>
+    <p class="step">Senior interview mein sawal aata hai: "Naya behaviour add karna hai, extension method kyun, inheritance/decorator kyun nahi?" Ye table yaad rakho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Approach</th><th>Original type badalna?</th><th>Private access</th><th>Polymorphism</th><th>Mock / test</th><th>Kab use karo</th></tr>
+        <tr><td><b>Extension method</b></td><td>Nahi</td><td>❌</td><td>❌ static bind</td><td>Directly mock nahi</td><td>Sealed / 3rd-party type, interface pe helper, fluent APIs</td></tr>
+        <tr><td><b>Inheritance</b></td><td>Nahi, naya subclass (sealed pe impossible)</td><td>Sirf <code>protected</code></td><td>✅ override</td><td>✅</td><td>Sach mein "is-a" relation, behaviour override karna</td></tr>
+        <tr><td><b>Decorator</b></td><td>Nahi, par interface chahiye</td><td>❌</td><td>✅ interface ke through</td><td>✅ DI se swap</td><td>Runtime pe wrap: caching, logging, retry</td></tr>
+        <tr><td><b>Static helper class</b></td><td>Nahi</td><td>❌</td><td>❌</td><td>Directly mock nahi</td><td>Wahi kaam, bas <code>Helper.Foo(x)</code> syntax; discoverability kam</td></tr>
+        <tr><td><b>Default interface method</b> (C# 8)</td><td>Haan, interface aapka hona chahiye</td><td>❌</td><td>✅ class override kar sakti</td><td>✅</td><td>Apne interface mein naya member, bina purane implementations tode</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IGreeter</span>
+{
+    <span class="kw">string</span> Name { <span class="kw">get</span>; }
+    <span class="kw">string</span> Greet() => <span class="st">$"Hi {Name}"</span>;               <span class="cm">// DIM: implementing class override kar sakti hai</span>
+}
+<span class="kw">public static class</span> <span class="ty">GreeterExtensions</span>
+{
+    <span class="kw">public static string</span> Shout(<span class="kw">this</span> <span class="ty">IGreeter</span> g) => g.Greet().ToUpper();  <span class="cm">// override nahi ho sakta</span>
+}
+<span class="cm">// ⚠️ DIM sirf interface-typed reference se dikhta hai: IGreeter g = new Bob(); g.Greet();</span>
+<span class="cm">//    Bob b = new Bob(); b.Greet();  ❌ agar Bob ne khud implement nahi kiya</span></code></pre>
+    <h3 class="step">🧪 Testing / mocking problem</h3>
+    <p class="step">Mocking libraries (Moq, NSubstitute) <b>virtual / interface members</b> ko intercept karti hain. Extension method static hai, use intercept nahi kar sakti. Famous example: <code>ILogger.LogInformation()</code> asal mein <code>LoggerExtensions</code> ka extension hai jo andar <code>ILogger.Log&lt;TState&gt;(...)</code> call karta hai.</p>
+<pre class="step"><code><span class="kw">var</span> mockLogger = <span class="kw">new</span> <span class="ty">Mock</span>&lt;<span class="ty">ILogger</span>&lt;<span class="ty">OrderService</span>&gt;&gt;();
+
+<span class="cm">// ❌ NotSupportedException: extension (static) method verify nahi hota</span>
+<span class="cm">// mockLogger.Verify(l => l.LogInformation("Order placed"), Times.Once);</span>
+
+<span class="cm">// ✅ asli interface method Log verify karo</span>
+mockLogger.Verify(l => l.Log(
+        <span class="ty">LogLevel</span>.Information,
+        <span class="ty">It</span>.IsAny&lt;<span class="ty">EventId</span>&gt;(),
+        <span class="ty">It</span>.Is&lt;<span class="ty">It</span>.<span class="ty">IsAnyType</span>&gt;((v, t) => v.ToString()!.Contains(<span class="st">"Order placed"</span>)),
+        <span class="ty">It</span>.IsAny&lt;<span class="ty">Exception</span>?&gt;(),
+        <span class="ty">It</span>.IsAny&lt;<span class="ty">Func</span>&lt;<span class="ty">It</span>.<span class="ty">IsAnyType</span>, <span class="ty">Exception</span>?, <span class="kw">string</span>&gt;&gt;()),
+    <span class="ty">Times</span>.Once);
+
+<span class="cm">// ✅ ya .NET 8+ ka FakeLogger&lt;T&gt; (Microsoft.Extensions.Diagnostics.Testing) use karo</span></code></pre>
+    <ul>
+      <li class="step">✅ <b>Pure extension</b> (input → output, koi dependency nahi) ko mock karne ki zaroorat hi nahi; seedha call karke assert karo.</li>
+      <li class="step">❌ Extension ke andar <code>HttpClient</code>, DB, <code>DateTime.Now</code> chhupa hai to test mushkil. Wo logic interface + DI wali service mein le jao.</li>
+    </ul>
+    <h3 class="step">💣 Versioning hazard (silent behaviour change)</h3>
+<pre class="step"><code><span class="cm">// v1: Library ki Order class mein ToJson() nahi tha, aapne banaya:</span>
+<span class="kw">public static string</span> ToJson(<span class="kw">this</span> <span class="ty">Order</span> o) => <span class="ty">JsonSerializer</span>.Serialize(o, camelCaseOptions);
+
+<span class="cm">// v2: Library ne khud instance method add kar diya:</span>
+<span class="kw">public string</span> ToJson() => <span class="ty">JsonSerializer</span>.Serialize(<span class="kw">this</span>);   <span class="cm">// default PascalCase JSON</span>
+
+<span class="cm">// Package upgrade ke baad order.ToJson() → instance wala chalega.</span>
+<span class="cm">// Koi compile error nahi, koi warning nahi, lekin API response ka JSON format badal gaya! 😱</span></code></pre>
+    <ul>
+      <li class="step">🛡️ Bachao: extension ka naam specific rakho (<code>ToCamelCaseJson</code>), output pe unit tests likho, package upgrade pe release notes padho.</li>
+      <li class="step">📚 Library author ke liye: kisi type mein naya public instance method add karna consumers ke liye <b>source-breaking</b> ho sakta hai.</li>
+      <li class="step">🔄 Ulta case safe hai: extension hata diya to compile error aata hai, silent bug nahi.</li>
+    </ul>
+  </div>
+
+  <!-- Puzzles -->
+  <div class="card step">
+    <h2>🧪 Output batao / compile hoga ya nahi?</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Interviewers exactly aise snippets dete hain.</p>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 1: instance vs extension, better match kiska?</span>
+<span class="kw">public class</span> <span class="ty">Printer</span> { <span class="kw">public string</span> Show(<span class="kw">object</span> o) => <span class="st">"Instance(object)"</span>; }
+<span class="kw">public static class</span> <span class="ty">PrinterExt</span>
+{
+    <span class="kw">public static string</span> Show(<span class="kw">this</span> <span class="ty">Printer</span> p, <span class="kw">string</span> s) => <span class="st">"Extension(string)"</span>;
+}
+<span class="ty">Console</span>.WriteLine(<span class="kw">new</span> <span class="ty">Printer</span>().Show(<span class="st">"hi"</span>));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>Instance(object)</code></b><br>Extension ka <code>string</code> parameter better match hai, phir bhi instance jeetta. Kyunki <code>string → object</code> conversion se instance method <b>applicable</b> ho gaya, aur applicable instance mil gaya to extension candidates dekhe hi nahi jaate.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 2: null string pe extension</span>
+<span class="kw">public static class</span> <span class="ty">S</span>
+{
+    <span class="kw">public static bool</span> IsBlank(<span class="kw">this string</span>? s) => <span class="kw">string</span>.IsNullOrWhiteSpace(s);
+    <span class="kw">public static int</span> Len(<span class="kw">this string</span> s) => s.Length;
+}
+<span class="kw">string</span>? name = <span class="kw">null</span>;
+<span class="ty">Console</span>.WriteLine(name.IsBlank());
+<span class="ty">Console</span>.WriteLine(name.Len());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>True</code>, phir 💥 <code>NullReferenceException</code></b><br>Dono calls ho jaati hain (static call, null bas argument). <code>IsBlank</code> null-safe hai. <code>Len</code> ke andar <code>s.Length</code> pe crash hota hai. Compiler nullable warning CS8604 bhi dega, kyunki <code>Len</code> non-nullable <code>string</code> maangta hai.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 3: struct by value vs this ref</span>
+<span class="kw">public struct</span> <span class="ty">Score</span> { <span class="kw">public int</span> Points; }
+<span class="kw">public static class</span> <span class="ty">ScoreExt</span>
+{
+    <span class="kw">public static void</span> AddBonus(<span class="kw">this</span> <span class="ty">Score</span> s) => s.Points += 10;
+    <span class="kw">public static void</span> AddBonusRef(<span class="kw">this ref</span> <span class="ty">Score</span> s) => s.Points += 10;
+}
+<span class="kw">var</span> sc = <span class="kw">new</span> <span class="ty">Score</span>();
+sc.AddBonus();    <span class="ty">Console</span>.WriteLine(sc.Points);
+sc.AddBonusRef(); <span class="ty">Console</span>.WriteLine(sc.Points);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>0</code> phir <code>10</code></b><br><code>AddBonus</code> ko struct ki <b>copy</b> mili, copy badli. <code>AddBonusRef</code> ko original ka reference mila. Bonus: <code>new Score().AddBonusRef();</code> compile nahi hoga, temporary value ka <code>ref</code> nahi ban sakta.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// File A.cs</span>
+<span class="kw">namespace</span> A { <span class="kw">public static class</span> <span class="ty">AExt</span> { <span class="kw">public static string</span> Shout(<span class="kw">this string</span> s) => s.ToUpper() + <span class="st">"!"</span>; } }
+<span class="cm">// File B.cs</span>
+<span class="kw">namespace</span> B { <span class="kw">public static class</span> <span class="ty">BExt</span> { <span class="kw">public static string</span> Shout(<span class="kw">this string</span> s) => s + <span class="st">"!!!"</span>; } }
+<span class="cm">// File Program.cs (Puzzle 4: do namespaces, same extension)</span>
+<span class="kw">using</span> A;
+<span class="kw">using</span> B;
+<span class="ty">Console</span>.WriteLine(<span class="st">"hi"</span>.Shout());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>❌ Compile nahi hoga: CS0121</b> "The call is ambiguous between AExt.Shout(string) and BExt.Shout(string)".<br>Dono same level (compilation unit) pe imported hain aur signature same hai. Fix: ek <code>using</code> hatao, ya <code>AExt.Shout("hi")</code> static call karo, ya jo chahiye uska <code>using</code> closer namespace level pe le jao.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 5: base vs derived extension, static binding</span>
+<span class="kw">public class</span> <span class="ty">Animal</span> { }
+<span class="kw">public class</span> <span class="ty">Dog</span> : <span class="ty">Animal</span> { }
+<span class="kw">public static class</span> <span class="ty">AnimalExt</span>
+{
+    <span class="kw">public static string</span> Kind(<span class="kw">this</span> <span class="ty">Animal</span> a) => <span class="st">"Animal"</span>;
+    <span class="kw">public static string</span> Kind(<span class="kw">this</span> <span class="ty">Dog</span> d)    => <span class="st">"Dog"</span>;
+}
+<span class="ty">Animal</span> pet = <span class="kw">new</span> <span class="ty">Dog</span>();
+<span class="ty">Console</span>.WriteLine(pet.Kind());
+<span class="ty">Console</span>.WriteLine(((<span class="ty">Dog</span>)pet).Kind());
+<span class="kw">var</span> dog = <span class="kw">new</span> <span class="ty">Dog</span>();
+<span class="ty">Console</span>.WriteLine(dog.Kind());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>Animal</code>, <code>Dog</code>, <code>Dog</code></b><br><code>pet</code> ka declared type <code>Animal</code> hai, to compile time pe <code>Kind(this Animal)</code> bind hua, chahe object Dog ho. Cast ya <code>var dog</code> (declared type Dog) se Dog wala overload chuna gaya (more specific).</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 6: extension + virtual ek saath</span>
+<span class="kw">public class</span> <span class="ty">Shape</span>  { <span class="kw">public virtual string</span> Name() => <span class="st">"Shape"</span>; }
+<span class="kw">public class</span> <span class="ty">Circle</span> : <span class="ty">Shape</span> { <span class="kw">public override string</span> Name() => <span class="st">"Circle"</span>; }
+<span class="kw">public static class</span> <span class="ty">ShapeExt</span>
+{
+    <span class="kw">public static string</span> Tag(<span class="kw">this</span> <span class="ty">Shape</span> s)  => <span class="st">"Shape-tag"</span>;
+    <span class="kw">public static string</span> Tag(<span class="kw">this</span> <span class="ty">Circle</span> c) => <span class="st">"Circle-tag"</span>;
+    <span class="kw">public static string</span> Info(<span class="kw">this</span> <span class="ty">Shape</span> s) => <span class="st">"ext sees "</span> + s.Name();
+}
+<span class="ty">List</span>&lt;<span class="ty">Shape</span>&gt; shapes = [<span class="kw">new</span> <span class="ty">Shape</span>(), <span class="kw">new</span> <span class="ty">Circle</span>()];
+<span class="kw">foreach</span> (<span class="kw">var</span> s <span class="kw">in</span> shapes) <span class="ty">Console</span>.WriteLine(<span class="st">$"{s.Tag()} | {s.Info()}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b><br><code>Shape-tag | ext sees Shape</code><br><code>Shape-tag | ext sees Circle</code><br><code>s</code> ka declared type <code>Shape</code> hai, isliye <code>Tag</code> hamesha Shape wala (extension polymorphic nahi). Lekin <code>Info</code> ke <b>andar</b> <code>s.Name()</code> virtual hai, wo runtime type dekhta hai, to Circle aaya. Polymorphism chahiye to extension ke andar virtual call karo.</div></details>
+    </div>
+  </div>
+
+  <!-- Cross questions -->
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main answer ke baad interviewer turant ye follow-ups poochta hai. Ek-do line mein crisp jawab do.</p>
+    <ul>
+      <li class="step"><b>Generic static class mein extension bana sakte ho?</b> Nahi, class non-generic honi chahiye (CS1106). Method generic ho sakta hai: <code>Foo&lt;T&gt;(this T x)</code>.</li>
+      <li class="step"><b>Extension property bana sakte ho?</b> C# 13 tak nahi. C# 14 ke <code>extension(...)</code> block se haan, aur static extension members bhi.</li>
+      <li class="step"><b><code>dynamic</code> variable pe extension call chalega?</b> Compile ho jaayega, runtime pe <code>RuntimeBinderException</code>. Cast karo ya static class se call karo.</li>
+      <li class="step"><b>Kisi type ko bina modify kiye awaitable banana ho?</b> <code>GetAwaiter()</code> extension likho, compiler pattern se pakad lega.</li>
+      <li class="step"><b>Bina <code>IEnumerable</code> ke type pe <code>foreach</code>?</b> C# 9 se <code>GetEnumerator()</code> extension method kaafi hai.</li>
+      <li class="step"><b>Performance overhead hai?</b> Nahi. Compile ke baad plain static call hai, JIT inline bhi kar sakta hai. Bas struct pe interface receiver se boxing ka dhyan rakho.</li>
+      <li class="step"><b>Same extension do namespaces mein ho to?</b> Same level pe CS0121. Alag level pe closer namespace jeetta hai. Fix: static call ya <code>using</code> adjust.</li>
+      <li class="step"><b>Extension method ko delegate mein convert kar sakte ho?</b> Haan, reference-type receiver ke saath: <code>Func&lt;int&gt; f = text.WordCount;</code> (receiver bind ho jaata hai). Value-type receiver pe allowed nahi.</li>
+      <li class="step"><b>Interface pe extension vs default interface method?</b> Extension override nahi hota aur interface badalna nahi padta. DIM interface ka member hai, class override kar sakti hai, par interface aapka hona chahiye.</li>
+      <li class="step"><b><code>ILogger.LogInformation</code> ko Moq se verify kyun fail hota hai?</b> Wo static extension hai. Asli interface method <code>Log&lt;TState&gt;</code> verify karo ya <code>FakeLogger</code> use karo.</li>
+    </ul>
+  </div>
+
+  <!-- Q&A -->
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Extension method kya hai? Kaise banate ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Phone cover with stand: phone (type) badla nahi, bahar se feature jud gaya. Definition + 3 rules + ek example.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Extension method ek static method hai jo kisi existing type pe instance method ki tarah call hota hai, bina us type ko modify ya inherit kiye. Isko banane ke liye ek static, non-generic, top-level class chahiye, method static hona chahiye, aur pehle parameter se pehle <code>this</code> keyword lagta hai jo batata hai ki kis type ko extend kar rahe hain. Jaise <code>public static int WordCount(this string s)</code>, phir <code>"hello world".WordCount()</code> call kar sakte hain. Use karne ke liye uska namespace import karna padta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Turant LINQ ka naam lo: "LINQ ke Where/Select bhi extension methods hain." Isse concept real lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Compiler extension method ko andar se kaise handle karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye sirf syntactic sugar hai. <code>x.Foo()</code> → <code>Ext.Foo(x)</code>.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Extension method syntactic sugar hai. Compile time pe compiler <code>text.WordCount()</code> ko <code>StringExtensions.WordCount(text)</code> jaise normal static call mein convert kar deta hai, receiver pehla argument ban jaata hai. Isliye binding compile time pe, declared type ke basis pe hoti hai, koi virtual dispatch nahi hota. Isi wajah se extension methods null receiver pe bhi call ho jaate hain, aur type ke private members access nahi kar sakte."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek concept (static call) se teen consequences nikaalo: no polymorphism, null receiver, no private access. Ye connected thinking impress karti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Agar instance method aur extension method ka same naam ho to kaun chalega?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar ka khana available hai to bahar se order nahi hota. Compiler pehle type ke andar dekhta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Instance method ki priority hamesha zyada hai. Compiler pehle type ke instance methods mein applicable method dhoondhta hai, mil gaya to extension methods consider hi nahi hote, aur koi warning bhi nahi aati. Extension sirf tab chalta hai jab koi applicable instance method na ho. Iska ek risk hai: agar library ke naye version mein same signature ka instance method aa jaaye, to hamara extension silently call hona band ho jaayega."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Silently ignore" aur "future versioning risk" bolo. Ye practical experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Real project mein extension methods kahan use kiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sabse common: DI registration (<code>AddXyz()</code>), endpoint mapping (<code>MapXyz()</code>), DTO mapping, string/date helpers.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Hamare ASP.NET Core project mein har module ki DI registration ek <code>IServiceCollection</code> extension mein thi, jaise <code>AddOrderModule(configuration)</code>, jo DbContext, repositories, services aur options register karta tha aur <code>IServiceCollection</code> return karta tha taaki chaining ho sake. Isse <code>Program.cs</code> chhota aur readable raha, aur har module apni registration khud own karta tha. Isi tarah Minimal API endpoints ke liye <code>MapOrderEndpoints()</code> extension, aur entity se DTO banane ke liye <code>ToDto()</code> mapping extensions bhi the."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Result batao: "Program.cs 150 lines se 20 lines", "modules independent". Numbers yaad rehte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Null object pe extension method call karo to kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Static call hai, to null bas ek argument hai. Crash method ke andar ke code pe depend karta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Instance method null pe call karne se turant <code>NullReferenceException</code> aati hai. Extension method actually ek static method hai, to null receiver bas pehle parameter mein null ban ke pass ho jaata hai aur call successfully ho jaati hai. Agar method andar us parameter ka member access kare tab NRE aayega. Isliye ya to method ko null-safe design karte hain, jaise <code>IsNullOrBlank()</code>, ya shuruaat mein <code>ArgumentNullException.ThrowIfNull</code> lagate hain, jaise LINQ methods null source pe <code>ArgumentNullException</code> dete hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>LINQ ka <code>ArgumentNullException</code> example dena bonus point hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Extension methods ki limitations kya hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Cover bahar se lagta hai: andar nahi jaata (private), roop nahi badalta (override), aur alag se test/mock nahi hota.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehli, ye sirf public aur internal members access kar sakte hain, private ya protected nahi. Doosri, ye compile time pe bind hote hain, to polymorphism nahi milta, override nahi kar sakte. Teesri, instance method same signature ka ho to extension ignore ho jaata hai. Chauthi, static hone ki wajah se inko mock karna mushkil hai, isliye business logic ya dependencies wala code inmein nahi daalna chahiye. Aur C# 13 tak extension properties nahi bana sakte the, ye C# 14 ke extension members se possible hua."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Numbered list mein bolo ("pehli, doosri..."). Structured answer confident lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Compiler extension method ko kis order mein resolve karta hai? Do jagah same extension ho to?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle ghar (instance), phir apna mohalla (innermost namespace), phir sheher (outer namespaces), last mein bahar se mangwaya (file-top usings). Jo paas mila, wahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle compiler type ke instance methods mein applicable method dhoondhta hai. Mil gaya to extensions consider hi nahi hote. Nahi mila to extension lookup innermost enclosing namespace se shuru hota hai: us level pe us namespace ki static classes aur us level ke using directives. Wahan nahi mila to ek-ek level bahar jaata hai, aakhir mein compilation unit ke usings aur global usings. Jis pehle level pe applicable candidate mila wahi jeetta hai, yaani closer namespace wins. Agar same level pe do equally good candidates hon to CS0121 ambiguous error aata hai, jise static class ke naam se call karke ya using hata ke fix karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Closer namespace wins" aur "same level pe tie = CS0121" ye do phrases zaroor bolo. Bonus: "using ko namespace ke andar move karne se priority badalti hai".</div>
+    </details>
+
+    <details class="step"><summary>Q8. Kya extension methods polymorphic hain? <code>Animal a = new Dog(); a.Describe()</code> kya chalayega?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Extension = static call, compile time pe fix. Compiler ko sirf label (declared type) dikhta hai, dibbe ke andar kya hai (runtime type) nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, extension methods statically bound hote hain. Overload resolution compile time pe receiver ke declared type se hoti hai. To agar <code>Describe(this Animal)</code> aur <code>Describe(this Dog)</code> dono hain aur variable <code>Animal</code> type ka hai, to Animal wala chalega, chahe object Dog ho. Inhe virtual ya override bhi nahi kar sakte kyunki ye static hain. Polymorphic behaviour chahiye to extension ke andar virtual member call karte hain ya pattern matching use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Virtual method se contrast karo: "virtual = runtime type, extension = compile-time declared type". Ek line ka contrast yaad reh jaata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Extension methods wala code unit test / mock kaise karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Mock libraries sirf virtual/interface members ke beech mein ghus sakti hain. Static method pe unka koi control nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Extension methods static hain, isliye Moq ya NSubstitute unhe mock nahi kar sakte. Classic example <code>ILogger.LogInformation</code> hai, jo <code>LoggerExtensions</code> ka extension hai. Isliye hum verify karte hain asli interface method <code>ILogger.Log&lt;TState&gt;</code> ko, ya .NET 8 ka <code>FakeLogger</code> use karte hain. Design level pe, extensions ko pure rakhte hain taaki unhe seedha call karke test kar sakein. Agar kisi logic ko mock karna pade, jaise HTTP ya DB call, to wo extension mein nahi balki interface wali service mein hona chahiye jo DI se inject ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>ILogger wala example real experience jaisa lagta hai. "Pure extension = mock ki zaroorat nahi" bol ke design maturity dikhao.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Extension method vs inheritance vs decorator vs default interface method: kab kya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Cover lagana (extension), naya model banana (inheritance), phone ko ek smart case mein wrap karna jo calls record kare (decorator), company ka naya software update (DIM).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Extension method tab, jab type mera nahi hai ya sealed hai, ya interface pe common helper dena hai, aur behaviour sirf public API pe based hai. Inheritance tab, jab genuine is-a relation hai aur behaviour override karna hai. Decorator tab, jab runtime pe existing implementation ko wrap karna hai, jaise caching ya retry, aur DI se swap/test karna hai. Default interface method tab, jab interface mera hai aur usmein naya member add karna hai bina existing implementations tode, aur classes ko override ka option dena hai. Static helper class bhi same kaam karti hai, bas extension syntax discoverability aur chaining better deta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har option ke saath ek "kab" condition bolo. Comparison questions mein decision criteria hi asli answer hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Struct pe extension method: by value vs <code>this ref</code> / <code>this in</code>? Performance?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>By value = photocopy di, us pe likho original pe kuch nahi. <code>ref</code> = original file hi de di. <code>in</code> = original file, par "read only" stamp ke saath.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Normal extension mein <code>this</code> parameter by value hota hai, to struct ki copy jaati hai aur mutation original tak nahi pahunchta. C# 7.2 se <code>this ref</code> likh sakte hain jisse original struct in-place modify hota hai, ye sirf value types pe allowed hai aur receiver assignable variable hona chahiye. <code>this in</code> readonly reference deta hai, bade structs ki copy bachane ke liye. Performance wise extension ek plain static call hai, koi overhead nahi, JIT inline bhi kar sakta hai. Bas struct ko interface-typed receiver pe pass karne se boxing hoti hai, isliye generic constraint use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Zero overhead, lekin boxing trap" bolna senior-level awareness dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. C# 14 extension members kya hain? Purane syntax se kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pehle har method pe alag se <code>this</code> likhna padta tha. Ab ek <code>extension(receiver)</code> block banao aur usmein methods, properties, static members sab rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# 14, yaani .NET 10, mein extension members aaye. Static class ke andar <code>extension(string s) { ... }</code> jaisa block likhte hain jismein receiver ek baar declare hota hai. Isse extension methods ke saath extension properties bhi bana sakte hain, aur agar receiver ka naam na do to static extension members bhi, jo type ke naam se call hote hain. Purana <code>this</code> syntax poori tarah compatible hai, dono ek hi class mein mix kar sakte hain. Limitations same hain: state ya fields nahi, private access nahi, aur resolution rules wahi, instance member pehle."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Latest feature" wale sawal pe confidently bolo, phir add karo: "production code mein abhi zyada tar classic syntax hai." Balanced answer achha lagta hai.</div>
+    </details>
+  </div>
+
+  <!-- Revision -->
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">🔌 Static class (non-generic, top-level) + static method + pehle param pe <code>this</code>. Namespace import zaroori.</li>
+      <li class="step">⚙️ Syntactic sugar: <code>x.Foo()</code> → <code>Ext.Foo(x)</code>. Zero overhead, plain static call.</li>
+      <li class="step">🥇 Resolution: instance → innermost namespace → bahar ke namespaces → file/global usings. Closer wins; same level tie = CS0121.</li>
+      <li class="step">🧊 Static binding: declared type decide karta hai, runtime type nahi. No virtual/override.</li>
+      <li class="step">🕳️ Null receiver pe call ho jaati hai; null-safe banao ya <code>ArgumentNullException.ThrowIfNull</code>.</li>
+      <li class="step">🔒 Sirf public/internal access. Private/protected nahi.</li>
+      <li class="step">🧬 Generic + <code>where T : IEntity</code>; enums, nullable, interface, array, <code>IEnumerable&lt;T&gt;</code>, sab pe. EF ke liye <code>IQueryable&lt;T&gt;</code> overload.</li>
+      <li class="step">🧱 Struct: by value = copy; <code>this ref</code> = mutate original; <code>this in</code> = readonly, no copy. Interface receiver pe boxing.</li>
+      <li class="step">🔗 Fluent APIs: <code>AddXyz</code>, <code>UseXyz</code>, <code>MapXyz</code>, ModelBuilder; receiver return karo.</li>
+      <li class="step">🪄 Patterns: <code>GetAwaiter</code>, <code>GetEnumerator</code> (C# 9), <code>Deconstruct</code>, <code>Add</code>. <code>dynamic</code> pe extensions nahi chalte.</li>
+      <li class="step">🧪 Mock nahi hote (static). <code>ILogger.LogInformation</code> → <code>Log</code> verify karo.</li>
+      <li class="step">💣 Library baad mein same instance method add kare → extension silently ignore. Specific naam + tests.</li>
+      <li class="step">🆕 C# 14: <code>extension(T x) { }</code> blocks, extension properties, static extension members.</li>
+    </ul>
+  </div>
+
+  <!-- Quiz -->
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../09-LINQ-IEnumerable-vs-IQueryable/index.html">◀ Pichla: 09 LINQ</a>
+    <a href="../11-SOLID-Principles/index.html">Agla: 11 SOLID ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const timers = {};
+  function run(key, fns, gap) {
+    (timers[key] || []).forEach(clearTimeout);
+    timers[key] = fns.map((f, i) => setTimeout(f, i * gap));
+  }
+
+  // ---- plug-in animation ----
+  function playPlug() {
+    const plug = $('plug'), list = $('strList'), box = $('strBox'), log = $('plugLog');
+    list.querySelectorAll('li.new').forEach(li => li.remove());
+    box.classList.remove('glow');
+    plug.style.transition = 'none';
+    plug.style.transform = 'none';
+    plug.style.opacity = '1';
+    void plug.offsetWidth;
+    plug.style.transition = '';
+    log.textContent = '🔒 String sealed hai: na inherit, na modify.\n';
+    run('plug', [
+      () => { log.textContent += '🔌 StringExtensions.WordCount(this string) ready...\n'; },
+      () => {
+        const p = plug.getBoundingClientRect(), t = list.getBoundingClientRect();
+        plug.style.transform = 'translate(' + (t.left + 8 - p.left) + 'px,' + (t.bottom - p.top) + 'px)';
+      },
+      () => {
+        plug.style.opacity = '0';
+        const li = document.createElement('li');
+        li.className = 'new';
+        li.textContent = 'WordCount()  ⚡ extension';
+        list.appendChild(li);
+        box.classList.add('glow');
+        log.textContent += '✅ Ab "hello world".WordCount() chalta hai, String ka code chhuye bina!';
+      }
+    ], 900);
+  }
+
+  // ---- compiler rewrite ----
+  function playRewrite() {
+    const log = $('rwLog');
+    ['tRecv', 'tName', 'tCls', 'tName2', 'tArg'].forEach(id => { $(id).className = 'tok'; });
+    $('rwB').classList.add('hidden');
+    $('rwArrow').classList.add('hidden');
+    log.textContent = '';
+    run('rw', [
+      () => { $('tName').classList.add('hl2'); log.textContent = '🔍 string mein WordCount naam ka instance method hai? ❌ nahi\n'; },
+      () => { log.textContent += '📦 Imported namespaces mein "this string" wala static WordCount? ✅ StringExtensions mein mila\n'; },
+      () => { $('tRecv').classList.add('hl1'); log.textContent += '🎯 Receiver "review" ko pehla argument banao\n'; },
+      () => {
+        $('rwArrow').classList.remove('hidden'); $('rwB').classList.remove('hidden');
+        $('tCls').classList.add('hl3'); $('tName2').classList.add('hl2'); $('tArg').classList.add('hl1');
+        log.textContent += '⚙️ IL mein: call StringExtensions.WordCount(review), ek normal static call';
+      }
+    ], 1000);
+  }
+
+  // ---- instance vs extension ----
+  function playResolve(name) {
+    if (name !== 'Export') name = 'Print';
+    const log = $('resLog');
+    ['rb1', 'rb2'].forEach(id => { $(id).className = 'rbox'; });
+    log.textContent = '▶ report.' + name + '()\n';
+    const fns = [() => { $('rb1').classList.add('check'); log.textContent += '1️⃣ Pehle Report ke instance methods dekho... '; }];
+    if (name === 'Print') {
+      fns.push(() => { $('rb1').classList.remove('check'); $('rb1').classList.add('hit'); log.textContent += 'Print() MILA ✅\n'; });
+      fns.push(() => { $('rb2').classList.add('skip'); log.textContent += '⛔ Extension methods check hi nahi hue. Output: "Instance Print"\n   (koi warning bhi nahi!)'; });
+    } else {
+      fns.push(() => { $('rb1').classList.remove('check'); $('rb1').classList.add('miss'); log.textContent += 'Export() nahi mila ❌\n'; });
+      fns.push(() => { $('rb2').classList.add('check'); log.textContent += '2️⃣ Ab imported extension methods dekho... '; });
+      fns.push(() => { $('rb2').classList.remove('check'); $('rb2').classList.add('hit'); log.textContent += 'Export(this Report) MILA ✅\n   Output: "Extension Export"'; });
+    }
+    run('res', fns, 900);
+  }
+
+  // ---- DI module expand ----
+  function playDi() {
+    const lines = Array.from(document.querySelectorAll('#diExp .eln'));
+    lines.forEach(l => l.classList.remove('show'));
+    run('di', lines.map(l => () => l.classList.add('show')), 500);
+  }
+
+  // ---- null receiver ----
+  function nullDemo(kind) {
+    if (kind !== 'inst' && kind !== 'linq') kind = 'ext';
+    const r = $('recv'), log = $('nullLog');
+    r.classList.remove('good', 'bad'); void r.offsetWidth;
+    if (kind === 'ext') {
+      r.classList.add('good');
+      log.textContent = '✅ name.IsBlank() → compiler: StringExtensions.IsBlank(null)\n→ string.IsNullOrWhiteSpace(null) = true\n→ Koi crash nahi! Null bas ek argument tha.';
+    } else if (kind === 'inst') {
+      r.classList.add('bad');
+      log.textContent = '💥 name.Trim() → instance method, null object pe call\n→ System.NullReferenceException: Object reference not set to an instance of an object.';
+    } else {
+      r.classList.add('bad');
+      log.textContent = '🛡️ List<int>? nullList = null; nullList.Where(x => x > 1)\n→ Extension call ho gaya, lekin Enumerable.Where ne andar guard lagaya:\n→ System.ArgumentNullException: Value cannot be null. (Parameter \'source\')\n→ NRE nahi, saaf ArgumentNullException. Yahi fail-fast style hai.';
+    }
+  }
+
+  // ---- DD1: namespace resolution ladder ----
+  function playNsResolve(sc) {
+    const S = {
+      inst: { call: 'order.Validate()', res: ['hit', 'skip', 'skip', 'skip', 'skip'],
+        msg: ['1️⃣ Order mein instance Validate() MILA ✅'], end: '⛔ Extension lookup shuru hi nahi hua. Instance method chala.' },
+      near: { call: 'order.ToDto()', res: ['miss', 'miss', 'hit', 'skip', 'skip'],
+        msg: ['1️⃣ Instance ToDto()? ❌', '2️⃣ MyApp.Orders.Api mein? ❌', '3️⃣ MyApp.Orders mein OrderExtensions.ToDto() MILA ✅'],
+        end: '🏆 Closer namespace jeeta → "Orders ToDto". Shared.Mapping wala ToDto dekha hi nahi gaya.' },
+      far: { call: 'order.ToCsv()', res: ['miss', 'miss', 'miss', 'miss', 'hit'],
+        msg: ['1️⃣ Instance ToCsv()? ❌', '2️⃣ MyApp.Orders.Api? ❌', '3️⃣ MyApp.Orders? ❌', '4️⃣ MyApp? ❌', '5️⃣ using Shared.Mapping → MappingExtensions.ToCsv() MILA ✅'],
+        end: '🏁 Sabse bahar wale level pe mila → "Shared ToCsv".' },
+      amb: { call: 'order.ToJson()', res: ['miss', 'miss', 'miss', 'miss', 'amb'],
+        msg: ['1️⃣ Instance ToJson()? ❌', '2️⃣ MyApp.Orders.Api? ❌', '3️⃣ MyApp.Orders? ❌', '4️⃣ MyApp? ❌', '5️⃣ Same level pe DO mile: MappingExtensions.ToJson + LegacyJsonExtensions.ToJson ⚠️'],
+        end: '💥 CS0121: The call is ambiguous. Fix: static call ya ek using hatao.' }
+    };
+    if (!S[sc]) sc = 'near';
+    const s = S[sc], log = $('nsLog');
+    for (let i = 0; i < 5; i++) $('nsL' + i).className = 'nsLvl';
+    log.textContent = '▶ ' + s.call + '\n';
+    const fns = [];
+    let m = 0;
+    s.res.forEach((r, i) => {
+      if (r === 'skip') return;
+      const text = s.msg[m++];
+      fns.push(() => { $('nsL' + i).classList.add('check'); });
+      fns.push(() => { const el = $('nsL' + i); el.classList.remove('check'); el.classList.add(r); log.textContent += text + '\n'; });
+    });
+    fns.push(() => {
+      s.res.forEach((r, i) => { if (r === 'skip') $('nsL' + i).classList.add('skip'); });
+      log.textContent += s.end;
+    });
+    run('ns', fns, 600);
+  }
+
+  // ---- DD2: static binding ----
+  function playStaticBind() {
+    const ids = ['sb1a', 'sb1b', 'sb1c', 'sb2a', 'sb2b', 'sb2c'], log = $('sbLog');
+    ids.forEach(id => { $(id).className = 'sbChip'; });
+    log.textContent = '';
+    run('sb', [
+      () => { $('sb1a').classList.add('onv'); log.textContent = '🔵 a.Speak() virtual hai → decision RUNTIME pe hoga\n'; },
+      () => { $('sb1b').classList.add('onv'); log.textContent += '   CLR ne object ka asli type dekha: Dog\n'; },
+      () => { $('sb1c').classList.add('onv'); log.textContent += '   Dog.Speak() override chala → "Woof"\n'; },
+      () => { $('sb2a').classList.add('onx'); log.textContent += '🟠 a.Describe() extension hai → decision COMPILE TIME pe\n'; },
+      () => { $('sb2b').classList.add('onx'); log.textContent += '   Compiler ko sirf declared type dikhta hai: Animal\n'; },
+      () => { $('sb2c').classList.add('onx'); log.textContent += '   AnimalExtensions.Describe(Animal) bind hua → "Animal ext" (Dog wala nahi!)'; }
+    ], 800);
+  }
+
+  // ---- DD4: struct by value vs ref ----
+  function playStructRef(mode) {
+    if (mode !== 'val' && mode !== 'ref') mode = 'both';
+    const orig = $('srOrig'), copy = $('srCopy'), ov = $('srOrigVal'), cv = $('srCopyVal'), log = $('srLog');
+    const bump = el => { el.classList.remove('srBump'); void el.offsetWidth; el.classList.add('srBump'); };
+    orig.className = 'srVar'; copy.className = 'srVar srHide';
+    ov.textContent = '0'; cv.textContent = '0';
+    log.textContent = 'var c = new Counter();  // c.Value = 0\n';
+    const valSteps = [
+      () => { copy.classList.remove('srHide'); log.textContent += '📄 c.IncByValue(): struct ki COPY parameter mein gayi\n'; },
+      () => { cv.textContent = '1'; copy.classList.add('srHot'); bump(copy); log.textContent += '   copy.Value++ → copy = 1\n'; },
+      () => { copy.classList.add('srHide'); log.textContent += '   Method khatam, copy gayab. Original c.Value = ' + ov.textContent + ' 😮\n'; }
+    ];
+    const refSteps = [
+      () => { orig.classList.add('srHot'); log.textContent += '🔗 c.IncByRef(): "this ref" → original ka reference gaya, koi copy nahi\n'; },
+      () => { ov.textContent = String(Number(ov.textContent) + 1); orig.classList.remove('srHot'); orig.classList.add('srOk'); bump(orig); log.textContent += '   c.Value++ seedha original pe → c.Value = ' + ov.textContent + ' ✅'; }
+    ];
+    const fns = mode === 'val' ? valSteps : mode === 'ref' ? refSteps : valSteps.concat(refSteps);
+    run('sr', fns, 900);
+  }
+
+  renderQuiz('quiz', [
+    { q: "Extension method banane ke liye class kaisi honi chahiye?", o: ["sealed aur generic", "static, non-generic, non-nested", "abstract", "partial aur nested"], a: 1, why: "Static, non-generic, top-level class. Method static + pehle param pe this." },
+    { q: "Type mein Print() instance method hai aur same signature ka Print(this T) extension bhi. report.Print() kya chalayega?", o: ["Extension method", "Compile error: ambiguous", "Instance method", "Runtime pe random"], a: 2, why: "Instance method ki priority hamesha zyada hai; extension silently ignore hota hai." },
+    { q: "string? s = null; s.IsBlank() (extension, andar string.IsNullOrWhiteSpace) ka result?", o: ["NullReferenceException", "true", "false", "Compile error"], a: 1, why: "Extension = static call. null bas argument hai, method null-safe hai to true." },
+    { q: "Extension method kya access NAHI kar sakta?", o: ["Public properties", "Public methods", "Private fields", "Internal members same assembly mein"], a: 2, why: "Wo class ke bahar ka code hai, encapsulation todta nahi." },
+    { q: "LINQ ka Where() asal mein kya hai?", o: ["List<T> ka instance method", "System.Linq.Enumerable ka extension method", "C# keyword", "IEnumerable interface ka abstract method"], a: 1, why: "Where&lt;TSource&gt;(this IEnumerable&lt;TSource&gt; source, Func&lt;TSource, bool&gt; predicate)." },
+    { q: "Animal a = new Dog(); Describe(this Animal) aur Describe(this Dog) dono hain. a.Describe() kaunsa chalayega?", o: ["Dog wala, runtime type Dog hai", "Animal wala, declared type Animal hai", "CS0121 ambiguous", "Runtime pe decide hoga"], a: 1, why: "Extension methods statically bound hain: compile time pe declared type (Animal) se overload chuna jaata hai." },
+    { q: "struct Counter pe Inc(this Counter c) => c.Value++; call ke baad original c.Value?", o: ["Badh jaayega", "Same rahega, kyunki copy badli", "Compile error", "NullReferenceException"], a: 1, why: "this by value hai, struct ki copy jaati hai. Original badalna ho to this ref Counter c (C# 7.2)." },
+    { q: "Moq se mockLogger.Verify(l => l.LogInformation(...)) kyun fail hota hai?", o: ["ILogger sealed hai", "LogInformation static extension method hai, mock intercept nahi kar sakta", "Moq async support nahi karta", "LogInformation private hai"], a: 1, why: "LoggerExtensions.LogInformation andar ILogger.Log&lt;TState&gt; call karta hai. Wahi interface method verify karo ya FakeLogger use karo." }
+  ]);
+</script>
+</body>
+</html>

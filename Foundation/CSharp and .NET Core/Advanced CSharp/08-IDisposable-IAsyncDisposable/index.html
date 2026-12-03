@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧹 IDisposable &amp; IAsyncDisposable | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  header { background: linear-gradient(135deg, #14532d, #1e3a8a); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  /* Code viewer with line highlight */
+  .codeview { font-family: Consolas, monospace; font-size: clamp(.7rem, 2vw, .85rem); background: #0b1120; border-radius: 8px; padding: 8px; border: 1px solid #334155; overflow-x: auto; }
+  .codeview div { padding: 3px 8px; border-radius: 4px; white-space: pre; transition: background .3s; }
+  .codeview div.hl { background: #1e3a8a; }
+  .codeview div.boom { background: #7f1d1d; }
+  .codeview div.fin { background: #14532d; }
+  /* using animation */
+  .u-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; align-items: start; }
+  .res { background: #0b1120; border: 2px solid #334155; border-radius: 12px; padding: 12px; text-align: center; transition: border-color .3s, box-shadow .3s; }
+  .res .ico { font-size: 2.4rem; display: block; transition: transform .3s; }
+  .res .st { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 14px; font-size: .8rem; font-weight: 700; background: #273449; }
+  .res.open { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .res.open .st { background: var(--yellow); color: #0f172a; }
+  .res.err { border-color: var(--red); animation: shake .4s; }
+  .res.err .st { background: var(--red); color: #450a0a; }
+  .res.closed { border-color: var(--green); box-shadow: 0 0 14px #4ade8066; }
+  .res.closed .st { background: var(--green); color: #052e16; }
+  .handles { font-family: Consolas, monospace; font-size: .8rem; color: var(--muted); margin-top: 8px; }
+  /* DI scope animation */
+  .sc-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+  .zone { background: #0b1120; border: 2px dashed #475569; border-radius: 12px; padding: 10px; min-height: 120px; transition: border-color .3s, opacity .4s; }
+  .zone h4 { margin: 0 0 8px; font-size: .82rem; color: var(--blue); font-family: Consolas, monospace; }
+  .zone.live { border-color: var(--green); border-style: solid; }
+  .zone.ending { border-color: var(--red); }
+  .svc { display: inline-block; margin: 3px; padding: 4px 10px; border-radius: 14px; font-size: .78rem; background: #273449; border: 1px solid #475569; animation: pop .35s; transition: opacity .4s, background .3s; }
+  .svc.scoped { background: #1e3a8a; } .svc.trans { background: #4c1d95; } .svc.single { background: #14532d; }
+  .svc.gone { background: #7f1d1d; text-decoration: line-through; opacity: .45; }
+  /* Socket animation */
+  .sk-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-height: 40px; background: #0b1120; border-radius: 8px; padding: 8px; border: 1px solid #334155; }
+  .sk { width: 22px; height: 22px; border-radius: 5px; background: #334155; font-size: .6rem; display: flex; align-items: center; justify-content: center; animation: pop .25s; }
+  .sk.active { background: var(--yellow); color: #0f172a; }
+  .sk.tw { background: var(--orange); color: #0f172a; }
+  .sk.dead { background: var(--red); }
+  .sk.reuse { background: var(--green); color: #052e16; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 110px; border: 1px solid #334155; }
+  .meter b { display: block; font-size: 1.4rem; color: var(--yellow); }
+  /* Finalization queue animation */
+  .fq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+  .fq .zone { min-height: 90px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧹 IDisposable &amp; IAsyncDisposable</h1>
+  <p>Advanced C# · Topic 08 · "Jo kholo, wo band karo: deterministic cleanup ka poora khel"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../07-Garbage-Collection/index.html">◀ 07 GC</a>
+    <a href="index.html" class="active">🧹 08 IDisposable</a>
+    <a href="../09-Memory-Management/index.html">09 Memory ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Kya hai? Managed vs Unmanaged resources</h2>
+    <p class="step"><b>Managed memory</b> = heap pe bane C# objects (<code>string</code>, <code>List&lt;T&gt;</code>, aapki classes). Inko GC khud track karta hai aur free karta hai.</p>
+    <p class="step"><b>Unmanaged resources</b> = wo cheezein jo OS ya native duniya se aati hain aur GC ko unke baare mein kuch pata nahi: <b>file handles, sockets, DB connections, OS handles (mutex, event, window), native memory</b> (<code>Marshal.AllocHGlobal</code>, <code>NativeMemory.Alloc</code>).</p>
+    <p class="step"><code>FileStream</code> object khud managed hai (chhota sa object), lekin uske andar ek <b>OS file handle</b> hai. Object chhota, resource bhaari aur <b>limited</b>.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Resource</th><th>Andar kya hai</th><th>Leak hua to kya hota hai</th></tr>
+        <tr><td><code>FileStream</code></td><td>OS file handle (lock ke saath)</td><td>"The process cannot access the file because it is being used by another process"</td></tr>
+        <tr><td><code>Socket</code> / <code>HttpClient</code></td><td>TCP socket, local port</td><td>Port exhaustion, <code>SocketException</code></td></tr>
+        <tr><td><code>SqlConnection</code></td><td>Pooled physical DB connection</td><td>"Timeout expired... prior to obtaining a connection from the pool"</td></tr>
+        <tr><td><code>Mutex</code>, <code>Process</code>, <code>RegistryKey</code></td><td>Kernel object handle</td><td>Handle count badhta rehta hai (Task Manager → Handles)</td></tr>
+        <tr><td>Native memory</td><td><code>IntPtr</code> se pointed memory</td><td>Process memory badhti hai, GC heap normal dikhta hai</td></tr>
+      </table>
+    </div>
+    <p class="step"><b><code>IDisposable</code></b> ek interface hai jisme sirf ek method hai: <code>void Dispose()</code>. Matlab: "mere paas koi scarce cheez hai, kaam khatam ho to mujhe bolo, main abhi turant chhod dunga."</p>
+    <p class="step"><b><code>IAsyncDisposable</code></b> (.NET Core 3.0 / C# 8) iska async bhai hai: <code>ValueTask DisposeAsync()</code>. Jab cleanup mein I/O ho (buffer flush, network pe "bye" bhejna), thread block kiye bina release karo.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Library ki kitaab</b>Kitaab (resource) library ki hai, limited copies hain. Padh ke wapas counter pe do (<code>Dispose</code>). Agar ghar pe rakh ke bhool gaye, to library wala kabhi na kabhi le jaayega (GC/finalizer), lekin tab tak doosre students wait karte rahenge.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Railway waiting room ka locker</b>Locker ki chaabi lo, saamaan rakho, nikalte waqt chaabi wapas karo. Agar chaabi jeb mein le ke train mein chadh gaye to locker tab tak band hai jab tak koi master key se khole. Station pe 50 hi locker hain; sab bhool gaye to naye passenger ko locker nahi milega. Yahi <b>resource exhaustion</b> hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ GC kaafi kyun nahi hai?</h2>
+    <p class="step"><b>Non-deterministic:</b> GC tab chalta hai jab <b>memory pressure</b> ho, na ki jab aapka kaam khatam ho. Ho sakta hai 10 minute tak GC na chale.</p>
+    <p class="step"><b>Scarce resources se anjaan:</b> GC sirf managed heap ke bytes ginta hai. 100 bytes ka <code>SqlConnection</code> object GC ko "chhota" lagta hai, lekin pool mein sirf 100 connections hain. Pool khatam, GC ko fark hi nahi padta.</p>
+    <p class="step"><b>Finalizer bhi guarantee nahi:</b> finalizer ek background thread pe, kisi bhi order mein, kabhi bhi chalta hai. Aur .NET Core / .NET 5+ mein <b>process exit pe finalizers nahi chalte</b> (.NET Framework mein best-effort chalte the).</p>
+    <p class="step">Isliye rule: <b>"Memory GC sambhalega, resources aap sambhalo."</b> <code>Dispose</code> = deterministic cleanup, yaani aapko pata hai exactly kis line pe resource free hua.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Society ka safai wala</b>GC safai wala hai jo hafte mein ek din aata hai jab kachra zyada ho jaaye. Lekin agar aapne lift ka darwaza khula chhod diya (file lock), to wo safai wale ke aane tak poori building ki lift band rahegi. Darwaza aap khud band karo, abhi ke abhi.</div>
+    <div class="box tip step"><b class="lbl">🔗 Topic 07 se link</b>GC ke generations, mark-sweep-compact topic 07 mein dekha. Yahan sawal ye hai ki <b>GC ke bharose kya nahi chhodna</b>. Finalizer wala object GC ko aur slow karta hai, ye neeche Deep Dive mein.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ IDisposable contract: rules jo interviewer sunna chahta hai</h2>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IDisposable</span>
+{
+    <span class="kw">void</span> Dispose();   <span class="cm">// bas itna hi! Contract documentation mein hai, code mein nahi</span>
+}
+
+<span class="kw">public interface</span> <span class="ty">IAsyncDisposable</span>
+{
+    <span class="ty">ValueTask</span> DisposeAsync();
+}</code></pre>
+    <ul>
+      <li class="step"><b>Idempotent:</b> <code>Dispose()</code> ko 2, 3, 10 baar call karo, koi exception nahi, koi double-free nahi. Doosri call no-op honi chahiye.</li>
+      <li class="step"><b>Deterministic:</b> method return ho, tab tak resource release ho chuka ho.</li>
+      <li class="step"><b>Dispose ke baad use = <code>ObjectDisposedException</code></b> (methods/properties pe). Lekin <code>Dispose</code> khud throw na kare.</li>
+      <li class="step"><b>Dispose ko exception nahi phenkni chahiye</b> (guideline). Kyunki <code>finally</code> mein se nikli exception original exception ko <b>chhupa (mask)</b> deti hai.</li>
+      <li class="step"><b>Owned disposables ko bhi dispose karo:</b> agar aapki class ke field mein <code>Stream</code> hai jo aapne banaya, to aapki class bhi <code>IDisposable</code> honi chahiye (CA1001) aur us field ko dispose kare (CA2213).</li>
+      <li class="step"><b>Thread-safety ki guarantee nahi:</b> default expectation ye hai ki ek hi owner dispose karega. Concurrent dispose possible ho to <code>Interlocked.Exchange</code> se flag set karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ <code>using</code> statement &amp; <code>using</code> declaration</h2>
+    <p class="step"><code>using</code> compiler ka syntactic sugar hai jo guarantee deta hai ki <b>exception aaye ya na aaye, return ho ya break, <code>Dispose()</code> chalega</b>.</p>
+<pre class="step"><code><span class="cm">// 🅰️ Classic using statement (C# 1 se)</span>
+<span class="kw">using</span> (<span class="kw">var</span> fs = <span class="kw">new</span> <span class="ty">FileStream</span>(<span class="st">"bill.txt"</span>, <span class="ty">FileMode</span>.Create))
+{
+    fs.WriteByte(65);
+}   <span class="cm">// 👈 yahan Dispose()</span>
+
+<span class="cm">// 🅱️ using declaration (C# 8): braces nahi, enclosing scope ke end pe dispose</span>
+<span class="kw">void</span> SaveBill()
+{
+    <span class="kw">using var</span> fs = <span class="kw">new</span> <span class="ty">FileStream</span>(<span class="st">"bill.txt"</span>, <span class="ty">FileMode</span>.Create);
+    <span class="kw">using var</span> writer = <span class="kw">new</span> <span class="ty">StreamWriter</span>(fs);
+    writer.Write(<span class="st">"Chai x2 = ₹40"</span>);
+}   <span class="cm">// 👈 method ke end pe: pehle writer, phir fs (REVERSE order)</span></code></pre>
+    <p class="step">Compiler ise kya bana deta hai? <b>Lowered code</b> (SharpLab mein dekh sakte ho):</p>
+<pre class="step"><code><span class="cm">// using (var fs = new FileStream(...)) { fs.WriteByte(65); } ka lowered form</span>
+<span class="ty">FileStream</span> fs = <span class="kw">new</span> <span class="ty">FileStream</span>(<span class="st">"bill.txt"</span>, <span class="ty">FileMode</span>.Create);
+<span class="kw">try</span>
+{
+    fs.WriteByte(65);
+}
+<span class="kw">finally</span>
+{
+    <span class="kw">if</span> (fs != <span class="kw">null</span>)                 <span class="cm">// null check! isliye null resource pe crash nahi</span>
+        ((<span class="ty">IDisposable</span>)fs).Dispose();
+}
+
+<span class="cm">// Do using declarations = nested try/finally → reverse order dispose</span>
+<span class="ty">FileStream</span> fs = ...;
+<span class="kw">try</span> {
+    <span class="ty">StreamWriter</span> writer = ...;
+    <span class="kw">try</span> { writer.Write(...); }
+    <span class="kw">finally</span> { writer?.Dispose(); }   <span class="cm">// andar wala pehle</span>
+} <span class="kw">finally</span> { fs?.Dispose(); }          <span class="cm">// bahar wala baad mein</span></code></pre>
+    <ul>
+      <li class="step">Constructor (<code>new FileStream(...)</code>) <b>try ke bahar</b> hai. Agar constructor hi fail hua, to dispose karne ko kuch hai hi nahi. Isliye constructor ke andar partial resources ka cleanup class khud kare.</li>
+      <li class="step">Value type (struct) pe compiler null check nahi lagata aur <b>boxing bhi nahi karta</b> (constrained call). <code>using</code> variable <b>readonly</b> hota hai: usko reassign nahi kar sakte.</li>
+      <li class="step"><code>using var</code> ka dispose <b>scope ke end</b> pe hota hai. Lambi method mein file lock zarurat se zyada der tak pakda reh sakta hai. Tab classic block use karo ya chhota method banao.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Kitchen ka gas stove</b><code>using</code> = auto shut-off wala stove. Daal jale ya na jale (exception), cook kitchen chhode (return) ya order cancel ho (break), stove ka knob <b>apne aap band</b>. Aapko yaad rakhne ki zarurat nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎬 Animation 1: Resource khula, aur exception ke baad bhi band hua</h2>
+    <p class="step">Left mein lowered code hai, right mein OS file handle. Dono flows chala ke dekho: <b>exception wale flow mein bhi <code>finally</code> chalta hai</b> aur handle band hota hai.</p>
+    <div class="demo step" data-onshow="playUsing">
+      <span class="tag">ANIMATION · using = try/finally</span>
+      <div class="u-stage">
+        <div class="codeview" id="uCode">
+          <div id="u1">var fs = new FileStream("bill.txt");</div>
+          <div id="u2">try {</div>
+          <div id="u3">    fs.Write(header);</div>
+          <div id="u4">    fs.Write(Calculate()); // 💥?</div>
+          <div id="u5">} finally {</div>
+          <div id="u6">    if (fs != null) fs.Dispose();</div>
+          <div id="u7">}</div>
+          <div id="u8">// caller: catch / continue</div>
+        </div>
+        <div class="res" id="uRes">
+          <span class="ico" id="uIco">📄</span>
+          <b>bill.txt</b><br>
+          <span class="st" id="uSt">not opened</span>
+          <div class="handles">OS open handles: <b id="uH">0</b></div>
+        </div>
+      </div>
+      <div class="center">
+        <button class="ok" onclick="playUsing('ok')">▶ Normal flow</button>
+        <button class="danger" onclick="playUsing('boom')">💥 Exception flow</button>
+      </div>
+      <div class="log" id="uLog">// Button dabao...</div>
+    </div>
+    <p class="step">Bina <code>using</code> ke, exception pe <code>fs.Dispose()</code> line tak control kabhi pahunchta hi nahi. Handle tab tak khula rahega jab tak GC + finalizer na chale. Production mein yahi "file locked" bug ki jad hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Full Dispose pattern: <code>Dispose(bool disposing)</code></h2>
+    <p class="step">Ye pattern tab chahiye jab class <b>unsealed</b> hai (inheritance possible) aur/ya <b>directly unmanaged resource</b> (raw <code>IntPtr</code>) own karti hai. Har line ka matlab samjho:</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">ReportWriter</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private</span> <span class="ty">FileStream</span>? _file;        <span class="cm">// managed disposable (humne banaya = hum owner)</span>
+    <span class="kw">private</span> <span class="ty">IntPtr</span> _nativeBuffer;     <span class="cm">// unmanaged, DIRECTLY owned (isliye finalizer)</span>
+    <span class="kw">private bool</span> _disposed;
+
+    <span class="kw">public</span> ReportWriter(<span class="kw">string</span> path)
+    {
+        _file = <span class="kw">new</span> <span class="ty">FileStream</span>(path, <span class="ty">FileMode</span>.Create);
+        _nativeBuffer = <span class="ty">Marshal</span>.AllocHGlobal(4096);
+    }
+
+    <span class="kw">public void</span> Write(<span class="kw">byte</span>[] data)
+    {
+        <span class="ty">ObjectDisposedException</span>.ThrowIf(_disposed, <span class="kw">this</span>);  <span class="cm">// .NET 7+ helper</span>
+        _file!.Write(data);
+    }
+
+    <span class="cm">// 1️⃣ Public, non-virtual: consumer yahi call karta hai</span>
+    <span class="kw">public void</span> Dispose()
+    {
+        Dispose(disposing: <span class="kw">true</span>);
+        <span class="ty">GC</span>.SuppressFinalize(<span class="kw">this</span>);   <span class="cm">// "finalizer ki zarurat nahi, main saaf kar chuka"</span>
+    }
+
+    <span class="cm">// 2️⃣ protected virtual: derived classes override karengi</span>
+    <span class="kw">protected virtual void</span> Dispose(<span class="kw">bool</span> disposing)
+    {
+        <span class="kw">if</span> (_disposed) <span class="kw">return</span>;           <span class="cm">// idempotent</span>
+
+        <span class="kw">if</span> (disposing)
+        {
+            <span class="cm">// Sirf Dispose() se aaye tab: doosre MANAGED objects ko chhoo sakte ho</span>
+            _file?.Dispose();
+            _file = <span class="kw">null</span>;
+        }
+
+        <span class="cm">// Dono raaston pe: UNMANAGED cleanup</span>
+        <span class="kw">if</span> (_nativeBuffer != <span class="ty">IntPtr</span>.Zero)
+        {
+            <span class="ty">Marshal</span>.FreeHGlobal(_nativeBuffer);
+            _nativeBuffer = <span class="ty">IntPtr</span>.Zero;
+        }
+        _disposed = <span class="kw">true</span>;
+    }
+
+    <span class="cm">// 3️⃣ Finalizer: SIRF isliye kyunki raw IntPtr directly own karte hain</span>
+    ~ReportWriter() => Dispose(disposing: <span class="kw">false</span>);
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Piece</th><th>Kyun hai</th></tr>
+        <tr><td><code>disposing == true</code></td><td>User ne <code>Dispose()</code> bulaya. Saare referenced managed objects abhi zinda hain, unko dispose karna safe hai.</td></tr>
+        <tr><td><code>disposing == false</code></td><td>Finalizer thread se aaye. Doosre managed objects shayad <b>pehle hi finalize</b> ho chuke (order guaranteed nahi). Unko chhoona = bug. Sirf unmanaged free karo.</td></tr>
+        <tr><td><code>GC.SuppressFinalize(this)</code></td><td>Object ko finalization queue se hata deta hai, taaki GC ise ek hi cycle mein collect kar le (promotion + finalizer thread ka kaam bacha). CA1816.</td></tr>
+        <tr><td><code>_disposed</code> flag</td><td>Idempotency + <code>ObjectDisposedException</code> ke liye.</td></tr>
+        <tr><td><code>ObjectDisposedException.ThrowIf</code></td><td>.NET 7 mein aaya. Pehle <code>if (_disposed) throw new ObjectDisposedException(GetType().FullName);</code> likhte the.</td></tr>
+        <tr><td><code>protected virtual</code></td><td>Derived class apna cleanup jod sake aur <code>base.Dispose(disposing)</code> bulaye.</td></tr>
+      </table>
+    </div>
+    <p class="step">Derived class kaise extend kare? Naya finalizer <b>nahi</b>, naya <code>Dispose()</code> <b>nahi</b>. Sirf override:</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">EncryptedReportWriter</span> : <span class="ty">ReportWriter</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Aes</span> _aes = <span class="ty">Aes</span>.Create();
+    <span class="kw">private bool</span> _disposed;   <span class="cm">// apna alag flag (base ka private hai)</span>
+
+    <span class="kw">public</span> EncryptedReportWriter(<span class="kw">string</span> path) : <span class="kw">base</span>(path) { }
+
+    <span class="kw">protected override void</span> Dispose(<span class="kw">bool</span> disposing)
+    {
+        <span class="kw">if</span> (_disposed) <span class="kw">return</span>;
+        <span class="kw">if</span> (disposing) _aes.Dispose();
+        _disposed = <span class="kw">true</span>;
+        <span class="kw">base</span>.Dispose(disposing);       <span class="cm">// 👈 bhoolna mat (CA2215)</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Finalizer sirf tab jab raw handle DIRECTLY own karo</b>Agar aapki class ke paas sirf <code>FileStream</code>, <code>SqlConnection</code> jaise managed wrappers hain, to finalizer <b>mat likho</b>. Un wrappers ke andar pehle se <code>SafeHandle</code> hai jiska apna finalizer hai. Aapka finalizer sirf GC ko slow karega aur <code>disposing=false</code> path mein karne ko kuch hoga hi nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Sealed class ka simplified pattern + SafeHandle</h2>
+    <p class="step">95% real classes yahi hain: <b>sealed</b>, aur sirf managed disposables own karti hain. Pattern bilkul simple:</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ChaiOrderLog</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">StreamWriter</span> _writer = <span class="kw">new</span>(<span class="st">"orders.log"</span>, append: <span class="kw">true</span>);
+    <span class="kw">private bool</span> _disposed;
+
+    <span class="kw">public void</span> Log(<span class="kw">string</span> order)
+    {
+        <span class="ty">ObjectDisposedException</span>.ThrowIf(_disposed, <span class="kw">this</span>);
+        _writer.WriteLine(order);
+    }
+
+    <span class="kw">public void</span> Dispose()
+    {
+        <span class="kw">if</span> (_disposed) <span class="kw">return</span>;
+        _disposed = <span class="kw">true</span>;
+        _writer.Dispose();
+        <span class="cm">// Na finalizer, na Dispose(bool), na SuppressFinalize ki zarurat</span>
+    }
+}</code></pre>
+    <p class="step">Aur agar raw OS handle / native memory pakadni hi hai? To <b>finalizer mat likho, <code>SafeHandle</code> banao</b>:</p>
+<pre class="step"><code><span class="kw">using</span> Microsoft.Win32.SafeHandles;
+
+<span class="kw">internal sealed class</span> <span class="ty">NativeBufferHandle</span> : <span class="ty">SafeHandleZeroOrMinusOneIsInvalid</span>
+{
+    <span class="kw">public</span> NativeBufferHandle(<span class="kw">int</span> size) : <span class="kw">base</span>(ownsHandle: <span class="kw">true</span>)
+        => SetHandle(<span class="ty">Marshal</span>.AllocHGlobal(size));
+
+    <span class="kw">protected override bool</span> ReleaseHandle()   <span class="cm">// sirf ek baar call hota hai, guaranteed</span>
+    {
+        <span class="ty">Marshal</span>.FreeHGlobal(handle);
+        <span class="kw">return true</span>;
+    }
+}
+
+<span class="cm">// Ab owner class phir se simple sealed pattern use karti hai</span>
+<span class="kw">public sealed class</span> <span class="ty">ImageBuffer</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">NativeBufferHandle</span> _h = <span class="kw">new</span>(1_000_000);
+    <span class="kw">public void</span> Dispose() => _h.Dispose();
+}</code></pre>
+    <ul>
+      <li class="step"><code>SafeHandle</code> ek <b>CriticalFinalizerObject</b> hai: uska finalizer normal finalizers ke <b>baad</b> chalta hai aur runtime use run karne ki zyada koshish karta hai.</li>
+      <li class="step">P/Invoke ke dauraan <b>ref-counting</b> karta hai, taaki call chalte waqt koi doosra thread handle free na kar de (handle-recycling security bug).</li>
+      <li class="step">Idempotency, thread-safe release, <code>IsInvalid</code>, <code>IsClosed</code> sab built-in. .NET 6 ka <code>File.OpenHandle()</code> bhi <code>SafeFileHandle</code> deta hai.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Hotel ka key card</b>Raw <code>IntPtr</code> = asli chaabi, jo kho gayi to room kabhi lock nahi hoga. <code>SafeHandle</code> = hotel ka key card system: checkout pe system khud card deactivate kar deta hai, chahe aap card lautao ya na lautao. Aapko khud locksmith (finalizer) bulaane ki zarurat nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ IAsyncDisposable &amp; <code>await using</code></h2>
+    <p class="step">Kuch cleanup mein I/O hota hai: <code>StreamWriter</code> ko buffer disk pe flush karna, DB connection ko server ko close packet bhejna, message broker ko pending messages bhejna. Sync <code>Dispose()</code> mein ye <b>thread block</b> karta hai. Server pe = thread pool starvation ka chhota sa contribution.</p>
+<pre class="step"><code><span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);
+<span class="kw">await</span> conn.OpenAsync(ct);
+<span class="cm">// ...</span>
+<span class="cm">// scope end pe: await conn.DisposeAsync();</span>
+
+<span class="cm">// Lowered:</span>
+<span class="ty">SqlConnection</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);
+<span class="kw">try</span> { <span class="cm">/* body */</span> }
+<span class="kw">finally</span>
+{
+    <span class="kw">if</span> (conn != <span class="kw">null</span>)
+        <span class="kw">await</span> ((<span class="ty">IAsyncDisposable</span>)conn).DisposeAsync();
+}</code></pre>
+    <p class="step">Docs wala official pattern, jab class <b>dono interfaces</b> implement kare (taaki sync aur async dono consumers kaam karein):</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">AuditLogger</span> : <span class="ty">IDisposable</span>, <span class="ty">IAsyncDisposable</span>
+{
+    <span class="kw">private</span> <span class="ty">StreamWriter</span>? _writer = <span class="kw">new</span>(<span class="st">"audit.log"</span>);
+
+    <span class="kw">public void</span> Dispose()
+    {
+        Dispose(disposing: <span class="kw">true</span>);
+        <span class="ty">GC</span>.SuppressFinalize(<span class="kw">this</span>);
+    }
+
+    <span class="kw">public async</span> <span class="ty">ValueTask</span> DisposeAsync()
+    {
+        <span class="kw">await</span> DisposeAsyncCore().ConfigureAwait(<span class="kw">false</span>);  <span class="cm">// managed async cleanup</span>
+        Dispose(disposing: <span class="kw">false</span>);                         <span class="cm">// unmanaged (agar ho)</span>
+        <span class="ty">GC</span>.SuppressFinalize(<span class="kw">this</span>);
+    }
+
+    <span class="kw">protected virtual async</span> <span class="ty">ValueTask</span> DisposeAsyncCore()
+    {
+        <span class="kw">if</span> (_writer <span class="kw">is not null</span>)
+            <span class="kw">await</span> _writer.DisposeAsync().ConfigureAwait(<span class="kw">false</span>);  <span class="cm">// async flush + close</span>
+        _writer = <span class="kw">null</span>;   <span class="cm">// null kiya taaki baad wala Dispose(false/true) dobara na kare</span>
+    }
+
+    <span class="kw">protected virtual void</span> Dispose(<span class="kw">bool</span> disposing)
+    {
+        <span class="kw">if</span> (disposing)
+        {
+            _writer?.Dispose();
+            _writer = <span class="kw">null</span>;
+        }
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>DisposeAsync</code> mein <code>Dispose(false)</code> isliye, kyunki managed cleanup async core mein ho chuka; ab sirf unmanaged bacha. Derived class <code>DisposeAsyncCore</code> override karke <code>await base.DisposeAsyncCore()</code> bulaye.</li>
+      <li class="step">Return type <code>ValueTask</code> hai, <code>Task</code> nahi: zyada tar disposal synchronously complete ho jaata hai, to allocation bachta hai. ValueTask ko <b>ek hi baar await</b> karo.</li>
+      <li class="step"><code>await using</code> ke liye type ko <code>IAsyncDisposable</code> chahiye (warna CS8410). Sirf-<code>IAsyncDisposable</code> type pe plain <code>using</code> lagao to compile error (CS8418).</li>
+    </ul>
+    <p class="step"><b>ConfigureAwait on <code>await using</code></b> (library code mein): <code>DisposeAsync</code> ka await bhi context capture karta hai. Isko aise configure karo:</p>
+<pre class="step"><code><span class="kw">var</span> stream = <span class="kw">new</span> <span class="ty">FileStream</span>(path, <span class="ty">FileMode</span>.Create, <span class="ty">FileAccess</span>.Write, <span class="ty">FileShare</span>.None, 4096, useAsync: <span class="kw">true</span>);
+<span class="kw">await using</span> (stream.ConfigureAwait(<span class="kw">false</span>))   <span class="cm">// ConfiguredAsyncDisposable return hota hai</span>
+{
+    <span class="kw">await</span> stream.WriteAsync(data).ConfigureAwait(<span class="kw">false</span>);
+}
+<span class="cm">// Dhyan: "await using var x = stream.ConfigureAwait(false);" likha to x ka type</span>
+<span class="cm">// ConfiguredAsyncDisposable hoga, Stream nahi. Isliye variable alag rakho.</span></code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant closing time</b>Sync dispose = manager khud har table ka bill counter pe khade hoke wait karke settle karta hai, aur tab tak koi aur kaam nahi. Async dispose = manager bolta hai "bill settle ho jaaye to mujhe ping karna", aur tab tak doosre customers ko attend karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Ownership rules: kaun dispose karega?</h2>
+    <p class="step">Golden rule: <b>"Jisne banaya (owner), wahi dispose kare."</b> Jo aapko diya gaya (injected, parameter mein aaya), wo aapka nahi.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">InvoiceExporter</span>(<span class="ty">AppDbContext</span> db)   <span class="cm">// injected → DI container ka, aapka NAHI</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> ExportAsync(<span class="ty">Stream</span> output)   <span class="cm">// caller ka stream → aapka NAHI</span>
+    {
+        <span class="cm">// StreamWriter by default andar wale stream ko bhi dispose karta hai!</span>
+        <span class="kw">await using var</span> writer = <span class="kw">new</span> <span class="ty">StreamWriter</span>(output, leaveOpen: <span class="kw">true</span>);  <span class="cm">// ✅</span>
+        <span class="kw">await foreach</span> (<span class="kw">var</span> inv <span class="kw">in</span> db.Invoices.AsAsyncEnumerable())
+            <span class="kw">await</span> writer.WriteLineAsync(inv.ToCsv());
+    }   <span class="cm">// writer flush + dispose, lekin output khula rahega 👍</span>
+
+    <span class="cm">// ❌ db.Dispose() kabhi mat karo: same request ki baaki services bhi isi ko use kar rahi hain</span>
+}</code></pre>
+    <ul>
+      <li class="step"><b>Wrapper ownership:</b> <code>StreamReader</code>, <code>StreamWriter</code>, <code>BinaryReader</code>, <code>GZipStream</code>, <code>SslStream</code> by default inner stream ko dispose karte hain. Inner stream aapka nahi hai to <code>leaveOpen: true</code>.</li>
+      <li class="step"><b>Factory methods:</b> <code>File.OpenRead()</code>, <code>connection.CreateCommand()</code>, <code>ArrayPool.Rent</code> jaise methods ne jo diya, wo ab <b>aapka</b> hai; aap dispose/return karo.</li>
+      <li class="step"><b>Ownership transfer:</b> method agar disposable return kare, to caller owner ban jaata hai. Method ke andar us pe <code>using</code> mat lagao (warna disposed object return hoga, puzzle dekho).</li>
+      <li class="step"><b>Constructor mein liya:</b> class doc mein clearly likho ki ownership le rahi hai ya nahi. <code>HttpClient(handler, disposeHandler: false)</code> isi ka example hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ DI container disposal in ASP.NET Core</h2>
+    <p class="step">ASP.NET Core mein aap services khud <code>new</code> nahi karte, container banata hai. To <b>container hi owner</b> hai aur wahi dispose karta hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Lifetime</th><th>Kaun dispose karta hai</th><th>Kab</th></tr>
+        <tr><td>Scoped</td><td>Scope (har HTTP request ka ek scope)</td><td>Request khatam → scope dispose</td></tr>
+        <tr><td>Transient (scope se resolve)</td><td>Wahi scope (track karta hai)</td><td>Scope end pe</td></tr>
+        <tr><td>Transient (root se resolve)</td><td>Root provider</td><td>App shutdown pe 😱 (tab tak memory mein)</td></tr>
+        <tr><td>Singleton (container ne banaya / factory se)</td><td>Root provider</td><td>App shutdown pe</td></tr>
+        <tr><td><code>AddSingleton(new X())</code> (instance aapne diya)</td><td><b>Koi nahi</b>, container dispose nahi karta</td><td>Aapki zimmedaari</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Scope apne tracked disposables ko <b>reverse order of creation</b> mein dispose karta hai. Request scope ASP.NET Core <b>async</b> dispose karta hai (<code>DisposeAsync</code>), isliye <code>IAsyncDisposable</code> services bhi theek se clean hoti hain.</li>
+      <li class="step">Agar koi service <b>sirf</b> <code>IAsyncDisposable</code> implement kare aur aap scope ko sync <code>Dispose()</code> karo, to <code>InvalidOperationException</code> aata hai. Manual scopes ke liye .NET 6+ ka <code>CreateAsyncScope()</code> + <code>await using</code> use karo.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// ❌ Memory leak: root se transient IDisposable resolve kiya</span>
+<span class="kw">var</span> gen = app.Services.GetRequiredService&lt;<span class="ty">IPdfGenerator</span>&gt;();  <span class="cm">// transient + IDisposable</span>
+<span class="cm">// root provider ise list mein rakh leta hai → app band hone tak GC nahi kar sakta</span>
+
+<span class="cm">// ✅ BackgroundService / startup code mein scope banao</span>
+<span class="kw">public class</span> <span class="ty">NightlyReportJob</span>(<span class="ty">IServiceScopeFactory</span> scopes) : <span class="ty">BackgroundService</span>
+{
+    <span class="kw">protected override async</span> <span class="ty">Task</span> ExecuteAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">while</span> (!ct.IsCancellationRequested)
+        {
+            <span class="kw">await using var</span> scope = scopes.CreateAsyncScope();     <span class="cm">// .NET 6+</span>
+            <span class="kw">var</span> db = scope.ServiceProvider.GetRequiredService&lt;<span class="ty">AppDbContext</span>&gt;();
+            <span class="kw">await</span> GenerateAsync(db, ct);
+        }   <span class="cm">// har iteration pe DbContext + transients dispose ✅</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Injected service ko kabhi manually dispose mat karo</b>Constructor mein mila <code>DbContext</code> ya <code>IDisposable</code> service aap dispose karoge to (1) same scope ki doosri service ko <code>ObjectDisposedException</code> milega, aur (2) scope end pe container dobara dispose karega. Owner container hai, aap nahi.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ka caterer</b>Caterer (container) ne bartan laaye. Har mehmaan ki thali (scoped) khaana khatam hote hi caterer ka staff utha leta hai. Badi deg (singleton) function khatam hone pe hi jaati hai. Mehmaan agar khud thali tod de (manual dispose), to agla mehmaan bhookha. Aur jo thali seedha stage (root) pe rakhi gayi, wo shaadi khatam hone tak padi rahegi: wahi leak.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🎬 Animation 2: Request scope khatam, services dispose</h2>
+    <p class="step">Ek HTTP request aati hai. Container scope banata hai, services resolve hoti hain. Response jaate hi scope <b>reverse order</b> mein dispose karta hai. Singleton bacha rehta hai. Phir "App shutdown" dabao.</p>
+    <div class="demo step" data-onshow="playScope">
+      <span class="tag">ANIMATION · DI scope lifetime</span>
+      <div class="sc-wrap">
+        <div class="zone" id="scRoot"><h4>🌳 Root provider (app lifetime)</h4><div id="scRootItems"></div></div>
+        <div class="zone" id="scReq"><h4>📨 Request scope</h4><div id="scReqItems"></div></div>
+      </div>
+      <div class="center">
+        <button onclick="playScope('request')">📨 Request bhejo</button>
+        <button class="alt" onclick="playScope('leak')">😱 Root se transient</button>
+        <button class="danger" onclick="playScope('shutdown')">⏻ App shutdown</button>
+      </div>
+      <div class="log" id="scLog">// Button dabao...</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Production example: HttpClient ka sabse famous galat use</h2>
+    <p class="step"><code>HttpClient</code> <code>IDisposable</code> hai, to "har call pe <code>using</code>" sahi lagta hai. <b>Yahi galat hai.</b> Dispose ke saath andar ka handler aur TCP socket band hota hai, aur closing side ka socket OS mein <b>TIME_WAIT</b> state mein kuch der (Windows pe ~2 to 4 minute, Linux pe ~60 sec) port pakad ke baitha rehta hai.</p>
+<pre class="step"><code><span class="cm">// ❌ Load pe port exhaustion: har call = naya socket + naya TLS handshake</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; GetRateAsync()
+{
+    <span class="kw">using var</span> client = <span class="kw">new</span> <span class="ty">HttpClient</span>();
+    <span class="kw">return await</span> client.GetStringAsync(<span class="st">"https://rates.example.com/usd-inr"</span>);
+}
+
+<span class="cm">// ✅ Option 1: IHttpClientFactory (ASP.NET Core mein recommended)</span>
+builder.Services.AddHttpClient&lt;<span class="ty">RateClient</span>&gt;(c =&gt;
+    c.BaseAddress = <span class="kw">new</span> <span class="ty">Uri</span>(<span class="st">"https://rates.example.com/"</span>));
+
+<span class="kw">public class</span> <span class="ty">RateClient</span>(<span class="ty">HttpClient</span> http)        <span class="cm">// typed client, transient</span>
+{
+    <span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="kw">string</span>&gt; GetRateAsync() =&gt; http.GetStringAsync(<span class="st">"usd-inr"</span>);
+}   <span class="cm">// factory handlers ko pool + rotate karti hai (default handler lifetime 2 min)</span>
+
+<span class="cm">// ✅ Option 2: long-lived client + PooledConnectionLifetime (console app / library)</span>
+<span class="kw">private static readonly</span> <span class="ty">HttpClient</span> s_http = <span class="kw">new</span>(<span class="kw">new</span> <span class="ty">SocketsHttpHandler</span>
+{
+    PooledConnectionLifetime = <span class="ty">TimeSpan</span>.FromMinutes(2)   <span class="cm">// DNS change bhi pick hoga</span>
+});</code></pre>
+    <ul>
+      <li class="step"><b>Problem 1: socket exhaustion</b>. Har dispose ek TIME_WAIT socket chhodta hai. Load pe ephemeral ports khatam → <code>SocketException</code> ("Only one usage of each socket address..." Windows pe). <code>netstat -an | find "TIME_WAIT"</code> se dikhta hai.</li>
+      <li class="step"><b>Problem 2 (ulta wala): stale DNS</b>. Ek hi static <code>HttpClient</code> hamesha ke liye rakha, aur <code>PooledConnectionLifetime</code> set nahi kiya, to connection kabhi recycle nahi hota, DNS change (blue/green deploy, failover) miss ho jaata hai.</li>
+      <li class="step">Factory se mila <code>HttpClient</code> dispose karna harmless hai (pooled handler dispose nahi hota), lekin zarurat bhi nahi. Typed client ko <b>singleton mein capture mat karo</b>, warna handler rotation ka fayda khatam.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎬 Animation 3: Per-request HttpClient vs pooled connections</h2>
+    <p class="step">Har square ek TCP socket/port hai. 🟨 active, 🟧 TIME_WAIT (dispose ke baad bhi port pakda hua), 🟩 reuse ho raha pooled connection, 🟥 port nahi mila.</p>
+    <div class="demo step" data-onshow="playSockets">
+      <span class="tag">ANIMATION · socket exhaustion</span>
+      <div class="sk-grid" id="skGrid"></div>
+      <div class="meters">
+        <div class="meter">Requests<b id="skReq">0</b></div>
+        <div class="meter">TIME_WAIT<b id="skTw">0</b></div>
+        <div class="meter">Free ports<b id="skFree">40</b></div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="playSockets('bad')">❌ new HttpClient() per request</button>
+        <button class="ok" onclick="playSockets('good')">✅ IHttpClientFactory</button>
+      </div>
+      <div class="log" id="skLog">// Button dabao...</div>
+    </div>
+    <p class="step">Demo mein sirf 40 ports hain. Asli machine pe ~16k to 28k ephemeral ports hote hain, lekin 1000 RPS pe har second 1000 TIME_WAIT sockets, aur har ek 2+ minute rukta hai. Hisaab khud laga lo. 💥</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: DbContext pooling &amp; SqlConnection pooling</h2>
+    <p class="step"><code>AddDbContext</code> = DbContext <b>scoped</b>, request end pe container dispose karta hai. <code>AddDbContextPool</code> = dispose pe object <b>destroy nahi hota, pool mein wapas</b> jaata hai, state reset (change tracker clear) hoke.</p>
+<pre class="step"><code>builder.Services.AddDbContextPool&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(cs), poolSize: 1024);
+<span class="cm">// EF Core 6+ mein default poolSize 1024 (pehle 128 tha)</span>
+
+<span class="cm">// Background / Blazor: factory se lo, ab owner AAP ho</span>
+builder.Services.AddDbContextFactory&lt;<span class="ty">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(cs));
+<span class="kw">await using var</span> db = <span class="kw">await</span> factory.CreateDbContextAsync(ct);   <span class="cm">// ✅ khud dispose</span></code></pre>
+    <ul>
+      <li class="step">Pooling ki shart: context mein per-request state (custom fields) mat rakho, kyunki agla request wahi instance paayega. Constructor sirf <code>DbContextOptions</code> le.</li>
+      <li class="step"><code>SqlConnection.Dispose()</code> = <code>Close()</code> = physical connection <b>pool ko wapas</b>, asli TCP band nahi. Pool connection string se key hota hai, default <code>Max Pool Size=100</code>.</li>
+      <li class="step">Connection leak ka symptom: <i>"Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool."</i> Fix: har jagah <code>await using</code>, "open late, close early".</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Auto stand</b>Connection pool = auto stand pe 100 autos. Dispose = savari utaar ke auto wapas stand pe. Agar driver auto ghar le gaya (no dispose), to 100 ke baad naye passenger ko "timeout, koi auto nahi" milega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: CancellationTokenSource, Timer, Stream, events</h2>
+<pre class="step"><code><span class="cm">// CTS: linked + CancelAfter = parent pe registration + internal timer</span>
+<span class="kw">using var</span> cts = <span class="ty">CancellationTokenSource</span>.CreateLinkedTokenSource(requestToken, appStopping);
+cts.CancelAfter(<span class="ty">TimeSpan</span>.FromSeconds(5));
+<span class="kw">await</span> CallPaymentGatewayAsync(cts.Token);
+<span class="cm">// Dispose na kiya → long-lived appStopping token pe callbacks jamaa hote rahenge = leak</span>
+
+<span class="cm">// Event subscription: long-lived publisher short-lived subscriber ko zinda rakhta hai</span>
+<span class="kw">public sealed class</span> <span class="ty">PriceTicker</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">MarketFeed</span> _feed;          <span class="cm">// singleton</span>
+    <span class="kw">private readonly</span> <span class="ty">PeriodicTimer</span> _timer = <span class="kw">new</span>(<span class="ty">TimeSpan</span>.FromSeconds(1));
+
+    <span class="kw">public</span> PriceTicker(<span class="ty">MarketFeed</span> feed)
+    {
+        _feed = feed;
+        _feed.PriceChanged += OnPrice;     <span class="cm">// feed → delegate → this (strong reference)</span>
+    }
+    <span class="kw">private void</span> OnPrice(<span class="kw">object</span>? s, <span class="kw">decimal</span> p) { <span class="cm">/* ... */</span> }
+
+    <span class="kw">public void</span> Dispose()
+    {
+        _feed.PriceChanged -= OnPrice;     <span class="cm">// ✅ unsubscribe, warna memory leak</span>
+        _timer.Dispose();                  <span class="cm">// WaitForNextTickAsync false return karega</span>
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><b>CTS:</b> sirf <code>new CancellationTokenSource()</code> bina timer/link ke ho to dispose na karna mostly harmless hai, lekin <b>linked</b> ya <b>CancelAfter</b> wale hamesha dispose karo.</li>
+      <li class="step"><b><code>System.Threading.Timer</code>:</b> Dispose callbacks rokta hai. Callback agar <code>this</code> capture kare to timer object ko zinda rakhta hai. Aur ulta: timer ka reference kahin store na kiya to GC use collect karke chupchaap band kar sakta hai.</li>
+      <li class="step"><b>Stream:</b> <code>StreamWriter</code> buffer karta hai. Dispose/Flush nahi kiya to <b>last ka data file mein aayega hi nahi</b> (data loss, sirf leak nahi).</li>
+      <li class="step"><b>Events:</b> ye memory leak hai, resource leak nahi. Subscriber ko GC tab tak nahi uthaa sakta jab tak publisher zinda hai. <code>Dispose</code> mein <code>-=</code> karna sabse saaf jagah hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Async streams aur disposal</h2>
+<pre class="step"><code><span class="kw">async</span> <span class="ty">IAsyncEnumerable</span>&lt;<span class="ty">Order</span>&gt; StreamOrdersAsync([<span class="ty">EnumeratorCancellation</span>] <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+{
+    <span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(cs);
+    <span class="kw">await</span> conn.OpenAsync(ct);
+    <span class="kw">await using var</span> reader = <span class="kw">await</span> cmd(conn).ExecuteReaderAsync(ct);
+    <span class="kw">try</span>
+    {
+        <span class="kw">while</span> (<span class="kw">await</span> reader.ReadAsync(ct))
+            <span class="kw">yield return</span> Map(reader);
+    }
+    <span class="kw">finally</span> { <span class="ty">Console</span>.WriteLine(<span class="st">"🧹 reader + conn band"</span>); }
+}
+
+<span class="kw">await foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> StreamOrdersAsync().WithCancellation(ct))
+{
+    <span class="kw">if</span> (o.Total &gt; 10_000) <span class="kw">break</span>;   <span class="cm">// break → enumerator.DisposeAsync() → finally + await using chalenge</span>
+}</code></pre>
+    <ul>
+      <li class="step"><code>await foreach</code> lowered = <code>var e = src.GetAsyncEnumerator(ct); try { while (await e.MoveNextAsync()) ... } finally { await e.DisposeAsync(); }</code>.</li>
+      <li class="step">Iterator ke andar ke <code>using</code>/<code>finally</code> <b>enumerator ke DisposeAsync pe</b> chalte hain. Agar aap manually <code>GetAsyncEnumerator()</code> karke beech mein chhod do aur dispose na karo, to connection leak.</li>
+      <li class="step">Library code mein <code>await foreach (var x in src.ConfigureAwait(false))</code> MoveNext aur DisposeAsync dono pe apply hota hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Analyzers jo dispose bugs pakadte hain</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Rule</th><th>Kya pakadta hai</th></tr>
+        <tr><td><b>CA2000</b></td><td>Dispose objects before losing scope: local disposable bana, dispose nahi hua. (Default off/noisy; factory/ownership transfer pe false positive deta hai.)</td></tr>
+        <tr><td><b>CA1816</b></td><td><code>Dispose()</code> mein <code>GC.SuppressFinalize(this)</code> call nahi, ya galat jagah call.</td></tr>
+        <tr><td><b>CA2213</b></td><td>Class ke disposable fields Dispose mein dispose nahi hue.</td></tr>
+        <tr><td><b>CA1001</b></td><td>Class disposable fields own karti hai lekin khud <code>IDisposable</code> nahi.</td></tr>
+        <tr><td><b>CA1063</b></td><td>IDisposable pattern galat implement kiya.</td></tr>
+        <tr><td><b>CA2215</b></td><td>Override <code>Dispose(bool)</code> ne <code>base.Dispose</code> nahi bulaya.</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm"># .editorconfig: team mein enforce karo</span>
+[*.cs]
+dotnet_diagnostic.CA2000.severity = warning
+dotnet_diagnostic.CA1816.severity = warning
+dotnet_diagnostic.CA2213.severity = warning</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Senior tip</b>Third-party <b>IDisposableAnalyzers</b> package (IDISP rules) ownership ko aur smartly samajhta hai. CI mein <code>TreatWarningsAsErrors</code> ke saath chalao to resource leaks code review se pehle hi pakde jaate hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Memory leak vs Resource leak</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Memory leak (managed)</th><th>Resource leak</th></tr>
+        <tr><td>Kya hai</td><td>Objects reachable reh gaye, GC collect nahi kar sakta</td><td>Handle/socket/connection release nahi hua</td></tr>
+        <tr><td>Typical cause</td><td>Static collection, event subscription, cache bina expiry, root se transient</td><td><code>using</code>/<code>Dispose</code> bhool gaye, exception path pe dispose skip</td></tr>
+        <tr><td>Symptom</td><td>GC heap / Gen2 size lagatar badhe, OOM</td><td>Handle count, TIME_WAIT, pool timeout, "file in use"; memory normal dikh sakti hai</td></tr>
+        <tr><td>Tools</td><td><code>dotnet-counters</code>, <code>dotnet-gcdump</code>, <code>dotnet-dump</code> (gcroot)</td><td><code>netstat</code>, Process Explorer handles, SQL <code>sys.dm_exec_sessions</code>, pool counters</td></tr>
+        <tr><td>GC bachayega?</td><td>Nahi (reachable hai)</td><td>Kabhi-kabhi, finalizer se, bahut der baad</td></tr>
+      </table>
+    </div>
+    <p class="step">Dispose na karna <b>dono</b> paida kar sakta hai: unsubscribe na kiya to memory leak, <code>SqlConnection</code> dispose na kiya to resource leak. Interview mein ye fark saaf bolna senior signal hai. Topic 09 mein memory leaks ka poora debugging dekhenge.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Structs, <code>ref struct</code> aur pattern-based Dispose</h2>
+<pre class="step"><code><span class="cm">// C# 8: ref struct pe "using" ke liye interface ki zarurat nahi, bas public void Dispose()</span>
+<span class="kw">public ref struct</span> <span class="ty">PooledBuffer</span>
+{
+    <span class="kw">private byte</span>[]? _array;
+    <span class="kw">public</span> PooledBuffer(<span class="kw">int</span> size) =&gt; _array = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Rent(size);
+    <span class="kw">public</span> <span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; Span =&gt; _array;
+    <span class="kw">public void</span> Dispose()
+    {
+        <span class="kw">if</span> (_array <span class="kw">is not null</span>) <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Return(_array);
+        _array = <span class="kw">null</span>;
+    }
+}
+
+<span class="kw">using var</span> buf = <span class="kw">new</span> <span class="ty">PooledBuffer</span>(4096);   <span class="cm">// scope end pe array pool ko wapas</span></code></pre>
+    <ul>
+      <li class="step">C# 13 se pehle <code>ref struct</code> interfaces implement hi nahi kar sakte the, isliye C# 8 ne <b>pattern-based Dispose</b> diya. C# 13 se <code>ref struct</code> interface implement kar sakta hai, lekin interface type mein convert (box) nahi ho sakta.</li>
+      <li class="step">Normal struct pe <code>IDisposable</code> khatarnak ho sakta hai: struct <b>copy</b> hota hai. Ek copy dispose hui, doosri copy ka flag <code>false</code> hi raha → double return to pool / double free.</li>
+      <li class="step">Isliye BCL ke disposable structs (jaise <code>List&lt;T&gt;.Enumerator</code>) ko pass-by-value mat karo; use karo aur wahi variable dispose karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Finalizer ki asli cost (Topic 07 GC se link)</h2>
+    <ul>
+      <li class="step">Finalizer wala object allocate hote hi <b>finalization queue</b> mein register hota hai (allocation thoda slow).</li>
+      <li class="step">Unreachable hone pe GC use turant free <b>nahi</b> karta: <b>f-reachable queue</b> mein daalta hai (object temporarily "resurrect" hota hai) aur <b>agli generation mein promote</b> karta hai.</li>
+      <li class="step">Ek single <b>finalizer thread</b> finalizers chalata hai. Koi finalizer block ho gaya (lock, I/O) to poori queue atak jaati hai → memory badhti rehti hai.</li>
+      <li class="step">Memory <b>agle GC</b> (us generation ka) mein hi free hoti hai. Gen1/Gen2 mein promote hua to wo GC kaafi der baad aata hai. Object graph bhi saath mein zinda rehta hai.</li>
+      <li class="step"><code>GC.SuppressFinalize(this)</code> object ko queue se hata deta hai. Isliye <b>Dispose call karna = GC ka kaam bhi kam karna</b>.</li>
+    </ul>
+    <div class="demo step" data-onshow="playFinalizer">
+      <span class="tag">ANIMATION · finalization queue</span>
+      <div class="fq">
+        <div class="zone" id="fqHeap"><h4>Gen0 heap</h4><div id="fqHeapI"></div></div>
+        <div class="zone" id="fqQ"><h4>Finalization queue</h4><div id="fqQI"></div></div>
+        <div class="zone" id="fqF"><h4>F-reachable → finalizer thread</h4><div id="fqFI"></div></div>
+        <div class="zone" id="fqG1"><h4>Gen1 (promoted)</h4><div id="fqG1I"></div></div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="playFinalizer('nodispose')">😴 Dispose bhool gaye</button>
+        <button class="ok" onclick="playFinalizer('dispose')">✅ Dispose() + SuppressFinalize</button>
+      </div>
+      <div class="log" id="fqLog">// Button dabao...</div>
+    </div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Hospital discharge</b>Dispose kiya = patient ne khud discharge papers sign kiye, bed turant khaali. Dispose bhoola = patient bina bataye chala gaya; bed tab tak "occupied" jab tak ward boy (finalizer thread) round pe aake confirm na kare, aur wo ek hi ward boy poore hospital ke liye hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ <b>Har request pe <code>new HttpClient()</code> + <code>using</code></b>. ✅ <code>IHttpClientFactory</code> ya static client + <code>PooledConnectionLifetime</code>.</li>
+      <li class="step">❌ <b>Injected service / DbContext ko manually dispose karna</b>. ✅ Owner container hai, use hi karne do.</li>
+      <li class="step">❌ <b>Sirf managed fields ke liye finalizer likhna</b>. ✅ Finalizer sirf raw unmanaged handle pe, aur wahan bhi SafeHandle better.</li>
+      <li class="step">❌ <b>Finalizer (<code>disposing=false</code>) path mein managed objects ko chhoona</b>. ✅ Wo pehle hi finalize ho chuke ho sakte hain.</li>
+      <li class="step">❌ <b><code>Dispose</code> mein exception throw karna</b>. ✅ Log karo, swallow karo; warna <code>finally</code> original exception ko chhupa dega.</li>
+      <li class="step">❌ <b>Method ke andar <code>using</code> lagake wahi object return karna</b>. ✅ Ownership caller ko do, using mat lagao.</li>
+      <li class="step">❌ <b>Root provider se transient disposable resolve karna</b>, ya singleton mein scoped/transient disposable capture karna. ✅ <code>CreateAsyncScope()</code>.</li>
+      <li class="step">❌ <b><code>StreamReader</code>/<code>StreamWriter</code> se caller ka stream band kar dena</b>. ✅ <code>leaveOpen: true</code>.</li>
+      <li class="step">❌ <b><code>async</code> method mein <code>using</code> (sync) on <code>IAsyncDisposable</code>-capable type</b> jahan flush I/O hai. ✅ <code>await using</code>, taaki thread block na ho.</li>
+      <li class="step">❌ <b><code>async void</code> event handler / fire-and-forget task ke andar <code>using</code> wala object bahar se lena</b>: caller pehle hi dispose kar dega. ✅ Task await karo, phir dispose.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Sab puzzles mein ye helper class hai: <code>class Res : IDisposable { public void Dispose() =&gt; Console.WriteLine("Dispose"); }</code></p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: using block ke andar exception</span>
+<span class="kw">try</span>
+{
+    <span class="kw">using</span> (<span class="kw">var</span> r = <span class="kw">new</span> <span class="ty">Res</span>())
+    {
+        <span class="ty">Console</span>.WriteLine(<span class="st">"Andar"</span>);
+        <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Boom"</span>);
+    }
+}
+<span class="kw">catch</span> (<span class="ty">Exception</span> ex) { <span class="ty">Console</span>.WriteLine(<span class="st">"Catch: "</span> + ex.Message); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>Andar</code> → <code>Dispose</code> → <code>Catch: Boom</code>.<br>Kyun: <code>using</code> = try/finally. Exception bahar nikalne se pehle andar wala <code>finally</code> chalta hai, phir bahar wala <code>catch</code> exception pakadta hai. Isliye Dispose, catch se <b>pehle</b> print hota hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: double Dispose</span>
+<span class="kw">class</span> <span class="ty">Conn</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">int</span> _count;
+    <span class="kw">public void</span> Dispose() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">$"Closing #</span>{++_count}<span class="st">"</span>);
+}
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">Conn</span>();
+<span class="kw">using</span> (c) { }
+c.Dispose();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>Closing #1</code> → <code>Closing #2</code>.<br>Kyun: <code>using (c)</code> ne ek baar dispose kiya, phir manual call ne doosri baar. C# khud double dispose nahi rokta. Is class ne <b>contract toda</b>: asli resource hota to double-close / double-free hota. Fix: <code>if (_disposed) return; _disposed = true;</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: null resource ke saath using</span>
+<span class="ty">Res</span>? r = <span class="kw">null</span>;
+<span class="kw">using</span> (r)
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Andar"</span>);
+}
+<span class="ty">Console</span>.WriteLine(<span class="st">"Bahar"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>Andar</code> → <code>Bahar</code>. Koi <code>NullReferenceException</code> nahi.<br>Kyun: lowered <code>finally</code> mein <code>if (r != null) r.Dispose();</code> hai. Ye feature hai: optional resource (jaise <code>var tx = useTx ? conn.BeginTransaction() : null;</code>) pe bhi bindaas <code>using</code> laga sakte ho.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: disposed stream return karna</span>
+<span class="kw">static</span> <span class="ty">Stream</span> LoadReport()
+{
+    <span class="kw">using var</span> ms = <span class="kw">new</span> <span class="ty">MemoryStream</span>(<span class="kw">new byte</span>[] { 1, 2, 3 });
+    <span class="kw">return</span> ms;
+}
+
+<span class="kw">var</span> s = LoadReport();
+<span class="ty">Console</span>.WriteLine(s.ReadByte());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>ObjectDisposedException</code> ("Cannot access a closed Stream.").<br>Kyun: <code>return ms;</code> pehle value ready karta hai, phir <code>finally</code> (Dispose) chalta hai, phir method return hota hai. Caller ko <b>band stream</b> milta hai. Fix: method mein <code>using</code> mat lagao, ownership caller ko do (<code>using var s = LoadReport();</code>). Trivia: <code>MemoryStream.ToArray()</code> dispose ke baad bhi kaam karta hai, lekin Read/Write/Seek nahi.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: load test, har call pe naya HttpClient</span>
+<span class="kw">var</span> tasks = <span class="ty">Enumerable</span>.Range(0, 20_000).Select(<span class="kw">async</span> _ =&gt;
+{
+    <span class="kw">using var</span> client = <span class="kw">new</span> <span class="ty">HttpClient</span>();
+    <span class="kw">var</span> res = <span class="kw">await</span> client.GetAsync(<span class="st">"http://inventory.local/ping"</span>);
+    <span class="kw">return</span> res.StatusCode;
+});
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(tasks);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> Shuru mein 200 OK, phir load badhte hi <code>HttpRequestException</code> (andar <code>SocketException</code>: address already in use / no buffer space), aur latency bhi badhti hai.<br>Kyun: har client ka apna handler + connection pool. Dispose pe socket band hota hai aur <b>TIME_WAIT</b> mein port pakde rehta hai. Hazaaron sockets = ephemeral ports khatam. Code compile aur unit test mein bilkul theek lagta hai; sirf load pe phatta hai. Fix: ek shared client / <code>IHttpClientFactory</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: await using ka disposal order</span>
+<span class="kw">class</span> <span class="ty">R</span>(<span class="kw">string</span> name) : <span class="ty">IAsyncDisposable</span>
+{
+    <span class="kw">public async</span> <span class="ty">ValueTask</span> DisposeAsync()
+    {
+        <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);
+        <span class="ty">Console</span>.WriteLine(<span class="st">$"Dispose </span>{name}<span class="st">"</span>);
+    }
+}
+
+<span class="kw">await using var</span> a = <span class="kw">new</span> <span class="ty">R</span>(<span class="st">"A"</span>);
+<span class="kw">await using var</span> b = <span class="kw">new</span> <span class="ty">R</span>(<span class="st">"B"</span>);
+<span class="kw">await using</span> (<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">R</span>(<span class="st">"C"</span>))
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Body"</span>);
+}
+<span class="ty">Console</span>.WriteLine(<span class="st">"End"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:</b> <code>Body</code> → <code>Dispose C</code> → <code>End</code> → <code>Dispose B</code> → <code>Dispose A</code>.<br>Kyun: <code>C</code> ka block apne <code>}</code> pe khatam hua. <code>a</code> aur <code>b</code> declarations hain, scope end pe dispose hote hain, aur nested try/finally ki wajah se <b>reverse order</b> (LIFO, stack jaisa): baad mein bana, pehle gaya. Ye sahi bhi hai: B shayad A pe depend karta ho (writer → stream).</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Dispose aur Finalize mein fark?</b> Dispose deterministic hai, aapka code bulata hai. Finalizer GC ke finalizer thread pe, kabhi bhi, sirf safety net ke liye chalta hai.</li>
+      <li class="step"><b>Kya Dispose object ki memory free karta hai?</b> Nahi. Sirf resources release karta hai. Object ki managed memory GC hi free karega jab wo unreachable ho.</li>
+      <li class="step"><b>Dispose ke baad object pe method call kiya to?</b> Achhi class <code>ObjectDisposedException</code> deti hai. Object memory mein abhi bhi hai, bas "band dukaan" hai.</li>
+      <li class="step"><b>Finalizer nahi hai to bhi <code>GC.SuppressFinalize</code> kyun?</b> Unsealed class mein derived class finalizer add kar sakti hai; call sasta hai aur CA1816 isi ko kehta hai. Sealed + no finalizer mein zarurat nahi.</li>
+      <li class="step"><b><code>GC.Collect()</code> + <code>WaitForPendingFinalizers()</code> se leak fix kar dein?</b> Nahi. Ye hack hai, poore app ko pause karta hai, aur asli bug (missing Dispose) wahin ka wahin.</li>
+      <li class="step"><b><code>Close()</code> vs <code>Dispose()</code>?</b> <code>Stream.Close()</code> andar se <code>Dispose(true)</code> hi bulata hai. <code>SqlConnection</code> ko Close ke baad dobara Open kar sakte ho; Dispose ke baad object reuse mat karo. Code mein <code>using</code> hi likho.</li>
+      <li class="step"><b>Kya har <code>Task</code> dispose karna chahiye?</b> Nahi. <code>Task</code> IDisposable hai, lekin .NET team ki guidance: normally dispose mat karo, sirf tab jab <code>AsyncWaitHandle</code> use kiya ho.</li>
+      <li class="step"><b>IAsyncDisposable implement kiya, IDisposable bhi karna chahiye?</b> Agar sync consumers ho sakte hain to haan. Sirf async wali service ko DI scope sync dispose kare to <code>InvalidOperationException</code> aata hai.</li>
+      <li class="step"><b>Struct pe IDisposable theek hai?</b> Chal sakta hai, <code>using</code> boxing nahi karta, lekin copies ka khatra hai (ek copy dispose, doosri nahi). <code>ref struct</code> + pattern-based Dispose behtar.</li>
+      <li class="step"><b>Dispose ke andar exception aaye to?</b> <code>finally</code> se nikli exception original exception ko replace kar deti hai, debugging mushkil. Isliye Dispose ko no-throw rakho, log karke aage badho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. IDisposable kya hai, aur jab GC hai to iski zarurat kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>GC = memory ka maalik, resources ka nahi. Scarce cheez (file, socket, connection) ke liye deterministic release chahiye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>IDisposable</code> ek single-method interface hai, <code>Dispose()</code>, jo deterministic cleanup ka contract deta hai. GC sirf managed memory sambhalta hai aur wo non-deterministic hai, memory pressure pe chalta hai, aur use pata hi nahi ki ek chhota sa <code>SqlConnection</code> object ek scarce pooled connection pakde baitha hai. File handles, sockets, DB connections, native memory jaise unmanaged resources limited hote hain, isliye unhe kaam khatam hote hi release karna zaroori hai. Main inhe <code>using</code> ya <code>await using</code> ke saath use karta hoon taaki exception path pe bhi cleanup guaranteed ho. Finalizer sirf safety net hai, primary mechanism nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Memory vs resources" aur "deterministic vs non-deterministic" ye do pairs bolo. Ek real example (pool timeout ya file lock) jodo.</div>
+    </details>
+
+    <details class="step"><summary>Q2. <code>using</code> internally kaise kaam karta hai? using declaration kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Syntactic sugar = try/finally + null check. Declaration = braces hatao, scope end pe dispose, reverse order.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Compiler <code>using</code> block ko try/finally mein lower karta hai: resource try ke bahar banta hai, aur finally mein <code>if (resource != null) resource.Dispose()</code> call hota hai. Isliye exception, return ya break kuch bhi ho, Dispose chalega, aur null resource pe crash nahi hota. Value types pe boxing nahi hoti. C# 8 ki using declaration, <code>using var x = ...;</code>, braces ke bina enclosing scope ke end pe dispose karti hai, aur multiple declarations reverse order mein dispose hoti hain kyunki wo nested try/finally hain. Bas dhyan rakhta hoon ki lambi method mein using var resource ko zarurat se zyada der tak hold na kare."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Lowered code ki 3 lines bol do. Phir "reverse order" aur "null-safe" ka zikr: ye do follow-up puzzles pehle hi defuse ho jaate hain.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Full Dispose pattern samjhao. <code>disposing</code> parameter kyun hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do darwaze ek hi kamre mein: Dispose() (true, sab kuch saaf) aur finalizer (false, sirf unmanaged). Flag se idempotent.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pattern mein ek public non-virtual <code>Dispose()</code> hota hai jo <code>Dispose(true)</code> aur <code>GC.SuppressFinalize(this)</code> call karta hai, aur ek <code>protected virtual Dispose(bool disposing)</code> jahan asli cleanup hai. <code>disposing</code> true ka matlab user ne call kiya, to main managed disposable fields bhi dispose kar sakta hoon. False ka matlab finalizer se aaye hain, tab doosre managed objects shayad pehle hi finalize ho chuke, to sirf unmanaged resources free karta hoon. <code>_disposed</code> flag idempotency deta hai aur public methods mein <code>ObjectDisposedException.ThrowIf</code> (.NET 7+) lagata hoon. Derived classes sirf <code>Dispose(bool)</code> override karke <code>base.Dispose(disposing)</code> bulati hain. Agar class sealed hai aur sirf managed resources hain to main simplified pattern use karta hoon, bina finalizer ke."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line important hai: "full pattern har jagah nahi chahiye". Ye batata hai ki aap ritual nahi, reasoning follow karte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Finalizer kab likhna chahiye? SafeHandle kyun better hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Finalizer = mehenga insurance jo der se claim deta hai. SafeHandle = framework ka banaya hua, tested insurance.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Finalizer sirf tab chahiye jab class directly raw unmanaged handle, jaise <code>IntPtr</code>, own kare. Finalizer costly hai: object finalization queue mein register hota hai, unreachable hone pe ek extra GC survive karta hai aur promote hota hai, aur ek single finalizer thread pe chalta hai jiska order guaranteed nahi. Isliye modern .NET mein main raw handle ko <code>SafeHandle</code> subclass mein wrap karta hoon aur <code>ReleaseHandle</code> override karta hoon. SafeHandle critical finalizer hai, P/Invoke ke dauraan ref-counting karke handle recycling attacks rokta hai, aur release exactly ek baar hota hai. Phir meri owner class simple sealed pattern se sirf SafeHandle ko dispose karti hai, khud koi finalizer nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Mere 5 saal ke code mein maine finalizer shayad hi likha ho, SafeHandle use kiya" jaisa practical statement strong lagta hai (agar sach ho).</div>
+    </details>
+
+    <details class="step"><summary>Q5. IAsyncDisposable kab aur kaise implement karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Cleanup mein I/O hai to async. Pattern: DisposeAsync → DisposeAsyncCore (virtual) → Dispose(false) → SuppressFinalize.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab cleanup mein I/O hota hai, jaise buffered writer ka flush, network connection ka graceful close, ya message batch bhejna, tab main <code>IAsyncDisposable</code> implement karta hoon taaki thread block na ho. Docs ka pattern ye hai: public <code>DisposeAsync</code> pehle <code>await DisposeAsyncCore()</code> karta hai jo protected virtual hai aur managed resources async release karta hai, phir <code>Dispose(false)</code> unmanaged ke liye, phir <code>GC.SuppressFinalize</code>. Usually main <code>IDisposable</code> bhi implement karta hoon taaki sync callers aur DI ka sync path na toote. Return type <code>ValueTask</code> hai kyunki zyada tar disposal synchronously complete hota hai. Library code mein <code>await using (x.ConfigureAwait(false))</code> lagata hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek concrete example do: "<code>StreamWriter</code> ka DisposeAsync flush ko async karta hai". Abstract pattern se zyada yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. ASP.NET Core mein DI services ko kaun dispose karta hai? Kya risk hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Jo banata hai wo dispose karta hai: container. Scope end = scoped + transient gaye. Root = app shutdown.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Container jo instances banata hai unka owner wahi hai. Har HTTP request ka ek scope hota hai; request khatam hote hi scope apne tracked Scoped aur Transient disposables ko reverse order mein dispose karta hai, aur ASP.NET Core ye async karta hai. Singletons app shutdown pe root provider dispose karta hai, lekin jo instance maine <code>AddSingleton(new X())</code> se diya, use container dispose nahi karta. Sabse bada risk: transient disposable ko root provider se resolve karna, jaise <code>app.Services.GetService</code> ya singleton ke andar se, kyunki root use app ke end tak track karta hai aur wo memory leak ban jaata hai. Background services mein main <code>IServiceScopeFactory.CreateAsyncScope()</code> use karta hoon. Aur injected services ko kabhi manually dispose nahi karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Table jaisa bolo (lifetime → kaun → kab), phir "root transient leak" ko warning ke roop mein. Yahi senior differentiator hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. HttpClient IDisposable hai, phir bhi <code>using</code> mein kyun nahi daalte?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har savari ke liye nayi auto kharido aur bech do = TIME_WAIT. Auto stand (pool) use karo, lekin auto kabhi kabhi badlo (DNS).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"HttpClient andar <code>SocketsHttpHandler</code> rakhta hai jo connection pool manage karta hai. Har request pe naya client banake dispose karne se har baar naya TCP aur TLS handshake hota hai, aur closed sockets TIME_WAIT mein kuch minute port pakde rehte hain, to load pe socket exhaustion aur <code>SocketException</code> aata hai. Iska ulta, ek static client hamesha ke liye rakhna, DNS changes miss karta hai. Solution: ASP.NET Core mein <code>IHttpClientFactory</code> ya typed clients, jo handlers ko pool aur rotate karte hain; ya console/library mein ek long-lived client with <code>SocketsHttpHandler.PooledConnectionLifetime</code>. Typed client ko singleton mein capture nahi karta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Dono problems bolo (exhaustion AUR stale DNS). Zyada candidates sirf pehla bolte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q8. DbContext ka lifetime kya hona chahiye? AddDbContextPool kya karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>DbContext = ek unit of work, request jitna lamba. Pool = object reuse, connection pool alag cheez hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"DbContext lightweight, non-thread-safe unit of work hai, isliye <code>AddDbContext</code> use scoped register karta hai aur request end pe container dispose karta hai, jisse change tracker aur connection release hote hain. <code>AddDbContextPool</code> mein Dispose pe instance destroy nahi hota, reset hoke pool mein wapas jaata hai, to high-throughput APIs mein allocation aur setup cost bachti hai; EF Core 6+ mein default pool size 1024 hai. Iski shart hai ki context mein per-request custom state na ho. Ye DB connection pooling se alag hai, jo ADO.NET provider karta hai: <code>SqlConnection.Dispose</code> physical connection ko pool ko lautata hai. Background jobs ya Blazor mein main <code>IDbContextFactory</code> se context banake khud <code>await using</code> se dispose karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"DbContext pooling vs connection pooling" ka fark khud se bolo. Interviewers aksar isi pe confuse karne ki koshish karte hain.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Ownership kaise decide karte ho? <code>leaveOpen</code> kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Udhaar ki cheez lautao, todo mat. Jo diya gaya wo aapka nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Mera rule hai: jo create karta hai wahi dispose karta hai. Constructor injection ya method parameter se mila disposable mera nahi hai, to main use dispose nahi karta. Factory methods jaise <code>File.OpenRead</code> jo naya object return karte hain, unka ownership caller ko transfer hota hai. Wrappers jaise <code>StreamReader</code>, <code>StreamWriter</code>, <code>GZipStream</code> by default inner stream ko bhi dispose karte hain, isliye agar stream caller ka hai to <code>leaveOpen: true</code> pass karta hoon. Same idea <code>HttpClient(handler, disposeHandler: false)</code> mein hai. Aur jab koi class ownership leti hai to main use XML doc mein clearly likhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>ASP.NET Core ka example jodo: "controller mein <code>Response.Body</code> pe StreamWriter lagaya to leaveOpen zaroori". Real lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. (Production) Windows server pe intermittently "file is being used by another process" aata hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kisi ne handle khula chhoda. Kaun? Tool se dhoondo, code mein exception path dekho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle main Sysinternals <b>Process Explorer</b> ya <code>handle.exe</code> se dekhta hoon ki file ka handle kaunsa process pakde hai; aksar wo hamara hi process hota hai. Phir code mein us file ke saare <code>FileStream</code>/<code>StreamWriter</code>/<code>File.Open</code> usages dhoondhta hoon jo <code>using</code> ke bina hain, ya jahan exception path pe Dispose skip hota hai. 'Intermittent' ka matlab aksar ye hota hai ki leak sirf error path pe hai aur GC + finalizer chalne pe handle apne aap band ho jaata hai, isliye kabhi-kabhi hi dikhta hai. Fix: <code>using</code>/<code>await using</code>, aur CA2000 analyzer on karna taaki dobara na ho. Antivirus ya indexer bhi kabhi file lock karte hain, to retry with backoff aur <code>FileShare</code> flags bhi check karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Intermittent = finalizer ne kabhi-kabhi bachaya" wala insight bolo. Ye GC + Dispose dono ki samajh dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. (Production) Load badhte hi "Timeout expired... obtaining a connection from the pool" aa raha hai. Kya karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Auto stand khaali. Ya to autos wapas nahi aa rahi (leak), ya savari bahut lambi hai (slow queries), ya stand chhota hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye pool exhaustion hai, default Max Pool Size 100 hai. Pehle check karta hoon leak hai ya genuine saturation: SQL Server pe <code>sys.dm_exec_sessions</code> mein hamare app ke sleeping connections ginta hoon, aur SqlClient ke event counters jaise active/free connections dekhta hoon. Leak ho to code mein <code>SqlConnection</code>, <code>SqlDataReader</code> bina <code>using</code> ke, ya DbContext jo singleton mein capture ho gaya ya root se resolve hua, wo dhoondhta hoon. Ek common cause sync-over-async bhi hai jisse requests connection pakde-pakde thread pool pe atak jaati hain. Fix: har jagah <code>await using</code>, open late close early, slow queries optimize, aur zarurat ho tabhi pool size badhata hoon, kyunki wo symptom chhupata hai, bimari nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Pool size badha diya" pehla jawab mat do. Pehle root cause, phir tuning. Interviewer yahi test karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. (Production) API ki memory dheere-dheere badh rahi hai; gcdump mein hazaaron <code>PdfGenerator</code> objects root provider se held hain. Kya hua?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Thaali stage (root) pe rakhi, caterer shaadi khatam hone tak nahi uthayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye classic captured transient disposable hai. <code>PdfGenerator</code> transient aur <code>IDisposable</code> hai, aur kahin root provider se resolve ho raha hai, jaise kisi singleton ke andar <code>IServiceProvider.GetService</code>, middleware constructor, ya <code>app.Services</code> se. Root provider har disposable transient ko app shutdown pe dispose karne ke liye apni list mein rakhta hai, to wo kabhi GC nahi hote. Main <code>dotnet-gcdump</code> ya <code>dotnet-dump</code> mein <code>gcroot</code> chala ke confirm karta hoon ki path <code>ServiceProviderEngineScope</code> ke disposables list se aa raha hai. Fix: per-operation <code>CreateAsyncScope()</code>, ya service ko scoped bana ke request pipeline se lena, ya agar stateless hai to IDisposable hata dena. Development mein <code>ValidateScopes</code> on rakhta hoon taaki captive dependencies jaldi pakdi jaayein."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tool (gcdump/gcroot) + root cause + fix + prevention (ValidateScopes): ye 4-step structure har production sawal pe chalao.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">GC = managed memory, non-deterministic. Dispose = scarce resources, deterministic.</li>
+      <li class="step"><code>using</code> = try/finally + null check; declarations scope end pe, <b>reverse order</b> mein.</li>
+      <li class="step">Contract: idempotent, no-throw, baad mein use pe <code>ObjectDisposedException</code> (<code>ThrowIf</code>, .NET 7).</li>
+      <li class="step">Full pattern: <code>Dispose()</code> → <code>Dispose(true)</code> + <code>SuppressFinalize</code>; finalizer → <code>Dispose(false)</code>, sirf unmanaged.</li>
+      <li class="step">Sealed + sirf managed = simple Dispose, koi finalizer nahi. Raw handle = <code>SafeHandle</code>.</li>
+      <li class="step">Async cleanup = <code>IAsyncDisposable</code>, <code>DisposeAsyncCore</code>, <code>await using</code>, <code>ConfigureAwait(false)</code> library mein.</li>
+      <li class="step">Ownership: banaya to dispose; injected/parameter = nahi; wrappers pe <code>leaveOpen</code>.</li>
+      <li class="step">DI: scope end pe scoped + transient, shutdown pe singletons; root transient = leak; <code>CreateAsyncScope</code>.</li>
+      <li class="step">HttpClient: per-request nahi (TIME_WAIT), factory ya static + <code>PooledConnectionLifetime</code>.</li>
+      <li class="step">SqlConnection Dispose = pool ko wapas; DbContextPool = context reuse; linked CTS, timers, events bhi dispose/unsubscribe.</li>
+      <li class="step">Analyzers: CA2000, CA1816, CA2213, CA1001, CA2215. Memory leak ≠ resource leak.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../07-Garbage-Collection/index.html">◀ Pichla topic: 07 Garbage Collection</a>
+    <a href="../09-Memory-Management/index.html">Agla topic ▶ 09 Memory Management</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Animation 1: using = try/finally ----------
+  let uTimers = [];
+  function playUsing(mode) {
+    mode = mode === 'boom' ? 'boom' : 'ok';
+    uTimers.forEach(clearTimeout); uTimers = [];
+    const $ = id => document.getElementById(id);
+    const log = $('uLog'), res = $('uRes');
+    if (!log || !res) return;
+    const hl = (id, cls) => {
+      for (let i = 1; i <= 8; i++) { const d = $('u' + i); if (d) d.classList.remove('hl', 'boom', 'fin'); }
+      if (id) $(id).classList.add(cls || 'hl');
+    };
+    const setRes = (state, ico, txt, h) => {
+      res.className = 'res' + (state ? ' ' + state : '');
+      $('uIco').textContent = ico; $('uSt').textContent = txt; $('uH').textContent = h;
+    };
+    setRes('', '📄', 'not opened', 0); hl(null);
+    log.textContent = mode === 'boom' ? '// 💥 Exception flow: Calculate() phatega' : '// ✅ Normal flow';
+    const ev = [
+      () => { hl('u1'); setRes('open', '📂', 'OPEN (handle #1)', 1); log.textContent += '\n1️⃣ new FileStream → OS ne handle diya, file LOCK'; },
+      () => { hl('u2'); log.textContent += '\n2️⃣ try block mein entry'; },
+      () => { hl('u3'); log.textContent += '\n3️⃣ header likha ✍️'; }
+    ];
+    if (mode === 'boom') {
+      ev.push(() => { hl('u4', 'boom'); setRes('err', '💥', 'OPEN + exception!', 1); log.textContent += '\n4️⃣ Calculate() ne InvalidOperationException phenki! Baaki try skip...'; });
+    } else {
+      ev.push(() => { hl('u4'); log.textContent += '\n4️⃣ Calculate() ✅ data likha'; });
+    }
+    ev.push(
+      () => { hl('u5', 'fin'); log.textContent += '\n5️⃣ finally block: ye HAMESHA chalta hai'; },
+      () => { hl('u6', 'fin'); setRes('closed', '🔒', 'CLOSED (Dispose)', 0); log.textContent += '\n6️⃣ fs != null → Dispose() → handle band, lock hata'; },
+      () => {
+        hl('u8');
+        log.textContent += mode === 'boom'
+          ? '\n7️⃣ Exception ab caller tak propagate hui, lekin handle PEHLE hi band ho chuka ✅'
+          : '\n7️⃣ Caller aage badha. File unlocked, handles = 0 ✅';
+      },
+      () => hl(null)
+    );
+    ev.forEach((fn, k) => uTimers.push(setTimeout(fn, 300 + k * 900)));
+  }
+
+  // ---------- Animation 2: DI scope ----------
+  let scTimers = [];
+  function playScope(mode) {
+    mode = (mode === 'leak' || mode === 'shutdown') ? mode : 'request';
+    scTimers.forEach(clearTimeout); scTimers = [];
+    const $ = id => document.getElementById(id);
+    const log = $('scLog'), rootI = $('scRootItems'), reqI = $('scReqItems');
+    if (!log || !rootI || !reqI) return;
+    const chip = (id, txt, cls) => '<span class="svc ' + cls + '" id="' + id + '">' + txt + '</span>';
+    const gone = id => { const e = $(id); if (e) e.classList.add('gone'); };
+    $('scRoot').className = 'zone live'; $('scReq').className = 'zone';
+    rootI.innerHTML = chip('scCache', '🗄️ PriceCache (singleton)', 'single');
+    reqI.innerHTML = '';
+    const ev = [];
+    if (mode === 'request') {
+      log.textContent = '// 📨 GET /orders/42 aaya';
+      ev.push(
+        () => { $('scReq').className = 'zone live'; log.textContent += '\n1️⃣ Container ne request scope banaya'; },
+        () => { reqI.innerHTML += chip('scDb', '🗃️ AppDbContext (scoped)', 'scoped'); log.textContent += '\n2️⃣ Resolve: AppDbContext (scoped) #1'; },
+        () => { reqI.innerHTML += chip('scRepo', '📦 OrderRepo (transient)', 'trans'); log.textContent += '\n3️⃣ Resolve: OrderRepo (transient, IDisposable) #2 → scope track karega'; },
+        () => { reqI.innerHTML += chip('scMail', '✉️ EmailSender (transient)', 'trans'); log.textContent += '\n4️⃣ Resolve: EmailSender (transient, IAsyncDisposable) #3'; },
+        () => { log.textContent += '\n5️⃣ PriceCache root se mila (singleton, scope ka nahi)'; },
+        () => { log.textContent += '\n6️⃣ 200 OK bheja. Request khatam → scope.DisposeAsync()'; $('scReq').className = 'zone ending'; },
+        () => { gone('scMail'); log.textContent += '\n   🧹 #3 EmailSender.DisposeAsync() (reverse order)'; },
+        () => { gone('scRepo'); log.textContent += '\n   🧹 #2 OrderRepo.Dispose()'; },
+        () => { gone('scDb'); log.textContent += '\n   🧹 #1 AppDbContext.Dispose() → connection pool ko wapas'; },
+        () => { $('scReq').className = 'zone'; log.textContent += '\n✅ Scope saaf. PriceCache abhi bhi zinda (app lifetime).'; }
+      );
+    } else if (mode === 'leak') {
+      log.textContent = '// 😱 Singleton/startup code: app.Services.GetService<IPdfGenerator>() baar-baar';
+      for (let i = 1; i <= 5; i++) {
+        ev.push(() => {
+          rootI.innerHTML += chip('scPdf' + i, '📄 PdfGenerator #' + i + ' (transient)', 'trans');
+          log.textContent += '\n' + i + '️⃣ Root ne transient banaya AUR apni disposables list mein rakh liya';
+        });
+      }
+      ev.push(() => { $('scRoot').className = 'zone ending'; log.textContent += '\n⚠️ Ye objects app shutdown tak GC nahi honge = MEMORY LEAK. Fix: CreateAsyncScope()'; });
+    } else {
+      log.textContent = '// ⏻ App shutdown: host root provider ko dispose kar raha hai';
+      rootI.innerHTML += chip('scLog1', '📝 FileLogger (singleton)', 'single') + chip('scBus', '🚌 ServiceBusClient (singleton)', 'single');
+      ev.push(
+        () => { $('scRoot').className = 'zone ending'; log.textContent += '\n1️⃣ IHostApplicationLifetime.ApplicationStopping fire'; },
+        () => { gone('scBus'); log.textContent += '\n   🧹 ServiceBusClient.DisposeAsync() (sabse baad mein bana, pehle gaya)'; },
+        () => { gone('scLog1'); log.textContent += '\n   🧹 FileLogger.Dispose() → buffer flush'; },
+        () => { gone('scCache'); log.textContent += '\n   🧹 PriceCache.Dispose()'; },
+        () => { log.textContent += '\n✅ Saare container-created singletons dispose. (AddSingleton(new X()) wale NAHI, wo aapke.)'; }
+      );
+    }
+    ev.forEach((fn, k) => scTimers.push(setTimeout(fn, 300 + k * 800)));
+  }
+
+  // ---------- Animation 3: sockets ----------
+  let skTimers = [];
+  function playSockets(mode) {
+    mode = mode === 'good' ? 'good' : 'bad';
+    skTimers.forEach(clearTimeout); skTimers = [];
+    const $ = id => document.getElementById(id);
+    const grid = $('skGrid'), log = $('skLog');
+    if (!grid || !log) return;
+    const PORTS = 40;
+    let req = 0, tw = 0;
+    grid.innerHTML = '';
+    const meters = () => { $('skReq').textContent = req; $('skTw').textContent = tw; $('skFree').textContent = Math.max(0, PORTS - tw - grid.querySelectorAll('.sk.active').length); };
+    meters();
+    const later = (fn, ms) => skTimers.push(setTimeout(fn, ms));
+    if (mode === 'bad') {
+      log.textContent = '// ❌ har request: using var client = new HttpClient();';
+      for (let i = 0; i < PORTS + 6; i++) {
+        const t = 200 + i * 110;
+        later(() => {
+          req++;
+          const s = document.createElement('div');
+          if (i < PORTS) {
+            s.className = 'sk active'; s.textContent = i + 1; grid.appendChild(s);
+            later(() => { s.className = 'sk tw'; tw++; meters(); }, 260);
+            if (i === 0) log.textContent += '\n📨 Request 1: naya socket + TCP/TLS handshake 🤝';
+            if (i === 1) log.textContent += '\n🧹 Dispose → socket band → TIME_WAIT 🟧 (port abhi bhi pakda hua)';
+            if (i === 20) log.textContent += '\n⏳ 20 requests: 20 ports TIME_WAIT mein. OS inhe minutes baad chhodega...';
+          } else {
+            s.className = 'sk dead'; s.textContent = '✖'; grid.appendChild(s);
+            if (i === PORTS) log.textContent += '\n💥 Free port nahi! HttpRequestException → SocketException (address already in use)';
+          }
+          meters();
+        }, t);
+      }
+      later(() => { log.textContent += '\n🧠 Lesson: HttpClient dispose = socket dispose. Reuse karo.'; }, 200 + (PORTS + 6) * 110 + 400);
+    } else {
+      log.textContent = '// ✅ IHttpClientFactory: pooled SocketsHttpHandler, connections reuse';
+      const pool = [];
+      for (let p = 0; p < 3; p++) {
+        later(() => {
+          const s = document.createElement('div'); s.className = 'sk active'; s.textContent = 'C' + (p + 1);
+          grid.appendChild(s); pool.push(s);
+          log.textContent += '\n🔌 Pool connection C' + (p + 1) + ' bana (sirf ek baar handshake)';
+          meters();
+        }, 200 + p * 300);
+      }
+      for (let i = 0; i < 46; i++) {
+        later(() => {
+          req++;
+          const s = pool[i % pool.length];
+          if (s) { s.className = 'sk reuse'; later(() => { s.className = 'sk active'; meters(); }, 90); }
+          meters();
+          if (i === 45) log.textContent += '\n✅ 46 requests, sirf 3 sockets, 0 TIME_WAIT. PooledConnectionLifetime ke baad connection rotate → DNS bhi fresh.';
+        }, 1200 + i * 110);
+      }
+    }
+  }
+
+  // ---------- Animation 4: finalization queue ----------
+  let fqTimers = [];
+  function playFinalizer(mode) {
+    mode = mode === 'dispose' ? 'dispose' : 'nodispose';
+    fqTimers.forEach(clearTimeout); fqTimers = [];
+    const $ = id => document.getElementById(id);
+    const log = $('fqLog');
+    if (!log) return;
+    const slots = ['fqHeapI', 'fqQI', 'fqFI', 'fqG1I'];
+    slots.forEach(s => { $(s).innerHTML = ''; });
+    ['fqHeap', 'fqQ', 'fqF', 'fqG1'].forEach(z => { $(z).className = 'zone'; });
+    const put = (slot, txt, cls) => { $(slot).innerHTML = '<span class="svc ' + (cls || 'scoped') + '">' + txt + '</span>'; };
+    const clear = slot => { $(slot).innerHTML = ''; };
+    const live = z => { ['fqHeap', 'fqQ', 'fqF', 'fqG1'].forEach(x => { $(x).className = 'zone' + (x === z ? ' live' : ''); }); };
+    const ev = [
+      () => { live('fqHeap'); put('fqHeapI', '📄 ReportWriter'); put('fqQI', '→ ReportWriter', 'trans'); log.textContent = '1️⃣ new ReportWriter() → heap pe bana + finalizer hai to finalization queue mein entry'; }
+    ];
+    if (mode === 'nodispose') {
+      ev.push(
+        () => { $('fqHeapI').innerHTML = '<span class="svc gone">📄 ReportWriter (unreachable)</span>'; log.textContent += '\n2️⃣ Kaam khatam, reference gaya. Dispose() bhool gaye 😴'; },
+        () => { live('fqF'); clear('fqQI'); put('fqFI', '🧟 ReportWriter', 'trans'); log.textContent += '\n3️⃣ GC #1 (Gen0): free NAHI kiya! f-reachable queue mein bheja (resurrect)'; },
+        () => { live('fqG1'); clear('fqHeapI'); put('fqG1I', '📄 ReportWriter (Gen1)', 'trans'); log.textContent += '\n4️⃣ Object + uska poora graph Gen1 mein PROMOTE 📈'; },
+        () => { live('fqF'); put('fqFI', '⚙️ ~ReportWriter() chal raha', 'single'); log.textContent += '\n5️⃣ Single finalizer thread kabhi baad mein ~ReportWriter() chalata hai (order guaranteed nahi)'; },
+        () => { clear('fqFI'); log.textContent += '\n6️⃣ Ab object finally "normal garbage" hai...'; },
+        () => { live('fqG1'); $('fqG1I').innerHTML = '<span class="svc gone">📄 ReportWriter</span>'; log.textContent += '\n7️⃣ Jab Gen1 GC aaye TAB memory free. 2+ GCs, handle itni der khula! 🐢'; }
+      );
+    } else {
+      ev.push(
+        () => { put('fqHeapI', '📄 ReportWriter (Disposed)', 'single'); log.textContent += '\n2️⃣ using khatam → Dispose(true): handle turant band ✅'; },
+        () => { live('fqQ'); $('fqQI').innerHTML = '<span class="svc gone">→ ReportWriter</span>'; log.textContent += '\n3️⃣ GC.SuppressFinalize(this) → finalization queue se entry hati'; },
+        () => { clear('fqQI'); $('fqHeapI').innerHTML = '<span class="svc gone">📄 ReportWriter (unreachable)</span>'; live('fqHeap'); log.textContent += '\n4️⃣ Reference gaya'; },
+        () => { clear('fqHeapI'); log.textContent += '\n5️⃣ GC #1 (Gen0): seedha free 🎉 No promotion, no finalizer thread. Ek hi GC mein khatam.'; }
+      );
+    }
+    ev.forEach((fn, k) => fqTimers.push(setTimeout(fn, 300 + k * 1000)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "using block ke andar exception aayi. Dispose() ka kya hoga?", o: ["Skip ho jaayega", "Chalega, kyunki using try/finally mein lower hota hai", "Sirf catch hone pe chalega", "Finalizer chalayega"], a: 1, why: "using = try/finally. finally hamesha chalta hai, exception propagate hone se pehle." },
+    { q: "<code>using var a = ...; using var b = ...;</code> scope end pe dispose order?", o: ["a phir b", "b phir a", "Parallel", "Order undefined"], a: 1, why: "Nested try/finally banta hai, isliye reverse (LIFO) order." },
+    { q: "Dispose(bool disposing) mein disposing == false ka matlab?", o: ["User ne Dispose() bulaya", "Finalizer se call hua, sirf unmanaged cleanup karo", "Object abhi bhi use ho raha hai", "Exception aayi thi"], a: 1, why: "Finalizer path pe doosre managed objects pehle hi finalize ho chuke ho sakte hain, unhe mat chhoo." },
+    { q: "Sealed class jo sirf ek StreamWriter field own karti hai. Finalizer chahiye?", o: ["Haan, hamesha", "Nahi, simple Dispose kaafi hai", "Sirf .NET Framework mein", "Sirf agar async ho"], a: 1, why: "StreamWriter/FileStream ke andar SafeHandle ka apna finalizer hai. Aapka finalizer sirf GC slow karega." },
+    { q: "ASP.NET Core mein root provider se transient IDisposable resolve kiya. Result?", o: ["Turant dispose ho jaata hai", "Request end pe dispose", "App shutdown tak track hota hai = memory leak", "Compile error"], a: 2, why: "Root scope disposables ko app ke end tak list mein rakhta hai. CreateAsyncScope() use karo." },
+    { q: "Har request pe using var client = new HttpClient() ka main production issue?", o: ["Memory leak", "Socket exhaustion (TIME_WAIT)", "Deadlock", "Stale DNS"], a: 1, why: "Har dispose ek socket TIME_WAIT mein chhodta hai. Stale DNS ulta problem hai (ek static client bina PooledConnectionLifetime)." },
+    { q: "SqlConnection.Dispose() actually kya karta hai (pooling on)?", o: ["TCP connection hamesha band", "Physical connection pool ko wapas deta hai", "Kuch nahi", "Database restart"], a: 1, why: "Dispose = Close = pool ko return. Isliye open late, close early bina tension." },
+    { q: "Inme se kaunsa analyzer kehta hai ki Dispose() mein GC.SuppressFinalize call karo?", o: ["CA2000", "CA1816", "CA2213", "CA1001"], a: 1, why: "CA2000 = local dispose nahi kiya, CA2213 = disposable field dispose nahi kiya, CA1001 = disposable fields hain par class IDisposable nahi." }
+  ]);
+</script>
+</body>
+</html>

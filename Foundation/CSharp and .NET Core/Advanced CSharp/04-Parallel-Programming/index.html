@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Parallel Programming | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--orange); }
+  header { background: linear-gradient(135deg, #7c2d12, #1e3a8a); }
+  /* Kitchen (cooks) */
+  .kitchen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; }
+  .kpanel { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; transition: border-color .3s; }
+  .kpanel h4 { margin: 0 0 6px; font-size: .85rem; color: var(--orange); }
+  .kpanel.done { border-color: var(--green); }
+  .lane { display: flex; align-items: center; gap: 6px; margin: 5px 0; font-size: .78rem; }
+  .lane .who { width: 26px; text-align: center; font-size: 1.05rem; flex: none; transition: transform .2s; }
+  .lane .who.act { transform: scale(1.3); }
+  .lane .name { width: 62px; flex: none; color: var(--muted); }
+  .bar { flex: 1; height: 12px; background: #273449; border-radius: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--orange); transition: width .15s linear; }
+  .bar i.oven { background: var(--purple); }
+  .bar i.full { background: var(--green); }
+  .clock { font-family: Consolas, monospace; font-size: .8rem; color: var(--yellow); margin-top: 4px; }
+  /* Chunks across cores */
+  .cells { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 420px; margin: 0 auto; }
+  .cell { aspect-ratio: 1; border-radius: 5px; background: #273449; border: 1px solid #475569; font-size: clamp(.55rem, 1.8vw, .72rem); display: flex; align-items: center; justify-content: center; font-family: Consolas, monospace; transition: background .2s, transform .2s; }
+  .cell.c0 { border-color: #38bdf8; } .cell.c1 { border-color: #4ade80; } .cell.c2 { border-color: #c084fc; } .cell.c3 { border-color: #fb923c; }
+  .cell.run { transform: scale(1.15); background: var(--yellow); color: #0f172a; font-weight: 700; }
+  .cell.ok0 { background: #0c4a6e; } .cell.ok1 { background: #14532d; } .cell.ok2 { background: #581c87; } .cell.ok3 { background: #7c2d12; }
+  .cell.brk { outline: 3px solid var(--red); }
+  .cell.skip { opacity: .35; border-style: dashed; }
+  .cores { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
+  .core { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 4px 10px; font-size: .78rem; font-family: Consolas, monospace; min-width: 92px; text-align: center; }
+  .core.k0 { border-color: #38bdf8; } .core.k1 { border-color: #4ade80; } .core.k2 { border-color: #c084fc; } .core.k3 { border-color: #fb923c; }
+  .core.idle { opacity: .45; }
+  /* Amdahl */
+  .amd-ctrl { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; font-size: .85rem; }
+  .amd-ctrl input[type=range] { width: min(200px, 70vw); accent-color: var(--orange); }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 170px; margin: 14px auto 4px; max-width: 460px; border-bottom: 1px solid #475569; padding: 0 4px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .col i { display: block; width: 100%; background: linear-gradient(#fb923c, #c2410c); border-radius: 5px 5px 0 0; height: 0; transition: height .6s cubic-bezier(.2,.8,.2,1); }
+  .col i.me { background: linear-gradient(#4ade80, #15803d); }
+  .col b { font-size: .68rem; color: var(--yellow); font-family: Consolas, monospace; }
+  .xlab { display: flex; gap: 6px; max-width: 460px; margin: 0 auto; padding: 0 4px; }
+  .xlab span { flex: 1; text-align: center; font-size: .68rem; color: var(--muted); font-family: Consolas, monospace; }
+  .big-num { font-size: clamp(1.4rem, 5vw, 2rem); color: var(--green); font-weight: 800; text-align: center; }
+  /* Race */
+  .race { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
+  .rbox { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; text-align: center; }
+  .rbox h4 { margin: 0 0 4px; font-size: .82rem; color: var(--orange); }
+  .rbox b { display: block; font-size: 1.8rem; color: var(--yellow); font-family: Consolas, monospace; }
+  .rbox.bad b { color: var(--red); } .rbox.good b { color: var(--green); }
+  .thr { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+  .thr span { background: #273449; border-radius: 14px; padding: 2px 9px; font-size: .75rem; font-family: Consolas, monospace; border: 1px solid #475569; }
+  .thr span.hot { background: var(--yellow); color: #0f172a; font-weight: 700; }
+  /* Pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px; }
+  .blk { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 6px; min-height: 92px; text-align: center; transition: border-color .3s; }
+  .blk h4 { margin: 0 0 4px; font-size: .74rem; color: var(--blue); font-family: Consolas, monospace; word-break: break-word; }
+  .blk.full { border-color: var(--red); box-shadow: 0 0 12px #f8717155; }
+  .blk.busy { border-color: var(--yellow); }
+  .chip { display: inline-block; margin: 2px; padding: 2px 7px; border-radius: 12px; font-size: .72rem; background: #273449; border: 1px solid #475569; animation: pop .3s; }
+  .chip.ok { background: var(--green); color: #052e16; font-weight: 700; }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  .diagram { font-family: Consolas, monospace; font-size: clamp(.66rem, 1.9vw, .82rem); background: #0b1120; border: 1px solid #334155; border-radius: 8px; padding: 10px; overflow-x: auto; white-space: pre; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Parallel Programming</h1>
+  <p>Advanced C# · Topic 04 · "Ek rasoi, chaar chef: kaam baanto, time bachao (par soch samajh ke)"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../03-Task-WhenAll/index.html">◀ 03 WhenAll</a>
+    <a href="index.html" class="active">⚡ 04 Parallel Programming</a>
+    <a href="../05-Multithreading-Concurrency/index.html">05 Multithreading ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Parallel Programming kya hai?</h2>
+    <p class="step"><b>Parallel programming</b> = ek bade CPU-heavy kaam ko chhote tukdon mein todna aur un tukdon ko <b>ek hi waqt pe alag-alag CPU cores</b> pe chalana, taaki kaam jaldi khatam ho.</p>
+    <p class="step">.NET mein iske liye <b>TPL (Task Parallel Library)</b> hai: <code>Parallel.For</code>, <code>Parallel.ForEach</code>, <code>Parallel.Invoke</code>, <code>Parallel.ForEachAsync</code> (.NET 6+) aur <b>PLINQ</b> (<code>AsParallel()</code>). Sab <code>System.Threading.Tasks</code> / <code>System.Linq</code> mein, ThreadPool ke upar.</p>
+    <p class="step">Goal ek hi hai: <b>CPU-bound kaam ka time kam karna</b>. I/O (DB, HTTP, file) ke liye ye sahi tool nahi hai, wahan <code>async/await</code> + <code>Task.WhenAll</code> chahiye (Topic 01 &amp; 03).</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Shaadi ki rasoi</b>500 logon ke liye 2000 rotiyan banani hain. Ek halwai akela banayega to raat ho jaayegi. 4 halwai, 4 tawe: har ek 500 roti. Time lagbhag 1/4. Yahi parallelism hai: <b>kaam baanto, cores (tawe) badhao</b>.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Lekin aata ek hi parat mein hai</b>Agar chaaron halwai ek hi parat se aata lene ke liye line lagayein (shared state + lock), to speedup gayab. Aur agar sirf 4 roti banani ho, to 4 halwai bulane ka kharcha (overhead) zyada, fayda kam. Parallelism <b>free nahi</b> hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Parallelism vs Concurrency vs Asynchrony</h2>
+    <p class="step">Ye teen shabd interview mein sabse zyada mix hote hain. Ek line mein:</p>
+    <ul>
+      <li class="step"><b>Concurrency</b> = ek time period mein <b>kai kaam progress</b> kar rahe hain (ho sakta hai ek hi core pe baari-baari se). Structure ki baat hai: "kai cheezein sambhal raha hoon".</li>
+      <li class="step"><b>Parallelism</b> = kai kaam <b>literally ek hi instant pe</b> alag cores pe chal rahe hain. Execution ki baat hai: "kai cheezein ek saath kar raha hoon". Parallelism concurrency ka ek special case hai.</li>
+      <li class="step"><b>Asynchrony</b> = kaam start karo aur <b>wait karte hue thread ko block mat karo</b>; result baad mein aayega (callback/await). Mostly I/O ke liye. Isme extra thread hona zaroori nahi.</li>
+    </ul>
+    <div class="diagram step">CONCURRENCY (1 core, time-slicing)
+Core0: A A B B A C C B A C
+
+PARALLELISM (4 cores)
+Core0: A A A A
+Core1: B B B B
+Core2: C C C C
+Core3: D D D D
+
+ASYNCHRONY (1 thread, wait mein free)
+Thread: [HTTP start] → free (dusra kaam) → [callback: result aaya]</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Dhaba kitchen</b><b>Concurrency</b>: ek cook, teen dishes. Thoda dal chalaya, phir sabzi kaati, phir roti palti. Sab aage badh rahe hain, par ek waqt pe haath ek hi kaam mein.<br><b>Parallelism</b>: chaar cooks, chaar dishes, sab ek saath.<br><b>Asynchrony</b>: cook ne rice cooker on kiya (I/O) aur khada hoke dekhne ki jagah salad kaatne laga. Cooker apne aap seeti dega (callback).</div>
+    <div class="demo step" data-onshow="playCooks">
+      <span class="tag">ANIMATION · 1 cook vs 4 cooks vs async</span>
+      <div class="kitchen">
+        <div class="kpanel" id="kpC"><h4>🔀 Concurrency: 1 cook, 3 dishes</h4><div id="kC"></div><div class="clock" id="clkC">t = 0</div></div>
+        <div class="kpanel" id="kpP"><h4>⚡ Parallelism: 4 cooks, 4 dishes</h4><div id="kP"></div><div class="clock" id="clkP">t = 0</div></div>
+        <div class="kpanel" id="kpA"><h4>⏳ Asynchrony: 1 cook + rice cooker</h4><div id="kA"></div><div class="clock" id="clkA">t = 0</div></div>
+      </div>
+      <div class="center"><button onclick="playCooks()">▶ Rasoi phir se chalao</button></div>
+      <div class="log" id="cookLog">// Dekho kaun pehle khatam karta hai...</div>
+    </div>
+    <ul>
+      <li class="step">Concurrency panel mein cook (👨‍🍳) baar-baar dish badalta hai: progress sabki hoti hai, par total time = saare kaam ka jod. Ek core pe multithreading aisa hi dikhta hai (context switching).</li>
+      <li class="step">Parallelism panel mein 4 cooks ek saath: total time ≈ sabse lambi dish ka time. Ye <b>CPU-bound</b> kaam mein multi-core ka fayda hai.</li>
+      <li class="step">Async panel mein rice cooker (purple, I/O) <b>bina cook ke</b> chalta hai; cook free hokar salad kaat raha hai. Thread block nahi hua = asynchrony.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Concurrency</th><th>Parallelism</th><th>Asynchrony</th></tr>
+        <tr><td>Core idea</td><td>Kai kaam overlap (interleave)</td><td>Kai kaam simultaneously</td><td>Wait ke dauraan thread free</td></tr>
+        <tr><td>Kitne cores chahiye</td><td>1 bhi chalega</td><td>2+ zaroori</td><td>1 bhi chalega</td></tr>
+        <tr><td>Best for</td><td>Responsiveness, kai clients</td><td>CPU-bound (math, image, parsing)</td><td>I/O-bound (DB, HTTP, file)</td></tr>
+        <tr><td>.NET tools</td><td>Threads, Tasks, locks, Channels</td><td><code>Parallel.*</code>, PLINQ, Dataflow</td><td><code>async/await</code>, <code>Task.WhenAll</code></td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Interview one-liner</b>"Concurrency is about <i>dealing</i> with many things at once, parallelism is about <i>doing</i> many things at once (Rob Pike). Asynchrony is about <i>not waiting</i>."</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ CPU-bound work aur multi-core</h2>
+    <p class="step"><b>CPU-bound</b> = kaam ka time CPU calculation pe lag raha hai (image resize, hashing, compression, bade CSV/JSON ka parsing, matrix math). <b>I/O-bound</b> = time network/disk ke jawab ke intezaar mein jaa raha hai.</p>
+    <p class="step">Check karne ka simple tarika: Task Manager / <code>dotnet-counters</code> mein ek core 100% pe hai aur baaki khaali? → CPU-bound, single-threaded. Parallelize karne ka candidate. CPU 5% aur request phir bhi slow? → I/O-bound, parallel loop se kuch nahi hoga.</p>
+<pre class="step"><code><span class="cm">// Machine pe kitne logical cores hain?</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">Environment</span>.ProcessorCount);   <span class="cm">// e.g. 8 (hyper-threading wale logical cores)</span>
+
+<span class="cm">// Container mein: .NET CPU limit (cgroup quota) respect karta hai,</span>
+<span class="cm">// to "--cpus=2" pe ProcessorCount = 2 aayega, host ke 64 nahi.</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Logical vs physical cores</b>Hyper-threading wale 8 logical cores = 4 physical. CPU-heavy math pe 8 threads se 8x nahi, aksar 4-5x hi milta hai. Speedup hamesha <b>measure</b> karo, assume mat karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ TPL (Task Parallel Library) overview</h2>
+    <p class="step">TPL .NET Framework 4.0 mein aayi. Idea: aap <b>"kya parallel karna hai"</b> batao; <b>threads kitne, kaam kaise baantna hai</b> ye TPL + ThreadPool decide kare (partitioning, work-stealing queues, thread injection).</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>API</th><th>Kis cheez ke liye</th><th>Style</th></tr>
+        <tr><td><code>Parallel.For / ForEach</code></td><td>Range/collection ke har item pe same CPU kaam</td><td>Data parallelism, blocking call</td></tr>
+        <tr><td><code>Parallel.Invoke</code></td><td>Kuch alag-alag independent actions ek saath</td><td>Task parallelism, blocking</td></tr>
+        <tr><td><code>Parallel.ForEachAsync</code> (.NET 6)</td><td>Har item pe async I/O, limited concurrency ke saath</td><td>Async, awaitable</td></tr>
+        <tr><td>PLINQ (<code>AsParallel</code>)</td><td>LINQ query ko cores pe baantna</td><td>Declarative data parallelism</td></tr>
+        <tr><td><code>Task.Run</code> / <code>Task.WhenAll</code></td><td>Manual tasks, fan-out/fan-in</td><td>Task parallelism</td></tr>
+        <tr><td>TPL Dataflow</td><td>Multi-stage pipeline, backpressure</td><td>Pipeline / actor style</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Important</b><code>Parallel.For/ForEach/Invoke</code> <b>calling thread ko block karte hain</b> jab tak saara kaam na ho jaaye, aur calling thread khud bhi kaam mein haath bataata hai. Ye <code>async</code> nahi hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Parallel.For aur Parallel.ForEach</h2>
+    <p class="step">Normal <code>for</code>/<code>foreach</code> jaisa hi dikhta hai, bas body ek <b>lambda</b> hai aur iterations alag-alag threads pe, <b>kisi bhi order mein</b> chalte hain.</p>
+<pre class="step"><code><span class="cm">// Sequential: ek core pe, order 0,1,2,...</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; images.Length; i++)
+    results[i] = Resize(images[i]);
+
+<span class="cm">// Parallel.For: [fromInclusive, toExclusive) range cores pe baant di</span>
+<span class="ty">Parallel</span>.For(0, images.Length, i =&gt;
+{
+    results[i] = Resize(images[i]);   <span class="cm">// har i ka apna slot = no conflict ✅</span>
+});
+
+<span class="cm">// Parallel.ForEach: kisi bhi IEnumerable&lt;T&gt; pe</span>
+<span class="ty">Parallel</span>.ForEach(files, file =&gt;
+{
+    <span class="kw">var</span> hash = ComputeSha256(file);  <span class="cm">// CPU-heavy kaam</span>
+    <span class="ty">Console</span>.WriteLine(<span class="st">$"{file}: {hash}"</span>);
+});</code></pre>
+    <ul>
+      <li class="step">Return type <code>ParallelLoopResult</code> hai: <code>IsCompleted</code> (poora chala?) aur <code>LowestBreakIteration</code> (Break kahan hua).</li>
+      <li class="step"><code>results[i] = ...</code> safe hai kyunki har iteration <b>apne alag index</b> pe likh raha hai. Shared variable pe likhna (<code>total += x</code>) safe <b>nahi</b> hai. Ye aage dekhenge.</li>
+    </ul>
+    <h3 class="step">🧩 Partitioning: kaam baanta kaise jaata hai?</h3>
+    <p class="step">Har item ke liye alag Task banana bahut mehenga hoga. Isliye TPL range ko <b>chunks (partitions)</b> mein todta hai aur har worker thread ek chunk uthata hai. Jo worker jaldi free ho jaaye, wo baaki kaam se aur hissa le leta hai (load balancing).</p>
+    <div class="demo step" data-onshow="playChunks">
+      <span class="tag">ANIMATION · range 0..31 → 4 cores</span>
+      <div class="cores" id="coreRow"></div>
+      <div class="cells" id="cellGrid"></div>
+      <div class="center">
+        <button onclick="playChunks()">▶ Normal run</button>
+        <button class="alt" onclick="playChunksMode('break')">✋ state.Break() at i=12</button>
+        <button class="danger" onclick="playChunksMode('stop')">🛑 state.Stop() at i=12</button>
+      </div>
+      <div class="log" id="chunkLog">// Har core ko ek chunk milega...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Normal run</b>: 32 iterations, 4 cores, har core ko 8 ka chunk. Sab ek saath chalte hain, total time ≈ 8 ticks instead of 32.</li>
+      <li class="step"><b>Break at 12</b>: 12 se <b>chhote saare index</b> (0..11) zaroor complete honge (dekho core 0 kaam poora karta hai). 12 se bade naye iterations start nahi hote, jo already chal rahe the wo poore ho sakte hain.</li>
+      <li class="step"><b>Stop at 12</b>: "jitna jaldi ho sake ruko". Koi naya iteration start nahi, chhote index bhi adhoore reh sakte hain (dashed cells).</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Source</th><th>Default partitioning (simple samjho)</th></tr>
+        <tr><td><code>Parallel.For(0, n)</code></td><td>Index range ko workers mein dynamically baanta jaata hai</td></tr>
+        <tr><td>Array / <code>IList&lt;T&gt;</code></td><td>Index se access possible, isliye ranges / chunks efficiently ban jaate hain</td></tr>
+        <tr><td>Plain <code>IEnumerable&lt;T&gt;</code></td><td><b>Chunk partitioning</b>: enumerator lock ke saath shared, chunk size dheere-dheere badhti hai</td></tr>
+        <tr><td>Bahut chhota body, bada n</td><td><code>Partitioner.Create(0, n, rangeSize)</code> + <code>ForEach</code> se khud bade ranges do</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Tiny body (sirf ek multiply) ke liye per-item delegate call bhi overhead hai.</span>
+<span class="cm">// Range partitioner: har worker ko (from, to) tuple milta hai, andar normal for loop.</span>
+<span class="kw">var</span> ranges = <span class="ty">Partitioner</span>.Create(0, data.Length, rangeSize: 10_000);
+<span class="ty">Parallel</span>.ForEach(ranges, range =&gt;
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = range.Item1; i &lt; range.Item2; i++)
+        data[i] = data[i] * 2;
+});</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ ParallelOptions: MaxDegreeOfParallelism + CancellationToken</h2>
+<pre class="step"><code><span class="kw">using var</span> cts = <span class="kw">new</span> <span class="ty">CancellationTokenSource</span>(<span class="ty">TimeSpan</span>.FromSeconds(30));
+<span class="kw">var</span> options = <span class="kw">new</span> <span class="ty">ParallelOptions</span>
+{
+    MaxDegreeOfParallelism = <span class="ty">Environment</span>.ProcessorCount / 2, <span class="cm">// aadhe cores, baaki app ke liye</span>
+    CancellationToken = cts.Token
+};
+
+<span class="kw">try</span>
+{
+    <span class="ty">Parallel</span>.ForEach(orders, options, order =&gt;
+    {
+        <span class="cm">// lambe iteration ke andar bhi token check karo</span>
+        options.CancellationToken.ThrowIfCancellationRequested();
+        GenerateInvoicePdf(order);
+    });
+}
+<span class="kw">catch</span> (<span class="ty">OperationCanceledException</span>)
+{
+    <span class="ty">Console</span>.WriteLine(<span class="st">"Timeout/cancel: baaki invoices skip"</span>);
+}</code></pre>
+    <ul>
+      <li class="step"><code>MaxDegreeOfParallelism</code> default <b>-1</b> = "koi limit nahi", ThreadPool jitne threads de sake. Ye ek <b>upper limit</b> hai, guarantee nahi ki itne threads milenge.</li>
+      <li class="step">Kab limit lagao: shared machine/server pe, ya jab har iteration memory-heavy ho (10 bade images ek saath RAM mein), ya jab downstream (disk, GPU) ki capacity limited ho.</li>
+      <li class="step">Cancellation pe <code>Parallel.For/ForEach</code> <b>naye iterations start karna band</b> karta hai aur <code>OperationCanceledException</code> throw karta hai (AggregateException mein wrap nahi). Chal rahe iterations ko rokne ke liye unke andar token check karna aapki zimmedari hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ ParallelLoopState: Break vs Stop</h2>
+<pre class="step"><code><span class="cm">// Pehla negative number dhoondho (aur uske pehle wale sab process karo)</span>
+<span class="ty">ParallelLoopResult</span> r = <span class="ty">Parallel</span>.For(0, data.Length, (i, state) =&gt;
+{
+    <span class="kw">if</span> (state.ShouldExitCurrentIteration) <span class="kw">return</span>; <span class="cm">// lambe loop mein cooperative exit</span>
+    <span class="kw">if</span> (data[i] &lt; 0) { state.Break(); <span class="kw">return</span>; }
+    Process(data[i]);
+});
+<span class="ty">Console</span>.WriteLine(r.IsCompleted);            <span class="cm">// False</span>
+<span class="ty">Console</span>.WriteLine(r.LowestBreakIteration);   <span class="cm">// sabse chhota index jahan Break hua (long?)</span>
+
+<span class="cm">// Koi bhi match mil gaya, bas ruk jao (search use case)</span>
+<span class="ty">Parallel</span>.ForEach(users, (u, state) =&gt;
+{
+    <span class="kw">if</span> (u.Email == target) { found = u; state.Stop(); }
+});</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>Break()</code></th><th><code>Stop()</code></th></tr>
+        <tr><td>Matlab</td><td>"Is index ke <b>baad</b> wale mat chalao"</td><td>"Sab kuch jaldi se jaldi band karo"</td></tr>
+        <tr><td>Chhote index</td><td>Saare complete honge (guarantee)</td><td>Adhoore reh sakte hain</td></tr>
+        <tr><td>Result</td><td><code>IsCompleted=false</code>, <code>LowestBreakIteration</code> set</td><td><code>IsCompleted=false</code>, <code>LowestBreakIteration=null</code></td></tr>
+        <tr><td>Use case</td><td>Sequential semantics chahiye: "pehle N tak process"</td><td>Search: koi ek match kaafi hai</td></tr>
+        <tr><td>Check property</td><td><code>state.LowestBreakIteration</code></td><td><code>state.IsStopped</code></td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Dono ek saath nahi</b>Ek loop mein <code>Break()</code> aur <code>Stop()</code> dono call kiye to <code>InvalidOperationException</code>. Aur <code>Break()</code> ke baad bhi <b>bade index</b> wale iterations chal chuke ho sakte hain, unke side effects ke liye ready raho.</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Thread-local state: localInit / localFinally (aggregation ka sahi tarika)</h2>
+    <p class="step">Sum/count/histogram jaisa aggregation karna ho to har iteration pe shared variable lock karna = sab threads ek line mein. Better: <b>har thread apna private subtotal rakhe</b>, end mein ek baar merge kare.</p>
+<pre class="step"><code><span class="kw">long</span> total = 0;
+<span class="ty">Parallel</span>.For(0, numbers.Length,
+    localInit: () =&gt; 0L,                         <span class="cm">// har worker ka apna subtotal = 0</span>
+    body: (i, state, subtotal) =&gt;
+    {
+        subtotal += numbers[i];                  <span class="cm">// NO lock: ye sirf is thread ka hai</span>
+        <span class="kw">return</span> subtotal;                          <span class="cm">// next iteration ko pass hota hai</span>
+    },
+    localFinally: subtotal =&gt;
+        <span class="ty">Interlocked</span>.Add(<span class="kw">ref</span> total, subtotal)); <span class="cm">// har worker END mein sirf 1 baar</span>
+
+<span class="cm">// ForEach version: Parallel.ForEach&lt;TSource, TLocal&gt;(source, localInit, body, localFinally)</span>
+<span class="kw">var</span> wordCounts = <span class="kw">new</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;();
+<span class="ty">Parallel</span>.ForEach(lines,
+    () =&gt; <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;(),            <span class="cm">// private dictionary</span>
+    (line, _, local) =&gt;
+    {
+        <span class="kw">foreach</span> (<span class="kw">var</span> w <span class="kw">in</span> line.Split(<span class="st">' '</span>))
+            local[w] = local.GetValueOrDefault(w) + 1;
+        <span class="kw">return</span> local;
+    },
+    local =&gt;
+    {
+        <span class="kw">foreach</span> (<span class="kw">var</span> (w, c) <span class="kw">in</span> local)
+            wordCounts.AddOrUpdate(w, c, (_, old) =&gt; old + c);
+    });</code></pre>
+    <ul>
+      <li class="step"><code>localInit</code> har <b>worker task</b> ke start pe ek baar chalta hai (har iteration pe nahi). <code>localFinally</code> us worker ke khatam hone pe ek baar.</li>
+      <li class="step">1 crore iterations, 8 workers → shared lock approach mein 1 crore sync operations; local approach mein sirf ~8. Yahi bada fark hai.</li>
+      <li class="step"><code>localFinally</code> alag-alag threads se <b>concurrently</b> chal sakta hai, isliye wahan <code>Interlocked</code>/<code>lock</code>/concurrent collection zaroori hai.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Election counting</b>Har booth (thread) apne votes khud ginta hai (local subtotal). End mein sirf final number control room (shared total) ko bhejta hai. Har ek vote pe control room phone karoge to line hamesha busy.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Parallel.Invoke: alag-alag kaam ek saath</h2>
+<pre class="step"><code><span class="cm">// Teen independent CPU kaam, ek saath. Saare khatam hone tak block.</span>
+<span class="ty">Parallel</span>.Invoke(
+    () =&gt; BuildSearchIndex(products),
+    () =&gt; GenerateSitemap(products),
+    () =&gt; ComputeRecommendations(users));
+
+<span class="cm">// Options ke saath</span>
+<span class="ty">Parallel</span>.Invoke(<span class="kw">new</span> <span class="ty">ParallelOptions</span> { MaxDegreeOfParallelism = 2 },
+    StepA, StepB, StepC, StepD);</code></pre>
+    <ul>
+      <li class="step">Ye <b>task parallelism</b> hai: alag-alag kaam, alag data. <code>Parallel.For</code> <b>data parallelism</b> hai: same kaam, data ke alag hisse.</li>
+      <li class="step">Order guarantee nahi, aur ek action fail hua to baaki chalte rahenge; end mein saare exceptions <code>AggregateException</code> mein aate hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Parallel.ForEachAsync (.NET 6+): async I/O with limits</h2>
+    <p class="step">Problem: 1000 URLs download karne hain. <code>Task.WhenAll</code> se 1000 requests ek saath (server rate-limit/socket exhaustion). Sequential se bahut slow. Chahiye: <b>"ek waqt pe max 10"</b>. Yahi <code>Parallel.ForEachAsync</code> karta hai.</p>
+<pre class="step"><code><span class="kw">var</span> options = <span class="kw">new</span> <span class="ty">ParallelOptions</span>
+{
+    MaxDegreeOfParallelism = 10,          <span class="cm">// ek waqt pe max 10 downloads</span>
+    CancellationToken = ct
+};
+
+<span class="kw">await</span> <span class="ty">Parallel</span>.ForEachAsync(urls, options, <span class="kw">async</span> (url, token) =&gt;
+{
+    <span class="kw">var</span> bytes = <span class="kw">await</span> http.GetByteArrayAsync(url, token);   <span class="cm">// thread block nahi hota</span>
+    <span class="kw">await</span> <span class="ty">File</span>.WriteAllBytesAsync(PathFor(url), bytes, token);
+});
+<span class="cm">// Ye awaitable hai: calling thread free rehta hai ✅</span></code></pre>
+    <ul>
+      <li class="step">Body ka type <code>Func&lt;T, CancellationToken, ValueTask&gt;</code> hai, isliye <code>async</code> lambda yahan <b>sahi</b> hai (async void nahi banta).</li>
+      <li class="step">Default <code>MaxDegreeOfParallelism</code> yahan <code>Environment.ProcessorCount</code> hai (Parallel.For ke unlimited ke ulat). I/O ke liye aksar isse zyada rakhna theek hai, downstream ki capacity dekh ke.</li>
+      <li class="step"><code>IAsyncEnumerable&lt;T&gt;</code> source bhi support karta hai, aur .NET 8 se <code>Parallel.ForAsync</code> (integer range) bhi aaya.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Option</th><th>Concurrency limit</th><th>Async-friendly</th><th>Kab</th></tr>
+        <tr><td><code>Task.WhenAll(items.Select(...))</code></td><td>Nahi (sab ek saath)</td><td>Haan</td><td>Kam items (10-50)</td></tr>
+        <tr><td><code>SemaphoreSlim</code> + WhenAll</td><td>Haan (manual)</td><td>Haan</td><td>Purana .NET, custom control</td></tr>
+        <tr><td><code>Parallel.ForEachAsync</code></td><td>Haan (built-in)</td><td>Haan</td><td>.NET 6+, sabse simple</td></tr>
+        <tr><td><code>Parallel.ForEach</code> + async lambda</td><td>-</td><td>❌ async void bug</td><td>Kabhi nahi</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ PLINQ: AsParallel()</h2>
+    <p class="step">PLINQ = Parallel LINQ. Normal LINQ query ke aage <code>.AsParallel()</code> lagao, aur operators cores pe baant ke chalenge. Sirf <b>LINQ to Objects</b> (in-memory) ke liye; EF Core query pe iska koi matlab nahi.</p>
+<pre class="step"><code><span class="kw">var</span> primes = numbers
+    .AsParallel()                                 <span class="cm">// yahan se parallel</span>
+    .WithDegreeOfParallelism(4)                  <span class="cm">// max 4 cores</span>
+    .WithCancellation(ct)
+    .Where(IsPrime)                               <span class="cm">// CPU-heavy predicate ✅</span>
+    .Select(n =&gt; n * n)
+    .ToList();                                    <span class="cm">// order GUARANTEED NAHI</span>
+
+<span class="cm">// Order chahiye? AsOrdered (thoda extra cost)</span>
+<span class="kw">var</span> ordered = numbers.AsParallel().AsOrdered()
+                     .Where(IsPrime).Take(10).ToList();
+
+<span class="cm">// Result ko ek jagah merge karne ki zaroorat nahi? ForAll (no merge step)</span>
+numbers.AsParallel().Where(IsPrime).ForAll(p =&gt; bag.Add(p));  <span class="cm">// bag = ConcurrentBag</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Method</th><th>Kaam</th></tr>
+        <tr><td><code>AsParallel()</code></td><td>Query ko <code>ParallelQuery&lt;T&gt;</code> banata hai</td></tr>
+        <tr><td><code>WithDegreeOfParallelism(n)</code></td><td>Max n cores (1 se 512)</td></tr>
+        <tr><td><code>AsOrdered()</code> / <code>AsUnordered()</code></td><td>Source order preserve karo / chhod do</td></tr>
+        <tr><td><code>WithCancellation(ct)</code></td><td>Cancel hone pe <code>OperationCanceledException</code></td></tr>
+        <tr><td><code>WithMergeOptions(...)</code></td><td><code>NotBuffered</code> (jaldi first result), <code>AutoBuffered</code> (default), <code>FullyBuffered</code> (sab ek saath, best throughput)</td></tr>
+        <tr><td><code>WithExecutionMode(ForceParallelism)</code></td><td>PLINQ ko sequential fallback karne se roko</td></tr>
+        <tr><td><code>ForAll(action)</code></td><td>Har thread pe seedha action, merge step skip</td></tr>
+        <tr><td><code>AsSequential()</code></td><td>Yahan se aage normal LINQ</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🐢 PLINQ kab slower hota hai?</h3>
+    <ul>
+      <li class="step"><b>Body bahut halka</b> (<code>x =&gt; x * 2</code>): partitioning + merging ka cost kaam se zyada.</li>
+      <li class="step"><b>Chhota data</b> (100 items): threads jagane ka overhead hi zyada.</li>
+      <li class="step"><b>AsOrdered + Take/Skip/OrderBy</b>: order maintain karne ke liye buffering aur coordination.</li>
+      <li class="step"><b>Shared state / lock</b> andar: sab threads ek lock pe line mein.</li>
+      <li class="step">PLINQ khud bhi kuch queries ko sequential chala deta hai agar use lage parallel se fayda nahi. <code>ForceParallelism</code> tabhi lagao jab measure kar liya ho.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ Amdahl's law: kitna speedup max milega?</h2>
+    <p class="step">Har program ka kuch hissa <b>serial</b> hota hai (file read, final merge, lock wala code). Woh hissa kitne bhi cores lagao, utna hi time lega. Amdahl's law:</p>
+    <div class="box tip step"><b class="lbl">📐 Formula</b><code>Speedup(N) = 1 / ( s + (1 - s) / N )</code><br>s = serial fraction (0 to 1), N = cores. Jab N → ∞, max speedup = <b>1 / s</b>. Matlab 10% serial hai to <b>10x se zyada kabhi nahi</b>, chahe 1000 cores lagao.</div>
+    <div class="demo step" data-onshow="playAmdahl">
+      <span class="tag">CALCULATOR · serial fraction vs cores</span>
+      <div class="amd-ctrl">
+        <label>Serial %: <b id="amdSv">10</b>%<br><input type="range" id="amdS" min="0" max="60" value="10" oninput="playAmdahl()"></label>
+        <label>Cores: <b id="amdNv">8</b><br><input type="range" id="amdN" min="1" max="64" value="8" oninput="playAmdahl()"></label>
+      </div>
+      <div class="big-num" id="amdOut">-</div>
+      <div class="chart" id="amdChart"></div>
+      <div class="xlab" id="amdX"></div>
+      <div class="center"><button onclick="playAmdahl()">▶ Bars phir se banao</button></div>
+      <div class="log" id="amdLog">// Slider hilao: serial % badhao aur dekho curve kaise flat hota hai</div>
+    </div>
+    <ul>
+      <li class="step">Serial 10%, 8 cores → ~4.7x. 64 cores → ~8.8x. Cores 8 guna kiye, speedup 2x bhi nahi badha: <b>diminishing returns</b>.</li>
+      <li class="step">Isliye optimization ka pehla kadam: <b>serial hissa chhota karo</b> (lock hatao, local aggregation, I/O ko overlap karo). Cores badhana baad mein.</li>
+      <li class="step"><b>Gustafson's law</b> (counterpoint): cores badhne pe hum aksar <b>problem size</b> bhi badha dete hain (zyada images, bada data), to parallel hissa badhta hai aur effective speedup better dikhta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ Overhead: kab parallel MAT karo</h2>
+    <ul>
+      <li class="step">🐜 <b>Chhota kaam</b>: 1000 items × 50 nanosecond = 50 microsecond total. Threads coordinate karne ka cost isse zyada. Sequential jeetega.</li>
+      <li class="step">🌐 <b>I/O-bound kaam</b>: <code>Parallel.ForEach</code> mein <code>http.GetAsync(...).Result</code> = har thread blocked bas wait kar raha hai, ThreadPool starvation. Yahan <code>async</code> + <code>Task.WhenAll</code> / <code>ForEachAsync</code>.</li>
+      <li class="step">🔒 <b>Shared state contention</b>: har iteration ek hi lock/dictionary pe → threads line mein, speedup 1x se bhi kam (contention + context switch).</li>
+      <li class="step">🌍 <b>ASP.NET Core request ke andar</b>: server already har request ke liye ThreadPool thread use karta hai. Ek request ne <code>Parallel.For</code> se 8 threads le liye, to 100 concurrent requests = 800 threads ki demand. Throughput girta hai, latency spike. Generally avoid karo.</li>
+      <li class="step">🧵 <b>Thread-affine cheezein</b>: UI controls, <code>DbContext</code> (thread-safe nahi), <code>HttpContext</code>. Parallel loop ke andar mat chhuo.</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Chai stall</b>Ek cup chai ke liye 4 log bulaoge (ek paani, ek patti, ek doodh, ek cheeni) to aapas mein baat karne mein hi time chala jaayega. 200 cup ka order ho tab 4 log ka fayda hai.</div>
+    <div class="box warn step"><b class="lbl">⚠️ ASP.NET Core rule of thumb</b>Web request mein CPU-heavy kaam hai? Ya to sequential karo (server pe already bahut saari requests parallel chal rahi hain = natural parallelism), ya kaam ko <b>background worker</b> (<code>BackgroundService</code> + queue/Channel) ko de do aur client ko 202 Accepted + job id lautao.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣4️⃣ Thread-safety in parallel loops</h2>
+    <p class="step"><code>counter++</code> ek atomic operation nahi hai. Ye teen steps hain: <b>read → add 1 → write</b>. Do threads ne ek saath 5 padha, dono ne 6 likha: ek increment <b>gum</b> (lost update).</p>
+    <div class="demo step" data-onshow="playRace">
+      <span class="tag">ANIMATION · race condition vs Interlocked</span>
+      <div class="thr" id="raceThreads"></div>
+      <div class="race">
+        <div class="rbox bad"><h4>❌ count++ (unsafe)</h4><b id="raceBad">0</b><small>expected 20</small></div>
+        <div class="rbox good"><h4>✅ Interlocked.Increment</h4><b id="raceGood">0</b><small>expected 20</small></div>
+      </div>
+      <div class="center"><button onclick="playRace()">▶ Race phir se chalao</button></div>
+      <div class="log" id="raceLog">// 4 threads, har ek 5 increments...</div>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Race: result 1,000,000 se kam aur har run alag</span>
+<span class="kw">int</span> count = 0;
+<span class="ty">Parallel</span>.For(0, 1_000_000, i =&gt; count++);
+
+<span class="cm">// ✅ Fix 1: Interlocked (atomic hardware instruction)</span>
+<span class="ty">Parallel</span>.For(0, 1_000_000, i =&gt; <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> count));
+
+<span class="cm">// ✅✅ Fix 2 (fastest): local aggregation (localInit/localFinally), ya PLINQ</span>
+<span class="kw">int</span> evens = data.AsParallel().Count(x =&gt; x % 2 == 0);
+
+<span class="cm">// ❌ List&lt;T&gt;.Add thread-safe NAHI: items gum, null, ya IndexOutOfRangeException</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();
+<span class="ty">Parallel</span>.For(0, 10_000, i =&gt; list.Add(i));
+
+<span class="cm">// ✅ Fix: ConcurrentBag / ConcurrentQueue, ya lock, ya PLINQ ToList</span>
+<span class="kw">var</span> bag = <span class="kw">new</span> <span class="ty">ConcurrentBag</span>&lt;<span class="kw">int</span>&gt;();
+<span class="ty">Parallel</span>.For(0, 10_000, i =&gt; bag.Add(i));
+<span class="kw">var</span> list2 = <span class="ty">Enumerable</span>.Range(0, 10_000).AsParallel().Select(Transform).ToList();
+<span class="kw">var</span> arr = <span class="kw">new int</span>[10_000];
+<span class="ty">Parallel</span>.For(0, arr.Length, i =&gt; arr[i] = Transform(i));   <span class="cm">// pre-sized array: har index alag ✅</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Need</th><th>Best choice</th></tr>
+        <tr><td>Counter / sum</td><td><code>Interlocked</code> ya local aggregation</td></tr>
+        <tr><td>Results collect (order nahi chahiye)</td><td><code>ConcurrentBag&lt;T&gt;</code> / <code>ConcurrentQueue&lt;T&gt;</code></td></tr>
+        <tr><td>Results collect (index wise)</td><td>Pre-sized array, <code>results[i] = ...</code></td></tr>
+        <tr><td>Key-value cache</td><td><code>ConcurrentDictionary&lt;K,V&gt;</code></td></tr>
+        <tr><td>Complex multi-field update</td><td><code>lock</code> (chhota critical section)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣5️⃣ Exceptions: AggregateException</h2>
+    <p class="step">Parallel loop mein kai iterations ek saath fail ho sakte hain. TPL saare exceptions collect karke ek <code>AggregateException</code> mein throw karta hai (loop naye iterations start karna band kar deta hai).</p>
+<pre class="step"><code><span class="kw">try</span>
+{
+    <span class="ty">Parallel</span>.ForEach(files, f =&gt; ParseCsv(f));
+}
+<span class="kw">catch</span> (<span class="ty">AggregateException</span> ae)
+{
+    <span class="kw">foreach</span> (<span class="kw">var</span> ex <span class="kw">in</span> ae.Flatten().InnerExceptions)
+        logger.LogError(ex, <span class="st">"File parse fail"</span>);
+
+    <span class="cm">// Ya selective handle: jo handle hua uske liye true, baaki re-throw</span>
+    <span class="cm">// ae.Handle(ex =&gt; ex is FormatException);</span>
+}
+
+<span class="cm">// Ek file fail hone se baaki rukein nahi? Iteration ke ANDAR try/catch</span>
+<span class="kw">var</span> errors = <span class="kw">new</span> <span class="ty">ConcurrentQueue</span>&lt;(<span class="kw">string</span> File, <span class="ty">Exception</span> Ex)&gt;();
+<span class="ty">Parallel</span>.ForEach(files, f =&gt;
+{
+    <span class="kw">try</span> { ParseCsv(f); }
+    <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { errors.Enqueue((f, ex)); }
+});</code></pre>
+    <ul>
+      <li class="step"><code>Parallel.For/ForEach/Invoke</code> aur PLINQ (<code>ToList</code>, <code>ForAll</code>): <code>AggregateException</code>.</li>
+      <li class="step"><code>await Parallel.ForEachAsync</code>: <code>await</code> pehla exception unwrap karke throw karta hai (baaki <code>task.Exception</code> mein).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣6️⃣ 🏭 Real example: Thumbnail + CSV report background worker</h2>
+    <p class="step">Scenario: user ne 500 product images upload kiye. API turant <b>202 Accepted</b> deta hai, job Channel mein daal deta hai. <code>BackgroundService</code> job uthata hai aur thumbnails <b>controlled parallelism</b> ke saath banata hai.</p>
+<pre class="step"><code><span class="cm">// Program.cs</span>
+<span class="kw">var</span> jobs = <span class="ty">Channel</span>.CreateBounded&lt;<span class="ty">ThumbnailJob</span>&gt;(<span class="kw">new</span> <span class="ty">BoundedChannelOptions</span>(100)
+{
+    FullMode = <span class="ty">BoundedChannelFullMode</span>.Wait            <span class="cm">// queue full? producer wait kare</span>
+});
+builder.Services.AddSingleton(jobs);
+builder.Services.AddHostedService&lt;<span class="ty">ThumbnailWorker</span>&gt;();
+
+app.MapPost(<span class="st">"/products/{id}/images/process"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">Channel</span>&lt;<span class="ty">ThumbnailJob</span>&gt; ch, <span class="ty">CancellationToken</span> ct) =&gt;
+{
+    <span class="kw">var</span> job = <span class="kw">new</span> <span class="ty">ThumbnailJob</span>(<span class="ty">Guid</span>.NewGuid(), id);
+    <span class="kw">await</span> ch.Writer.WriteAsync(job, ct);
+    <span class="kw">return</span> <span class="ty">Results</span>.Accepted(<span class="st">$"/jobs/{job.Id}"</span>);     <span class="cm">// request thread turant free</span>
+});</code></pre>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ThumbnailWorker</span>(<span class="ty">Channel</span>&lt;<span class="ty">ThumbnailJob</span>&gt; jobs, <span class="ty">IImageStore</span> store,
+                                    <span class="ty">ILogger</span>&lt;<span class="ty">ThumbnailWorker</span>&gt; log) : <span class="ty">BackgroundService</span>
+{
+    <span class="kw">protected override async</span> <span class="ty">Task</span> ExecuteAsync(<span class="ty">CancellationToken</span> stoppingToken)
+    {
+        <span class="kw">await foreach</span> (<span class="kw">var</span> job <span class="kw">in</span> jobs.Reader.ReadAllAsync(stoppingToken))
+        {
+            <span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew();
+            <span class="kw">var</span> paths = <span class="kw">await</span> store.ListOriginalsAsync(job.ProductId, stoppingToken);
+
+            <span class="kw">var</span> opts = <span class="kw">new</span> <span class="ty">ParallelOptions</span>
+            {
+                MaxDegreeOfParallelism = <span class="ty">Math</span>.Max(1, <span class="ty">Environment</span>.ProcessorCount - 1), <span class="cm">// 1 core API ke liye</span>
+                CancellationToken = stoppingToken
+            };
+            <span class="kw">await</span> <span class="ty">Parallel</span>.ForEachAsync(paths, opts, <span class="kw">async</span> (path, ct) =&gt;
+            {
+                <span class="kw">await using var</span> input = <span class="kw">await</span> store.OpenReadAsync(path, ct);  <span class="cm">// I/O: async</span>
+                <span class="kw">using var</span> thumb = ResizeTo(input, 200, 200);                  <span class="cm">// CPU: resize</span>
+                <span class="kw">await</span> store.SaveThumbAsync(path, thumb, ct);                  <span class="cm">// I/O: async</span>
+            });
+            log.LogInformation(<span class="st">"Job {Id}: {Count} thumbnails in {Ms} ms"</span>, job.Id, paths.Count, sw.ElapsedMilliseconds);
+        }
+    }
+}</code></pre>
+<pre class="step"><code><span class="cm">// Monthly CSV report: 50 lakh rows, har region ka summary. Pure CPU after load.</span>
+<span class="kw">var</span> summary = rows
+    .AsParallel()
+    .WithDegreeOfParallelism(<span class="ty">Environment</span>.ProcessorCount - 1)
+    .GroupBy(r =&gt; r.Region)
+    .Select(g =&gt; <span class="kw">new</span> <span class="ty">RegionSummary</span>(g.Key, g.Sum(r =&gt; r.Amount), g.Count()))
+    .OrderBy(s =&gt; s.Region)        <span class="cm">// final order explicitly</span>
+    .ToList();
+<span class="kw">await</span> csvWriter.WriteRecordsAsync(summary, ct);   <span class="cm">// write ek hi thread se (file ek hai)</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Design points jo interview mein bolne hain</b>(1) Request thread pe heavy kaam nahi, queue + worker. (2) Bounded channel = backpressure, memory explode nahi hoti. (3) DOP = cores - 1, taaki API responsive rahe. (4) I/O async, CPU part parallel. (5) Stopwatch + structured logging se har job ka time measure. (6) Bahut bade scale pe ye worker alag service/Azure Function/Container App mein shift ho sakta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Data parallelism vs Task parallelism</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Data parallelism</th><th>Task parallelism</th></tr>
+        <tr><td>Kya baanta</td><td>Data (same operation, alag hisse)</td><td>Kaam (alag operations)</td></tr>
+        <tr><td>Example</td><td>10,000 images resize</td><td>Index build + sitemap + emails ek saath</td></tr>
+        <tr><td>.NET API</td><td><code>Parallel.For/ForEach</code>, PLINQ, SIMD</td><td><code>Parallel.Invoke</code>, <code>Task.Run</code> + <code>WhenAll</code>, Dataflow</td></tr>
+        <tr><td>Scale</td><td>Data badhega to parallelism badhega</td><td>Kaam ki ginti pe limited (3 kaam = max 3x)</td></tr>
+      </table>
+    </div>
+    <p class="step">Aksar dono mix hote hain: pipeline ki har stage alag kaam (task parallelism), aur har stage ke andar kai items ek saath (data parallelism). Yahi TPL Dataflow ka model hai.</p>
+    <p class="step">Andar se: TPL ke worker ThreadPool threads hain. Har worker ki apni <b>local work-stealing queue</b> hoti hai; jo khaali ho jaaye wo dusre ki queue ke end se kaam "chura" leta hai. Isse uneven work (kuch images bade, kuch chhote) mein bhi cores busy rehte hain.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: False sharing (cache line ka chakkar)</h2>
+    <p class="step">CPU memory ko <b>cache lines</b> (aam taur pe 64 bytes) mein cache karta hai. Agar thread A <code>counts[0]</code> likhe aur thread B <code>counts[1]</code>, dono <b>same cache line</b> mein hain. Har write pe dusre core ki cache line invalidate hoti hai: dono alag variable likh rahe hain, phir bhi ek dusre ko slow kar rahe hain. Isko <b>false sharing</b> kehte hain.</p>
+<pre class="step"><code><span class="cm">// ❌ Har worker apna slot, par slots ek hi 64-byte line mein (int = 4 bytes)</span>
+<span class="kw">var</span> perThread = <span class="kw">new long</span>[<span class="ty">Environment</span>.ProcessorCount];
+<span class="ty">Parallel</span>.For(0, workers, w =&gt; { <span class="kw">for</span> (...) perThread[w]++; });  <span class="cm">// correct, par slow</span>
+
+<span class="cm">// ✅ Fix 1: local variable mein jodo, end mein ek baar likho</span>
+<span class="ty">Parallel</span>.For(0, workers, w =&gt; { <span class="kw">long</span> local = 0; <span class="kw">for</span> (...) local++; perThread[w] = local; });
+
+<span class="cm">// ✅ Fix 2: padding (har slot alag cache line pe), rare cases mein</span>
+[<span class="ty">StructLayout</span>(<span class="ty">LayoutKind</span>.Explicit, Size = 64)]
+<span class="kw">struct</span> <span class="ty">PaddedLong</span> { [<span class="ty">FieldOffset</span>(0)] <span class="kw">public long</span> Value; }</code></pre>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ek register, do clerk</b>Do clerk alag-alag page ki alag line likh rahe hain, par register ek hi hai. Har baar ek likhta hai to register uske paas, dusre ko wapas lena padta hai. Alag register (alag cache line) do, dono fast.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: TPL Dataflow (pipelines with backpressure)</h2>
+    <p class="step">Jab kaam <b>stages</b> mein ho (download → resize → upload), aur har stage ki speed alag ho, tab <code>System.Threading.Tasks.Dataflow</code> kaam aata hai. Har stage ek <b>block</b> hai, blocks ko <code>LinkTo</code> se jodte ho. (Modern .NET ke shared framework mein shamil hai; .NET Framework pe NuGet package.)</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Block</th><th>Kaam</th></tr>
+        <tr><td><code>BufferBlock&lt;T&gt;</code></td><td>Sirf queue (FIFO), producer-consumer ke beech</td></tr>
+        <tr><td><code>TransformBlock&lt;TIn,TOut&gt;</code></td><td>Input lo, transform karo, output aage bhejo (order preserve by default)</td></tr>
+        <tr><td><code>TransformManyBlock&lt;TIn,TOut&gt;</code></td><td>Ek input se kai outputs</td></tr>
+        <tr><td><code>ActionBlock&lt;T&gt;</code></td><td>Last stage: bas kaam karo (save, send)</td></tr>
+        <tr><td><code>BatchBlock&lt;T&gt;</code></td><td>N items ka batch banao (bulk insert)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">var</span> cpu = <span class="kw">new</span> <span class="ty">ExecutionDataflowBlockOptions</span>
+{
+    MaxDegreeOfParallelism = <span class="ty">Environment</span>.ProcessorCount,
+    BoundedCapacity = 20                        <span class="cm">// queue max 20, warna producer wait (backpressure)</span>
+};
+<span class="kw">var</span> io = <span class="kw">new</span> <span class="ty">ExecutionDataflowBlockOptions</span> { MaxDegreeOfParallelism = 8, BoundedCapacity = 20 };
+
+<span class="kw">var</span> download = <span class="kw">new</span> <span class="ty">TransformBlock</span>&lt;<span class="kw">string</span>, <span class="kw">byte</span>[]&gt;(url =&gt; http.GetByteArrayAsync(url), io);
+<span class="kw">var</span> resize   = <span class="kw">new</span> <span class="ty">TransformBlock</span>&lt;<span class="kw">byte</span>[], <span class="kw">byte</span>[]&gt;(img =&gt; MakeThumbnail(img), cpu);
+<span class="kw">var</span> upload   = <span class="kw">new</span> <span class="ty">ActionBlock</span>&lt;<span class="kw">byte</span>[]&gt;(thumb =&gt; blob.UploadAsync(thumb), io);
+
+<span class="kw">var</span> link = <span class="kw">new</span> <span class="ty">DataflowLinkOptions</span> { PropagateCompletion = <span class="kw">true</span> };
+download.LinkTo(resize, link);
+resize.LinkTo(upload, link);
+
+<span class="kw">foreach</span> (<span class="kw">var</span> url <span class="kw">in</span> urls)
+    <span class="kw">await</span> download.SendAsync(url);      <span class="cm">// full ho to yahan async wait (Post false deta)</span>
+download.Complete();                       <span class="cm">// "aur input nahi aayega"</span>
+<span class="kw">await</span> upload.Completion;                   <span class="cm">// poori pipeline khatam</span></code></pre>
+    <div class="demo step" data-onshow="playPipeline">
+      <span class="tag">ANIMATION · pipeline + BoundedCapacity = 2</span>
+      <div class="pipe">
+        <div class="blk" id="pbSrc"><h4>📥 Producer</h4><div id="pSrc"></div></div>
+        <div class="blk" id="pbBuf"><h4>BufferBlock (cap 2)</h4><div id="pBuf"></div></div>
+        <div class="blk" id="pbTr"><h4>TransformBlock resize (slow)</h4><div id="pTr"></div></div>
+        <div class="blk" id="pbAct"><h4>ActionBlock save</h4><div id="pAct"></div></div>
+      </div>
+      <div class="center"><button onclick="playPipeline()">▶ Pipeline phir se chalao</button></div>
+      <div class="log" id="pipeLog">// Producer fast hai, resize slow. Dekho backpressure...</div>
+    </div>
+    <ul>
+      <li class="step">Producer fast hai, resize slow. <code>BoundedCapacity</code> na ho to buffer mein hazaron images RAM mein jama ho jaayengi. Bounded hone pe producer ko <b>rukna padta hai</b> (red border) = backpressure.</li>
+      <li class="step"><code>PropagateCompletion = true</code> bhoolna classic bug hai: pipeline kabhi "complete" nahi hoti, <code>await Completion</code> hamesha hang.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: System.Threading.Channels (simple producer-consumer)</h2>
+    <p class="step">Agar sirf ek queue chahiye jisme kuch producers likhein aur kuch consumers padhein, to Dataflow bhaari hai. <b>Channels</b> lightweight, fast, async-first hain (.NET Core 3.0+ mein built-in).</p>
+<pre class="step"><code><span class="kw">var</span> ch = <span class="ty">Channel</span>.CreateBounded&lt;<span class="ty">Order</span>&gt;(<span class="kw">new</span> <span class="ty">BoundedChannelOptions</span>(500)
+{
+    FullMode = <span class="ty">BoundedChannelFullMode</span>.Wait,    <span class="cm">// ya DropOldest / DropNewest / DropWrite</span>
+    SingleReader = <span class="kw">false</span>, SingleWriter = <span class="kw">true</span>
+});
+
+<span class="cm">// Producer</span>
+<span class="kw">var</span> producer = <span class="ty">Task</span>.Run(<span class="kw">async</span> () =&gt;
+{
+    <span class="kw">await foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> ReadOrdersFromFileAsync()) <span class="kw">await</span> ch.Writer.WriteAsync(o);
+    ch.Writer.Complete();
+});
+
+<span class="cm">// 4 consumers (fixed parallelism)</span>
+<span class="kw">var</span> consumers = <span class="ty">Enumerable</span>.Range(0, 4).Select(_ =&gt; <span class="ty">Task</span>.Run(<span class="kw">async</span> () =&gt;
+{
+    <span class="kw">await foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> ch.Reader.ReadAllAsync()) Process(o);
+})).ToArray();
+
+<span class="kw">await</span> <span class="ty">Task</span>.WhenAll(consumers.Append(producer));</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Channels</th><th>TPL Dataflow</th><th>BlockingCollection</th></tr>
+        <tr><td>Async</td><td>Haan (native)</td><td>Haan</td><td>Nahi (blocking)</td></tr>
+        <tr><td>Multi-stage pipeline</td><td>Manually jodo</td><td>Built-in (LinkTo)</td><td>Manual</td></tr>
+        <tr><td>Per-stage DOP</td><td>Consumers ki ginti se</td><td><code>MaxDegreeOfParallelism</code></td><td>Manual</td></tr>
+        <tr><td>Weight</td><td>Sabse halka, fastest</td><td>Feature-rich, bhaari</td><td>Legacy</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: SIMD aur Vector&lt;T&gt; (ek core ke andar parallelism)</h2>
+    <p class="step">Multi-core = kai cores. <b>SIMD</b> (Single Instruction Multiple Data) = <b>ek hi instruction</b> ek saath kai numbers pe (AVX2: 256-bit = 8 ints ek saath). Dono ko combine bhi kar sakte ho.</p>
+<pre class="step"><code><span class="kw">using</span> System.Numerics;
+
+<span class="kw">static int</span> SumSimd(<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">int</span>&gt; data)
+{
+    <span class="kw">var</span> acc = <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;.Zero;
+    <span class="kw">int</span> w = <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;.Count, i = 0;           <span class="cm">// AVX2 machine pe 8</span>
+    <span class="kw">for</span> (; i &lt;= data.Length - w; i += w)
+        acc += <span class="kw">new</span> <span class="ty">Vector</span>&lt;<span class="kw">int</span>&gt;(data.Slice(i, w));   <span class="cm">// 8 adds ek instruction mein</span>
+    <span class="kw">int</span> sum = <span class="ty">Vector</span>.Sum(acc);                       <span class="cm">// .NET 6+</span>
+    <span class="kw">for</span> (; i &lt; data.Length; i++) sum += data[i];       <span class="cm">// bacha hua tail</span>
+    <span class="kw">return</span> sum;
+}
+<span class="cm">// Check: Vector.IsHardwareAccelerated</span></code></pre>
+    <ul>
+      <li class="step">.NET 7/8 mein <code>Vector128/256/512&lt;T&gt;</code> (fixed width, AVX-512 support .NET 8) aur <code>TensorPrimitives</code> (System.Numerics.Tensors package) aaye.</li>
+      <li class="step">Achhi baat: BCL khud SIMD use karta hai: <code>Span.IndexOf</code>, <code>SequenceEqual</code>, LINQ <code>Sum/Min/Max</code> (int/long arrays pe, .NET 8 mein vectorized). Pehle built-in use karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Speedup measure karna (Stopwatch → BenchmarkDotNet)</h2>
+<pre class="step"><code><span class="cm">// Quick check (warm-up ke saath, Release build mein!)</span>
+Work(); WorkParallel();                       <span class="cm">// JIT warm-up</span>
+<span class="kw">var</span> sw = <span class="ty">Stopwatch</span>.StartNew(); Work();         <span class="kw">var</span> seq = sw.Elapsed;
+sw.Restart();                  WorkParallel(); <span class="kw">var</span> par = sw.Elapsed;
+<span class="ty">Console</span>.WriteLine(<span class="st">$"Speedup: {seq / par:F2}x on {Environment.ProcessorCount} cores"</span>);</code></pre>
+<pre class="step"><code><span class="cm">// Proper: BenchmarkDotNet (dotnet add package BenchmarkDotNet)</span>
+[<span class="ty">MemoryDiagnoser</span>]
+<span class="kw">public class</span> <span class="ty">PrimeBench</span>
+{
+    [<span class="ty">Params</span>(1_000, 1_000_000)] <span class="kw">public int</span> N;
+
+    [<span class="ty">Benchmark</span>(Baseline = <span class="kw">true</span>)]
+    <span class="kw">public int</span> Sequential() =&gt; <span class="ty">Enumerable</span>.Range(2, N).Count(IsPrime);
+
+    [<span class="ty">Benchmark</span>]
+    <span class="kw">public int</span> Plinq() =&gt; <span class="ty">Enumerable</span>.Range(2, N).AsParallel().Count(IsPrime);
+}
+<span class="cm">// BenchmarkRunner.Run&lt;PrimeBench&gt;();  → N=1000 pe PLINQ aksar SLOWER, 10 lakh pe kai guna fast</span></code></pre>
+    <ul>
+      <li class="step">Sirf time nahi, <b>CPU usage aur allocations</b> bhi dekho. 8x CPU jalaa ke 1.5x speedup = bura deal, especially shared server pe.</li>
+      <li class="step">Production mein: <code>dotnet-counters monitor</code> (ThreadPool thread count, queue length, CPU), <code>dotnet-trace</code> + PerfView/Visual Studio Concurrency Visualizer.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ <code>Parallel.ForEach(items, async x =&gt; await ...)</code>: lambda <b>async void</b> ban jaata hai. Loop turant "khatam", exceptions process crash karte hain. ✅ <code>Parallel.ForEachAsync</code>.</li>
+      <li class="step">❌ Shared <code>counter++</code>, <code>total += x</code>, <code>list.Add</code> bina sync ke. ✅ <code>Interlocked</code>, local aggregation, concurrent collections, PLINQ.</li>
+      <li class="step">❌ I/O-bound kaam ke liye <code>Parallel.For</code> + <code>.Result</code>. ✅ async + <code>Task.WhenAll</code>/<code>ForEachAsync</code>.</li>
+      <li class="step">❌ ASP.NET Core controller mein <code>Parallel.For</code>. ✅ Sequential ya background worker.</li>
+      <li class="step">❌ Har jagah <code>.AsParallel()</code> chipkana "fast ho jaayega" soch ke. ✅ Pehle measure, sirf bade CPU-heavy data pe.</li>
+      <li class="step">❌ Parallel loop ke andar <code>DbContext</code> share karna (thread-safe nahi). ✅ Har iteration ke liye alag scope/context, ya <code>IDbContextFactory</code>.</li>
+      <li class="step">❌ PLINQ result ka order assume karna. ✅ <code>AsOrdered()</code> ya end mein <code>OrderBy</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: shared counter</span>
+<span class="kw">int</span> count = 0;
+<span class="ty">Parallel</span>.For(0, 100_000, i =&gt; count++);
+<span class="ty">Console</span>.WriteLine(count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Unpredictable, aksar 100000 se kam</b> (jaise 61432), har run alag. <code>count++</code> = read, add, write: do threads same value padh ke same likhte hain = lost updates. Multi-core machine pe almost hamesha kam aayega. Fix: <code>Interlocked.Increment(ref count)</code> ya local aggregation.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: List.Add in parallel</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();
+<span class="ty">Parallel</span>.ForEach(<span class="ty">Enumerable</span>.Range(0, 10_000), i =&gt; list.Add(i));
+<span class="ty">Console</span>.WriteLine(list.Count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Teen mein se kuch bhi</b>: (a) 10000 se kam count, (b) list mein <code>0</code> duplicate/default values jahan do threads ne same slot likha, (c) <code>IndexOutOfRangeException</code> / <code>ArgumentException</code> jab internal array resize ke beech dusra thread likhe (AggregateException mein wrapped). <code>List&lt;T&gt;</code> thread-safe nahi. Fix: <code>ConcurrentBag</code>, <code>lock</code>, ya <code>Enumerable.Range(...).AsParallel().ToList()</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: Break vs Stop</span>
+<span class="kw">var</span> r1 = <span class="ty">Parallel</span>.For(0, 1000, (i, s) =&gt; { <span class="kw">if</span> (i == 500) s.Break(); });
+<span class="kw">var</span> r2 = <span class="ty">Parallel</span>.For(0, 1000, (i, s) =&gt; { <span class="kw">if</span> (i == 500) s.Stop(); });
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{r1.IsCompleted} {r1.LowestBreakIteration}"</span>);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{r2.IsCompleted} {r2.LowestBreakIteration?.ToString() ?? "null"}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>False 500</b> aur <b>False null</b>. Break: 0..499 sab guaranteed chale, LowestBreakIteration = 500 (sirf ek hi jagah Break hua). Stop: koi break index nahi, isliye null; aur 500 se chhote kuch index shayad kabhi chale hi nahi. (500 ke upar wale kuch iterations dono case mein chal chuke ho sakte hain.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: PLINQ order</span>
+<span class="kw">var</span> r = <span class="ty">Enumerable</span>.Range(1, 10).AsParallel().Select(x =&gt; x * 10).ToList();
+<span class="ty">Console</span>.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, r));
+<span class="kw">var</span> o = <span class="ty">Enumerable</span>.Range(1, 10).AsParallel().AsOrdered().Select(x =&gt; x * 10).ToList();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Pehla: <b>order guaranteed nahi</b>, jaise <code>10,20,60,70,30,40,80,90,50,100</code> (machine/run pe depend; chhote input pe kabhi sahi order bhi dikh sakta hai, us pe bharosa mat karo). Dusra (<code>AsOrdered</code>): hamesha <b>10,20,...,100</b>. Processing phir bhi parallel hota hai, sirf merge pe order restore hota hai.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: async lambda in Parallel.ForEach</span>
+<span class="kw">int</span> done = 0;
+<span class="ty">Parallel</span>.ForEach(<span class="ty">Enumerable</span>.Range(1, 5), <span class="kw">async</span> i =&gt;
+{
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(1000);
+    <span class="ty">Interlocked</span>.Increment(<span class="kw">ref</span> done);
+});
+<span class="ty">Console</span>.WriteLine(<span class="st">$"Done: {done}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Done: 0</b> (almost turant print). <code>Parallel.ForEach</code> ka body <code>Action&lt;T&gt;</code> hai, to async lambda <b>async void</b> ban gaya. Har iteration pehle <code>await</code> pe "return" ho gaya, loop khatam maan liya. Agar body mein exception hota to wo <code>AggregateException</code> mein nahi aata, seedha process crash. Fix: <code>await Parallel.ForEachAsync(..., async (i, ct) =&gt; ...)</code> → <b>Done: 5</b>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: exception count</span>
+<span class="kw">try</span>
+{
+    <span class="ty">Parallel</span>.Invoke(
+        () =&gt; <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"A"</span>),
+        () =&gt; <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"B"</span>));
+}
+<span class="kw">catch</span> (<span class="ty">InvalidOperationException</span>) { <span class="ty">Console</span>.WriteLine(<span class="st">"IOE"</span>); }
+<span class="kw">catch</span> (<span class="ty">AggregateException</span> ae) { <span class="ty">Console</span>.WriteLine(ae.InnerExceptions.Count); }</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>2</b>. <code>Parallel.Invoke</code> kabhi raw exception throw nahi karta, hamesha <code>AggregateException</code>. Dono actions chalte hain (ek fail hone se dusra cancel nahi hota), dono exceptions collect hote hain. <code>catch (InvalidOperationException)</code> kabhi match nahi karega.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Parallel.For kitne threads banata hai?</b> → Koi fixed number nahi. ThreadPool threads use karta hai, calling thread bhi kaam karta hai; <code>MaxDegreeOfParallelism</code> se upper limit lagti hai.</li>
+      <li class="step"><b>Q: Task.WhenAll aur Parallel.ForEachAsync mein fark?</b> → WhenAll sab ek saath start karta hai (no limit); ForEachAsync DOP limit ke saath streaming chalata hai.</li>
+      <li class="step"><b>Q: PLINQ EF Core query pe lagega?</b> → Nahi, PLINQ sirf in-memory. <code>AsParallel()</code> lagate hi data DB se memory mein aa jaayega; DB side parallelism database khud karta hai.</li>
+      <li class="step"><b>Q: localInit kitni baar chalta hai?</b> → Har worker task ke liye ek baar, har iteration ke liye nahi.</li>
+      <li class="step"><b>Q: Parallel loop mein cancel kaise?</b> → <code>ParallelOptions.CancellationToken</code>; naye iterations rukte hain, <code>OperationCanceledException</code> aata hai. Chalti iteration ke andar khud token check karo.</li>
+      <li class="step"><b>Q: Speedup linear kyun nahi mila?</b> → Amdahl (serial part), overhead, contention, memory bandwidth, false sharing, hyper-threading.</li>
+      <li class="step"><b>Q: ConcurrentBag hamesha best hai?</b> → Nahi. Bag har thread ki local list rakhta hai, same thread add+take karne pe best. Simple collect ke liye <code>ConcurrentQueue</code> ya pre-sized array bhi achhe; order chahiye to array.</li>
+      <li class="step"><b>Q: Parallel.For mein exception ke baad baaki iterations?</b> → Naye start nahi hote, chal rahe poore hote hain; sab exceptions <code>AggregateException</code> mein.</li>
+      <li class="step"><b>Q: Channels vs Dataflow?</b> → Simple queue/producer-consumer = Channels (halka, fast). Multi-stage pipeline with per-stage DOP, batching = Dataflow.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Parallelism, concurrency aur asynchrony mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek cook teen dishes baari-baari (concurrency), chaar cooks chaar dishes (parallelism), cook ne cooker on karke salad kaata (asynchrony).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Concurrency ka matlab hai ek time period mein kai kaam progress kar rahe hain, chahe ek hi core pe time-slicing se. Parallelism ek special case hai jisme kaam literally ek hi instant pe alag cores pe chalte hain, aur iska fayda CPU-bound kaam mein milta hai. Asynchrony ka matlab hai operation start karke wait ke dauraan thread ko block na karna, jo I/O-bound kaam ke liye perfect hai. .NET mein parallelism ke liye main <code>Parallel.For</code>/PLINQ use karta hoon aur asynchrony ke liye <code>async/await</code>. In dono ko mix up karna, jaise I/O ke liye Parallel.For, ek common mistake hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen definitions ke baad "kab kaunsa" zaroor bolo (CPU-bound → parallel, I/O-bound → async). Yahi interviewer sunna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Parallel.For / Parallel.ForEach kaise kaam karta hai andar se?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kaam ko chunks mein baanto, ThreadPool workers chunks uthate hain, jo jaldi free ho wo aur le leta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Parallel.For range ya collection ko partitions mein todta hai aur ThreadPool ke worker tasks un partitions ko process karte hain, calling thread bhi kaam mein participate karta hai. Har item ke liye task nahi banta, isliye overhead kam rehta hai. Load balancing hoti hai: jo worker free ho jaaye wo aur kaam le leta hai, aur ThreadPool ke work-stealing queues help karte hain. Ye call blocking hai, saare iterations khatam hone pe return karta hai aur <code>ParallelLoopResult</code> deta hai. <code>ParallelOptions</code> se main max degree of parallelism aur cancellation token control karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Partitioning", "work-stealing", "blocking", "ParallelOptions" ye 4 keywords ek jawab mein aa gaye to senior lagoge.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Break aur Stop mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Break = "yahan tak ke sab poore karo, aage mat jao". Stop = "sab abhi ruk jao".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono <code>ParallelLoopState</code> ke methods hain. <code>Break()</code> sequential loop ke break jaisa semantic deta hai: current index se chhote saare iterations complete hone ki guarantee hoti hai, aur bade index wale naye iterations start nahi hote; result mein <code>LowestBreakIteration</code> milta hai. <code>Stop()</code> bolta hai ki jitna jaldi ho sake sab band karo, chhote index bhi adhoore reh sakte hain, isliye ye search jaise case ke liye hai jahan koi bhi ek match kaafi hai. Dono ek saath call karne pe InvalidOperationException aata hai. Lambe iterations mein main <code>ShouldExitCurrentIteration</code> check karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Use-case se khatam karo: "ordered prefix chahiye → Break, any match → Stop".</div>
+    </details>
+
+    <details class="step"><summary>Q4. Parallel loop mein sum ya count safely kaise karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Booth-wise counting, end mein total. Har vote pe control room ko phone mat karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Shared variable pe <code>total += x</code> race condition hai kyunki ye read-modify-write hai. Simplest fix <code>Interlocked.Add</code> hai, lekin har iteration pe atomic operation se contention hota hai. Best approach thread-local aggregation hai: <code>Parallel.For</code> ka localInit/localFinally overload, jisme har worker apna subtotal rakhta hai aur end mein sirf ek baar Interlocked se merge karta hai. Aur agar query style chal jaaye to PLINQ ka <code>Sum</code> ya <code>Aggregate</code> khud yahi karta hai. Lock bhi kaam karega par sabse slow hoga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen level ka jawab do: lock (correct, slow) → Interlocked (better) → local aggregation (best). Progression dikhata hai ki aap performance sochte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Parallel.ForEach mein async lambda kyun nahi dena chahiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Delivery boy ko kaam diya, wo gate pe "haan ho gaya" bol ke chala gaya, parcel abhi raste mein hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Parallel.ForEach ka body <code>Action&lt;T&gt;</code> hai, Task return nahi karta. Async lambda dene pe compiler use async void bana deta hai. Har iteration pehle await pe return ho jaata hai, to loop ko lagta hai kaam khatam, jabki actual I/O abhi chal raha hai. Exceptions bhi AggregateException mein nahi aate, async void se seedha process crash kar sakte hain. Sahi tarika .NET 6 ka <code>Parallel.ForEachAsync</code> hai, jo <code>ValueTask</code> return karne wala body leta hai aur max degree of parallelism ke saath properly await karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Action&lt;T&gt; → async void" ye causal chain bolna sabse important hai. Phir fix.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Parallel.ForEachAsync vs Task.WhenAll: kab kya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>WhenAll = sab customers ko ek saath counter pe bula lo. ForEachAsync = 10 counter khule, line chalti rahe.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Task.WhenAll</code> mein saare tasks ek saath start hote hain, koi limit nahi. 20-30 calls ke liye theek hai, lekin 10,000 URLs pe socket exhaustion, rate limiting ya memory pressure aa sakta hai. <code>Parallel.ForEachAsync</code> .NET 6 mein aaya, isme <code>MaxDegreeOfParallelism</code> se ek time pe max N operations chalte hain, aur ek khatam hote hi agla start hota hai. Iska default DOP processor count hota hai, I/O ke liye main downstream capacity ke hisaab se set karta hoon. Purane code mein yahi cheez <code>SemaphoreSlim</code> + WhenAll se hoti thi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Number ke saath bolo ("10,000 URLs, DOP 10"). Concrete example se jawab yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. PLINQ kya hai aur kab ye normal LINQ se slow hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>4 logon se 10 rotiyan banwana: baatne aur wapas jodne mein hi time chala jaata hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"PLINQ LINQ to Objects ka parallel version hai, <code>AsParallel()</code> se shuru hota hai aur data ko partition karke cores pe query chalata hai, phir results merge karta hai. Default mein order preserve nahi hota, <code>AsOrdered()</code> se hota hai lekin cost ke saath. Ye slow tab hota hai jab per-item kaam halka ho, data chhota ho, ordering ya Take jaise operators coordination maangein, ya andar shared lock ho. <code>WithDegreeOfParallelism</code>, <code>WithCancellation</code> aur <code>WithMergeOptions</code> se tune karta hoon, aur result kahin merge nahi karna to <code>ForAll</code>. Decision hamesha BenchmarkDotNet se leta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"PLINQ is not free" bolna aur measure karne ki baat karna maturity dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Amdahl's law kya hai? Practically kya matlab?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Shaadi mein 10 halwai, par mithai sirf ek hi bhatti pe ban sakti hai: wo bhatti hi limit hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Amdahl's law kehta hai speedup = 1 / (s + (1 − s)/N), jahan s serial fraction aur N cores hain. Iska matlab max speedup 1/s pe cap ho jaata hai: agar 10% code serial hai to infinite cores se bhi 10x se zyada nahi milega. 8 cores pe ye lagbhag 4.7x hai. Practically iska lesson ye hai ki cores badhane se pehle serial hissa chhota karo: locks hatao, local aggregation karo, I/O overlap karo. Gustafson's law ka counterpoint bhi hai ki bade data pe parallel portion badhta hai to scaling better dikhti hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek number ka example (10% → max 10x) zaroor do. Formula se zyada wo yaad rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. ASP.NET Core API mein Parallel.For use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Restaurant mein har table ka waiter agar 8 cooks ko apni table ke liye pakad le, to baaki tables ka khaana ruk jaayega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Generally nahi. ASP.NET Core already har incoming request ko ThreadPool thread pe chalata hai, to server ke paas natural parallelism hai. Ek request ke andar Parallel.For se kai threads lena baaki requests ke threads chheen leta hai, load pe throughput girta hai aur thread pool starvation ho sakti hai. Agar kaam I/O hai to async + WhenAll ya ForEachAsync with limit. Agar heavy CPU kaam hai jaise report ya image processing, to main use background worker ko deta hoon, <code>BackgroundService</code> + bounded Channel, aur client ko 202 Accepted ke saath job id. Exception tab hai jab low-traffic internal tool ho aur measured fayda ho, wo bhi DOP limit ke saath."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Generally nahi, kyunki..." + alternative design. Sirf "nahi" bolna adhoora jawab hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Production: Parallel.ForEach lagaya, result mein kabhi-kabhi items missing hain. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>"Kabhi-kabhi" + parallel = race condition ka classic lakshan.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Intermittent missing data parallel code mein almost hamesha race condition hoti hai. Main loop body mein shared mutable state dhoondhunga: <code>List.Add</code>, <code>Dictionary</code> writes, <code>counter++</code>, shared <code>DbContext</code> ya non-thread-safe services. Reproduce karne ke liye data bada karke loop ko kai baar chalaunga, ya stress test. Fix ke liye collection ko <code>ConcurrentBag</code>/<code>ConcurrentDictionary</code> karunga, ya better, pre-sized array/PLINQ <code>ToList</code> jisme shared write hi na ho. Phir ek unit test likhunga jo parallel run ke baad count assert kare, aur code review checklist mein 'parallel loop mein shared state' add karunga."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Production sawal mein steps bolo: symptom → hypothesis → reproduce → fix → prevent.</div>
+    </details>
+
+    <details class="step"><summary>Q11. Production: report job ko parallel kiya, CPU 100% par time sirf 1.3x kam hua. Kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Sab cooks busy dikh rahe hain, par asal mein ek hi tawe ke liye ladd rahe hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"CPU full hai par speedup nahi, matlab CPU time useful kaam ki jagah overhead mein jaa raha hai. Main pehle dekhunga ki loop mein lock ya shared ConcurrentDictionary pe contention to nahi, kyunki spinning bhi CPU khata hai. Phir false sharing, jaise adjacent array slots pe counters update, aur per-item work bahut chhota hona. Saath hi serial part, jaise ek hi file se sequential read ya final sort, Amdahl ke hisaab se cap laga raha hoga. Tools: <code>dotnet-trace</code> ya Visual Studio profiler se hot paths aur lock contention, <code>dotnet-counters</code> se monitor lock contention count. Fix aksar local aggregation, bade partitions aur serial part ko optimize karna hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen suspects naam se bolo: contention, false sharing, serial fraction. Phir tool ka naam.</div>
+    </details>
+
+    <details class="step"><summary>Q12. TPL Dataflow ya Channels kab use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Factory assembly line: har station alag speed, beech mein limited jagah wala conveyor.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab kaam stages mein ho aur stages ki speed alag ho, jaise download, resize, upload, tab main pipeline banata hoon. Simple producer-consumer ke liye <code>System.Threading.Channels</code> best hai: bounded channel se backpressure milta hai, async read/write, bahut halka. Agar multi-stage pipeline chahiye jisme har stage ka alag MaxDegreeOfParallelism, BoundedCapacity, batching aur completion propagation ho, to TPL Dataflow ke <code>TransformBlock</code>, <code>ActionBlock</code>, <code>BatchBlock</code> use karta hoon. Dono mein bounded capacity zaroor rakhta hoon taaki fast producer memory na bhar de."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Backpressure" shabd bolo. Ye senior-level signal hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Concurrency = dealing (interleave), Parallelism = doing (simultaneous cores), Async = not waiting (I/O). CPU-bound → Parallel/PLINQ, I/O-bound → async/WhenAll/ForEachAsync.</li>
+      <li class="step"><code>Parallel.For/ForEach/Invoke</code> = blocking, ThreadPool, partitioning + work-stealing. <code>ParallelOptions</code>: <code>MaxDegreeOfParallelism</code> (default -1), <code>CancellationToken</code>.</li>
+      <li class="step">Break = chhote index guaranteed, <code>LowestBreakIteration</code>. Stop = sab jaldi band. Dono ek saath = exception.</li>
+      <li class="step">Aggregation: localInit/body/localFinally → per-worker subtotal, end mein Interlocked. <code>count++</code>/<code>List.Add</code> parallel mein = bug.</li>
+      <li class="step"><code>Parallel.ForEachAsync</code> (.NET 6, default DOP = ProcessorCount) for async I/O. <code>Parallel.ForEach</code> + async lambda = async void bug.</li>
+      <li class="step">PLINQ: <code>AsParallel</code>, <code>WithDegreeOfParallelism</code>, <code>AsOrdered</code>, <code>WithCancellation</code>, <code>WithMergeOptions</code>, <code>ForAll</code>. Chhota/halka data pe slow.</li>
+      <li class="step">Amdahl: <code>1/(s + (1-s)/N)</code>, max <code>1/s</code>. Serial part chhota karo. Exceptions → <code>AggregateException</code> (<code>Flatten</code>, <code>Handle</code>); cancel → <code>OperationCanceledException</code>.</li>
+      <li class="step">ASP.NET Core request mein Parallel.For avoid; heavy CPU → BackgroundService + bounded Channel. Pipelines → Dataflow (BoundedCapacity, PropagateCompletion). SIMD → <code>Vector&lt;T&gt;</code>. Measure → BenchmarkDotNet.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../03-Task-WhenAll/index.html">◀ Pichla topic: 03 Task.WhenAll</a>
+    <a href="../05-Multithreading-Concurrency/index.html">Agla topic: 05 Multithreading ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  // ---------- Timer helper: har animation ke timers alag, re-run safe ----------
+  const TIMERS = {};
+  function clearTimers(key) { (TIMERS[key] || []).forEach(id => clearTimeout(id)); TIMERS[key] = []; }
+  function later(key, fn, ms) { (TIMERS[key] = TIMERS[key] || []).push(setTimeout(fn, ms)); }
+  const $ = id => document.getElementById(id);
+
+  // ---------- 1. Cooks: concurrency vs parallelism vs async ----------
+  function laneHtml(p, i, who, name) {
+    return '<div class="lane"><span class="who" id="w' + p + i + '">' + who + '</span><span class="name">' + name +
+      '</span><div class="bar"><i id="b' + p + i + '"></i></div></div>';
+  }
+  function setBar(id, val, need, cls) {
+    const el = $(id); if (!el) return;
+    el.style.width = Math.min(100, (val / need) * 100) + '%';
+    el.className = val >= need ? 'full' : (cls || '');
+  }
+  function playCooks() {
+    clearTimers('cook');
+    if (!$('kC')) return;
+    const cD = ['Dal', 'Sabzi', 'Roti'], pD = ['Dal', 'Sabzi', 'Roti', 'Kheer'], pNeed = [6, 6, 5, 6];
+    $('kC').innerHTML = cD.map((d, i) => laneHtml('C', i, '', d)).join('');
+    $('kP').innerHTML = pD.map((d, i) => laneHtml('P', i, '👨‍🍳', d)).join('');
+    $('kA').innerHTML = laneHtml('A', 0, '🍚', 'Rice (I/O)') + laneHtml('A', 1, '', 'Salad') + laneHtml('A', 2, '', 'Raita');
+    ['kpC', 'kpP', 'kpA'].forEach(id => $(id).classList.remove('done'));
+    ['clkC', 'clkP', 'clkA'].forEach(id => $(id).textContent = 't = 0');
+    const log = $('cookLog');
+    log.textContent = '// Teeno rasoi ek saath start...';
+    const cProg = [0, 0, 0];
+    let cDone = false, pDone = false, aDone = false;
+    for (let t = 1; t <= 18; t++) {
+      later('cook', () => {
+        // Concurrency: 1 cook, har dish pe 2 tick, phir switch
+        if (!cDone) {
+          const a = Math.floor((t - 1) / 2) % 3;
+          cProg[a]++;
+          cD.forEach((_, i) => { const w = $('wC' + i); if (w) { w.textContent = i === a ? '👨‍🍳' : ''; w.classList.toggle('act', i === a); } });
+          cD.forEach((_, i) => setBar('bC' + i, cProg[i], 6));
+          $('clkC').textContent = 't = ' + t;
+          if (t % 2 === 1 && t < 18) log.textContent += '\n🔀 t=' + t + ': akela cook → ' + cD[a];
+          if (t === 18) { cDone = true; $('kpC').classList.add('done'); log.textContent += '\n✅ Concurrency khatam: t=18 (6+6+6, kaam ka jod)'; }
+        }
+        // Parallelism: 4 cooks
+        if (!pDone) {
+          pD.forEach((_, i) => setBar('bP' + i, Math.min(t, pNeed[i]), pNeed[i]));
+          $('clkP').textContent = 't = ' + Math.min(t, 6);
+          if (t === 6) { pDone = true; $('kpP').classList.add('done'); log.textContent += '\n⚡ Parallelism khatam: t=6 (sabse lambi dish = 6)'; }
+        }
+        // Async: rice cooker khud chalta hai, cook salad + raita karta hai
+        if (!aDone) {
+          setBar('bA0', Math.min(t, 8), 8, 'oven');
+          const onSalad = t <= 5;
+          setBar('bA1', Math.min(t, 5), 5);
+          setBar('bA2', Math.max(0, Math.min(t - 5, 3)), 3);
+          const w1 = $('wA1'), w2 = $('wA2');
+          if (w1 && w2) { w1.textContent = onSalad ? '👨‍🍳' : ''; w2.textContent = onSalad ? '' : '👨‍🍳'; }
+          $('clkA').textContent = 't = ' + Math.min(t, 8);
+          if (t === 1) log.textContent += '\n⏳ Async: cooker on kiya, cook wait nahi kar raha, salad kaat raha hai';
+          if (t === 8) { aDone = true; $('kpA').classList.add('done'); log.textContent += '\n🍚 Async khatam: t=8 (cooker ki seeti + cook ka kaam overlap). Blocking hota to 8+5+3=16'; }
+        }
+      }, 300 + t * 380);
+    }
+  }
+
+  // ---------- 2. Chunks across cores (+ Break / Stop) ----------
+  function playChunks() { playChunksMode('normal'); }
+  function playChunksMode(mode) {
+    clearTimers('chunk');
+    const grid = $('cellGrid'), row = $('coreRow'), log = $('chunkLog');
+    if (!grid) return;
+    const N = 32, C = 4, size = N / C, BRK = 12;
+    grid.innerHTML = Array.from({ length: N }, (_, i) => '<div class="cell c' + Math.floor(i / size) + '" id="cl' + i + '">' + i + '</div>').join('');
+    row.innerHTML = Array.from({ length: C }, (_, k) => '<div class="core k' + k + '" id="co' + k + '">Core ' + k + '<br><small>[' + (k * size) + '..' + (k * size + size - 1) + ']</small></div>').join('');
+    log.textContent = mode === 'normal' ? '// Range 0..31 → 4 chunks of 8. Sab cores ek saath...' :
+      '// Iteration 12 pe ' + (mode === 'break' ? 'state.Break()' : 'state.Stop()') + ' call hoga...';
+    const next = Array.from({ length: C }, (_, k) => k * size);
+    let stopped = false, broke = false;
+    const alive = Array(C).fill(true);
+    for (let t = 1; t <= size + 1; t++) {
+      later('chunk', () => {
+        document.querySelectorAll('#cellGrid .cell.run').forEach(c => c.classList.remove('run'));
+        const ran = [];
+        let hitBreak = false, hitStop = false;
+        for (let k = 0; k < C; k++) {
+          if (!alive[k]) continue;
+          const i = next[k];
+          const end = k * size + size;
+          if (i >= end) { alive[k] = false; continue; }
+          if (stopped || (broke && i > BRK)) { alive[k] = false; continue; }
+          const el = $('cl' + i); if (!el) continue;
+          el.classList.add('run', 'ok' + k);
+          ran.push(i); next[k]++;
+          if (i === BRK && mode !== 'normal') {
+            el.classList.add('brk');
+            if (mode === 'break') hitBreak = true; else hitStop = true;
+          }
+        }
+        // Isi tick mein jo iterations already chal rahe the wo poore hote hain; flag agle tick se lagta hai
+        if (hitBreak) broke = true;
+        if (hitStop) stopped = true;
+        for (let k = 0; k < C; k++) { const co = $('co' + k); if (co) co.classList.toggle('idle', !alive[k]); }
+        if (ran.length) log.textContent += '\n⏱️ tick ' + t + ': ' + ran.map(i => '#' + i).join(' ') + ' (' + ran.length + ' cores busy)';
+        if (ran.includes(BRK) && mode === 'break') log.textContent += '\n✋ Break at 12! Ab 12 se BADE naye iterations start nahi honge. 0..11 zaroor poore honge.';
+        if (ran.includes(BRK) && mode === 'stop') log.textContent += '\n🛑 Stop at 12! Koi naya iteration start nahi hoga, chhote bhi nahi.';
+        if (!alive.some(Boolean) || t === size + 1) {
+          for (let i = 0; i < N; i++) { const el = $('cl' + i); if (el && !/ok\d/.test(el.className)) el.classList.add('skip'); }
+          const skipped = document.querySelectorAll('#cellGrid .cell.skip').length;
+          if (mode === 'normal') log.textContent += '\n✅ 32 iterations, sirf 8 ticks. Sequential hota to 32 ticks → ~4x speedup.';
+          else if (mode === 'break') log.textContent += '\n✅ Result: IsCompleted=false, LowestBreakIteration=12. 0..11 sab done, ' + skipped + ' bade index skip (dashed).';
+          else log.textContent += '\n✅ Result: IsCompleted=false, LowestBreakIteration=null. ' + skipped + ' skip, jisme 5,6,7 (chhote index!) bhi shamil.';
+          clearTimers('chunk');
+        }
+      }, 300 + t * 600);
+    }
+  }
+
+  // ---------- 3. Amdahl's law calculator ----------
+  const AMD_CORES = [1, 2, 4, 8, 16, 32, 64];
+  function amdSpeed(s, n) { return 1 / (s + (1 - s) / n); }
+  function amdUpdate(animate) {
+    clearTimers('amd');
+    const sEl = $('amdS'), nEl = $('amdN'), chart = $('amdChart');
+    if (!sEl || !nEl || !chart) return;
+    const s = Number(sEl.value) / 100, n = Number(nEl.value);
+    $('amdSv').textContent = sEl.value; $('amdNv').textContent = n;
+    const cols = AMD_CORES.map(c => ({ lbl: String(c), v: amdSpeed(s, c), me: false }));
+    cols.push({ lbl: 'N=' + n, v: amdSpeed(s, n), me: true });
+    const max = Math.max(...cols.map(c => c.v));
+    if (animate || chart.children.length !== cols.length) {
+      chart.innerHTML = cols.map((c, i) => '<div class="col"><b id="amdB' + i + '"></b><i id="amdI' + i + '"' + (c.me ? ' class="me"' : '') + '></i></div>').join('');
+      $('amdX').innerHTML = cols.map(c => '<span>' + c.lbl + '</span>').join('');
+    } else {
+      $('amdX').lastChild.textContent = 'N=' + n;
+    }
+    const apply = () => cols.forEach((c, i) => {
+      const bar = $('amdI' + i), lab = $('amdB' + i);
+      if (bar) bar.style.height = Math.max(2, (c.v / max) * 88) + '%';
+      if (lab) lab.textContent = c.v.toFixed(1) + 'x';
+    });
+    if (animate) later('amd', apply, 60); else apply();
+    const cap = s === 0 ? '∞ (serial part zero, sirf theory mein)' : (1 / s).toFixed(1) + 'x';
+    $('amdOut').textContent = amdSpeed(s, n).toFixed(2) + 'x speedup on ' + n + ' cores';
+    const eff = (amdSpeed(s, n) / n * 100).toFixed(0);
+    $('amdLog').textContent = '// Serial ' + (s * 100).toFixed(0) + '%, cores ' + n +
+      '\n→ Speedup = 1 / (' + s.toFixed(2) + ' + ' + (1 - s).toFixed(2) + '/' + n + ') = ' + amdSpeed(s, n).toFixed(2) + 'x' +
+      '\n→ Efficiency = ' + eff + '% (har core ka kitna fayda mila)' +
+      '\n→ Max possible (infinite cores) = ' + cap;
+  }
+  function playAmdahl() { amdUpdate(true); }
+
+  // ---------- 4. Race condition vs Interlocked ----------
+  function playRace() {
+    clearTimers('race');
+    const log = $('raceLog'), thr = $('raceThreads');
+    if (!log || !thr) return;
+    const T = 4, PER = 5;
+    thr.innerHTML = Array.from({ length: T }, (_, k) => '<span id="rt' + k + '">T' + (k + 1) + ': 0/' + PER + '</span>').join('');
+    $('raceBad').textContent = '0'; $('raceGood').textContent = '0';
+    log.textContent = '// 4 threads × 5 increments = 20 expected. count++ = READ → +1 → WRITE';
+    // Ops banao: har thread ke liye read, write pairs; random interleave (pending read ke saath)
+    const ops = [], left = Array(T).fill(PER), phase = Array(T).fill('r');
+    let total = T * PER * 2;
+    while (total > 0) {
+      const cand = []; for (let k = 0; k < T; k++) if (left[k] > 0) cand.push(k);
+      const k = cand[Math.floor(Math.random() * cand.length)];
+      ops.push({ k, op: phase[k] });
+      if (phase[k] === 'r') phase[k] = 'w'; else { phase[k] = 'r'; left[k]--; }
+      total--;
+    }
+    let shared = 0, safe = 0, lost = 0;
+    const reg = Array(T).fill(0), doneCnt = Array(T).fill(0);
+    ops.forEach((o, idx) => later('race', () => {
+      for (let k = 0; k < T; k++) { const el = $('rt' + k); if (el) el.classList.toggle('hot', k === o.k); }
+      if (o.op === 'r') { reg[o.k] = shared; }
+      else {
+        if (shared !== reg[o.k]) { lost++; log.textContent += '\n💥 T' + (o.k + 1) + ' ne purana ' + reg[o.k] + ' padha tha, ab ' + (reg[o.k] + 1) + ' likha (shared tha ' + shared + ') → update LOST'; }
+        shared = reg[o.k] + 1; safe++; doneCnt[o.k]++;
+        $('raceBad').textContent = shared; $('raceGood').textContent = safe;
+        const el = $('rt' + o.k); if (el) el.textContent = 'T' + (o.k + 1) + ': ' + doneCnt[o.k] + '/' + PER;
+      }
+      if (idx === ops.length - 1) {
+        for (let k = 0; k < T; k++) { const el = $('rt' + k); if (el) el.classList.remove('hot'); }
+        log.textContent += '\n🏁 Unsafe = ' + shared + ' (' + lost + ' lost), Interlocked = ' + safe + '. ' +
+          (lost ? 'Har run alag number aayega!' : 'Is baar luck se bach gaye, par dobara chalao: guarantee nahi hai!');
+      }
+    }, 250 + idx * 160));
+  }
+
+  // ---------- 5. Dataflow pipeline with BoundedCapacity ----------
+  function playPipeline() {
+    clearTimers('pipe');
+    const log = $('pipeLog');
+    if (!log || !$('pSrc')) return;
+    const CAP = 2, TR = 4, ACT = 1;
+    let src = [1, 2, 3, 4, 5, 6], buf = [], tr = null, act = null, done = [];
+    const frames = [];
+    let waitLogged = false;
+    for (let t = 0; t < 60 && done.length < 6; t++) {
+      const msgs = [];
+      if (act) { act.r--; if (act.r <= 0) { done.push(act.i); msgs.push('💾 ActionBlock ne img' + act.i + ' save kiya'); act = null; } }
+      if (tr) { tr.r--; if (tr.r <= 0 && !act) { act = { i: tr.i, r: ACT }; msgs.push('🖼️ img' + tr.i + ' resize done → ActionBlock'); tr = null; } }
+      if (!tr && buf.length) { tr = { i: buf.shift(), r: TR }; msgs.push('⚙️ TransformBlock ne img' + tr.i + ' uthaya (slow)'); }
+      let blocked = false;
+      if (src.length) {
+        if (buf.length < CAP) { const x = src.shift(); buf.push(x); msgs.push('📥 SendAsync(img' + x + ') → buffer'); waitLogged = false; }
+        else { blocked = true; if (!waitLogged) { msgs.push('🛑 Buffer full (cap 2)! Producer ka SendAsync wait kar raha hai = backpressure'); waitLogged = true; } }
+      }
+      frames.push({ src: src.slice(), buf: buf.slice(), tr: tr ? tr.i : null, act: act ? act.i : null, done: done.slice(), blocked, msgs });
+    }
+    log.textContent = '// Producer fast, resize slow (4 ticks/img), BoundedCapacity = 2';
+    const chips = (arr, cls) => arr.map(i => '<span class="chip ' + (cls || '') + '">img' + i + '</span>').join('');
+    frames.forEach((f, k) => later('pipe', () => {
+      $('pSrc').innerHTML = chips(f.src);
+      $('pBuf').innerHTML = chips(f.buf);
+      $('pTr').innerHTML = f.tr ? chips([f.tr]) : '';
+      $('pAct').innerHTML = (f.act ? chips([f.act]) : '') + chips(f.done, 'ok');
+      $('pbSrc').classList.toggle('full', f.blocked);
+      $('pbBuf').classList.toggle('full', f.buf.length >= CAP);
+      $('pbTr').classList.toggle('busy', f.tr !== null);
+      $('pbAct').classList.toggle('busy', f.act !== null);
+      if (f.msgs.length) log.textContent += '\n' + f.msgs.join('\n');
+      if (k === frames.length - 1) {
+        ['pbSrc', 'pbBuf', 'pbTr', 'pbAct'].forEach(id => $(id).classList.remove('full', 'busy'));
+        log.textContent += '\n✅ Complete() → PropagateCompletion → upload.Completion done. Memory mein kabhi 2 se zyada pending images nahi!';
+      }
+    }, 300 + k * 450));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Ek API 500 URLs se data laati hai (I/O-bound). Max 10 ek saath chahiye. Best option?", o: ["Parallel.ForEach with .Result", "Parallel.ForEachAsync with MaxDegreeOfParallelism = 10", "PLINQ AsParallel().Select(GetAsync)", "Thread.Sleep loop"], a: 1, why: "I/O-bound + limit = <code>Parallel.ForEachAsync</code> (.NET 6+). Blocking .Result se ThreadPool starvation hoti." },
+    { q: "<code>int c = 0; Parallel.For(0, 100000, i =&gt; c++);</code> ke baad c?", o: ["Hamesha 100000", "Aksar 100000 se kam, unpredictable", "Compile error", "Hamesha 0"], a: 1, why: "c++ read-modify-write hai, lost updates. Fix: Interlocked ya local aggregation." },
+    { q: "state.Break() aur state.Stop() mein kya sahi hai?", o: ["Dono same", "Break: chhote index sab complete; Stop: jaldi sab band", "Stop: chhote index complete; Break: sab band", "Break exception throw karta hai"], a: 1, why: "Break sequential semantics deta hai (<code>LowestBreakIteration</code>), Stop search ke liye." },
+    { q: "Serial fraction 20% hai. Infinite cores pe max speedup?", o: ["20x", "5x", "80x", "Infinite"], a: 1, why: "Amdahl: max = 1/s = 1/0.2 = 5x." },
+    { q: "Parallel.ForEach mein async lambda dene se kya hota hai?", o: ["Sab properly await hota hai", "Compile error", "Lambda async void ban jaata hai, loop turant return", "Deadlock guaranteed"], a: 2, why: "Body <code>Action&lt;T&gt;</code> hai, isliye async void. Use <code>Parallel.ForEachAsync</code>." },
+    { q: "PLINQ query ka output source order mein chahiye. Kya lagaoge?", o: ["AsOrdered()", "WithDegreeOfParallelism(1)", "ForAll()", "AsUnordered()"], a: 0, why: "<code>AsOrdered()</code> order preserve karta hai (cost ke saath). Ya end mein OrderBy." },
+    { q: "Parallel loop mein total sum ka sabse efficient tarika?", o: ["Har iteration pe lock", "localInit/localFinally se per-thread subtotal", "List mein add karke end mein Sum", "static variable"], a: 1, why: "Har worker apna subtotal, end mein ek baar <code>Interlocked.Add</code>. Contention minimum." },
+    { q: "Multi-stage pipeline (download → resize → upload) with per-stage DOP aur backpressure ke liye best fit?", o: ["Parallel.Invoke", "TPL Dataflow with BoundedCapacity", "PLINQ ForAll", "Thread.Start per item"], a: 1, why: "Dataflow blocks: <code>TransformBlock</code>/<code>ActionBlock</code>, <code>MaxDegreeOfParallelism</code> + <code>BoundedCapacity</code> per stage." }
+  ]);
+</script>
+</body>
+</html>

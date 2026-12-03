@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✂️ S · Single Responsibility | SOLID in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  p code, li code, td code, .box code { overflow-wrap: anywhere; }
+  .srp-stage { border: 3px solid transparent; border-radius: 14px; padding: 12px; transition: border-color .4s, background .4s; }
+  .srp-stage.merged { border-color: var(--red); background: #3f17174d; }
+  .srp-stage.shake { animation: shake .5s; }
+  .godtitle { text-align: center; font-weight: 800; color: var(--red); margin-bottom: 8px; }
+  .srp-stage:not(.merged) .godtitle { display: none; }
+  .pieces { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+  .srp-stage.merged .pieces { flex-direction: column; gap: 0; align-items: stretch; max-width: 300px; margin: 0 auto; }
+  .piece { background: #0b1120; border: 2px solid var(--pc); border-radius: 10px; padding: 10px 12px; width: min(220px, 100%); text-align: center; }
+  .srp-stage.merged .piece { width: 100%; border-radius: 0; border-color: #334155; border-left: 6px solid var(--pc); }
+  .piece .cname { display: block; color: var(--pc); font-family: Consolas, monospace; font-size: .9rem; }
+  .srp-stage.merged .piece .cname { display: none; }
+  .piece small { display: block; color: var(--muted); font-size: .75rem; }
+  .cr-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+  .cr-col { background: #0b1120; border-radius: 10px; padding: 10px; text-align: center; }
+  .cr-col h4 { margin: 4px 0 8px; }
+  .godbox { border: 2px solid var(--red); border-radius: 10px; padding: 14px 8px; font-family: Consolas, monospace; }
+  .godbox .cnt { display: block; font-size: 1.6rem; font-weight: 800; color: var(--red); font-family: inherit; }
+  .mini { border: 2px solid #334155; border-radius: 8px; padding: 6px; margin: 6px 0; font-family: Consolas, monospace; font-size: .85rem; transition: border-color .3s, background .3s; }
+  .mini.hit { border-color: var(--green); background: #0c3b2e; }
+  .shake { animation: shake .5s; }
+  .req { min-height: 32px; text-align: center; font-weight: 700; color: var(--yellow); }
+  .req span { display: inline-block; animation: pop .5s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)} }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  .as-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 8px; min-height: 20px; }
+  .as-m { background: #0b1120; border: 2px solid #334155; border-radius: 8px; padding: 6px 8px; font-family: Consolas, monospace; font-size: .85rem; text-align: center; transition: border-color .35s, background .35s; margin: 4px 0; }
+  .as-m .who { display: block; font-size: .72rem; font-family: "Segoe UI", sans-serif; color: var(--ac, var(--muted)); opacity: 0; transition: opacity .35s; }
+  .as-m.tagged { border-color: var(--ac); background: #111c33; }
+  .as-m.tagged .who { opacity: 1; }
+  .as-buckets { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+  .as-b { flex: 1 1 150px; max-width: 260px; border: 2px dashed var(--ac); border-radius: 10px; padding: 8px; min-height: 64px; text-align: center; opacity: .45; transition: opacity .4s, border-style .4s; }
+  .as-b.on { opacity: 1; border-style: solid; }
+  .as-b b { color: var(--ac); font-family: Consolas, monospace; font-size: .85rem; display: block; }
+  .as-b small { color: var(--muted); font-size: .72rem; display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✂️ S · Single Responsibility Principle</h1>
+  <p>SOLID Principle 1 · "Ek class, ek hi wajah badalne ki"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-srp.html" class="active">S · SRP</a>
+    <a href="02-ocp.html">O · OCP</a>
+    <a href="03-lsp.html">L · LSP</a>
+    <a href="04-isp.html">I · ISP</a>
+    <a href="05-dip.html">D · DIP</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ SRP kya hai?</h2>
+    <p class="step">Official definition (Robert C. Martin): <b>"A class should have one, and only one, reason to change."</b></p>
+    <p class="step">Matlab: ek class ko sirf <b>ek hi responsibility</b> do. Agar class badalne ki <b>do alag wajah</b> hain (jaise tax rule badla, ya database badla), to wo do classes honi chahiye.</p>
+    <p class="step">Uncle Bob ne baad mein isko aur saaf kiya: <b>"A module should be responsible to one, and only one, actor."</b> Actor = wo insaan/team jo change maangta hai (Finance, DBA, Marketing).</p>
+    <p class="step">Iska ulta hai <b>God class</b>: ek class jo sab kuch karti hai: calculation, DB, email, logging, PDF... 3000 lines ki <code>Manager</code> ya <code>Helper</code> class.</p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant</b>Restaurant mein <b>chef</b> khana banata hai, <b>waiter</b> order leta hai, <b>cashier</b> bill banata hai. Agar menu badla to sirf chef ka kaam badlega, payment UPI pe gaya to sirf cashier ka. Socho ek hi aadmi teeno kaam kare: har change pe wahi pareshaan, aur ek galti se poora restaurant ruk jaata hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Swiss army knife vs toolbox</b>Swiss knife mein 15 tools hain, lekin ek kainchi toot gayi to <b>poora knife</b> repair mein jaata hai. Toolbox mein har tool alag hai: kainchi tooti, sirf kainchi badlo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: God class ka batwara</h2>
+    <p class="step">Ye hai hamari <code>InvoiceService</code>: ek hi class mein <b>3 alag kaam</b> thuse hue hain. Dekho ise todte hain.</p>
+    <div class="demo step" data-onshow="splitGod">
+      <span class="tag">ANIMATION · class split</span>
+      <div class="srp-stage merged" id="srpStage">
+        <div class="godtitle">😵 class InvoiceService (God class)</div>
+        <div class="pieces">
+          <div class="piece" id="pc0" style="--pc:var(--yellow)"><b class="cname">InvoiceCalculator</b>🧮 CalculateTotal()<small>Actor: Finance team</small></div>
+          <div class="piece" id="pc1" style="--pc:var(--green)"><b class="cname">SqlInvoiceRepository</b>🗄️ SaveToDatabase()<small>Actor: DBA / infra team</small></div>
+          <div class="piece" id="pc2" style="--pc:var(--orange)"><b class="cname">EmailInvoiceNotifier</b>📧 SendEmail()<small>Actor: Marketing team</small></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="splitGod()">▶ Phir se todo</button>
+        <button class="ghost" onclick="mergeGod()">🔁 Wapas God class banao</button>
+      </div>
+      <div class="log" id="splitLog">// Animation shuru ho raha hai...</div>
+    </div>
+    <p class="step">Ab teeno classes <b>alag-alag</b> hain. Har ek ka <b>ek actor</b>, <b>ek reason to change</b>.</p>
+    <p class="step">Ab dekho jab <b>change requests</b> aati hain to kya hota hai: left mein God class, right mein split classes.</p>
+    <div class="demo step" data-onshow="changeDemo">
+      <span class="tag">ANIMATION · change requests</span>
+      <div class="req" id="req"></div>
+      <div class="cr-wrap">
+        <div class="cr-col">
+          <h4>😵 God class</h4>
+          <div class="godbox" id="godBox">InvoiceService<span class="cnt" id="godCnt">0</span><small>baar badli + poori retest</small></div>
+        </div>
+        <div class="cr-col">
+          <h4>✅ SRP classes</h4>
+          <div class="mini" id="mn0">🧮 InvoiceCalculator</div>
+          <div class="mini" id="mn1">🗄️ SqlInvoiceRepository</div>
+          <div class="mini" id="mn2">📧 EmailInvoiceNotifier</div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:8px"><button onclick="changeDemo()">▶ Change requests phir se bhejo</button></div>
+      <div class="log" id="crLog">// ...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Nateeja</b>God class 3 baar khuli, 3 baar poori test hui, aur 3 teams ek hi file pe <b>merge conflict</b> mein ladi. SRP mein har change apni chhoti class tak simit raha.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: God class ❌ vs SRP ✅</h2>
+    <h3 class="step">❌ Violation: sab kuch ek class mein</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">InvoiceService</span>
+{
+    <span class="cm">// Kaam 1: calculation (Finance team ka rule)</span>
+    <span class="kw">public decimal</span> CalculateTotal(<span class="ty">Invoice</span> invoice)
+    {
+        <span class="kw">var</span> subTotal = invoice.Items.Sum(i =&gt; i.Price * i.Quantity);
+        <span class="kw">return</span> subTotal + subTotal * 0.18m;          <span class="cm">// GST yahin hardcoded</span>
+    }
+
+    <span class="cm">// Kaam 2: database (DBA ka concern)</span>
+    <span class="kw">public void</span> SaveToDatabase(<span class="ty">Invoice</span> invoice)
+    {
+        <span class="kw">using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(<span class="st">"Server=.;Database=Billing;..."</span>);
+        conn.Open();
+        <span class="cm">// INSERT INTO Invoices ... (raw SQL bhi yahin)</span>
+    }
+
+    <span class="cm">// Kaam 3: email (Marketing ka template)</span>
+    <span class="kw">public void</span> SendEmail(<span class="ty">Invoice</span> invoice)
+    {
+        <span class="kw">using var</span> smtp = <span class="kw">new</span> <span class="ty">SmtpClient</span>(<span class="st">"smtp.company.com"</span>);
+        smtp.Send(<span class="st">"billing@company.com"</span>, invoice.CustomerEmail,
+                  <span class="st">"Aapka invoice"</span>, <span class="st">$"Total: {CalculateTotal(invoice)}"</span>);
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b>Is class ke <b>3 reasons to change</b> hain. Email template badla to bhi calculation wali class dobara deploy/test hogi. Unit test likhna mushkil, kyunki <code>CalculateTotal</code> test karte waqt bhi SQL aur SMTP class ke saath chipke hain.</div>
+
+    <h3 class="step">✅ Fix: har responsibility ki apni class</h3>
+<pre class="step"><code><span class="cm">// 1️⃣ Sirf calculation: Finance ka rule badle to sirf ye class badlegi</span>
+<span class="kw">public class</span> <span class="ty">InvoiceCalculator</span>
+{
+    <span class="kw">private const decimal</span> GstRate = 0.18m;
+    <span class="kw">public decimal</span> CalculateTotal(<span class="ty">Invoice</span> invoice)
+    {
+        <span class="kw">var</span> subTotal = invoice.Items.Sum(i =&gt; i.Price * i.Quantity);
+        <span class="kw">return</span> subTotal + subTotal * GstRate;
+    }
+}
+
+<span class="cm">// 2️⃣ Sirf persistence: DB badle to sirf ye badlega</span>
+<span class="kw">public interface</span> <span class="ty">IInvoiceRepository</span>
+{
+    <span class="ty">Task</span> SaveAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+<span class="kw">public class</span> <span class="ty">SqlInvoiceRepository</span>(<span class="ty">BillingDbContext</span> db) : <span class="ty">IInvoiceRepository</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> SaveAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    {
+        db.Invoices.Add(invoice);
+        <span class="kw">await</span> db.SaveChangesAsync(ct);
+    }
+}
+
+<span class="cm">// 3️⃣ Sirf notification: template/channel badle to sirf ye badlega</span>
+<span class="kw">public interface</span> <span class="ty">IInvoiceNotifier</span>
+{
+    <span class="ty">Task</span> NotifyAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>);
+}
+<span class="kw">public class</span> <span class="ty">EmailInvoiceNotifier</span>(<span class="ty">IEmailSender</span> email) : <span class="ty">IInvoiceNotifier</span>
+{
+    <span class="kw">public</span> <span class="ty">Task</span> NotifyAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>) =&gt;
+        email.SendAsync(invoice.CustomerEmail, <span class="st">"Aapka invoice"</span>, <span class="st">$"Total: {invoice.Total}"</span>, ct);
+}
+
+<span class="cm">// 🎼 Orchestrator: iski bhi ek hi responsibility hai, workflow chalana</span>
+<span class="kw">public class</span> <span class="ty">InvoiceService</span>(<span class="ty">InvoiceCalculator</span> calc,
+                            <span class="ty">IInvoiceRepository</span> repo,
+                            <span class="ty">IInvoiceNotifier</span> notifier)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> ProcessAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    {
+        invoice.Total = calc.CalculateTotal(invoice);
+        <span class="kw">await</span> repo.SaveAsync(invoice, ct);
+        <span class="kw">await</span> notifier.NotifyAsync(invoice, ct);
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>InvoiceCalculator</code> ab <b>pure logic</b> hai: bina DB/SMTP ke ek line mein unit test ho jaata hai.</li>
+      <li class="step">Upar C# 12 ke <b>primary constructors</b> use kiye hain (<code>class X(IDep dep)</code>), jo DI ke saath bahut clean lagte hain.</li>
+      <li class="step"><code>IEmailSender</code> yahan hamara apna chhota interface hai (<code>SendAsync(to, subject, body, ct)</code>). Email SMS mein badla? Sirf naya <code>SmsInvoiceNotifier</code> likho.</li>
+      <li class="step">Naya <code>InvoiceService</code> <b>coordinator</b> hai. "Kya karna hai" ye jaanta hai, "kaise" baaki classes jaanti hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Real project: ASP.NET Core Web API</h2>
+    <p class="step">Real life mein SRP sabse zyada <b>fat controller</b> mein tootta hai. Controller mein validation + business logic + SQL + email, sab kuch.</p>
+    <h3 class="step">❌ Fat controller</h3>
+<pre class="step"><code>[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"api/invoices"</span>)]
+<span class="kw">public class</span> <span class="ty">InvoicesController</span> : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Create(<span class="ty">CreateInvoiceDto</span> dto)
+    {
+        <span class="kw">if</span> (dto.Items.Count == 0) <span class="kw">return</span> BadRequest(<span class="st">"Items khaali hain"</span>);  <span class="cm">// validation</span>
+        <span class="kw">var</span> total = dto.Items.Sum(i =&gt; i.Price * i.Quantity) * 1.18m;          <span class="cm">// business rule</span>
+        <span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(<span class="st">"..."</span>);                    <span class="cm">// data access</span>
+        <span class="cm">// ... INSERT ...</span>
+        <span class="cm">// ... SMTP se email ...                                               // notification</span>
+        <span class="kw">return</span> Ok(total);
+    }
+}</code></pre>
+    <h3 class="step">✅ Thin endpoint + alag classes (Program.cs, Minimal API)</h3>
+<pre class="step"><code><span class="kw">var</span> builder = <span class="ty">WebApplication</span>.CreateBuilder(args);
+
+<span class="cm">// Har responsibility ki class DI container mein register</span>
+builder.Services.AddScoped&lt;<span class="ty">InvoiceCalculator</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IInvoiceRepository</span>, <span class="ty">SqlInvoiceRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IInvoiceNotifier</span>, <span class="ty">EmailInvoiceNotifier</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">InvoiceService</span>&gt;();
+builder.Services.AddValidatorsFromAssemblyContaining&lt;<span class="ty">CreateInvoiceValidator</span>&gt;(); <span class="cm">// FluentValidation</span>
+
+<span class="kw">var</span> app = builder.Build();
+
+<span class="cm">// Endpoint ka sirf ek kaam: HTTP ko service se jodna</span>
+app.MapPost(<span class="st">"/api/invoices"</span>, <span class="kw">async</span> (<span class="ty">CreateInvoiceDto</span> dto,
+                                   <span class="ty">IValidator</span>&lt;<span class="ty">CreateInvoiceDto</span>&gt; validator,
+                                   <span class="ty">InvoiceService</span> svc, <span class="ty">CancellationToken</span> ct) =&gt;
+{
+    <span class="kw">var</span> result = <span class="kw">await</span> validator.ValidateAsync(dto, ct);
+    <span class="kw">if</span> (!result.IsValid) <span class="kw">return</span> <span class="ty">Results</span>.ValidationProblem(result.ToDictionary());
+
+    <span class="kw">var</span> invoice = dto.ToInvoice();
+    <span class="kw">await</span> svc.ProcessAsync(invoice, ct);
+    <span class="kw">return</span> <span class="ty">Results</span>.Created(<span class="st">$"/api/invoices/{invoice.Id}"</span>, invoice.Id);
+});
+
+app.Run();</code></pre>
+    <ul>
+      <li class="step"><b>Validation</b> alag class (<code>CreateInvoiceValidator : AbstractValidator&lt;CreateInvoiceDto&gt;</code>) mein.</li>
+      <li class="step"><b>Logging, exception handling, auth</b> jaise cross-cutting kaam middleware/filters mein, har method mein copy-paste nahi.</li>
+      <li class="step">Controller/endpoint = <b>HTTP adapter</b>. Business logic service mein, data access repository mein.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Common galtiyan &amp; over-engineering ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>"Ek class = ek method"</b> samajhna. SRP methods ginne ka rule nahi hai. <code>InvoiceCalculator</code> mein <code>Subtotal()</code>, <code>Tax()</code>, <code>Total()</code> teeno ho sakte hain, kyunki sabka actor ek hi hai (Finance).</li>
+      <li class="step">❌ <b>Over-splitting:</b> <code>InvoiceTaxCalculator</code>, <code>InvoiceSubtotalCalculator</code>, <code>InvoiceRoundingHelper</code>... Ek chhote change ke liye 6 files kholni padein (<b>shotgun surgery</b>). Cohesion bhi zaroori hai.</li>
+      <li class="step">❌ Class ke naam mein <b>"And"</b>, <b>"Manager"</b>, <b>"Helper"</b>, <b>"Utils"</b> ho, to shak karo: <code>UserAndEmailManager</code> khud bata raha hai ki do kaam hain.</li>
+      <li class="step">❌ Constructor mein <b>7-8 dependencies</b> inject ho rahi hain? Ye signal hai ki class bahut kuch kar rahi hai.</li>
+      <li class="step">✅ Thumb rule: class ka kaam <b>ek sentence</b> mein bina "aur" (and) ke bata pao, to SRP theek hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: "Reason to change" = Actor (Uncle Bob ki asli definition)</h2>
+    <p class="step">Robert C. Martin ne <i>Clean Architecture</i> (2017) mein SRP ko refine kiya: <b>"A module should be responsible to one, and only one, actor."</b> Actor = users/stakeholders ka wo group jo ek hi wajah se change maangta hai.</p>
+    <p class="step">Matlab "kitne kaam karti hai" mat gino. Ye pucho: <b>"Is code ko badalwane kaun aayega?"</b> Jitne alag log (teams/roles), utne reasons to change.</p>
+<pre class="step"><code><span class="cm">// ❌ Uncle Bob ka famous Employee example: ek class, teen actors</span>
+<span class="kw">public class</span> <span class="ty">Employee</span>
+{
+    <span class="kw">public decimal</span> CalculatePay() { <span class="cm">/* CFO (Finance) ka rule, RegularHours() use karta hai */</span> <span class="kw">return</span> 0; }
+    <span class="kw">public string</span>  ReportHours()  { <span class="cm">/* COO (Operations) ka report, ye bhi RegularHours() use karta hai */</span> <span class="kw">return</span> <span class="st">""</span>; }
+    <span class="kw">public void</span>    Save()         { <span class="cm">/* CTO / DBA ka concern: database */</span> }
+
+    <span class="kw">private int</span> RegularHours() =&gt; 40;   <span class="cm">// 😱 do actors ka shared helper</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Accidental duplication / coupling</b>CFO ne overtime ka rule badalwaya, developer ne <code>RegularHours()</code> change kiya. Test sirf payroll ke chale. Agle din COO ki <b>hours report galat</b> aayi, kyunki wo bhi wahi helper use kar rahi thi. Do actors ka code ek jagah = ek ka change doosre ko chupke se tod deta hai.</div>
+    <div class="box tip step"><b class="lbl">💡 Cohesion ka rishta</b>SRP asal mein <b>high cohesion</b> ka hi doosra naam hai: jo cheezein <b>ek hi wajah se saath badalti hain</b>, unhe saath rakho; jo alag wajah se badalti hain, unhe alag karo. (Common Closure Principle ka class-level version.)</div>
+    <div class="demo step" data-onshow="srpActorScan">
+      <span class="tag">ANIMATION · actor scan</span>
+      <p class="center" style="margin:0 0 8px"><b>class Employee</b> ke methods: har method pe actor ka tag lagta hai, phir actor ke hisaab se classes banti hain.</p>
+      <div class="as-grid" id="asGrid">
+        <div class="as-m" id="as0">CalculatePay()<span class="who"></span></div>
+        <div class="as-m" id="as1">ReportHours()<span class="who"></span></div>
+        <div class="as-m" id="as2">Save()<span class="who"></span></div>
+        <div class="as-m" id="as3">CalculateOvertime()<span class="who"></span></div>
+        <div class="as-m" id="as4">ExportHoursCsv()<span class="who"></span></div>
+        <div class="as-m" id="as5">FindById()<span class="who"></span></div>
+      </div>
+      <div class="as-buckets">
+        <div class="as-b" id="asB0" style="--ac:var(--yellow)"><b>PayCalculator</b><small>👔 CFO</small></div>
+        <div class="as-b" id="asB1" style="--ac:var(--orange)"><b>HoursReporter</b><small>📊 COO</small></div>
+        <div class="as-b" id="asB2" style="--ac:var(--green)"><b>EmployeeRepository</b><small>🗄️ CTO</small></div>
+      </div>
+      <div class="center" style="margin-top:8px"><button onclick="srpActorScan()">▶ Actor scan phir se chalao</button></div>
+      <div class="log" id="asLog">// ...</div>
+    </div>
+    <p class="step">Result: 6 methods, lekin sirf <b>3 actors</b> = 3 classes. Method count nahi, <b>actor count</b> decide karta hai ki kitni classes chahiye.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🚩 Violation kaise pehchaane (code smells checklist)</h2>
+    <ul>
+      <li class="step">🏷️ <b>Naam:</b> <code>Manager</code>, <code>Helper</code>, <code>Utils</code>, <code>Processor</code>, ya naam mein "And" (<code>OrderAndInvoiceService</code>).</li>
+      <li class="step">🧱 <b>Constructor bloat:</b> 6+ dependencies, aur wo bhi unrelated (<code>DbContext</code>, <code>SmtpClient</code>, <code>HttpClient</code>, <code>IPdfGenerator</code>...).</li>
+      <li class="step">📦 <b>using statements:</b> ek hi file mein <code>System.Data.SqlClient</code>, <code>System.Net.Mail</code>, <code>System.Text.Json</code>, <code>QuestPDF</code>: alag-alag duniya ek file mein.</li>
+      <li class="step">🔀 <b>Merge conflicts:</b> alag teams ke features ke liye wahi file baar-baar badalti hai (<code>git log --follow</code> dekho: committers kaun-kaun hain?).</li>
+      <li class="step">🧪 <b>Test pain:</b> ek simple calculation test karne ke liye DB, SMTP aur file system ke mocks lagane padein.</li>
+      <li class="step">🧭 <b>Low cohesion:</b> class ke kuch methods kuch fields use karte hain, baaki methods doosre fields: class andar se do tukdon mein bati hui hai (LCOM metric high).</li>
+      <li class="step">📏 <b>Scroll fatigue:</b> 1000+ lines ki file ya 100+ lines ka method. Lines khud violation nahi, lekin strong hint hai.</li>
+      <li class="step">🗣️ <b>Description test:</b> class ka kaam bolne mein "aur... aur... aur" lagta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🛠️ Refactoring step-by-step: violating se fixed tak</h2>
+    <p class="step">Legacy code ek jhatke mein mat todo. <b>Chhote, safe steps</b> lo, har step ke baad tests green rehne chahiye.</p>
+    <h3 class="step">Step 0: ❌ Shuruaat (sab ek method mein)</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">SalesReportService</span>(<span class="kw">string</span> connectionString)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> SendDailyReportAsync()
+    {
+        <span class="kw">await using var</span> conn = <span class="kw">new</span> <span class="ty">SqlConnection</span>(connectionString);                 <span class="cm">// data</span>
+        <span class="kw">var</span> rows = <span class="kw">await</span> conn.QueryAsync&lt;<span class="ty">Sale</span>&gt;(<span class="st">"SELECT * FROM Sales WHERE Date = @d"</span>,
+                                             <span class="kw">new</span> { d = <span class="ty">DateTime</span>.Today });     <span class="cm">// time bhi hardcoded</span>
+        <span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>(<span class="st">"Product,Qty,Amount\n"</span>);                       <span class="cm">// formatting</span>
+        <span class="kw">foreach</span> (<span class="kw">var</span> r <span class="kw">in</span> rows) sb.AppendLine(<span class="st">$"{r.Product},{r.Qty},{r.Amount}"</span>);
+        <span class="kw">using var</span> smtp = <span class="kw">new</span> <span class="ty">SmtpClient</span>(<span class="st">"smtp.company.com"</span>);                      <span class="cm">// delivery</span>
+        <span class="kw">await</span> smtp.SendMailAsync(<span class="st">"bot@co.com"</span>, <span class="st">"boss@co.com"</span>, <span class="st">"Daily sales"</span>, sb.ToString());
+    }
+}</code></pre>
+    <h3 class="step">Step 1: Safety net: characterization test likho</h3>
+    <p class="step">Pehle current behaviour ko test mein "pakad lo" (output CSV ka snapshot). Ab refactor karte waqt kuch toota to turant pata chalega.</p>
+    <h3 class="step">Step 2: Extract Method (abhi bhi ek hi class)</h3>
+<pre class="step"><code><span class="kw">public async</span> <span class="ty">Task</span> SendDailyReportAsync()
+{
+    <span class="kw">var</span> sales = <span class="kw">await</span> LoadSalesAsync(<span class="ty">DateOnly</span>.FromDateTime(<span class="ty">DateTime</span>.Today));
+    <span class="kw">var</span> csv   = BuildCsv(sales);          <span class="cm">// ab teen kaam teen methods mein: seams dikhne lage</span>
+    <span class="kw">await</span> SendAsync(csv);
+}</code></pre>
+    <h3 class="step">Step 3: Extract Class + interface har seam pe</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">ISalesSource</span>   { <span class="ty">Task</span>&lt;<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Sale</span>&gt;&gt; GetForDayAsync(<span class="ty">DateOnly</span> day, <span class="ty">CancellationToken</span> ct); }
+<span class="kw">public interface</span> <span class="ty">IReportFormatter</span> { <span class="kw">string</span> Format(<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Sale</span>&gt; sales); }
+<span class="kw">public interface</span> <span class="ty">IReportSender</span>    { <span class="ty">Task</span> SendAsync(<span class="kw">string</span> subject, <span class="kw">string</span> body, <span class="ty">CancellationToken</span> ct); }
+
+<span class="cm">// Pure class: koi I/O nahi, test karna sabse aasaan</span>
+<span class="kw">public sealed class</span> <span class="ty">CsvReportFormatter</span> : <span class="ty">IReportFormatter</span>
+{
+    <span class="kw">public string</span> Format(<span class="ty">IReadOnlyList</span>&lt;<span class="ty">Sale</span>&gt; sales)
+    {
+        <span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>(<span class="st">"Product,Qty,Amount\n"</span>);
+        <span class="kw">foreach</span> (<span class="kw">var</span> s <span class="kw">in</span> sales) sb.AppendLine(<span class="st">$"{s.Product},{s.Qty},{s.Amount}"</span>);
+        <span class="kw">return</span> sb.ToString();
+    }
+}</code></pre>
+    <h3 class="step">Step 4: Orchestrator patla karo + time bhi inject karo (.NET 8 <code>TimeProvider</code>)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">DailySalesReportJob</span>(<span class="ty">ISalesSource</span> source, <span class="ty">IReportFormatter</span> formatter,
+                                       <span class="ty">IReportSender</span> sender, <span class="ty">TimeProvider</span> clock)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> RunAsync(<span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> today = <span class="ty">DateOnly</span>.FromDateTime(clock.GetLocalNow().DateTime);
+        <span class="kw">var</span> sales = <span class="kw">await</span> source.GetForDayAsync(today, ct);
+        <span class="kw">await</span> sender.SendAsync(<span class="st">"Daily sales"</span>, formatter.Format(sales), ct);
+    }
+}
+
+<span class="cm">// Program.cs: wiring ek jagah</span>
+builder.Services.AddScoped&lt;<span class="ty">ISalesSource</span>, <span class="ty">SqlSalesSource</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IReportFormatter</span>, <span class="ty">CsvReportFormatter</span>&gt;();
+builder.Services.AddScoped&lt;<span class="ty">IReportSender</span>, <span class="ty">SmtpReportSender</span>&gt;();
+builder.Services.AddSingleton(<span class="ty">TimeProvider</span>.System);</code></pre>
+    <h3 class="step">Step 5: Ab test ek line ka</h3>
+<pre class="step"><code>[<span class="ty">Fact</span>]
+<span class="kw">public void</span> Format_writes_header_and_rows()
+{
+    <span class="kw">var</span> csv = <span class="kw">new</span> <span class="ty">CsvReportFormatter</span>().Format([<span class="kw">new</span> <span class="ty">Sale</span>(<span class="st">"Pen"</span>, 2, 20m)]);
+    <span class="ty">Assert</span>.Equal(<span class="st">"Product,Qty,Amount\nPen,2,20\n"</span>, csv.ReplaceLineEndings(<span class="st">"\n"</span>));  <span class="cm">// na DB, na SMTP</span>
+}</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Bonus</b>Excel format chahiye? Naya <code>ExcelReportFormatter</code>. Email ki jagah Teams? Naya <code>TeamsReportSender</code>. SRP ne <b>OCP ke darwaze</b> bhi khol diye.</div>
+  </div>
+
+  <div class="card step">
+    <h2>📏 SRP har level pe: method → class → module → microservice</h2>
+    <div class="tbl step"><table>
+      <tr><th>Level</th><th>SRP ka matlab</th><th>Example</th><th>Violation ki nishani</th></tr>
+      <tr><td><b>Method</b></td><td>Ek abstraction level ka kaam (Clean Code ka "do one thing")</td><td><code>CalculateTax()</code> sirf tax nikaale</td><td>Method mein comments se sections bane hue ("// step 1 validate", "// step 2 save")</td></tr>
+      <tr><td><b>Class</b></td><td>Ek actor, ek reason to change</td><td><code>InvoiceCalculator</code></td><td>God class, "Manager" naam, 8 dependencies</td></tr>
+      <tr><td><b>Module / Project</b></td><td>Ek layer ya feature ki zimmedari (Common Closure Principle)</td><td><code>Billing.Domain</code>, <code>Billing.Infrastructure</code></td><td><code>Common</code>/<code>Shared</code> project jisme sab kuch pada hai</td></tr>
+      <tr><td><b>Microservice</b></td><td>Ek business capability / bounded context</td><td>Payments service, Catalog service</td><td>"Distributed monolith": har feature ke liye 4 services saath deploy</td></tr>
+    </table></div>
+    <div class="box warn step"><b class="lbl">⚠️ Microservice level pe galti</b>"Har entity ki ek service" (CustomerService, AddressService, PhoneService) = <b>nano-services</b>. SRP ka matlab business capability hai, table nahi. Zyada tukde = network calls + distributed transactions ka dard.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🏗️ .NET / ASP.NET Core framework mein SRP kahan dikhta hai</h2>
+    <ul>
+      <li class="step">📝 <b>Logging:</b> <code>ILogger&lt;T&gt;</code> sirf log <i>likhta</i> hai; <code>ILoggerProvider</code> (Console, Debug, Application Insights) decide karta hai <i>kahan</i> jaaye; filtering <code>appsettings.json</code> se. Teen concerns, teen pieces.</li>
+      <li class="step">🌐 <b>HttpClient pipeline:</b> <code>HttpClient</code> request bhejta hai, har <code>DelegatingHandler</code> ek kaam karta hai (auth header, retry, logging), aur <code>IHttpClientFactory</code> handler lifetime manage karta hai.</li>
+      <li class="step">🧅 <b>Middleware:</b> <code>UseExceptionHandler</code>, <code>UseAuthentication</code>, <code>UseAuthorization</code>, <code>UseRateLimiter</code>: har middleware ek cross-cutting concern.</li>
+      <li class="step">⚙️ <b>Configuration:</b> <code>IConfiguration</code> padhta hai, providers (JSON, env vars, Key Vault) source sambhalte hain, <code>IOptions&lt;T&gt;</code> binding/validation karta hai.</li>
+      <li class="step">🗃️ <b>EF Core:</b> <code>DbContext</code> unit of work hai; har entity ki mapping <code>IEntityTypeConfiguration&lt;T&gt;</code> class mein alag rakh sakte ho.</li>
+      <li class="step">🛂 <b>Validation:</b> FluentValidation ka <code>AbstractValidator&lt;T&gt;</code> ya Minimal API ka <code>IEndpointFilter</code>: validation endpoint se bahar.</li>
+    </ul>
+    <h3 class="step">Thin controller + MediatR handler (ek handler = ek use case)</h3>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">PlaceOrderCommand</span>(<span class="ty">Guid</span> CustomerId, <span class="ty">List</span>&lt;<span class="ty">OrderLineDto</span>&gt; Lines) : <span class="ty">IRequest</span>&lt;<span class="ty">Guid</span>&gt;;
+
+<span class="cm">// Handler ki ek hi zimmedari: "order place karo" use case</span>
+<span class="kw">public sealed class</span> <span class="ty">PlaceOrderHandler</span>(<span class="ty">IOrderRepository</span> repo, <span class="ty">IPricingService</span> pricing)
+    : <span class="ty">IRequestHandler</span>&lt;<span class="ty">PlaceOrderCommand</span>, <span class="ty">Guid</span>&gt;
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Guid</span>&gt; Handle(<span class="ty">PlaceOrderCommand</span> cmd, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">var</span> order = <span class="ty">Order</span>.Create(cmd.CustomerId, cmd.Lines, pricing);
+        <span class="kw">await</span> repo.AddAsync(order, ct);
+        <span class="kw">return</span> order.Id;
+    }
+}
+
+<span class="cm">// Controller sirf HTTP adapter: request lo, bhejo, response do</span>
+[<span class="ty">ApiController</span>, <span class="ty">Route</span>(<span class="st">"api/orders"</span>)]
+<span class="kw">public class</span> <span class="ty">OrdersController</span>(<span class="ty">ISender</span> sender) : <span class="ty">ControllerBase</span>
+{
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; Place(<span class="ty">PlaceOrderCommand</span> cmd, <span class="ty">CancellationToken</span> ct)
+        =&gt; Ok(<span class="kw">await</span> sender.Send(cmd, ct));
+}</code></pre>
+    <p class="step">Logging / validation / transaction jaise cross-cutting kaam <code>IPipelineBehavior&lt;TRequest, TResponse&gt;</code> mein jaate hain, har handler mein copy-paste nahi hote.</p>
+    <div class="box tip step"><b class="lbl">💡 Note</b>MediatR zaroori nahi hai (naye versions commercial license ke saath aate hain). Same SRP fayda ek simple <code>ICommandHandler&lt;TCommand&gt;</code> interface khud bana ke bhi milta hai. Point library nahi, <b>"ek use case = ek class"</b> hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 Doosre principles aur patterns se rishta</h2>
+    <ul>
+      <li class="step"><b>SRP ↔ ISP:</b> SRP classes ko patla karta hai, ISP interfaces ko. Fat interface aksar God class ka hi chehra hota hai.</li>
+      <li class="step"><b>SRP ↔ OCP:</b> responsibilities alag hongi tabhi naya behaviour nayi class se plug ho payega.</li>
+      <li class="step"><b>SRP ↔ DIP:</b> alag ki hui responsibilities ko interface ke peeche rakho (<code>IInvoiceRepository</code>), taaki orchestrator details pe depend na kare.</li>
+      <li class="step"><b>Patterns:</b> <i>Facade</i> / orchestrator (workflow ek jagah), <i>Decorator</i> (logging/caching bahar se wrap), <i>Mediator / CQRS</i> (ek handler per use case), <i>Repository</i> (persistence alag).</li>
+      <li class="step"><b>Separation of Concerns:</b> SoC broad idea hai (UI / business / data layers), SRP usi ka class-level, actor-based version.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Decorator: logging ko business class se bahar nikaala (SRP + OCP dono)</span>
+<span class="kw">public sealed class</span> <span class="ty">LoggingInvoiceNotifier</span>(<span class="ty">IInvoiceNotifier</span> inner, <span class="ty">ILogger</span>&lt;<span class="ty">LoggingInvoiceNotifier</span>&gt; log)
+    : <span class="ty">IInvoiceNotifier</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> NotifyAsync(<span class="ty">Invoice</span> invoice, <span class="ty">CancellationToken</span> ct = <span class="kw">default</span>)
+    {
+        log.LogInformation(<span class="st">"Invoice {Id} notify ho raha hai"</span>, invoice.Id);
+        <span class="kw">await</span> inner.NotifyAsync(invoice, ct);   <span class="cm">// asli kaam inner class karegi</span>
+    }
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>⚖️ Trade-offs + "do only one thing" wali galatfehmi</h2>
+    <div class="box warn step"><b class="lbl">❌ Misconception</b>"SRP = class sirf ek kaam kare / ek method rakhe." Ye galat hai. "Function should do one thing" <b>Clean Code ka function-level rule</b> hai. SRP class/module ka rule hai aur uska paimana <b>actor / reason to change</b> hai.</div>
+    <ul>
+      <li class="step">✅ Ek class ke <b>10 public methods</b> ho sakte hain agar sab ek actor ke hain (jaise <code>List&lt;T&gt;</code>: Add, Remove, Sort... sab "collection manage karo").</li>
+      <li class="step">⚖️ <b>Kab split mat karo:</b> chhota CRUD app, prototype, ya jab do kaam hamesha saath badalte hain. YAGNI: "shayad kabhi alag team aaye" ke liye aaj 5 files mat banao.</li>
+      <li class="step">⚖️ <b>Cost:</b> zyada classes = zyada navigation, zyada DI registrations, naye dev ko flow samajhne mein time. Fayda tab jab code base bada aur long-lived ho.</li>
+      <li class="step">🎯 <b>Practical rule:</b> pehli baar jab do alag reasons se ek class badle (ya merge conflict aaye), tab split karo. Pehle se andaza mat lagao.</li>
+      <li class="step">🧩 <b>Partial class SRP ka ilaaj nahi:</b> <code>partial</code> sirf file todta hai, class (aur uski responsibilities) wahi rehti hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧩 Scenario: code review mein kya bologe?</h2>
+    <p class="step">PR mein ye code aaya hai. Pehle khud socho, phir jawab kholo.</p>
+    <h3 class="step">Snippet 1</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">UserService</span>(<span class="ty">AppDbContext</span> db)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> RegisterAsync(<span class="ty">User</span> u)
+    {
+        u.PasswordHash = <span class="ty">Convert</span>.ToBase64String(<span class="ty">SHA256</span>.HashData(<span class="ty">Encoding</span>.UTF8.GetBytes(u.Password)));
+        db.Users.Add(u); <span class="kw">await</span> db.SaveChangesAsync();
+        <span class="kw">using var</span> smtp = <span class="kw">new</span> <span class="ty">SmtpClient</span>(<span class="st">"smtp.co.com"</span>);
+        <span class="kw">await</span> smtp.SendMailAsync(<span class="st">"no-reply@co.com"</span>, u.Email, <span class="st">"Welcome"</span>, <span class="st">"Hi!"</span>);
+    }
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>SRP violation:</b> hashing (security team), persistence (DBA), email (marketing): 3 actors. Upar se plain SHA256 password ke liye unsafe hai.</p>
+      <p><b>Fix:</b> <code>IPasswordHasher&lt;User&gt;</code> (ASP.NET Core Identity ka, PBKDF2), <code>IUserRepository</code>, aur <code>IWelcomeNotifier</code> (ya <code>UserRegistered</code> event publish karo). <code>UserService</code> sirf registration flow orchestrate kare.</p>
+    </details>
+    <h3 class="step">Snippet 2</h3>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Order</span>(<span class="ty">Guid</span> Id, <span class="kw">decimal</span> Total)
+{
+    <span class="kw">public string</span> ToJson() =&gt; <span class="ty">JsonSerializer</span>.Serialize(<span class="kw">this</span>);
+    <span class="kw">public void</span> SaveToFile(<span class="kw">string</span> path) =&gt; <span class="ty">File</span>.WriteAllText(path, ToJson());
+    <span class="kw">public string</span> ToHtmlRow() =&gt; <span class="st">$"&lt;tr&gt;&lt;td&gt;{Id}&lt;/td&gt;&lt;td&gt;{Total}&lt;/td&gt;&lt;/tr&gt;"</span>;
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>SRP violation:</b> domain model mein serialization, file I/O aur UI rendering ghus gaye. API format, storage aur UI teeno badalne pe <code>Order</code> badlega.</p>
+      <p><b>Fix:</b> <code>Order</code> mein sirf domain data/rules. JSON ke liye <code>System.Text.Json</code> seedha (ya source-gen <code>JsonSerializerContext</code>), file ke liye repository/storage class, HTML ke liye Razor view / view model.</p>
+    </details>
+    <h3 class="step">Snippet 3</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">PriceCalculator</span>
+{
+    <span class="kw">public decimal</span> Subtotal(<span class="ty">Cart</span> c) =&gt; c.Lines.Sum(l =&gt; l.Price * l.Qty);
+    <span class="kw">public decimal</span> Discount(<span class="ty">Cart</span> c) =&gt; c.Coupon <span class="kw">is null</span> ? 0 : Subtotal(c) * c.Coupon.Percent / 100;
+    <span class="kw">public decimal</span> Tax(<span class="ty">Cart</span> c)      =&gt; (Subtotal(c) - Discount(c)) * 0.18m;
+    <span class="kw">public decimal</span> Total(<span class="ty">Cart</span> c)    =&gt; Subtotal(c) - Discount(c) + Tax(c);
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>Koi violation nahi!</b> 4 methods hain lekin sab ek actor (pricing/finance rules) ke hain aur saath badalte hain. Isse 4 classes mein todna over-splitting hoga.</p>
+      <p><b>Review comment (optional):</b> 0.18m ko named constant / config (<code>IOptions&lt;TaxOptions&gt;</code>) mein le jao. Ye SRP ka nahi, magic number ka mudda hai.</p>
+    </details>
+    <h3 class="step">Snippet 4</h3>
+<pre class="step"><code>app.MapGet(<span class="st">"/reports/{id}"</span>, <span class="kw">async</span> (<span class="kw">int</span> id, <span class="ty">AppDbContext</span> db) =&gt;
+{
+    <span class="kw">var</span> r = <span class="kw">await</span> db.Reports.FindAsync(id);
+    <span class="kw">if</span> (r <span class="kw">is null</span>) <span class="kw">return</span> <span class="ty">Results</span>.NotFound();
+    <span class="kw">var</span> pdf = <span class="kw">new</span> <span class="ty">PdfBuilder</span>().Title(r.Name).Table(r.Rows).Build();  <span class="cm">// 60 lines aur...</span>
+    <span class="ty">Console</span>.WriteLine(<span class="st">$"Report {id} downloaded"</span>);
+    <span class="kw">return</span> <span class="ty">Results</span>.File(pdf, <span class="st">"application/pdf"</span>);
+});</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>SRP violation:</b> endpoint HTTP adapter hona chahiye, yahan PDF layout logic aur logging (<code>Console.WriteLine</code>) bhi hai.</p>
+      <p><b>Fix:</b> <code>IReportPdfRenderer</code> service banao, logging ke liye <code>ILogger&lt;T&gt;</code> (ya middleware/endpoint filter). Endpoint: load → render call → <code>Results.File</code>.</p>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Static <code>Math</code> class mein 50 methods hain. SRP violation?</b><br>➡️ Nahi. Sab ek cohesive purpose (math functions) ke liye hain, ek hi reason se badalte hain. Problem "Utils" jaisi unrelated dumping ground mein hai.</li>
+      <li class="step"><b>Q: Class mein <code>ILogger</code> inject karna SRP todta hai?</b><br>➡️ Ek-do log calls theek hain (observability). Lekin log format, file writing, retry wahan likha to violation; usko provider/decorator/middleware mein le jao.</li>
+      <li class="step"><b>Q: Rich domain model (entity mein behaviour) SRP ke against hai?</b><br>➡️ Nahi. Business rules entity ki apni responsibility hai (<code>order.Cancel()</code>). Persistence, email, JSON entity mein na ho.</li>
+      <li class="step"><b>Q: Kitni lines ke baad class split karni chahiye?</b><br>➡️ Lines metric nahi hai. Actors / reasons to change gino; lines sirf hint dete hain.</li>
+      <li class="step"><b>Q: <code>partial class</code> bana ke files tod di, SRP ho gaya?</b><br>➡️ Nahi. Compiler ke liye wo ek hi class hai, coupling aur reasons to change wahi rahe.</li>
+      <li class="step"><b>Q: Validation kis class ki responsibility hai?</b><br>➡️ Input/format validation boundary pe (validator, endpoint filter); business invariants domain mein (entity/value object constructor).</li>
+      <li class="step"><b>Q: SRP aur microservices ka kya rishta?</b><br>➡️ Ek service = ek business capability / bounded context. Entity-per-service = nano-services anti-pattern.</li>
+      <li class="step"><b>Q: SRP follow karne se performance girti hai?</b><br>➡️ Practically negligible (kuch extra objects / virtual calls). Hot path mein measure karo, maintainability ka fayda kahin bada hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Single Responsibility Principle kya hai? Example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition (one reason to change) + InvoiceService wala example + benefit (testing, kam merge conflict).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"SRP kehta hai ki ek class ke paas badalne ka sirf ek hi reason hona chahiye. Jaise agar ek <code>InvoiceService</code> total calculate bhi karti hai, database mein save bhi karti hai aur email bhi bhejti hai, to uske teen reasons to change hain. Main isko <code>InvoiceCalculator</code>, <code>InvoiceRepository</code> aur <code>InvoiceNotifier</code> mein todta hoon, aur ek chhota orchestrator rakhta hoon. Fayda ye hai ki calculation bina database ke unit test ho jaati hai, aur email ka change calculation ko risk mein nahi daalta."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Teen reasons to change" bol ke <b>ginwao</b>. Concrete counting se jawab bahut convincing lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. "Reason to change" ka asli matlab kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye depth check hai. Jawab: reason = <b>actor/stakeholder</b>, na ki "kaam ki ginti".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Reason to change ko main actor ke terms mein dekhta hoon. Robert Martin ne baad mein clarify kiya ki ek module sirf ek actor ke liye responsible hona chahiye. Agar Finance team tax rule badalwati hai aur Marketing team email template, to ye do actors hain, isliye do classes. Lekin agar subtotal aur tax dono Finance ke rules hain, to wo ek hi class mein reh sakte hain. Isse over-splitting se bhi bachte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Actor" shabd bolna dikhata hai ki aapne Clean Architecture level tak padha hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Kaise pehchanoge ki koi class SRP tod rahi hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Practical signals ki list ready rakho: naam, constructor size, using statements, merge conflicts, tests.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Kuch practical signals hain. Pehla, class ka naam generic ho jaise <code>Manager</code>, <code>Helper</code>, ya usme 'And' ho. Doosra, constructor mein bahut saari unrelated dependencies hon, jaise DbContext, SmtpClient, HttpClient, ILogger sab ek saath. Teesra, alag-alag teams ke features ke liye wahi file baar baar badalti ho aur merge conflicts aate hon. Aur chautha, unit test likhne ke liye bahut saara unrelated setup karna pade. Inme se do-teen signal mile to main refactor karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Numbered list ("pehla, doosra, teesra") mein bolo. Structured thinking clearly dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. SRP se classes bahut zyada ban jaati hain. Kya ye problem nahi hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Trade-off question. Cohesion vs coupling ka balance bolo, aur over-splitting ka naam lo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Haan, agar galat tarike se apply karein to class explosion ho sakta hai. Isliye main SRP ko high cohesion ke saath balance karta hoon: jo cheezein saath mein badalti hain, wo saath rehni chahiye. Har method ki alag class banana galat hai, usse shotgun surgery hoti hai jahan ek change ke liye kai files chhedni padti hain. Main tab split karta hoon jab sach mein do alag actors ya do alag change ke patterns dikhte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Jo saath badalta hai, wo saath rahe" ek yaadgaar line hai. Isse bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Real project mein SRP kaise apply kiya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Fat controller → thin controller + service + repository + validator wali story. Result zaroor bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ek project mein hamara <code>OrdersController</code> 800 lines ka tha: validation, pricing, EF Core queries, email, sab usi mein. Humne validation ko FluentValidation validators mein, business logic ko <code>OrderService</code> mein, data access ko repository mein aur notifications ko ek alag notifier mein shift kiya. Controller sirf request ko service se map karta tha. Result ye hua ki unit test coverage badhi, aur pricing team aur notification team ke changes ek doosre se conflict karna band ho gaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Number bolo ("800 lines") aur result bolo ("conflicts band"). Interviewer ko real experience lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. SRP aur "a function should do one thing" mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do alag rules hain, do alag levels. Ek function ka rule (Clean Code), ek class/module ka (actor).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye common confusion hai. 'Do one thing' Clean Code ka function-level guideline hai, jahan ek function ek hi abstraction level pe ek kaam kare. SRP class aur module level ka principle hai, aur uska measure actor hai: kaun log is code ko badalwa sakte hain. Isliye ek class ke kai methods ho sakte hain, jaise <code>PriceCalculator</code> mein Subtotal, Tax, Total, aur phir bhi wo SRP follow karti hai kyunki sab pricing team ke rules hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Function level vs class level, kaam vs actor": ye contrast ek line mein bolo, phir example.</div>
+    </details>
+
+    <details class="step"><summary>Q7. SRP method, class, module aur microservice level pe kaise lagta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Same idea (cohesion), alag zoom level. Har level ka ek example ready rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"SRP fractal hai. Method level pe ek method ek kaam kare. Class level pe ek class ek actor ko serve kare. Module ya project level pe ye Common Closure Principle ban jaata hai: jo classes saath badalti hain wo ek package mein, jaise <code>Billing.Domain</code>. Aur microservice level pe ek service ek business capability ya bounded context own kare. Wahan galti ye hoti hai ki log har entity ki service bana dete hain, jo nano-services aur distributed monolith ban jaata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Senior roles mein "Common Closure Principle" aur "bounded context" shabd bolna architect-level soch dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Controllers ko thin kyun rakhte hain? MediatR / CQRS handlers SRP mein kaise madad karte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Controller = HTTP adapter. Use case = handler. Cross-cutting = pipeline behavior / middleware.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Controller ka ek hi reason to change hona chahiye: HTTP contract, yaani route, status codes, model binding. Agar usme business logic aur EF queries bhi hain to wo teen cheezon ki wajah se badlega. Isliye main controller ko thin rakhta hoon aur har use case ko ek handler mein daalta hoon, jaise <code>PlaceOrderHandler</code>. MediatR ya apna simple handler interface use kar sakte hain. Validation, logging, transactions pipeline behaviors ya middleware mein jaate hain. Isse har handler chhota, focused aur alag se testable hota hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Batao ki MediatR <b>zaroori nahi</b>, principle "ek use case = ek class" hai. Ye maturity dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Legacy God class ko safely kaise refactor karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Tests pehle, phir chhote steps: extract method → extract class → interface → DI. Big-bang rewrite nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle main characterization tests likhta hoon jo current behaviour pakad lein, chahe wo behaviour perfect na ho. Phir IDE ke refactorings se extract method karta hoon taaki seams dikhein. Phir har responsibility ko extract class karke interface ke peeche rakhta hoon aur DI se inject karta hoon. Purani class kuch time tak facade ki tarah delegate karti rehti hai taaki callers na tootein. Har step chhota PR hota hai aur tests green rehte hain. Ye strangler-style approach hai, rewrite nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Characterization tests" aur "chhote PRs" bolna dikhata hai ki aap risk manage karna jaante ho.</div>
+    </details>
+
+    <details class="step"><summary>Q10. SRP ka cohesion aur coupling se kya rishta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Goal: high cohesion, low coupling. SRP = cohesion badhao; DIP/ISP = coupling ghatao.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Cohesion matlab class ke andar ki cheezein kitni closely related hain; coupling matlab classes ek doosre pe kitni depend karti hain. SRP cohesion badhata hai: ek class mein sirf wahi jo ek wajah se saath badalta hai. Lekin over-split karoge to cohesion toot jaati hai aur coupling badh jaati hai, kyunki ek kaam ke liye das classes ek doosre ko call karti hain. Isliye main balance dekhta hoon: high cohesion andar, aur classes ke beech kam aur abstraction-based coupling."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"High cohesion, low coupling" ko SOLID ka asli goal bolo. Har principle isi ki taraf le jaata hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">📜 "One reason to change" → refined: <b>"responsible to one actor"</b> (Uncle Bob, Clean Architecture).</li>
+      <li class="step">👥 Reason = actor / stakeholder (CFO, COO, CTO), method count nahi. Shared helper = accidental coupling.</li>
+      <li class="step">🚩 Smells: Manager/Helper/And naam, 6+ unrelated deps, merge conflicts, test setup pain, low cohesion.</li>
+      <li class="step">🛠️ Refactor: characterization test → extract method → extract class + interface → thin orchestrator + DI.</li>
+      <li class="step">📏 Levels: method (do one thing) · class (actor) · module (Common Closure) · microservice (bounded context).</li>
+      <li class="step">🏗️ .NET: ILogger vs ILoggerProvider, DelegatingHandler, middleware, thin controllers + handlers.</li>
+      <li class="step">⚖️ Over-splitting = shotgun surgery. "Jo saath badalta hai, wo saath rahe."</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-ocp.html">Agla: O · Open/Closed ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const timers = {};
+  function clearT(k) { (timers[k] || []).forEach(clearTimeout); timers[k] = []; }
+  function at(k, ms, fn) { (timers[k] = timers[k] || []).push(setTimeout(fn, ms)); }
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  // FLIP: layout badlo, phir purani jagah se nayi jagah tak smooth slide
+  function flip(els, mutate) {
+    const first = els.map(e => e.getBoundingClientRect());
+    mutate();
+    els.forEach((e, i) => {
+      const last = e.getBoundingClientRect();
+      const dx = first[i].left - last.left, dy = first[i].top - last.top;
+      if (e.animate) e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: 850, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+  const pieces = () => ['pc0', 'pc1', 'pc2'].map(id => document.getElementById(id));
+
+  function mergeGod() {
+    clearT('split');
+    const st = document.getElementById('srpStage');
+    flip(pieces(), () => st.classList.add('merged'));
+    document.getElementById('splitLog').textContent = '😵 Wapas ek God class: InvoiceService ke 3 reasons to change.';
+  }
+  function splitGod() {
+    clearT('split');
+    const st = document.getElementById('srpStage'), log = document.getElementById('splitLog');
+    st.classList.add('merged'); st.classList.remove('shake');
+    log.textContent = '😵 InvoiceService: calculation + database + email, sab ek class mein.';
+    at('split', 900, () => { restart(st, 'shake'); log.textContent += '\n🤔 Sawal: is class ko kaun-kaun badalwa sakta hai? Finance, DBA, Marketing = 3 actors!'; });
+    at('split', 2000, () => {
+      flip(pieces(), () => st.classList.remove('merged'));
+      log.textContent += '\n✂️ SRP lagaya: har actor ki apni class.';
+    });
+    at('split', 3000, () => { log.textContent += '\n✅ InvoiceCalculator | SqlInvoiceRepository | EmailInvoiceNotifier: har ek ka 1 reason to change.'; });
+  }
+
+  function changeDemo() {
+    clearT('cr');
+    const reqs = [
+      { t: '🧾 Finance: GST 18% se 12% karo', i: 0 },
+      { t: '🗄️ DBA: SQL Server se Cosmos DB pe jao', i: 1 },
+      { t: '📣 Marketing: Email ka naya template', i: 2 }
+    ];
+    const god = document.getElementById('godBox'), cnt = document.getElementById('godCnt');
+    const req = document.getElementById('req'), log = document.getElementById('crLog');
+    cnt.textContent = '0'; req.innerHTML = ''; log.textContent = '';
+    [0, 1, 2].forEach(n => document.getElementById('mn' + n).classList.remove('hit'));
+    reqs.forEach((r, k) => {
+      at('cr', 400 + k * 1600, () => {
+        req.innerHTML = '<span>📨 ' + r.t + '</span>';
+        restart(god, 'shake'); cnt.textContent = String(k + 1);
+        [0, 1, 2].forEach(n => document.getElementById('mn' + n).classList.remove('hit'));
+        document.getElementById('mn' + r.i).classList.add('hit');
+        log.textContent += `${k + 1}. ${r.t}\n   😵 God class: poori InvoiceService badli, poori retest\n   ✅ SRP: sirf ${document.getElementById('mn' + r.i).textContent.trim()} badli\n`;
+      });
+    });
+    at('cr', 400 + 3 * 1600, () => { req.innerHTML = '<span>🏁 3 changes: God class 3 baar khuli, har SRP class sirf 1 baar</span>'; });
+  }
+
+  // Actor scan: har method pe actor tag, phir actor-wise class buckets mein shift
+  function srpActorScan() {
+    clearT('as');
+    const grid = document.getElementById('asGrid'), log = document.getElementById('asLog');
+    if (!grid || !log) return;
+    const actors = [
+      { n: '👔 CFO (Finance)', c: 'var(--yellow)' },
+      { n: '📊 COO (Operations)', c: 'var(--orange)' },
+      { n: '🗄️ CTO (DBA)', c: 'var(--green)' }
+    ];
+    const map = [0, 1, 2, 0, 1, 2];
+    const els = map.map((_, i) => document.getElementById('as' + i));
+    const buckets = [0, 1, 2].map(i => document.getElementById('asB' + i));
+    els.forEach(e => { e.classList.remove('tagged'); e.style.removeProperty('--ac'); e.querySelector('.who').textContent = ''; grid.appendChild(e); });
+    buckets.forEach(b => b.classList.remove('on'));
+    log.textContent = '🔎 Har method se pucho: "Isko badalwane kaun aayega?"';
+    els.forEach((e, i) => at('as', 500 + i * 650, () => {
+      const a = actors[map[i]];
+      e.style.setProperty('--ac', a.c);
+      e.querySelector('.who').textContent = a.n;
+      e.classList.add('tagged');
+      log.textContent += '\n' + e.firstChild.textContent.trim() + ' → ' + a.n;
+    }));
+    at('as', 500 + 6 * 650 + 400, () => {
+      log.textContent += '\n✂️ 6 methods, 3 actors → 3 classes banao.';
+      flip(els, () => {
+        buckets.forEach(b => b.classList.add('on'));
+        els.forEach((e, i) => buckets[map[i]].appendChild(e));
+      });
+    });
+    at('as', 500 + 6 * 650 + 1500, () => { log.textContent += '\n✅ Ab CFO ka change sirf PayCalculator chhuega, COO ki report safe.'; });
+  }
+
+  renderQuiz('quiz', [
+    { q: "SRP ki official definition kya hai?", o: ["Class mein sirf ek method ho", "Class ke paas badalne ka sirf ek reason ho", "Har class ka ek interface ho", "Class sirf ek baar instantiate ho"], a: 1, why: "\"A class should have one, and only one, reason to change.\"" },
+    { q: "InvoiceService calculation, DB save aur email teeno karti hai. Iske kitne reasons to change hain?", o: ["1", "2", "3", "0"], a: 2, why: "Finance (tax), DBA (database), Marketing (email): 3 actors." },
+    { q: "Inme se kaunsa SRP violation ka strong signal hai?", o: ["Class mein 3 methods hain", "Class ka naam UserAndEmailManager hai aur constructor mein 8 unrelated dependencies hain", "Class sealed hai", "Class record hai"], a: 1, why: "\"And\"/\"Manager\" naam aur bahut saari unrelated dependencies = kai responsibilities." },
+    { q: "Har method ke liye alag class bana dena kya kehlata hai?", o: ["Perfect SRP", "Over-splitting, jisse shotgun surgery hoti hai", "Open/Closed", "Encapsulation"], a: 1, why: "Cohesion toot jaata hai; ek change ke liye kai files chhedni padti hain." },
+    { q: "Uncle Bob ke refined SRP mein 'reason to change' kya hai?", o: ["Class ke methods ki ginti", "Ek actor / stakeholder group jo change maangta hai", "Lines of code", "Interfaces ki ginti"], a: 1, why: "\"A module should be responsible to one, and only one, actor.\"" },
+    { q: "God class ko partial class mein tod diya. Kya SRP follow ho gaya?", o: ["Haan, files alag ho gayi", "Nahi, compiler ke liye class ek hi hai aur reasons to change wahi hain", "Haan, agar har file 200 lines se kam ho", "Sirf .NET 8 mein"], a: 1, why: "partial sirf source files todta hai, responsibilities nahi." }
+  ]);
+</script>
+</body>
+</html>

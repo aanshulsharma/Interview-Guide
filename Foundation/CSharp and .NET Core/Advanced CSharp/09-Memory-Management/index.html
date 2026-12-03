@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧠 Memory Management | Advanced C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--purple); }
+  header { background: linear-gradient(135deg, #4c1d95, #0e7490); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .chip { display: inline-block; margin: 3px; padding: 3px 8px; border-radius: 14px; font-size: .76rem; background: #273449; border: 1px solid #475569; animation: pop .35s; font-family: Consolas, monospace; }
+  .chip.y { background: var(--yellow); color: #0f172a; font-weight: 700; }
+  .chip.g { background: var(--green); color: #052e16; font-weight: 700; }
+  .chip.r { background: var(--red); color: #450a0a; font-weight: 700; }
+  .chip.p { background: var(--purple); color: #1e0b33; font-weight: 700; }
+  .chip.o { background: var(--orange); color: #3b1a05; font-weight: 700; }
+  .chip.gone { opacity: .3; text-decoration: line-through; }
+  .codeview { font-family: Consolas, monospace; font-size: clamp(.7rem, 2vw, .84rem); background: #0b1120; border-radius: 8px; padding: 8px; border: 1px solid #334155; overflow-x: auto; margin-bottom: 10px; }
+  .codeview div { padding: 3px 8px; border-radius: 4px; white-space: pre; transition: background .3s; }
+  .codeview div.hl { background: #4c1d95; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 8px 12px; text-align: center; min-width: min(120px, 40vw); border: 1px solid #334155; font-size: .8rem; }
+  .meter b { display: block; font-size: 1.3rem; color: var(--yellow); }
+  .meter.bump b { animation: pop .4s; color: var(--orange); }
+  /* Memory map */
+  .mm { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px; border: 2px dashed #475569; border-radius: 12px; padding: 8px; position: relative; }
+  .mm-title { grid-column: 1 / -1; text-align: center; font-size: .78rem; color: var(--muted); }
+  .rg { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 6px; min-height: 90px; text-align: center; transition: border-color .3s, box-shadow .3s; }
+  .rg h4 { margin: 0 0 4px; font-size: .78rem; color: var(--blue); font-family: Consolas, monospace; }
+  .rg small { display: block; color: var(--muted); font-size: .68rem; }
+  .rg.native { border-style: dashed; border-color: #7c3aed; }
+  /* Span slicing */
+  .cells { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin: 6px 0; min-height: 30px; }
+  .cell { width: clamp(16px, 5vw, 24px); height: clamp(22px, 6vw, 30px); display: flex; align-items: center; justify-content: center; border-radius: 4px; background: #0b1120; border: 1px solid #475569; font-family: Consolas, monospace; font-size: clamp(.66rem, 2vw, .85rem); transition: background .3s, border-color .3s; }
+  .cell.sel { background: var(--yellow); color: #0f172a; font-weight: 700; }
+  .cell.win { background: #0c3b2e; border: 2px solid var(--green); color: var(--green); font-weight: 700; }
+  .cell.copy { background: var(--orange); color: #0f172a; font-weight: 700; animation: pop .35s; }
+  .lane { background: #0b1120; border-radius: 10px; padding: 8px; margin: 8px 0; border: 1px solid #334155; }
+  .lane h4 { margin: 0; font-size: .78rem; color: var(--muted); font-family: Consolas, monospace; text-align: center; }
+  /* Pool */
+  .pool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+  .shelf { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 110px; transition: border-color .3s, box-shadow .3s; }
+  .shelf h4 { margin: 0 0 6px; font-size: .8rem; color: var(--blue); text-align: center; }
+  .bucket { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: .74rem; font-family: Consolas, monospace; border-bottom: 1px dashed #334155; padding: 3px 0; min-height: 30px; }
+  .busy { border-color: var(--yellow) !important; box-shadow: 0 0 14px #facc1566; }
+  .bad { border-color: var(--red) !important; box-shadow: 0 0 16px #f8717188; animation: shake .4s; }
+  /* Leak chart */
+  .chart { display: flex; align-items: flex-end; gap: 2px; height: 150px; background: #0b1120; border-radius: 10px; padding: 6px; position: relative; border: 1px solid #334155; }
+  .bar { flex: 1; min-width: 4px; background: var(--blue); border-radius: 3px 3px 0 0; transition: height .35s; height: 0; }
+  .bar.gc { background: var(--green); }
+  .bar.over { background: var(--red); }
+  .limit { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--red); font-size: .68rem; color: var(--red); text-align: right; padding-right: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧠 Memory Management</h1>
+  <p>Advanced C# · Topic 09 · "Allocate kam, leak zero, aur dump padhna aana chahiye"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">🚀 Advanced Home</a>
+    <a href="../08-IDisposable-IAsyncDisposable/index.html">◀ 08 IDisposable</a>
+    <a href="index.html" class="active">🧠 09 Memory Management</a>
+    <a href="../10-Performance-Optimization/index.html">10 Performance ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Memory Management kya hai?</h2>
+    <p class="step"><b>.NET mein memory management</b> = data <b>kahan</b> rehta hai (stack, managed heap, native memory), <b>kitna</b> allocate hota hai, <b>kab</b> free hota hai, aur <b>kaun</b> usko zinda rakhe hue hai (roots).</p>
+    <p class="step">Free karne ka kaam <b>GC</b> karta hai (Topic 07), aur unmanaged resources ko <b>Dispose</b> chhodta hai (Topic 08). Ye topic developer ki side ka hai: <b>allocation kam karna</b>, <b>leak na hone dena</b>, aur production mein <b>diagnose</b> karna.</p>
+    <p class="step">Senior interview mein yahan se sawal aate hain: <code>Span&lt;T&gt;</code>/<code>Memory&lt;T&gt;</code>, <code>ArrayPool</code>, string allocations, struct vs class, managed memory leaks, aur <code>dotnet-counters</code> / <code>dotnet-dump</code> se debugging.</p>
+    <p class="step">Golden rule yaad rakho: <b>"Sabse sasta allocation wo hai jo hua hi nahi."</b> GC kitna bhi smart ho, kam garbage = kam GC = kam pause = kam CPU.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Restaurant kitchen</b><b>Stack</b> = chef ka cutting board: chhota, super fast, dish bani aur board turant saaf. <b>Managed heap</b> = bada store room: kuch bhi rakh do, beech-beech mein safai wala (GC) aata hai aur us waqt kitchen thodi der rukti hai. <b>Native memory</b> = bahar kiraye ka godown: safai wale ko uska pata hi nahi, chaabi tumhe khud wapas karni hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Chai stall ke cup</b>Har customer ko naya kulhad do aur fenk do = har request pe <code>new byte[]</code> (garbage). Steel ke glass dho ke dobara do = <b>pooling</b> (<code>ArrayPool</code>). Aur jo customer glass lauta ke bhi usme chai peeta rahe = "use after return" bug 😅.</div>
+    <div class="box tip step"><b class="lbl">🔗 Pehle ke topics</b>Generations, mark-sweep-compact, GC modes ke liye <a href="../07-Garbage-Collection/index.html" style="color:var(--green)">07 Garbage Collection</a>. Dispose pattern, <code>using</code>, finalizers ke liye <a href="../08-IDisposable-IAsyncDisposable/index.html" style="color:var(--green)">08 IDisposable</a>. Yahan sirf short recap hoga.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ .NET memory model: process ke andar kya-kya hai</h2>
+    <p class="step">Ek .NET process ki memory kai hisson mein bati hoti hai. Har hissa alag rule se allocate aur free hota hai:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Area</th><th>Kya rehta hai</th><th>Kaun free karta hai</th><th>Yaad rakhne wali baat</th></tr>
+        <tr><td><b>Stack</b> (har thread ka apna)</td><td>Locals, parameters, return address, value-type locals, references (pointer)</td><td>Method return pe automatic pop</td><td>Chhota (Windows pe typically 1 MB/thread). Overflow = process crash</td></tr>
+        <tr><td><b>SOH</b> (Small Object Heap: Gen0/1/2)</td><td>Normal objects (&lt; 85,000 bytes)</td><td>GC (generational, compacting)</td><td>Allocation = pointer bump, bahut fast</td></tr>
+        <tr><td><b>LOH</b> (Large Object Heap)</td><td>Objects ≥ 85,000 bytes (mostly bade arrays/strings)</td><td>GC, sirf Gen2 collection mein</td><td>Default compact nahi hota → fragmentation</td></tr>
+        <tr><td><b>POH</b> (Pinned Object Heap, .NET 5+)</td><td><code>GC.AllocateArray&lt;T&gt;(n, pinned: true)</code> wale arrays</td><td>GC (lekin kabhi move nahi karta)</td><td>Interop/IO buffers jo lambe time pinned rehte hain</td></tr>
+        <tr><td><b>Native / unmanaged</b></td><td><code>NativeMemory.Alloc</code>, <code>Marshal.AllocHGlobal</code>, native libraries, thread stacks, JIT code</td><td>Tum khud (<code>Free</code>) ya <code>SafeHandle</code></td><td>GC heap size mein dikhta hi nahi!</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Myth: "Value type hamesha stack pe"</b>Galat. Value type <b>jahan declare hota hai wahin rehta hai</b>: local variable → stack (ya CPU register), class ka field → heap pe us object ke andar, array of struct → heap pe, boxed → heap pe. Async method ya lambda ka captured local bhi heap pe chala jaata hai (state machine/closure class).</div>
+    <div class="demo step" data-onshow="memMapAnim">
+      <span class="tag">ANIMATION · kaun kahan jaata hai</span>
+      <div class="codeview">
+        <div id="mm1">int qty = 5;</div>
+        <div id="mm2">var order = new Order();                        // ~48 bytes</div>
+        <div id="mm3">var big = new byte[100_000];                    // ≥ 85K</div>
+        <div id="mm4">var io = GC.AllocateArray&lt;byte&gt;(4096, pinned: true);</div>
+        <div id="mm5">byte* p = (byte*)NativeMemory.Alloc(1_048_576); // 1 MB</div>
+        <div id="mm6">return;  // method khatam → phir GC chala</div>
+      </div>
+      <div class="mm">
+        <div class="mm-title">🖥️ Process memory (private bytes)</div>
+        <div class="rg" id="rgStack"><h4>📚 Stack</h4><small>thread ka apna</small><div id="cStack"></div></div>
+        <div class="rg" id="rgSoh"><h4>🧺 SOH Gen0/1/2</h4><small>&lt; 85,000 B</small><div id="cSoh"></div></div>
+        <div class="rg" id="rgLoh"><h4>🐘 LOH</h4><small>≥ 85,000 B</small><div id="cLoh"></div></div>
+        <div class="rg" id="rgPoh"><h4>📌 POH</h4><small>pinned, .NET 5+</small><div id="cPoh"></div></div>
+        <div class="rg native" id="rgNat"><h4>🏚️ Native</h4><small>GC ko pata nahi</small><div id="cNat"></div></div>
+      </div>
+      <div class="meters">
+        <div class="meter" id="mtGc">GC heap<b id="vGc">2.00 MB</b></div>
+        <div class="meter" id="mtPriv">Private bytes<b id="vPriv">40.00 MB</b></div>
+        <div class="meter" id="mtWs">Working set<b id="vWs">35.00 MB</b></div>
+      </div>
+      <div class="center"><button onclick="memMapAnim()">▶ Phir se chalao</button></div>
+      <div class="log" id="mmLog">// Line by line allocation dekho...</div>
+    </div>
+    <h3 class="step">📏 Teen numbers jo sabko confuse karte hain</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Metric</th><th>Matlab</th><th>Kab dekhna</th></tr>
+        <tr><td><b>GC heap size</b></td><td>Sirf managed objects (Gen0 + Gen1 + Gen2 + LOH + POH)</td><td>Managed leak hai ya nahi</td></tr>
+        <tr><td><b>Private bytes</b> (committed)</td><td>Process ki private committed memory: GC heap + native + JIT code + thread stacks</td><td>Native leak, overall footprint</td></tr>
+        <tr><td><b>Working set</b></td><td>Abhi physical RAM mein jitne pages hain (shared DLL pages bhi). OS trim kar sakta hai</td><td>Task Manager / container metrics yahi dikhate hain</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Diagnose ka pehla rule</b>Private bytes ↑ aur GC heap ↑ <b>saath-saath</b> → <b>managed leak</b> (koi reference chhoot nahi raha). Private bytes ↑ lekin GC heap <b>flat</b> → <b>native leak</b> (native library, undisposed handles, <code>NativeMemory</code> bina Free, ya bahut saare threads).</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Allocation ki asli cost: "allocate less" sabse bada lever</h2>
+    <p class="step"><code>new</code> khud sasta hai: Gen0 mein allocation context ke andar sirf pointer aage badhta hai (pointer bump), kuch nanoseconds. To problem kya hai?</p>
+    <p class="step">Asli bill <b>baad mein</b> aata hai: zyada allocation → zyada Gen0 GCs → jo objects us waqt zinda hain wo Gen1/Gen2 mein promote → mehnga Gen2 GC, zyada pause, zyada CPU. LOH allocations seedha Gen2 ka budget khaate hain.</p>
+    <p class="step">Saath mein hidden kharche: memory ko zero karna, data copy karna, CPU cache miss. Isliye high-throughput API mein <b>allocation rate (MB/sec)</b> ek important metric hai.</p>
+<pre class="step"><code><span class="cm">// ❌ Har request pe: Split → array + N strings, Trim → string, ToUpper → aur ek string</span>
+<span class="kw">var</span> parts = header.Split(<span class="st">','</span>);
+<span class="kw">bool</span> isGold = parts[0].Trim().ToUpper() == <span class="st">"GOLD"</span>;
+
+<span class="cm">// ✅ Span se: same logic, zero heap allocation</span>
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; span = header;
+<span class="kw">int</span> comma = span.IndexOf(<span class="st">','</span>);
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; first = (comma &gt;= 0 ? span[..comma] : span).Trim();
+<span class="kw">bool</span> isGold2 = first.Equals(<span class="st">"GOLD"</span>, <span class="ty">StringComparison</span>.OrdinalIgnoreCase);</code></pre>
+    <ul>
+      <li class="step"><b>Copy mat karo, slice karo:</b> <code>Span&lt;T&gt;</code>, <code>Memory&lt;T&gt;</code>, <code>AsSpan()</code>.</li>
+      <li class="step"><b>Reuse karo:</b> <code>ArrayPool</code>, <code>ObjectPool</code>, <code>RecyclableMemoryStream</code>, cached instances.</li>
+      <li class="step"><b>Size pehle batao:</b> <code>new List&lt;T&gt;(capacity)</code>, <code>StringBuilder(capacity)</code>, <code>string.Create</code>.</li>
+      <li class="step"><b>Hidden allocations pakdo:</b> boxing, closures, LINQ iterators, <code>params</code> arrays, loop mein string concatenation.</li>
+    </ul>
+    <div class="box frame step"><b class="lbl">🎯 Interview line</b>"Main pehle measure karta hoon (allocation rate, % time in GC, BenchmarkDotNet <code>[MemoryDiagnoser]</code>), phir sirf hot path optimize karta hoon. Har jagah Span lagana readability ka nuksaan hai."</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Span&lt;T&gt; aur ReadOnlySpan&lt;T&gt;: bina copy ke slicing</h2>
+    <p class="step"><code>Span&lt;T&gt;</code> = contiguous memory ka ek type-safe <b>window</b> (andar se: ek managed pointer + length). Memory kisi ki bhi ho sakti hai: array, string, <code>stackalloc</code> stack memory, ya native memory.</p>
+    <p class="step"><b>Slicing O(1) hai:</b> <code>Slice()</code> ya range <code>[..]</code> sirf naya pointer + length banata hai. Data copy nahi hota, heap pe kuch allocate nahi hota.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Train ke coaches</b><code>Substring</code> = naye coaches banwao aur S4 se S7 ke passengers usme shift karo. <code>Span</code> = TC apni list mein likh de "S4 se S7 tak mera section". Train wahi, passengers wahi, sirf ek note bana.</div>
+<pre class="step"><code><span class="kw">int</span>[] arr = { 10, 20, 30, 40, 50 };
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; all = arr;                <span class="cm">// implicit conversion, copy nahi</span>
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; mid = all.Slice(1, 3);    <span class="cm">// 20,30,40 : SAME memory</span>
+mid[0] = 99;                        <span class="cm">// arr[1] bhi 99 ho gaya!</span>
+<span class="ty">Console</span>.WriteLine(arr[1]);          <span class="cm">// 99</span>
+
+<span class="kw">string</span> s = <span class="st">"ORDER-2024-INDIA"</span>;
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; year = s.AsSpan(6, 4);  <span class="cm">// "2024", zero allocation</span>
+<span class="kw">int</span> y = <span class="kw">int</span>.Parse(year);                  <span class="cm">// Parse(ReadOnlySpan&lt;char&gt;) overload</span>
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; buf = <span class="kw">stackalloc</span> <span class="kw">byte</span>[64];       <span class="cm">// stack memory pe bhi Span</span></code></pre>
+    <p class="step"><code>ReadOnlySpan&lt;T&gt;</code> = read-only window. <code>string</code> se hamesha <code>ReadOnlySpan&lt;char&gt;</code> hi milta hai, kyunki string immutable hai. API mein input ke liye <code>ReadOnlySpan</code> lo: array, string, stackalloc sab pass ho jaate hain.</p>
+    <h3 class="step">🚧 ref struct rules: Span "stack-only" kyun hai?</h3>
+    <p class="step"><code>Span&lt;T&gt;</code> ek <code>ref struct</code> hai. Andar ek <code>ref T</code> field hai (C# 11 se official "ref fields") jo array ke beech mein ya stack memory ko point kar sakta hai. Agar Span heap pe pahunch jaaye to stack frame khatam hone ke baad dangling pointer ban jaayega. Isliye compiler usse heap pe jaane hi nahi deta.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Allowed nahi</th><th>Kyun</th><th>Alternative</th></tr>
+        <tr><td>Class ka field, ya normal struct ka field</td><td>Field heap pe jaa sakta hai</td><td><code>Memory&lt;T&gt;</code>, ya array + offset/length</td></tr>
+        <tr><td>Boxing: <code>object</code> mein daalna</td><td>Box = heap object</td><td>Concrete type hi use karo</td></tr>
+        <tr><td>Lambda / anonymous method mein capture</td><td>Closure class heap pe banti hai</td><td>Parameter ke roop mein pass karo</td></tr>
+        <tr><td><code>await</code> ke paar zinda rakhna</td><td>Async state machine heap pe box hoti hai</td><td><code>Memory&lt;T&gt;</code>, ya sync helper method</td></tr>
+        <tr><td><code>yield return</code> ke paar</td><td>Iterator bhi heap state machine hai</td><td>Array/Memory</td></tr>
+        <tr><td>Generic argument (<code>List&lt;Span&lt;int&gt;&gt;</code>)</td><td>Generic code box kar sakta hai</td><td>C# 13: sirf <code>allows ref struct</code> wale generics</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">class</span> <span class="ty">Parser</span> { <span class="ty">Span</span>&lt;<span class="kw">char</span>&gt; _buf; }           <span class="cm">// ❌ compile error: ref struct field sirf ref struct mein</span>
+<span class="kw">object</span> o = <span class="kw">stackalloc</span> <span class="kw">int</span>[4];               <span class="cm">// ❌ box nahi ho sakta</span>
+<span class="ty">Func</span>&lt;<span class="kw">int</span>&gt; f = () =&gt; span.Length;            <span class="cm">// ❌ lambda mein capture nahi</span>
+<span class="kw">async</span> <span class="ty">Task</span> ReadAsync(<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; b) { }      <span class="cm">// ❌ CS4012: async method ka parameter Span nahi ho sakta</span>
+
+<span class="kw">ref struct</span> <span class="ty">Tokenizer</span>                          <span class="cm">// ✅ ref struct ke andar Span field allowed</span>
+{
+    <span class="kw">private</span> <span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; _rest;
+    <span class="kw">public</span> Tokenizer(<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; text) =&gt; _rest = text;
+}</code></pre>
+    <div class="box tip step"><b class="lbl">🆕 Version change: C# 13 / .NET 9</b>C# 12 tak async method ya iterator mein Span <b>local declare</b> karna hi error tha (CS4012). <b>C# 13</b> se local allowed hai, <b>bas await/yield ke paar use nahi kar sakte</b> (error CS4007). C# 13 mein ref struct interfaces implement kar sakte hain aur generics mein <code>where T : allows ref struct</code> anti-constraint aaya. Boxing ab bhi nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Animation: Substring copy karta hai, AsSpan sirf window banata hai</h2>
+    <p class="step">String: <code>"ORDER-2024-INDIA"</code>. Hume year (<code>2024</code>) chahiye. Dekho dono tarike memory ke saath kya karte hain.</p>
+    <div class="demo step" data-onshow="spanAnim">
+      <span class="tag">ANIMATION · copy vs slice</span>
+      <div class="lane"><h4>🧺 Heap: original string s (16 chars)</h4><div class="cells" id="spSrc"></div></div>
+      <div class="lane" id="spLane"><h4 id="spNewTitle">Result</h4><div class="cells" id="spNew"></div></div>
+      <div class="meters">
+        <div class="meter" id="mtSpA">Heap allocations<b id="vSpA">0</b></div>
+        <div class="meter" id="mtSpB">Bytes allocated<b id="vSpB">0</b></div>
+        <div class="meter" id="mtSpC">10K requests pe<b id="vSpC">-</b></div>
+      </div>
+      <div class="center">
+        <button class="danger" onclick="spanRun('sub')">✂️ Substring(6, 4)</button>
+        <button class="ok" onclick="spanRun('span')">🪟 AsSpan(6, 4)</button>
+        <button onclick="spanAnim()">▶ Dono chalao</button>
+      </div>
+      <div class="log" id="spLog">// Pehle Substring, phir AsSpan...</div>
+    </div>
+    <ul>
+      <li class="step"><code>Substring</code> ko naya <code>string</code> object banana padta hai (object header + method table pointer + length + chars), phir chars copy. Chhota sa lagta hai, lekin har request × har field = lakhon allocations.</li>
+      <li class="step"><code>AsSpan</code> ne kuch allocate nahi kiya: sirf "index 6 se 4 chars" ka view. Jab tak original string zinda hai, view valid hai. Sach mein string chahiye (dictionary key, return value) tab hi <code>year.ToString()</code> karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Memory&lt;T&gt; / ReadOnlyMemory&lt;T&gt;: async aur heap ke liye</h2>
+    <p class="step"><code>Memory&lt;T&gt;</code> = Span ka "heap-friendly" bhai. Ye normal <code>readonly struct</code> hai (ref struct nahi), isliye class field mein, async method mein, lambda mein, collection mein, sab jagah rakh sakte ho.</p>
+    <p class="step">Kaam karne ke waqt <code>.Span</code> property se Span lo, aur wo hissa <b>synchronous</b> rakho. Memory = "saaman kahan rakha hai" ka address card, Span = us waqt haath mein liya hua asli saaman.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">HeaderReader</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Memory</span>&lt;<span class="kw">byte</span>&gt; _buffer = <span class="kw">new byte</span>[4096];   <span class="cm">// ✅ field allowed</span>
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; ReadAsync(<span class="ty">Stream</span> s, <span class="ty">CancellationToken</span> ct)
+    {
+        <span class="kw">int</span> n = <span class="kw">await</span> s.ReadAsync(_buffer, ct);   <span class="cm">// ValueTask&lt;int&gt; ReadAsync(Memory&lt;byte&gt;)</span>
+        <span class="kw">return</span> FindNewLine(_buffer.Span[..n]);     <span class="cm">// await ke BAAD sync helper ko Span do</span>
+    }
+
+    <span class="kw">private static int</span> FindNewLine(<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">byte</span>&gt; data) =&gt; data.IndexOf((<span class="kw">byte</span>)<span class="st">'\n'</span>);
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Span&lt;T&gt;</th><th>Memory&lt;T&gt;</th></tr>
+        <tr><td>Type</td><td><code>ref struct</code> (stack-only)</td><td>Normal <code>readonly struct</code></td></tr>
+        <tr><td>Field / async / lambda</td><td>❌</td><td>✅</td></tr>
+        <tr><td>stackalloc / native memory</td><td>✅</td><td>❌ directly nahi (managed array, string, ya custom <code>MemoryManager&lt;T&gt;</code>)</td></tr>
+        <tr><td>Speed</td><td>Sabse fast (direct pointer)</td><td>Thoda overhead (<code>.Span</code> nikalna padta hai)</td></tr>
+        <tr><td>Kab use</td><td>Sync parsing/formatting</td><td>Async I/O, buffers store karna</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 API design rule</b>Sync method ka parameter: <code>ReadOnlySpan&lt;T&gt;</code> / <code>Span&lt;T&gt;</code>. Async method ka parameter: <code>ReadOnlyMemory&lt;T&gt;</code> / <code>Memory&lt;T&gt;</code>. Ownership (kaun wapas karega) batana ho to <code>IMemoryOwner&lt;T&gt;</code> lo/do.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ stackalloc + Span: heap ko chhuo hi mat</h2>
+    <p class="step"><code>stackalloc</code> current method ke stack frame pe memory deta hai. Method return hote hi free. GC ka koi role nahi. C# 7.2 se <code>Span&lt;T&gt;</code> ke saath <b>bina unsafe</b> ke use hota hai.</p>
+    <p class="step">Problem: stack chhota hai (Windows pe typically 1 MB per thread; Linux pe bhi MB range). Stack khatam = <code>StackOverflowException</code>, jo <b>catch nahi hoti</b>, process seedha crash.</p>
+<pre class="step"><code><span class="kw">const int</span> MaxStack = 256;
+<span class="kw">byte</span>[]? rented = <span class="kw">null</span>;
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; buffer = length &lt;= MaxStack
+    ? <span class="kw">stackalloc byte</span>[MaxStack]                              <span class="cm">// chhota → stack</span>
+    : (rented = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Rent(length));       <span class="cm">// bada → pool</span>
+<span class="kw">try</span>
+{
+    buffer = buffer[..length];                               <span class="cm">// exact size ka view</span>
+    <span class="kw">int</span> written = <span class="ty">Encoding</span>.UTF8.GetBytes(text, buffer);
+    Send(buffer[..written]);
+}
+<span class="kw">finally</span>
+{
+    <span class="kw">if</span> (rented <span class="kw">is not null</span>) <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Return(rented);
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ stackalloc ke khatre</b>(1) <b>User-controlled size</b> se kabhi stackalloc mat karo (attacker 10 MB maange → crash). (2) <b>Loop ke andar</b> stackalloc mat karo: memory method end pe hi free hoti hai, har iteration stack badhata hai. (3) Constant size + threshold pattern use karo (upar wala). Common practice: kuch sau bytes se 1 KB tak.</div>
+    <p class="step">Bonus: stackalloc memory default mein zero hoti hai. Hot path mein <code>[SkipLocalsInit]</code> (AllowUnsafeBlocks chahiye) zeroing skip karta hai, lekin tab purana garbage data padh sakte ho. Sirf tab jab tum poora buffer khud likhte ho.</p>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ ArrayPool&lt;T&gt;.Shared: arrays udhaar lo, wapas karo</h2>
+    <p class="step"><code>ArrayPool&lt;T&gt;.Shared</code> ek thread-safe global pool hai. <code>Rent(minimumLength)</code> ek array deta hai jiski length <b>kam se kam</b> utni hai. <code>Return(array, clearArray)</code> se wapas.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Tent house</b>Shaadi ke liye 100 kursi maangi, tent house wale ne 128 wala set de diya (unke paas sets fixed size mein hain). Kursiyan pichhli shaadi se thodi gandi bhi ho sakti hain (dirty data). Function khatam, kursi wapas. Wapas karne ke baad bhi unpe baithoge to kisi aur ki shaadi kharab karoge.</div>
+<pre class="step"><code><span class="kw">var</span> pool = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared;
+<span class="kw">byte</span>[] buf = pool.Rent(1000);          <span class="cm">// buf.Length 1024 ho sakta hai!</span>
+<span class="kw">try</span>
+{
+    <span class="kw">int</span> read = <span class="kw">await</span> stream.ReadAsync(buf.AsMemory(0, 1000), ct);
+    Process(buf.AsSpan(0, read));      <span class="cm">// ✅ hamesha actual length use karo, buf.Length NAHI</span>
+}
+<span class="kw">finally</span>
+{
+    pool.Return(buf, clearArray: <span class="kw">true</span>); <span class="cm">// sensitive data (token/PII) tha to clear karo</span>
+}
+<span class="cm">// ⛔ buf ab tumhara nahi. Iske baad use = kisi aur request ka data corrupt</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Rule</th><th>Kyun</th></tr>
+        <tr><td>Returned array <b>bada</b> ho sakta hai</td><td>Pool size buckets mein rakhta hai (Shared mein power of 2). Rent(1000) → typically 1024</td></tr>
+        <tr><td>Contents <b>zero nahi</b> hote</td><td>Pichhle renter ka data pada ho sakta hai. Sirf utna padho jitna khud likha</td></tr>
+        <tr><td><b>Ek hi baar</b> Return karo</td><td>Double return = do renters ko same array = data race</td></tr>
+        <tr><td>Return ke baad <b>use mat karo</b></td><td>Reference abhi bhi tumhare paas hai, compiler nahi rokega</td></tr>
+        <tr><td><code>finally</code> mein Return</td><td>Exception pe bhi wapas jaaye (bhoole to leak nahi, GC le jaayega, bas pool ka faida gaya)</td></tr>
+        <tr><td>Bahut bade arrays</td><td>Shared pool ki ek max size hai; usse bada Rent naya array allocate karta hai aur Return pe drop</td></tr>
+      </table>
+    </div>
+    <div class="demo step" data-onshow="poolAnim">
+      <span class="tag">ANIMATION · pool lending</span>
+      <div class="pool-grid">
+        <div class="shelf" id="shRA"><h4>🧑‍💻 Request A</h4><div id="rA"></div></div>
+        <div class="shelf" id="shPool"><h4>🏪 ArrayPool&lt;byte&gt;.Shared</h4>
+          <div class="bucket"><span>[512]</span><span id="b512"></span></div>
+          <div class="bucket"><span>[1024]</span><span id="b1024"></span></div>
+          <div class="bucket"><span>[2048]</span><span id="b2048"></span></div>
+        </div>
+        <div class="shelf" id="shRB"><h4>🧑‍💻 Request B</h4><div id="rB"></div></div>
+      </div>
+      <div class="meters">
+        <div class="meter" id="mtPoolA">Pool se naye arrays<b id="vPoolA">0</b></div>
+        <div class="meter" id="mtPoolN">Agar new byte[] hota<b id="vPoolN">0</b></div>
+      </div>
+      <div class="center"><button onclick="poolAnim()">▶ Phir se chalao</button></div>
+      <div class="log" id="poolLog">// Pool khaali hai...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Custom pool</b><code>ArrayPool&lt;T&gt;.Create(maxArrayLength, maxArraysPerBucket)</code> se apna alag pool bana sakte ho, jaise bade buffers ke liye jo Shared mein nahi rukte. Lekin pehle Shared hi try karo, wo per-core/thread-local caching ke saath tuned hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Aur pools: MemoryPool, RecyclableMemoryStream, ObjectPool</h2>
+    <h3 class="step">📦 MemoryPool&lt;T&gt;: Memory + ownership</h3>
+<pre class="step"><code><span class="kw">using</span> <span class="ty">IMemoryOwner</span>&lt;<span class="kw">byte</span>&gt; owner = <span class="ty">MemoryPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Rent(4096);
+<span class="ty">Memory</span>&lt;<span class="kw">byte</span>&gt; mem = owner.Memory;                        <span class="cm">// Length &gt;= 4096</span>
+<span class="kw">int</span> n = <span class="kw">await</span> socket.ReceiveAsync(mem, <span class="ty">SocketFlags</span>.None, ct);
+<span class="cm">// Dispose() = pool mein wapas. Jiske paas owner hai, wahi Dispose kare (clear ownership)</span></code></pre>
+    <p class="step"><code>System.IO.Pipelines</code> aur Kestrel andar se pooled memory blocks use karte hain. Jab buffer kisi aur component ko "haath badal ke" dena ho, <code>IMemoryOwner&lt;T&gt;</code> pass karo, taaki pata rahe free kaun karega.</p>
+    <h3 class="step">🌊 RecyclableMemoryStream: MemoryStream ka LOH problem</h3>
+    <p class="step"><code>MemoryStream</code> bharte-bharte apna internal array double karta hai (har baar copy), bade payload pe ye arrays LOH mein jaate hain, aur <code>ToArray()</code> ek aur poori copy banata hai. Report/PDF/JSON export APIs mein ye LOH fragmentation ka classic source hai.</p>
+<pre class="step"><code><span class="cm">// NuGet: Microsoft.IO.RecyclableMemoryStream</span>
+<span class="kw">private static readonly</span> <span class="ty">RecyclableMemoryStreamManager</span> Manager = <span class="kw">new</span>();  <span class="cm">// singleton rakho</span>
+
+<span class="kw">await using var</span> ms = Manager.GetStream(<span class="st">"export-csv"</span>);    <span class="cm">// tag = diagnostics ke liye</span>
+<span class="kw">await</span> <span class="ty">JsonSerializer</span>.SerializeAsync(ms, report, cancellationToken: ct);
+ms.Position = 0;
+<span class="cm">// Pooled chhote blocks mein data rehta hai. ToArray() avoid karo (poori nayi copy)</span>
+<span class="cm">// Dispose pe blocks wapas pool mein</span></code></pre>
+    <h3 class="step">🧰 ObjectPool&lt;T&gt;: mehnge objects reuse karo</h3>
+<pre class="step"><code><span class="cm">// NuGet: Microsoft.Extensions.ObjectPool</span>
+<span class="kw">var</span> provider = <span class="kw">new</span> <span class="ty">DefaultObjectPoolProvider</span>();
+<span class="ty">ObjectPool</span>&lt;<span class="ty">StringBuilder</span>&gt; sbPool = provider.CreateStringBuilderPool();
+
+<span class="kw">var</span> sb = sbPool.Get();
+<span class="kw">try</span>
+{
+    sb.Append(<span class="st">"Order#"</span>).Append(orderId).Append(<span class="st">" | "</span>).Append(status);
+    <span class="kw">return</span> sb.ToString();
+}
+<span class="kw">finally</span>
+{
+    sbPool.Return(sb);   <span class="cm">// policy Clear() karti hai; bahut bada (default 4K chars capacity se upar) ho gaya to discard</span>
+}
+
+<span class="cm">// ASP.NET Core DI mein:</span>
+builder.Services.TryAddSingleton&lt;<span class="ty">ObjectPoolProvider</span>, <span class="ty">DefaultObjectPoolProvider</span>&gt;();</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Pool</th><th>Kis cheez ke liye</th><th>Example</th></tr>
+        <tr><td><code>ArrayPool&lt;T&gt;</code></td><td>Temporary arrays/buffers</td><td>Stream read buffer, serialization scratch</td></tr>
+        <tr><td><code>MemoryPool&lt;T&gt;</code></td><td>Memory + ownership (<code>IMemoryOwner</code>)</td><td>Pipelines, socket servers</td></tr>
+        <tr><td><code>RecyclableMemoryStream</code></td><td>In-memory streams</td><td>File export, blob upload, image processing</td></tr>
+        <tr><td><code>ObjectPool&lt;T&gt;</code></td><td>Mehnge, reusable, resettable objects</td><td>StringBuilder, parsers, big DTO buffers</td></tr>
+        <tr><td><code>AddDbContextPool</code></td><td>EF Core DbContext instances</td><td>High-RPS APIs</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Pooling free nahi hai</b>Sasta chhota object (jaise 3 fields ka DTO) pool karna usually <b>slow</b> hota hai: pool ka sync overhead allocation se zyada. Pooled object ka state reset karna bhoole to pichhli request ka data agli mein leak (security bug!). Aur pooled objects Gen2 mein lambe jeete hain, isliye unme short-lived objects ke references mat chhodo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 String memory: sabse common allocation source</h2>
+    <p class="step"><code>string</code> <b>immutable</b> hai: har "modification" (<code>+</code>, <code>Replace</code>, <code>ToUpper</code>, <code>Substring</code>, <code>Trim</code>) ek <b>nayi string</b> banata hai. Har string = object header + method table + length + UTF-16 chars (2 bytes per char).</p>
+<pre class="step"><code><span class="kw">string</span> s = <span class="st">""</span>;
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) s += i;    <span class="cm">// ❌ ~1000 nayi strings, har baar poori purani copy → O(n²) copying</span>
+
+<span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>(capacity: 4000);
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) sb.Append(i);  <span class="cm">// ✅ ek growing buffer (chunks)</span>
+<span class="kw">string</span> result = sb.ToString();                <span class="cm">// sirf 1 final string</span></code></pre>
+    <p class="step">Chhota fixed concatenation (<code>a + b + c</code>) bilkul theek hai: compiler use ek <code>string.Concat</code> call bana deta hai, ek hi allocation. Problem sirf <b>loop</b> mein hai.</p>
+    <h3 class="step">🛠️ string.Create: final length pata hai to seedha likho</h3>
+<pre class="step"><code><span class="cm">// "************1234" : koi temp string/char[] nahi, direct final string ki memory mein likha</span>
+<span class="kw">string</span> masked = <span class="kw">string</span>.Create(card.Length, card, <span class="kw">static</span> (span, src) =&gt;
+{
+    span.Fill(<span class="st">'*'</span>);
+    src.AsSpan(src.Length - 4).CopyTo(span[^4..]);
+});</code></pre>
+    <h3 class="step">🧵 Interpolated string handlers (C# 10+)</h3>
+    <p class="step">C# 10 se <code>$"Order {id} total {amount}"</code> compiler <code>DefaultInterpolatedStringHandler</code> mein badal deta hai: value types <b>box nahi</b> hote, pooled buffer use hota hai. Pehle ye <code>string.Format(object...)</code> tha jo int/decimal ko box karta tha. Logging libraries aur <code>Debug.Assert</code> custom handlers se message banana tak skip kar dete hain jab zaroorat na ho.</p>
+<pre class="step"><code><span class="ty">Span</span>&lt;<span class="kw">char</span>&gt; dest = <span class="kw">stackalloc char</span>[64];
+<span class="kw">if</span> (dest.TryWrite(<span class="st">$"ORD-</span>{orderId:D6}<span class="st">-</span>{<span class="ty">DateTime</span>.UtcNow:yyyyMMdd}<span class="st">"</span>, <span class="kw">out int</span> written))
+    WriteToLog(dest[..written]);       <span class="cm">// .NET 6+: zero heap string</span>
+
+<span class="cm">// UTF-8 string literals (C# 11): compile time pe bytes, runtime pe zero allocation</span>
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">byte</span>&gt; ok = <span class="st">"HTTP/1.1 200 OK\r\n"</span>u8;
+stream.Write(ok);                      <span class="cm">// Encoding.UTF8.GetBytes(...) ki zaroorat hi nahi</span></code></pre>
+    <h3 class="step">📌 String interning</h3>
+    <p class="step">Saare string <b>literals</b> automatically intern hote hain (same literal = same object). <code>string.Intern(runtimeString)</code> runtime strings ko global intern pool mein daalta hai, lekin wo <b>practically process ke end tak</b> wahan rehti hain. User input intern karna = khud ka memory leak. Repeated values dedupe karni hain to apna bounded dictionary/cache rakho.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Allocate karta hai ❌</th><th>Bina allocation ✅</th></tr>
+        <tr><td><code>s.Substring(6, 4)</code></td><td><code>s.AsSpan(6, 4)</code></td></tr>
+        <tr><td><code>s.Split(',')</code></td><td><code>span.IndexOf(',')</code> loop, ya .NET 8 <code>span.Split(destRanges, ',')</code> (<code>Span&lt;Range&gt;</code> mein)</td></tr>
+        <tr><td><code>a.ToUpper() == b.ToUpper()</code></td><td><code>string.Equals(a, b, StringComparison.OrdinalIgnoreCase)</code></td></tr>
+        <tr><td><code>s.Trim().Length == 0</code></td><td><code>string.IsNullOrWhiteSpace(s)</code> / <code>s.AsSpan().Trim()</code></td></tr>
+        <tr><td><code>int.Parse(s.Substring(...))</code></td><td><code>int.Parse(s.AsSpan(...))</code></td></tr>
+        <tr><td><code>Encoding.UTF8.GetBytes("literal")</code></td><td><code>"literal"u8</code></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣1️⃣ struct vs class, readonly struct, in, defensive copies, boxing</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>class</th><th>struct</th></tr>
+        <tr><td>Kahan</td><td>Hamesha heap (object header + method table pointer overhead)</td><td>Jahan declare hua: stack/register, ya containing object/array ke andar inline</td></tr>
+        <tr><td>Assignment / pass</td><td>Reference copy (8 bytes)</td><td>Poori value copy (bada struct = mehenga)</td></tr>
+        <tr><td>GC pressure</td><td>Har instance = ek GC object</td><td>Array of struct = ek hi object, andar contiguous data</td></tr>
+        <tr><td>Boxing risk</td><td>Nahi</td><td>Haan: object/interface mein daalte hi</td></tr>
+        <tr><td>Kab use</td><td>Identity, bada data, inheritance, shared mutable state</td><td>Chhota (~16 bytes guideline), immutable, short-lived value (Point, Money)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Point</span> { <span class="kw">public int</span> X, Y; <span class="kw">public int</span> Len() =&gt; X + Y; }            <span class="cm">// mutable</span>
+<span class="kw">public readonly struct</span> <span class="ty">RPoint</span>(<span class="kw">int</span> x, <span class="kw">int</span> y)                              <span class="cm">// C# 12 primary ctor</span>
+{ <span class="kw">public int</span> X { <span class="kw">get</span>; } = x; <span class="kw">public int</span> Y { <span class="kw">get</span>; } = y; <span class="kw">public int</span> Len() =&gt; X + Y; }
+
+<span class="kw">class</span> <span class="ty">Shape</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Point</span> _p;
+    <span class="kw">public int</span> A() =&gt; _p.Len();   <span class="cm">// ⚠️ hidden DEFENSIVE COPY: compiler darta hai Len() _p badal dega</span>
+    <span class="kw">private readonly</span> <span class="ty">RPoint</span> _r;
+    <span class="kw">public int</span> B() =&gt; _r.Len();   <span class="cm">// ✅ readonly struct: copy ki zaroorat nahi</span>
+}
+
+<span class="kw">static double</span> Area(<span class="kw">in</span> <span class="ty">BigShape</span> s) =&gt; s.W * s.H;  <span class="cm">// in = readonly reference, bada struct copy nahi hota</span>
+<span class="cm">// ⚠️ Lekin BigShape readonly nahi aur method call kiya → wahan bhi defensive copy</span></code></pre>
+    <ul>
+      <li class="step"><b>Defensive copy</b> tab banti hai jab <code>readonly</code> field ya <code>in</code> parameter wale <b>non-readonly</b> struct pe method/property call ho. Fix: <code>readonly struct</code>, ya kam se kam <code>readonly</code> members (C# 8).</li>
+      <li class="step"><code>in</code> ka faida sirf <b>bade</b> structs pe hai. <code>int</code>, chhote structs pe <code>in</code> lagana extra indirection hai, slow bhi ho sakta hai. C# 12 mein <code>ref readonly</code> parameters bhi aaye (call site pe intent clear).</li>
+    </ul>
+    <h3 class="step">📦 Boxing recap (hidden allocation)</h3>
+<pre class="step"><code><span class="kw">int</span> n = 42;
+<span class="kw">object</span> o = n;                                   <span class="cm">// box: heap pe naya object</span>
+<span class="ty">IComparable</span> c = n;                              <span class="cm">// interface cast = box</span>
+<span class="ty">ArrayList</span> old = <span class="kw">new</span>() { 1, 2, 3 };            <span class="cm">// har int box (List&lt;int&gt; use karo)</span>
+<span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; seq = myList;
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> seq) { }                      <span class="cm">// List ka struct enumerator interface ke through → box</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> myList) { }                   <span class="cm">// ✅ concrete List&lt;int&gt;: struct enumerator, no alloc</span>
+<span class="ty">Console</span>.WriteLine(<span class="st">$"</span>{n}<span class="st">"</span>);                       <span class="cm">// ✅ C# 10+ handler: no box</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Dictionary key struct hai?</b><code>IEquatable&lt;T&gt;</code> implement karo (ya <code>record struct</code> use karo). Warna default comparer <code>Equals(object)</code> pe jaata hai: har lookup pe boxing, aur reference fields wale struct mein reflection-based slow comparison bhi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣2️⃣ Hidden allocations: closures, LINQ, params, aur collection growth</h2>
+<pre class="step"><code><span class="kw">int</span> threshold = GetThreshold();
+<span class="kw">var</span> big = orders.Where(o =&gt; o.Total &gt; threshold);  <span class="cm">// closure: display class object + delegate allocate</span>
+<span class="kw">int</span> cnt = orders.Count(<span class="kw">static</span> o =&gt; o.Total &gt; 1000); <span class="cm">// C# 9 static lambda: capture nahi, delegate cached</span>
+
+<span class="cm">// ⚠️ Closure ka scope trap: dono lambdas ek hi display class share karti hain</span>
+<span class="kw">var</span> hugeReport = LoadReport();                       <span class="cm">// 50 MB</span>
+<span class="ty">Action</span> log = () =&gt; _logger.LogInformation(<span class="st">"{Id}"</span>, id);
+<span class="ty">Action</span> use = () =&gt; Print(hugeReport);
+_handlers.Add(log);   <span class="cm">// sirf log store kiya, lekin shared closure hugeReport ko bhi zinda rakh sakta hai!</span></code></pre>
+    <ul>
+      <li class="step"><b>LINQ</b>: har <code>Where</code>/<code>Select</code> = iterator object + delegate; <code>IEnumerable</code> ke through enumerate = boxed enumerator. Normal code mein theek, <b>hot path</b> (per-request loops, millions of items) mein simple <code>for</code>/<code>foreach</code> better. .NET 8/9 mein LINQ kaafi optimize hua hai, pehle measure karo.</li>
+      <li class="step"><b>params</b>: <code>params object[]</code> har call pe naya array (aur value types box). C# 13 mein <code>params ReadOnlySpan&lt;T&gt;</code> aaya: compiler stack pe span bana sakta hai.</li>
+      <li class="step"><b>async</b>: har async method jo sach mein suspend hota hai, state machine heap pe box karta hai. Hot path mein jo aksar synchronously complete ho, wahan <code>ValueTask</code> (Topic 10 mein detail).</li>
+    </ul>
+    <h3 class="step">📈 Collection sizing: List growth ka hidden bill</h3>
+<pre class="step"><code><span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();         <span class="cm">// Capacity 0</span>
+<span class="cm">// Add karte jao: 4 → 8 → 16 → 32 → ... har grow = naya array + purana copy + purana garbage</span>
+
+<span class="kw">var</span> list2 = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;(rows.Count);              <span class="cm">// ✅ ek hi allocation</span>
+<span class="kw">var</span> dict  = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Order</span>&gt;(10_000);   <span class="cm">// ✅ rehash nahi</span>
+list.EnsureCapacity(5_000);                          <span class="cm">// .NET 6+</span>
+<span class="cm">// 25,000 ints ka List grow karte-karte 32,768 capacity × 4 bytes = 128 KB array → LOH!</span></code></pre>
+    <p class="step">Doubling ka matlab <code>Add</code> amortized O(1) hai, lekin grow ke waqt <b>purana + naya dono array</b> memory mein hote hain (peak ~3x), aur bade arrays LOH mein jaate hain. Size pata hai to capacity do. Lambi life wali list ko bharne ke baad <code>TrimExcess()</code> kar sakte ho.</p>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣3️⃣ Managed code mein memory leak? Haan, bilkul hota hai</h2>
+    <p class="step">GC sirf <b>unreachable</b> objects free karta hai. Agar koi root (static field, running thread ka local, GC handle, event subscription) kisi object tak pahunch sakta hai, wo zinda rahega, chahe tumhe uski zaroorat na ho. <b>Managed leak = anchaha reference.</b></p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Library register</b>Kitaab wapas shelf pe tabhi aati hai jab register mein uska entry kat jaaye. Tumne kitaab padh li, lekin register mein naam abhi bhi likha hai (static list / event subscription) → librarian (GC) us kitaab ko kabhi wapas nahi rakhega.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Leak source</th><th>Kaise hota hai</th><th>Fix</th></tr>
+        <tr><td><b>Static collection / cache</b></td><td><code>static Dictionary</code> mein add hota rehta hai, remove kabhi nahi</td><td>Bounded cache: <code>IMemoryCache</code> + <code>SizeLimit</code> + expiration</td></tr>
+        <tr><td><b>Event handler unsubscribe nahi</b></td><td>Long-lived publisher ka delegate short-lived subscriber (<code>this</code>) ko pakde rakhta hai</td><td><code>-=</code> in Dispose, weak events, ya publisher ko short-lived banao</td></tr>
+        <tr><td><b>Timers</b></td><td>Undisposed <code>Timer</code> ka callback apne target aur poora object graph zinda rakhta hai, aur chalta bhi rehta hai</td><td><code>Dispose()</code> timer; <code>PeriodicTimer</code> + CancellationToken</td></tr>
+        <tr><td><b>Captured closures</b></td><td>Lambda store hua (static list, event, cache) aur usne bada object capture kiya</td><td>Sirf zaroori value capture karo, <code>static</code> lambda, store mat karo</td></tr>
+        <tr><td><b>IMemoryCache bina limit</b></td><td>Har unique key (userId, query string) pe entry, expiration nahi</td><td><code>SizeLimit</code> + har entry ka <code>Size</code> + absolute expiration</td></tr>
+        <tr><td><b>HttpClient misuse</b></td><td>Har request pe <code>new HttpClient()</code>: sockets TIME_WAIT, handlers/connection pools ka pile-up</td><td><code>IHttpClientFactory</code> ya ek static client + <code>SocketsHttpHandler.PooledConnectionLifetime</code></td></tr>
+        <tr><td><b>Singleton holding scoped</b></td><td>Captive dependency: singleton ne DbContext/scoped service pakda, tracked entities badhte rehte hain</td><td>Singleton mein <code>IServiceScopeFactory</code> se per-operation scope; <code>ValidateScopes</code> on</td></tr>
+        <tr><td><b>Unbounded Channel / queue</b></td><td>Producer fast, consumer slow → <code>Channel.CreateUnbounded</code> / <code>ConcurrentQueue</code> badhta hi rehta hai</td><td><code>Channel.CreateBounded</code> + <code>BoundedChannelFullMode</code> (backpressure)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ Event leak: static publisher → har ViewModel hamesha zinda</span>
+<span class="kw">public static class</span> <span class="ty">PriceFeed</span> { <span class="kw">public static event</span> <span class="ty">EventHandler</span>&lt;<span class="kw">decimal</span>&gt;? Changed; }
+
+<span class="kw">public sealed class</span> <span class="ty">PriceWidget</span> : <span class="ty">IDisposable</span>
+{
+    <span class="kw">public</span> PriceWidget() =&gt; <span class="ty">PriceFeed</span>.Changed += OnChanged;   <span class="cm">// delegate.Target = this</span>
+    <span class="kw">private void</span> OnChanged(<span class="kw">object</span>? s, <span class="kw">decimal</span> p) { <span class="cm">/* UI update */</span> }
+    <span class="kw">public void</span> Dispose() =&gt; <span class="ty">PriceFeed</span>.Changed -= OnChanged;   <span class="cm">// ✅ fix: unsubscribe</span>
+}
+
+<span class="cm">// ✅ Unbounded queue ka fix: backpressure</span>
+<span class="kw">var</span> channel = <span class="ty">Channel</span>.CreateBounded&lt;<span class="ty">WorkItem</span>&gt;(<span class="kw">new</span> <span class="ty">BoundedChannelOptions</span>(1_000)
+{
+    FullMode = <span class="ty">BoundedChannelFullMode</span>.Wait     <span class="cm">// producer ruk jaayega jab tak jagah na bane</span>
+});</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣4️⃣ IMemoryCache: SizeLimit aur expiration sahi se</h2>
+    <p class="step"><code>IMemoryCache</code> by default <b>unbounded</b> hai: koi size limit nahi. Expiration na do to entry tab tak rehti hai jab tak memory pressure compaction na ho ya tum remove na karo.</p>
+<pre class="step"><code><span class="cm">// Apna alag cache instance: shared AddMemoryCache() pe SizeLimit lagaoge to</span>
+<span class="cm">// doosre libraries ke entries (jo Size nahi dete) exception denge</span>
+<span class="kw">public sealed class</span> <span class="ty">ProductCache</span>
+{
+    <span class="kw">public</span> <span class="ty">MemoryCache</span> Cache { <span class="kw">get</span>; } = <span class="kw">new</span>(<span class="kw">new</span> <span class="ty">MemoryCacheOptions</span>
+    {
+        SizeLimit = 10_000,                         <span class="cm">// units tum decide karo (yahan: 1 entry = 1 unit)</span>
+        CompactionPercentage = 0.25,                <span class="cm">// limit pe 25% entries evict</span>
+        ExpirationScanFrequency = <span class="ty">TimeSpan</span>.FromMinutes(1)
+    });
+}
+builder.Services.AddSingleton&lt;<span class="ty">ProductCache</span>&gt;();
+
+_cache.Cache.Set(key, product, <span class="kw">new</span> <span class="ty">MemoryCacheEntryOptions</span>
+{
+    Size = 1,                                                    <span class="cm">// SizeLimit set hai to Size ZAROORI, warna InvalidOperationException</span>
+    AbsoluteExpirationRelativeToNow = <span class="ty">TimeSpan</span>.FromMinutes(10),  <span class="cm">// hard max life</span>
+    SlidingExpiration = <span class="ty">TimeSpan</span>.FromMinutes(2)                  <span class="cm">// 2 min access nahi hua to hatao</span>
+});</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Option</th><th>Behaviour</th><th>Trap</th></tr>
+        <tr><td><code>AbsoluteExpiration*</code></td><td>Fixed time ke baad expire</td><td>Hot key ek saath expire → stampede (sab DB pe)</td></tr>
+        <tr><td><code>SlidingExpiration</code></td><td>Har access pe timer reset</td><td>Akela use kiya to hot entry <b>kabhi expire nahi</b> (stale data). Absolute ke saath combine karo</td></tr>
+        <tr><td><code>SizeLimit</code> + <code>Size</code></td><td>Total units cap; limit cross pe naya entry add nahi hota aur compaction trigger</td><td>Size units ka koi built-in matlab nahi, consistent rakho</td></tr>
+        <tr><td>Expiration cleanup</td><td>Lazy: access pe ya scan pe hatata hai, timer se turant nahi</td><td>"Expire ho gaya phir bhi memory mein dikh raha" normal hai</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Multi-instance app?</b>Har pod ka apna IMemoryCache hota hai (inconsistent + N guna memory). Shared data ke liye distributed cache (Redis) ya <code>HybridCache</code> (<code>Microsoft.Extensions.Caching.Hybrid</code>, L1 memory + L2 distributed, stampede protection) consider karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>1️⃣5️⃣ 🏭 Real production story: API ki memory roz badhti gayi</h2>
+    <p class="step"><b>Symptom:</b> Product catalog API (AKS, limit 1 GiB). Deploy ke baad memory dheere-dheere badhti, ~2 din mein pod <b>OOMKilled</b> (restart), phir wahi cycle. CPU normal, koi exception nahi.</p>
+    <div class="demo step" data-onshow="leakAnim">
+      <span class="tag">ANIMATION · memory graph</span>
+      <div class="chart" id="leakChart"><div class="limit" id="leakLimit" style="bottom:85%">1 GiB limit</div></div>
+      <div class="center">
+        <button class="danger" onclick="leakRun('leak')">📈 Leak wala version</button>
+        <button class="ok" onclick="leakRun('fix')">✅ Fix ke baad</button>
+      </div>
+      <div class="log" id="leakLog">// Har bar = 2 ghante ka private bytes...</div>
+    </div>
+    <p class="step"><b>Step 1: Trend confirm kiya</b> (<code>dotnet-counters</code> pod ke andar / Application Insights): GC heap size aur private bytes <b>dono saath</b> badh rahe the → managed leak. Gen2 GC ke baad bhi baseline neeche nahi aa rahi thi.</p>
+<pre class="step"><code><span class="cm"># Pod ke andar (image mein tools ya ephemeral debug container)</span>
+dotnet-counters monitor -p 1 --counters System.Runtime
+dotnet-gcdump collect -p 1 -o /tmp/dump1.gcdump     <span class="cm"># 30 min baad dobara: dump2</span>
+kubectl cp catalog-7d9f:/tmp/dump1.gcdump ./dump1.gcdump
+
+<span class="cm"># VS / PerfView mein dono gcdump kholo → diff: kaunse types badhe?</span>
+<span class="cm">#   ProductDto        +412,000 objects</span>
+<span class="cm">#   System.String     +1,236,000 objects</span>
+<span class="cm">#   Dictionary&lt;String, ProductDto&gt;+Entry[]   1 object, 33 MB (LOH)</span></code></pre>
+<pre class="step"><code><span class="cm"># Root kaun hai? Full dump + SOS</span>
+dotnet-dump collect -p 1
+dotnet-dump analyze core_20261203_101500
+&gt; dumpheap -stat                         <span class="cm"># top types by size</span>
+&gt; dumpheap -mt &lt;ProductDto MT&gt;           <span class="cm"># kuch addresses</span>
+&gt; gcroot &lt;address&gt;
+  HandleTable: (pinned handle) → System.Object[]          <span class="cm"># statics ka storage (runtime version pe output thoda alag)</span>
+  → Dictionary&lt;String, ProductDto&gt;  ProductService._cache  <span class="cm"># 🎯 culprit</span></code></pre>
+<pre class="step"><code><span class="cm">// ❌ Root cause: "simple cache" jo kabhi bhoolta nahi</span>
+<span class="kw">public class</span> <span class="ty">ProductService</span>
+{
+    <span class="kw">private static readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="ty">ProductDto</span>&gt; _cache = <span class="kw">new</span>();
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ProductDto</span>&gt; GetAsync(<span class="kw">string</span> sku, <span class="kw">string</span> region, <span class="kw">string</span> currency)
+    {
+        <span class="kw">var</span> key = <span class="st">$"</span>{sku}<span class="st">:</span>{region}<span class="st">:</span>{currency}<span class="st">"</span>;     <span class="cm">// keys ka combination explode</span>
+        <span class="kw">if</span> (_cache.TryGetValue(key, <span class="kw">out var</span> hit)) <span class="kw">return</span> hit;
+        <span class="kw">var</span> dto = <span class="kw">await</span> _repo.LoadAsync(sku, region, currency);
+        _cache[key] = dto;                                 <span class="cm">// add hi add, remove kabhi nahi</span>
+        <span class="kw">return</span> dto;
+    }
+}</code></pre>
+<pre class="step"><code><span class="cm">// ✅ Fix: bounded IMemoryCache, size + expiration</span>
+<span class="kw">public sealed class</span> <span class="ty">ProductService</span>(<span class="ty">ProductCache</span> cache, <span class="ty">IProductRepo</span> repo)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">ProductDto</span>?&gt; GetAsync(<span class="kw">string</span> sku, <span class="kw">string</span> region, <span class="kw">string</span> currency)
+    {
+        <span class="kw">var</span> key = <span class="st">$"</span>{sku}<span class="st">:</span>{region}<span class="st">:</span>{currency}<span class="st">"</span>;
+        <span class="kw">return await</span> cache.Cache.GetOrCreateAsync(key, <span class="kw">async</span> entry =&gt;
+        {
+            entry.Size = 1;
+            entry.AbsoluteExpirationRelativeToNow = <span class="ty">TimeSpan</span>.FromMinutes(15);
+            entry.SlidingExpiration = <span class="ty">TimeSpan</span>.FromMinutes(5);
+            <span class="kw">return await</span> repo.LoadAsync(sku, region, currency);
+        });
+    }
+}</code></pre>
+    <p class="step"><b>Result:</b> memory graph sawtooth ban gaya (GC ke baad baseline wapas), ~350 MB pe stable. Cache hit ratio aur eviction count ke metrics dashboard pe add kiye. Plus alert: "private bytes 80% of limit for 15 min".</p>
+    <div class="box frame step"><b class="lbl">🎯 Interview mein story aise sunao</b>Symptom (memory steadily up, OOMKilled) → hypothesis (managed vs native: GC heap bhi badh raha tha) → evidence (2 gcdumps diff, gcroot → static dictionary) → fix (bounded IMemoryCache) → verify (graph flat) → prevention (alerts, code review rule: "no unbounded static collections"). Ye structure senior lagta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: unsafe, fixed, Marshal aur NativeMemory</h2>
+    <p class="step">Kabhi-kabhi GC heap ke bahar memory chahiye: native library ko buffer dena, huge buffers jo GC scan na kare, ya interop. Yahan memory <b>tumhari zimmedari</b> hai.</p>
+<pre class="step"><code><span class="cm">// csproj: &lt;AllowUnsafeBlocks&gt;true&lt;/AllowUnsafeBlocks&gt;</span>
+<span class="kw">static unsafe int</span> Sum(<span class="kw">int</span>[] arr)
+{
+    <span class="kw">int</span> total = 0;
+    <span class="kw">fixed</span> (<span class="kw">int</span>* p = arr)          <span class="cm">// pin: block ke andar GC is array ko move nahi karega</span>
+        <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; arr.Length; i++) total += p[i];
+    <span class="kw">return</span> total;
+}
+
+<span class="kw">unsafe</span>
+{
+    <span class="kw">byte</span>* mem = (<span class="kw">byte</span>*)<span class="ty">NativeMemory</span>.Alloc(1024);   <span class="cm">// .NET 6+: GC heap ke bahar (malloc jaisa)</span>
+    <span class="kw">try</span> { <span class="kw">var</span> span = <span class="kw">new</span> <span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt;(mem, 1024); span.Clear(); }
+    <span class="kw">finally</span> { <span class="ty">NativeMemory</span>.Free(mem); }             <span class="cm">// bhoole = native leak (GC heap mein dikhega bhi nahi)</span>
+}
+
+<span class="ty">IntPtr</span> h = <span class="ty">Marshal</span>.AllocHGlobal(256);               <span class="cm">// purana tarika, interop mein common</span>
+<span class="kw">try</span> { <span class="cm">/* native API ko pass karo */</span> } <span class="kw">finally</span> { <span class="ty">Marshal</span>.FreeHGlobal(h); }
+
+<span class="ty">GC</span>.AddMemoryPressure(50_000_000);   <span class="cm">// bada native allocation chhote managed wrapper ke peeche? GC ko batao</span>
+<span class="ty">GC</span>.RemoveMemoryPressure(50_000_000);<span class="cm">// free karte waqt wapas</span></code></pre>
+    <ul>
+      <li class="step"><b>Pinning ka cost:</b> pinned object GC compaction ke beech "khamba" ban jaata hai → fragmentation. Chhote time ke liye <code>fixed</code> theek. Lambe time pinned buffers (sockets, native IO) ke liye <b>POH</b>: <code>GC.AllocateArray&lt;byte&gt;(len, pinned: true)</code>.</li>
+      <li class="step">Native handle ko class mein wrap karna ho to raw <code>IntPtr</code> + finalizer ki jagah <code>SafeHandle</code> (Topic 08). Aur unsafe se pehle socho: <code>Span</code>, <code>MemoryMarshal</code>, <code>CollectionsMarshal.AsSpan(list)</code> se zyada tar kaam safe code mein ho jaata hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Diagnose kaise karein (tools ka toolkit)</h2>
+<pre class="step"><code>dotnet tool install -g dotnet-counters
+dotnet tool install -g dotnet-gcdump
+dotnet tool install -g dotnet-dump
+
+dotnet-counters ps                                       <span class="cm"># process id dhoondho</span>
+dotnet-counters monitor -p 1234 --counters System.Runtime
+<span class="cm">#  GC Heap Size, Working Set, Allocation Rate, Gen 0/1/2 GC Count,</span>
+<span class="cm">#  % Time in GC, LOH Size, POH Size, GC Fragmentation ...</span>
+<span class="cm">#  (.NET 9+ mein System.Runtime meter ke naye OpenTelemetry-style naam bhi: dotnet.gc.*, dotnet.process.*)</span>
+
+dotnet-gcdump collect -p 1234 -o before.gcdump           <span class="cm"># sirf managed heap ka object graph (chhoti file)</span>
+dotnet-dump collect -p 1234                              <span class="cm"># full process dump (managed + native)</span>
+dotnet-dump analyze dump_1234.dmp
+&gt; eeheap -gc            <span class="cm"># heap ka size summary</span>
+&gt; dumpheap -stat        <span class="cm"># type-wise count + total size (neeche sabse bade)</span>
+&gt; dumpheap -mt &lt;MT&gt;     <span class="cm"># us type ke saare objects</span>
+&gt; dumpobj &lt;addr&gt;        <span class="cm"># ek object ke fields</span>
+&gt; gcroot &lt;addr&gt;         <span class="cm"># ye object ZINDA kyun hai? root se chain</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tool</th><th>Kya batata hai</th><th>Kab use</th></tr>
+        <tr><td><b>dotnet-counters</b></td><td>Live trend: GC heap, working set, alloc rate, GC counts, % time in GC</td><td>Pehla kadam, prod-safe, lightweight</td></tr>
+        <tr><td><b>dotnet-gcdump</b></td><td>Managed heap ka type graph: kitne objects, kaun kisko pakde</td><td>Managed leak. Collect ke waqt ek full GC trigger hota hai (chhota pause)</td></tr>
+        <tr><td><b>dotnet-dump + SOS</b></td><td>Full dump: objects, roots (<code>gcroot</code>), threads, native memory</td><td>Deep analysis, Linux containers mein bhi</td></tr>
+        <tr><td><b>VS Memory Usage</b> (Diagnostic Tools)</td><td>Do snapshots lo → diff: kaunse types/counts badhe, paths to root</td><td>Local repro, dev machine</td></tr>
+        <tr><td><b>PerfView</b></td><td>GC events, allocation stacks (kis code ne allocate kiya), heap snapshot diff</td><td>Allocation hot spots, GC pause analysis (Windows)</td></tr>
+        <tr><td><b>dotnet-trace</b></td><td>EventPipe traces, GC/allocation sampling events</td><td>Cross-platform allocation profiling</td></tr>
+        <tr><td><b>App Insights / Azure Monitor</b></td><td>Process private bytes / memory trends, alerts; App Service "Diagnose and solve problems" se memory dump</td><td>Production monitoring + alerting</td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Workflow:</b> counters se trend (managed ya native?) → 2 gcdumps 15-30 min gap pe → diff (kaun badha) → full dump pe <code>gcroot</code> (kaun pakde hai) → code fix → counters se verify (baseline flat).</p>
+    <div class="box warn step"><b class="lbl">⚠️ Dumps sensitive hain</b>Full dump mein memory ka sab kuch hai: tokens, connection strings, customer PII. Secure storage, access control, kaam khatam to delete. Aur full dump ki file size ≈ process memory, pod ka disk bhar sakta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Containers, AKS aur OOMKilled</h2>
+    <p class="step">.NET (Core 3.0+) <b>cgroup-aware</b> hai: container memory limit padhta hai. Limit set ho to GC heap ka default hard limit = <b>max(20 MB, limit ka 75%)</b>. Baaki 25% native memory, stacks, JIT ke liye.</p>
+<pre class="step"><code><span class="cm"># deployment.yaml</span>
+resources:
+  requests: { memory: <span class="st">"512Mi"</span>, cpu: <span class="st">"500m"</span> }
+  limits:   { memory: <span class="st">"1Gi"</span> }
+env:
+  - name: DOTNET_GCHeapHardLimitPercent
+    value: <span class="st">"0x46"</span>          <span class="cm"># ⚠️ DOTNET_GC* env values HEX mein: 0x46 = 70%</span>
+  - name: DOTNET_gcServer
+    value: <span class="st">"1"</span></code></pre>
+    <ul>
+      <li class="step"><b>OOMKilled</b> = container ne cgroup memory limit cross kiya, Linux kernel ne process <b>maar diya</b> (exit code <b>137</b>). .NET ko <code>OutOfMemoryException</code> phenkne ka mauka hi nahi milta. <code>kubectl describe pod</code> → <code>Last State: Terminated, Reason: OOMKilled</code>.</li>
+      <li class="step">Agar GC heap hard limit pehle hit ho jaaye to .NET khud <code>OutOfMemoryException</code> deta hai (logs mein dikhega). Dono alag symptoms, alag diagnosis.</li>
+      <li class="step"><b>Server GC</b> har core pe heap banata hai → zyada memory. .NET 9 mein Server GC ke saath <b>DATAS</b> (Dynamic Adaptation To Application Sizes) default on hai, jo heap count load ke hisaab se adjust karta hai. Chhote containers mein Workstation GC ya <code>DOTNET_GCHeapCount</code> bhi option hai (detail Topic 07).</li>
+      <li class="step">Limit ke andar <b>sab kuch</b> count hota hai: GC heap + native + thread stacks + memory-mapped files. Heap 75% tak bhara aur native bhi bada → kernel OOMKill, GC limit hit hone se pehle hi.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 AKS checklist</b>Memory <b>limit hamesha set karo</b> (warna .NET node ki poori RAM dekhta hai). Request ≈ steady-state usage, limit pe headroom. Alerts: working set / limit &gt; 80%. Restart count + OOMKilled reason monitor karo. Leak hai to restart "fix" nahi, sirf band-aid hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: GC aur Dispose ka short recap (yahan kahan fit hote hain)</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Concept</th><th>Ek line mein</th><th>Detail</th></tr>
+        <tr><td>Generations</td><td>Naye objects Gen0, survive kare to Gen1 → Gen2. Gen0 GC sasta, Gen2 mehnga</td><td><a href="../07-Garbage-Collection/index.html" style="color:var(--blue)">Topic 07</a></td></tr>
+        <tr><td>LOH</td><td>≥ 85,000 bytes, Gen2 ke saath collect, default compact nahi (<code>GCSettings.LargeObjectHeapCompactionMode</code> se one-time)</td><td>Topic 07</td></tr>
+        <tr><td>Mid-life crisis</td><td>Objects jo Gen1/Gen2 tak jeete hain aur phir marte hain = sabse mehnge (pooled ya cached objects ka dhyan)</td><td>Topic 07</td></tr>
+        <tr><td>Dispose</td><td>Unmanaged resources (handles, sockets, connections) deterministic release. <b>Managed memory free nahi karta</b></td><td><a href="../08-IDisposable-IAsyncDisposable/index.html" style="color:var(--blue)">Topic 08</a></td></tr>
+        <tr><td>Finalizer</td><td>Finalizable object kam se kam ek GC zyada jeeta hai (finalization queue) → memory der se free</td><td>Topic 08</td></tr>
+      </table>
+    </div>
+    <p class="step">Is topic ka angle: GC ko <b>kam kaam do</b> (allocate less, pool), aur <b>galat references mat chhodo</b> (leaks). <code>GC.Collect()</code> manually call karna almost hamesha galat jawab hai: ye leak fix nahi karta, sirf symptom chhupata hai aur pause badhata hai.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Zero-copy toolkit (.NET 8/9)</h2>
+<pre class="step"><code><span class="cm">// List ke andar ka array as Span (copy nahi). ⚠️ Span use karte waqt list mein Add/Remove mat karna</span>
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; items = <span class="ty">CollectionsMarshal</span>.AsSpan(myList);
+
+<span class="cm">// Bytes ko dusre struct type ki tarah padho (reinterpret, copy nahi)</span>
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">int</span>&gt; ints = <span class="ty">MemoryMarshal</span>.Cast&lt;<span class="kw">byte</span>, <span class="kw">int</span>&gt;(byteSpan);
+
+<span class="cm">// .NET 8: SearchValues = precomputed fast search</span>
+<span class="kw">private static readonly</span> <span class="ty">SearchValues</span>&lt;<span class="kw">char</span>&gt; Bad = <span class="ty">SearchValues</span>.Create(<span class="st">"&lt;&gt;\"'&amp;"</span>);
+<span class="kw">bool</span> unsafeInput = input.AsSpan().IndexOfAny(Bad) &gt;= 0;
+
+<span class="cm">// UTF-8 seedha format karo (IUtf8SpanFormattable, .NET 8): string beech mein nahi banti</span>
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; utf8 = <span class="kw">stackalloc byte</span>[32];
+<span class="kw">if</span> (orderId.TryFormat(utf8, <span class="kw">out int</span> n)) stream.Write(utf8[..n]);
+
+<span class="cm">// System.Text.Json: Utf8JsonReader (ref struct) bina string banaye JSON padhta hai</span>
+<span class="kw">var</span> reader = <span class="kw">new</span> <span class="ty">Utf8JsonReader</span>(jsonBytes);
+
+<span class="cm">// 🎯 Pattern: data bytes/span mein hi raho, string/object sirf boundary pe banao.</span>
+<span class="cm">//    Kestrel, System.Text.Json, gRPC isi pattern se fast hain.</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ "GC hai na, leak ho hi nahi sakta." → Static collections, events, timers, unbounded caches = managed leaks.</li>
+      <li class="step">❌ <code>ArrayPool.Rent(n)</code> ke baad <code>buffer.Length</code> ko data length samajhna → extra garbage bytes process/serialize ho jaate hain.</li>
+      <li class="step">❌ Return ke baad rented array use karna, ya do baar Return karna → random data corruption, reproduce karna mushkil.</li>
+      <li class="step">❌ Sensitive data ke saath <code>clearArray: false</code> → agla renter (doosre user ki request) wo data dekh sakta hai.</li>
+      <li class="step">❌ <code>stackalloc</code> mein user input se size, ya loop ke andar stackalloc → StackOverflow = process crash.</li>
+      <li class="step">❌ Loop mein <code>string +=</code>, hot path mein <code>ToLower()</code> comparisons, <code>Substring</code> sirf parse karne ke liye.</li>
+      <li class="step">❌ Shared <code>AddMemoryCache()</code> pe <code>SizeLimit</code> laga dena (doosre consumers jo Size nahi dete, crash), ya <code>SlidingExpiration</code> akela use karna.</li>
+      <li class="step">❌ Memory badh rahi hai to <code>GC.Collect()</code> daal dena, ya pod ka memory limit badha dena, bina root cause dhoondhe.</li>
+      <li class="step">❌ Har cheez pool karna / har jagah struct banana bina benchmark ke → code complex, performance bhi kharab.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: Substring vs AsSpan allocation</span>
+<span class="kw">string</span> s = <span class="st">"ORDER-2024-INDIA"</span>;
+<span class="kw">long</span> b0 = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+<span class="kw">string</span> a = s.Substring(6, 4);
+<span class="kw">long</span> b1 = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; y = s.AsSpan(6, 4);
+<span class="kw">long</span> b2 = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+<span class="ty">Console</span>.WriteLine(<span class="st">$"</span>{b1 - b0 &gt; 0}<span class="st"> </span>{b2 - b1}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>True 0</b>. <code>Substring</code> ne nayi string allocate ki (64-bit pe 4 chars ki string ≈ 32 bytes: header + method table + length + chars + null terminator, aligned). <code>AsSpan</code> sirf stack pe ek (pointer, length) struct hai: <b>0 bytes</b> heap. (Note: <code>Substring(0, s.Length)</code> original hi lauta deta hai, wahan bhi allocation nahi.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: Span in async method</span>
+<span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CountDigitsAsync(<span class="kw">string</span> s)
+{
+    <span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; span = s.AsSpan();
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);
+    <span class="kw">return</span> span.Length;
+}</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Compile error.</b> C# 12 tak: <b>CS4012</b> (async method mein Span type ka local declare hi nahi kar sakte). C# 13 se declare allowed hai lekin yahan <code>span</code> <b>await ke paar</b> use ho raha hai → <b>CS4007</b> (cannot be preserved across await). Reason: await pe locals heap pe state machine mein jaate hain, Span heap pe nahi jaa sakta. Fix: <code>int len = s.Length;</code> await se pehle nikalo, ya <code>ReadOnlyMemory&lt;char&gt;</code> lo, ya Span wala kaam sync helper method mein karo.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: ArrayPool rented length</span>
+<span class="kw">var</span> pool = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared;
+<span class="kw">byte</span>[] a = pool.Rent(1000);
+<span class="kw">byte</span>[] b = pool.Rent(1025);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"</span>{a.Length}<span class="st"> </span>{b.Length}<span class="st"> </span>{pool.Rent(0).Length}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Typically <b>1024 2048 0</b>. Shared pool power-of-2 buckets use karta hai, to request ko agle bucket size tak round up karta hai. <code>Rent(0)</code> empty array deta hai. Contract sirf "<b>length ≥ requested</b>" ka hai (exact number implementation detail), isliye apni actual length alag variable mein rakho aur <code>a.AsSpan(0, 1000)</code> se kaam karo.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: event handler leak</span>
+<span class="kw">class</span> <span class="ty">Feed</span> { <span class="kw">public static event</span> <span class="ty">EventHandler</span>? Tick; }
+<span class="kw">class</span> <span class="ty">Screen</span>
+{
+    <span class="kw">public</span> Screen() =&gt; <span class="ty">Feed</span>.Tick += OnTick;
+    <span class="kw">void</span> OnTick(<span class="kw">object</span>? s, <span class="ty">EventArgs</span> e) { }
+    ~Screen() =&gt; <span class="ty">Console</span>.WriteLine(<span class="st">"Screen collected"</span>);
+}
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 3; i++) <span class="kw">new</span> <span class="ty">Screen</span>();
+<span class="ty">GC</span>.Collect(); <span class="ty">GC</span>.WaitForPendingFinalizers();
+<span class="ty">Console</span>.WriteLine(<span class="st">"Done"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Sirf <b>Done</b>. "Screen collected" ek baar bhi nahi. Static event ka multicast delegate teeno <code>Screen</code> objects ko <code>Target</code> ke roop mein pakde hue hai, aur static field ek GC root hai. Koi bhi Screen unreachable nahi hua. Fix: <code>IDisposable</code> mein <code>Feed.Tick -= OnTick</code>, ya weak event pattern.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: string += allocation count</span>
+<span class="kw">string</span> s = <span class="st">""</span>;
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 5; i++)
+    s += <span class="st">"a"</span>;
+<span class="cm">// Kitni NAYI string objects heap pe allocate hui?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>4</b> (5 nahi!). Pehli iteration: <code>"" + "a"</code> → <code>string.Concat</code> dekhta hai ek side empty hai, to seedha literal <code>"a"</code> lauta deta hai (koi allocation nahi). Phir "aa", "aaa", "aaaa", "aaaaa" = 4 nayi strings, aur total 2+3+4+5 = 14 chars copy. n = 10,000 pe ~5 crore chars copy: O(n²). Loop mein <code>StringBuilder</code> ya <code>string.Join</code>/<code>string.Create</code>.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 6: List growth</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 5; i++) list.Add(i);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"</span>{list.Count}<span class="st"> </span>{list.Capacity}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>5 8</b>. Capacity 0 se shuru, pehle Add pe 4, 5th item pe double hoke 8. Matlab 2 arrays allocate hue (4 aur 8) aur 4 wala garbage. Bade lists mein ye bahut saare arrays + LOH. Count pata hai to <code>new List&lt;int&gt;(5)</code>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Span heap pe allocate hota hai?</b> → Nahi, Span khud ek chhota struct (pointer + length) hai jo stack pe rehta hai. Jis memory ko wo point karta hai wo heap, stack ya native kahin bhi ho sakti hai.</li>
+      <li class="step"><b>Q: Span ko class field mein kyun nahi rakh sakte?</b> → Ref struct hai: stack memory ko point kar sakta hai, heap pe gaya to stack frame khatam hone ke baad dangling. Field chahiye to <code>Memory&lt;T&gt;</code>.</li>
+      <li class="step"><b>Q: ArrayPool se lekar Return bhool gaye to leak hai?</b> → Nahi, array normal managed object hai, GC le jaayega. Bas pooling ka faida khatam aur allocation badhega.</li>
+      <li class="step"><b>Q: LOH threshold kya hai aur kyun matter karta hai?</b> → 85,000 bytes. LOH Gen2 ke saath collect hota hai aur default compact nahi → fragmentation, mehnge GCs. Bade temporary buffers pool karo.</li>
+      <li class="step"><b>Q: Working set badh raha hai, GC heap flat hai. Kya sochoge?</b> → Native side: native library, undisposed native handles, NativeMemory bina Free, thread count, ya memory-mapped files. <code>dotnet-dump</code> + native tools / thread count dekhunga.</li>
+      <li class="step"><b>Q: Dispose karne se memory free hoti hai?</b> → Managed memory nahi. Dispose unmanaged resources chhodta hai; object ki managed memory tab free hogi jab wo unreachable ho aur GC chale.</li>
+      <li class="step"><b>Q: struct hamesha fast hai?</b> → Nahi. Bada struct copy mehnga, boxing ho to aur bura, defensive copies hidden cost. Chhota, immutable, readonly struct hi faydemand.</li>
+      <li class="step"><b>Q: WeakReference se leak fix kar dein?</b> → Kabhi-kabhi (weak events, caches jo GC pe drop ho sakte hain), lekin unpredictable lifetime. Bounded cache ya proper unsubscribe zyada predictable fix hai.</li>
+      <li class="step"><b>Q: Pod OOMKilled hua aur logs mein OutOfMemoryException nahi hai. Kyun?</b> → Kernel ne cgroup limit pe process kill kiya (exit 137), .NET ko exception ka mauka nahi mila. Native + heap milke limit cross hua.</li>
+      <li class="step"><b>Q: string.Intern kab use karoge?</b> → Bahut kam: limited, repeated, known set of strings ke liye. User input intern karna = permanent memory growth.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. .NET mein stack aur heap mein kya fark hai? Value types kahan rehte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Stack = cutting board (method ka temporary kaam), heap = store room (shared, GC-managed). Value type "jahan declare, wahan inline".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Har thread ka apna stack hota hai jahan method ke locals, parameters aur return addresses rehte hain, aur method return hote hi wo memory automatically pop ho jaati hai. Heap shared hai, reference type objects wahan allocate hote hain aur GC unhe free karta hai. Ye common myth hai ki value types hamesha stack pe hote hain: value type wahin rehta hai jahan wo declare hua hai, local ho to stack ya register pe, class ka field ho to heap pe us object ke andar inline, aur box hone pe heap pe. Async methods aur lambdas ke captured locals bhi heap pe chale jaate hain. Heap ke andar bhi SOH, LOH (85,000 bytes se bade objects) aur .NET 5 se POH hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Myth khud tod do ("value type hamesha stack pe nahi"). Interviewer isi ko check karta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Span&lt;T&gt; kya hai aur kab use karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Window/TC ki list: memory wahi, bas ek view. Copy nahi, allocation nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Span&lt;T&gt;</code> contiguous memory ka type-safe view hai, andar se ek managed pointer aur length. Ye array, string, stackalloc ya native memory kisi ko bhi represent kar sakta hai, aur slicing O(1) hai kyunki data copy nahi hota. Main ise parsing aur formatting ke hot paths mein use karta hoon, jaise header parse karna bina <code>Split</code> aur <code>Substring</code> ke. Ye ref struct hai, isliye sirf stack pe reh sakta hai: field, boxing, lambda capture ya await ke paar use nahi kar sakte. Wahan main <code>Memory&lt;T&gt;</code> use karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Definition + real use (parsing) + limitation (ref struct) + alternative (Memory). Chaar point, ek flow.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Span&lt;T&gt; vs Memory&lt;T&gt;: fark aur selection?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Memory = address card (kahin bhi rakh lo). Span = us waqt haath mein liya saaman (sirf abhi, yahin).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono contiguous memory represent karte hain, lekin <code>Span&lt;T&gt;</code> ref struct hai jo sirf stack pe rehta hai, aur <code>Memory&lt;T&gt;</code> normal struct hai jo heap pe, fields mein, async methods mein store ho sakta hai. Span thoda fast hai aur stackalloc/native memory bhi wrap kar sakta hai; Memory nahi. Mera rule simple hai: synchronous APIs <code>ReadOnlySpan&lt;T&gt;</code> lete hain, async APIs <code>ReadOnlyMemory&lt;T&gt;</code>, aur actual processing ke waqt <code>memory.Span</code> nikal ke sync code mein kaam karta hoon. Ownership transfer karna ho to <code>IMemoryOwner&lt;T&gt;</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Sync → Span, async → Memory" ek line ka rule pehle bolo, phir reason.</div>
+    </details>
+
+    <details class="step"><summary>Q4. ArrayPool kaise kaam karta hai? Kya pitfalls hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Tent house: size fixed sets, gandi kursi ho sakti hai, wapas ke baad use mat karo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ArrayPool&lt;T&gt;.Shared</code> ek thread-safe pool hai jo arrays ko size buckets mein rakhta hai. <code>Rent(n)</code> kam se kam n length ka array deta hai, jo bada bhi ho sakta hai, jaise 1000 maango to 1024. Isliye main actual length alag track karta hoon aur <code>AsSpan(0, n)</code> se kaam karta hoon. Array ka content zero nahi hota, aur Return <code>finally</code> mein exactly ek baar karta hoon; sensitive data ho to <code>clearArray: true</code>. Sabse khatarnak bug return ke baad array use karna hai, kyunki wo kisi aur request ko mil chuka hota hai aur data corruption hota hai jo reproduce karna mushkil hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pitfalls ki list (bada, dirty, once, after-return) gin ke bolo. Structured lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Managed .NET mein memory leak kaise ho sakta hai? Examples do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Library register: entry nahi kati to kitaab shelf pe nahi aayegi. GC = reachability, zaroorat nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"GC sirf unreachable objects free karta hai, to agar koi root unwanted object ko pakde rahe to wo leak hai. Sabse common: static Dictionary jo cache ki tarah use hoti hai aur kabhi evict nahi karti; long-lived publisher ke events jinhe subscriber ne unsubscribe nahi kiya; undisposed timers jinke callbacks objects ko zinda rakhte hain; singleton jo scoped DbContext pakad leta hai; unbounded IMemoryCache ya unbounded Channel jab producer consumer se fast ho. Fix har case mein reference chain todna hai: bounded cache with SizeLimit aur expiration, Dispose mein unsubscribe, timers dispose, bounded channels with backpressure, aur DI scope validation."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line ka principle ("leak = unwanted reference") pehle, phir 4-5 examples ek saans mein, phir "fix = chain todna".</div>
+    </details>
+
+    <details class="step"><summary>Q6. Production mein API ki memory steadily badh rahi hai. Kaise debug karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Doctor jaisa: pehle vitals (counters), phir test (dumps), phir diagnosis (gcroot), phir ilaaj aur follow-up.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle main confirm karta hoon ki ye leak hai ya sirf warm-up/caching: <code>dotnet-counters</code> ya Application Insights pe GC heap size, private bytes aur Gen2 ke baad ki baseline dekhta hoon. Agar GC heap bhi saath badh raha hai to managed leak hai, warna native side. Managed ke liye 20-30 minute ke gap pe do <code>dotnet-gcdump</code> leta hoon aur diff karta hoon ki kaunse types badhe. Phir full <code>dotnet-dump</code> mein <code>dumpheap -stat</code> aur suspicious object pe <code>gcroot</code> chalaata hoon taaki root chain mile. Mere ek case mein root ek static Dictionary cache nikla jisme keys explode ho rahi thi; humne use SizeLimit aur expiration wale IMemoryCache se replace kiya aur graph flat ho gaya. Aakhir mein alert lagaya taaki dobara jaldi pakda jaaye."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Tools ke naam + order + ek real story. "Pehle restart kar dete hain" kabhi final answer mat bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q7. stackalloc kab use karte ho aur iska risk kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Cutting board pe sirf chhoti cheez kaato. Pura kaddu rakha to board toot gaya (crash).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>stackalloc</code> current stack frame pe memory deta hai jo method return pe free ho jaati hai, GC involve hi nahi hota. C# 7.2 se ise <code>Span&lt;T&gt;</code> mein safe code mein le sakte hain. Main ise chhote, bounded, temporary buffers ke liye use karta hoon, jaise formatting ke liye 128 ya 256 bytes. Risk ye hai ki stack chhota hota hai, aur StackOverflow catch nahi hota, process crash ho jaata hai. Isliye main kabhi user-controlled size se stackalloc nahi karta, loop ke andar nahi karta, aur threshold pattern use karta hoon: chhota ho to stackalloc, bada ho to ArrayPool se rent."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Threshold pattern ka code verbally describe karo: "size &lt;= 256 ? stackalloc : ArrayPool.Rent". Practical lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. Loop mein string concatenation kyun bura hai? Alternatives?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har baar poori diary dobara likh ke ek line jodna vs ek register mein line add karte jaana.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"String immutable hai, to loop mein <code>+=</code> har iteration pe nayi string banata hai aur purana poora content copy karta hai, jo O(n²) copying aur bahut saara garbage hai. Iske liye <code>StringBuilder</code> use karta hoon, capacity pata ho to pehle se deta hoon. Collection join karni ho to <code>string.Join</code>, aur final length pata ho to <code>string.Create</code> jo seedha final string ki memory mein likhta hai. C# 10 ke interpolated string handlers value types ko box nahi karte, aur stack buffer mein likhna ho to <code>TryWrite</code>. Chhota fixed concatenation jaise <code>a + b + c</code> theek hai kyunki compiler ek hi <code>Concat</code> call banata hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Fixed concat theek hai" wali line zaroor bolo, ye dikhata hai ki tum blindly rules follow nahi karte.</div>
+    </details>
+
+    <details class="step"><summary>Q9. readonly struct aur in parameter kya solve karte hain? Defensive copy kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Compiler darpok security guard: "readonly cheez pe method call? Pata nahi wo badal de, pehle photocopy kar leta hoon."</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Struct by value pass hote hain, to bade struct ko baar-baar copy karna mehnga hai. <code>in</code> parameter readonly reference pass karta hai, copy bachata hai. Lekin agar struct <code>readonly</code> declare nahi hai aur hum readonly field ya <code>in</code> parameter pe koi method call karte hain, to compiler guarantee nahi kar sakta ki method state nahi badlega, isliye wo ek hidden defensive copy banata hai, aur saara fayda chala jaata hai. <code>readonly struct</code> ya <code>readonly</code> members compiler ko guarantee dete hain, to copy nahi banti. Main <code>in</code> sirf bade structs ke liye use karta hoon; chhote structs ke liye by-value hi better hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Defensive copy" shabd + "in sirf bade structs pe" = senior-level nuance.</div>
+    </details>
+
+    <details class="step"><summary>Q10. IMemoryCache ko memory-safe kaise banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Fridge ki capacity fixed karo, har dabba pe expiry date likho, aur purana nikaalne ka rule banao.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Default <code>IMemoryCache</code> unbounded hai, isliye main <code>SizeLimit</code> set karta hoon, aur jab SizeLimit set ho to har entry ko <code>Size</code> dena mandatory hai warna exception aata hai. Main iske liye alag MemoryCache instance banata hoon taaki shared cache use karne wale libraries break na hon. Har entry pe absolute expiration deta hoon, aur sliding expiration sirf absolute ke saath, warna hot entry kabhi refresh nahi hoti. <code>CompactionPercentage</code> se limit pe kitna evict ho wo control hota hai. Aur multi-instance deployment mein shared data ke liye Redis ya HybridCache consider karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"SizeLimit ke saath Size mandatory" ek gotcha hai, zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q11. AKS mein pod baar-baar OOMKilled ho raha hai. Kya check karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Kamre ki chhat (limit) se sar takra raha hai. Ya to kamra chhota hai, ya aadmi badhta ja raha hai (leak), ya saaman (native) bhi jagah le raha hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle <code>kubectl describe pod</code> se confirm karta hoon ki reason OOMKilled aur exit code 137 hai, matlab kernel ne cgroup limit pe kill kiya. Phir memory trend dekhta hoon: agar steadily badh raha hai to leak hai aur main gcdump/dump workflow follow karta hoon; agar startup ya load spike pe turant hit hota hai to limit hi kam hai ya burst allocations hain. .NET container limit ka default 75% GC heap ke liye leta hai, baaki native ke liye, to native-heavy app mein heap limit percent kam karta hoon, aur Server GC ke heap count ya .NET 9 ke DATAS behaviour ko check karta hoon. Request aur limit realistic set karta hoon aur 80% pe alert lagata hoon. Restart sirf band-aid hai, root cause fix karna zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Teen buckets bolo: leak, wrong sizing, GC config. Phir har ek ka check.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Object pooling kab karna chahiye aur kab nahi?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Steel glass reuse karna sense banata hai, tissue paper ko dho ke reuse karna nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pooling tab faydemand hai jab object banana mehnga ho ya wo bada ho, jaise bade byte buffers, StringBuilders, DbContext, ya MemoryStreams jo LOH mein jaate. Iske liye <code>ArrayPool</code>, <code>ObjectPool</code> from Microsoft.Extensions.ObjectPool, <code>RecyclableMemoryStream</code> aur <code>AddDbContextPool</code> hain. Chhote sasta objects ko pool karna usually slow hota hai, kyunki Gen0 allocation pool ke synchronization se sasta hai. Pooling ke risks hain: state reset bhoolna jisse ek request ka data doosri mein leak ho, use-after-return bugs, aur pooled objects Gen2 mein lambe jeete hain. Isliye main BenchmarkDotNet ke MemoryDiagnoser se measure karke hi pooling add karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kab nahi" wala hissa interviewer ko impress karta hai. Hamesha trade-off + measurement ke saath khatam karo.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Memory areas: Stack (per thread), SOH Gen0/1/2, LOH (≥ 85,000 B), POH (.NET 5+, pinned), Native (GC ko pata nahi).</li>
+      <li class="step">GC heap ↑ + private bytes ↑ = managed leak. Private bytes ↑, GC heap flat = native leak. Working set = RAM mein abhi.</li>
+      <li class="step">Allocation sasta, GC mehnga. Lever = allocate less: slice (Span), reuse (pools), pre-size (capacity), hidden allocs hatao.</li>
+      <li class="step"><code>Span&lt;T&gt;</code> = ref struct, O(1) slice, no field/box/lambda/await. C# 13: async mein local OK, await ke paar nahi. Async/field → <code>Memory&lt;T&gt;</code>.</li>
+      <li class="step"><code>stackalloc</code>: chhota, constant, threshold pattern; user size ya loop mein kabhi nahi (StackOverflow = crash).</li>
+      <li class="step">ArrayPool: length ≥ requested, dirty data, Return once in finally, clearArray for secrets, never use after return.</li>
+      <li class="step">Strings: loop mein StringBuilder, <code>string.Create</code>, handlers (no boxing), <code>TryWrite</code>, <code>"..."u8</code>, Intern sirf known set.</li>
+      <li class="step">Struct: chhota + readonly. <code>in</code> sirf bade structs. Non-readonly struct pe readonly context = defensive copy. Interface/object = boxing.</li>
+      <li class="step">Leaks: static cache, events, timers, closures, unbounded IMemoryCache/Channel, HttpClient per request, captive scoped. Fix = reference chain todo, bound karo.</li>
+      <li class="step">Tools: dotnet-counters → 2× dotnet-gcdump diff → dotnet-dump (<code>dumpheap -stat</code>, <code>gcroot</code>) → fix → verify. VS snapshots, PerfView, App Insights.</li>
+      <li class="step">AKS: limit set karo, heap default 75% of limit, env values hex, OOMKilled = 137 (kernel), OOM exception = GC hard limit.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../08-IDisposable-IAsyncDisposable/index.html">◀ Pichla topic: 08 IDisposable</a>
+    <a href="../10-Performance-Optimization/index.html">Agla topic ▶ 10 Performance Optimization</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const animTimers = {};
+  function schedule(key, fns, gap, first) {
+    (animTimers[key] || []).forEach(clearTimeout);
+    animTimers[key] = fns.map((fn, k) => setTimeout(fn, (first || 250) + k * gap));
+  }
+  function el(id) { return document.getElementById(id); }
+  function chip(text, cls) { return '<span class="chip ' + (cls || '') + '">' + text + '</span>'; }
+  function bump(id) { const m = el(id); if (!m) return; m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
+
+  /* ---------- 1. Memory map ---------- */
+  function memMapAnim() {
+    const log = el('mmLog');
+    if (!log) return;
+    let gc = 2, priv = 40, ws = 35;
+    const show = () => { el('vGc').textContent = gc.toFixed(2) + ' MB'; el('vPriv').textContent = priv.toFixed(2) + ' MB'; el('vWs').textContent = ws.toFixed(2) + ' MB'; };
+    const hl = n => { for (let i = 1; i <= 6; i++) el('mm' + i).classList.toggle('hl', i === n); };
+    const busy = id => { ['rgStack', 'rgSoh', 'rgLoh', 'rgPoh', 'rgNat'].forEach(r => el(r).classList.toggle('busy', r === id)); };
+    ['cStack', 'cSoh', 'cLoh', 'cPoh', 'cNat'].forEach(c => el(c).innerHTML = '');
+    hl(0); busy(null); show();
+    log.textContent = '// Method shuru. Har line pe dekho memory kahan gayi...';
+    schedule('mm', [
+      () => { hl(1); busy('rgStack'); el('cStack').innerHTML += chip('qty = 5', 'y'); log.textContent += '\n1️⃣ int local → stack pe. Heap ko pata bhi nahi.'; },
+      () => { hl(2); busy('rgSoh'); el('cStack').innerHTML += chip('order → ref', 'y'); el('cSoh').innerHTML += chip('Order 48B', 'g') ; gc += 0.00005; priv += 0.00005; show(); bump('mtGc'); log.textContent += '\n2️⃣ new Order() → SOH Gen0 (pointer bump). Stack pe sirf 8-byte reference.'; },
+      () => { hl(3); busy('rgLoh'); el('cStack').innerHTML += chip('big → ref', 'y'); el('cLoh').innerHTML += chip('byte[100000]', 'o'); gc += 0.1; priv += 0.1; ws += 0.1; show(); bump('mtGc'); bump('mtPriv'); log.textContent += '\n3️⃣ 100,000 B ≥ 85,000 → seedha LOH. Gen2 GC tak rahega.'; },
+      () => { hl(4); busy('rgPoh'); el('cPoh').innerHTML += chip('byte[4096] 📌', 'p'); gc += 0.004; priv += 0.004; ws += 0.004; show(); bump('mtGc'); log.textContent += '\n4️⃣ pinned: true → POH. GC isse kabhi move nahi karega (IO/interop ke liye).'; },
+      () => { hl(5); busy('rgNat'); el('cNat').innerHTML += chip('1 MB raw', 'r'); priv += 1; ws += 1; show(); bump('mtPriv'); bump('mtWs'); log.textContent += '\n5️⃣ NativeMemory.Alloc → GC heap SAME, private bytes +1 MB. Native leak yahin chhupta hai! 🕵️'; },
+      () => { hl(6); busy('rgStack'); el('cStack').querySelectorAll('.chip').forEach(c => c.classList.add('gone')); log.textContent += '\n6️⃣ return → stack frame pop. References gaye, objects ab unreachable.'; },
+      () => { busy('rgSoh'); el('cSoh').querySelectorAll('.chip').forEach(c => c.classList.add('gone')); gc -= 0.00005; show(); log.textContent += '\n♻️ Gen0 GC: Order free. LOH array next Gen2 GC tak, POH bhi GC se hi.'; },
+      () => { hl(0); busy('rgNat'); log.textContent += '\n⚠️ Native 1 MB abhi bhi wahi hai. Jab tak NativeMemory.Free nahi, GC kuch nahi karega.'; },
+      () => { busy(null); }
+    ], 1300, 300);
+  }
+
+  /* ---------- 2. Substring vs AsSpan ---------- */
+  const spText = 'ORDER-2024-INDIA';
+  function spanReset() {
+    el('spSrc').innerHTML = spText.split('').map((c, i) => '<span class="cell" id="spc' + i + '">' + c + '</span>').join('');
+    el('spNew').innerHTML = '';
+    el('spLane').classList.remove('busy');
+  }
+  function spanSteps(mode, state) {
+    const log = el('spLog');
+    const idx = [6, 7, 8, 9];
+    const steps = [];
+    if (mode === 'sub') {
+      steps.push(() => { spanReset(); el('spNewTitle').textContent = '✂️ s.Substring(6, 4) → NAYI string object (heap)'; log.textContent += '\n✂️ Substring: chars 6..9 select...'; idx.forEach(i => el('spc' + i).classList.add('sel')); });
+      steps.push(() => { el('spLane').classList.add('busy'); state.allocs++; state.bytes += 32; el('vSpA').textContent = state.allocs; el('vSpB').textContent = state.bytes + ' B'; bump('mtSpA'); bump('mtSpB'); log.textContent += '\n  🧱 heap pe naya string object allocate (~32 B: header + MT + length + chars)'; });
+      idx.forEach((i, k) => steps.push(() => { el('spNew').innerHTML += '<span class="cell copy">' + spText[i] + '</span>'; log.textContent += (k === 0 ? '\n  📋 copy: ' : '') + spText[i]; }));
+      steps.push(() => { el('vSpC').textContent = '10,000 allocs'; bump('mtSpC'); log.textContent += '\n  😬 10K requests = 10,000 strings (~320 KB garbage) sirf year ke liye.'; });
+    } else {
+      steps.push(() => { spanReset(); el('spNewTitle').textContent = '🪟 s.AsSpan(6, 4) → ReadOnlySpan<char> (stack pe struct)'; log.textContent += '\n🪟 AsSpan: koi naya object nahi...'; });
+      idx.forEach((i, k) => steps.push(() => { el('spc' + i).classList.add('win'); if (k === 0) log.textContent += '\n  👉 pointer → s[6]'; }));
+      steps.push(() => { el('spNew').innerHTML = '<span class="chip g">{ ptr → s[6], Length = 4 }</span>'; log.textContent += '\n  📏 Length = 4. Same memory, zero copy. Heap allocations: ' + state.allocs + ' (badha nahi!)'; });
+      steps.push(() => { el('vSpC').textContent = '0 allocs'; bump('mtSpC'); log.textContent += '\n  🎉 10K requests = 0 heap allocations. int.Parse(span) bhi zero-alloc.'; });
+    }
+    return steps;
+  }
+  function spanRun(mode) {
+    const log = el('spLog');
+    if (!log) return;
+    const state = { allocs: 0, bytes: 0 };
+    el('vSpA').textContent = '0'; el('vSpB').textContent = '0'; el('vSpC').textContent = '-';
+    log.textContent = '// ' + (mode === 'sub' ? 'Substring' : 'AsSpan') + ' chal raha hai...';
+    schedule('span', spanSteps(mode, state), 650, 200);
+  }
+  function spanAnim() {
+    const log = el('spLog');
+    if (!log) return;
+    const state = { allocs: 0, bytes: 0 };
+    el('vSpA').textContent = '0'; el('vSpB').textContent = '0'; el('vSpC').textContent = '-';
+    log.textContent = '// Round 1: Substring, Round 2: AsSpan';
+    const all = spanSteps('sub', state).concat([() => { log.textContent += '\n──────────'; }], spanSteps('span', state));
+    schedule('span', all, 650, 200);
+  }
+
+  /* ---------- 3. ArrayPool lending ---------- */
+  function poolAnim() {
+    const log = el('poolLog');
+    if (!log) return;
+    let fromPool = 0, fromNew = 0;
+    const meters = () => { el('vPoolA').textContent = fromPool; el('vPoolN').textContent = fromNew; };
+    const busy = (...ids) => { ['shRA', 'shPool', 'shRB'].forEach(s => { el(s).classList.remove('busy', 'bad'); }); ids.forEach(i => el(i).classList.add('busy')); };
+    const arr = content => chip('arr#1 [1024] ' + content, 'y');
+    el('rA').innerHTML = ''; el('rB').innerHTML = '';
+    el('b512').innerHTML = chip('·', ''); el('b1024').innerHTML = '<i style="color:var(--muted)">khaali</i>'; el('b2048').innerHTML = chip('·', '');
+    busy(); meters();
+    log.textContent = '// Pool ke 1024 bucket mein abhi koi array nahi.';
+    schedule('pool', [
+      () => { busy('shRA', 'shPool'); fromPool++; fromNew++; meters(); bump('mtPoolA'); el('rA').innerHTML = arr('(0s)'); log.textContent += '\n🅰️ A: Rent(1000) → 1024 bucket khaali → naya array#1 allocate (Length 1024, 1000 nahi!)'; },
+      () => { busy('shRA'); el('rA').innerHTML = arr('"A-token"'); log.textContent += '\n🅰️ A ne buffer mein apna data likha: "A-token"'; },
+      () => { busy('shRA', 'shPool'); el('rA').innerHTML = chip('ref abhi bhi hai 👀', ''); el('b1024').innerHTML = arr('"A-token"'); log.textContent += '\n🅰️ A: Return(arr) (clearArray: false) → shelf pe wapas, data ABHI BHI andar (dirty).'; },
+      () => { busy('shRB', 'shPool'); fromNew++; meters(); bump('mtPoolN'); el('b1024').innerHTML = '<i style="color:var(--muted)">khaali</i>'; el('rB').innerHTML = arr('"A-token"'); log.textContent += '\n🅱️ B: Rent(700) → wahi array#1 mila (Length 1024). Pool allocations ab bhi ' + fromPool + ' ✅. Lekin andar A ka data! Sirf apna likha padho.'; },
+      () => { busy('shRB'); el('rB').innerHTML = arr('"B-order"'); log.textContent += '\n🅱️ B ne "B-order" likha, processing chal rahi hai...'; },
+      () => { busy(); el('shRA').classList.add('bad'); el('shRB').classList.add('bad'); el('rB').innerHTML = chip('arr#1 "A💥der"', 'r'); log.textContent += '\n💥 BUG: A ne return ke BAAD purane reference se likha → B ka data corrupt! Use-after-return kabhi mat karo.'; },
+      () => { busy('shRB', 'shPool'); el('rB').innerHTML = ''; el('rA').innerHTML = ''; el('b1024').innerHTML = arr('(0s)'); log.textContent += '\n🅱️ B: Return(arr, clearArray: true) → zero karke shelf pe. Secrets safe.'; },
+      () => { busy(); fromNew = 1000; fromPool = 1; meters(); bump('mtPoolN'); log.textContent += '\n📊 1000 requests: new byte[1000] = 1000 arrays (~1 MB garbage). Pool = ~1 array (concurrency ke hisaab se thode zyada).'; }
+    ], 1500, 300);
+  }
+
+  /* ---------- 4. Leak chart ---------- */
+  function leakRun(mode) {
+    const chart = el('leakChart'), log = el('leakLog');
+    if (!chart || !log) return;
+    chart.querySelectorAll('.bar').forEach(b => b.remove());
+    const N = 24, heights = [];
+    let base = 22;
+    for (let i = 0; i < N; i++) {
+      const phase = i % 4;
+      if (phase === 3) { heights.push({ h: base, gc: true }); if (mode === 'leak') base += 9; }
+      else heights.push({ h: base + (phase + 1) * 7, gc: false });
+    }
+    const bars = heights.map(() => { const b = document.createElement('div'); b.className = 'bar'; chart.appendChild(b); return b; });
+    log.textContent = mode === 'leak' ? '// ❌ static Dictionary cache: har GC ke baad baseline upar...' : '// ✅ Bounded IMemoryCache: GC ke baad baseline wapas...';
+    let killed = false;
+    const fns = heights.map((x, i) => () => {
+      if (killed) return;
+      const h = Math.min(x.h, 100);
+      bars[i].style.height = h + '%';
+      if (x.gc) bars[i].classList.add('gc');
+      if (h >= 85) {
+        bars[i].classList.add('over'); killed = true;
+        log.textContent += '\n💀 Limit cross → kernel ne pod kill kiya: OOMKilled (exit 137). Restart → phir wahi cycle.';
+        return;
+      }
+      if (x.gc) log.textContent += '\n♻️ Gen2 GC: baseline ' + h + '%' + (mode === 'leak' ? ' (pichhli baar se zyada 📈)' : ' (stable ✅)');
+    });
+    fns.push(() => { if (!killed && mode === 'fix') log.textContent += '\n✅ Sawtooth pattern = healthy. Memory badhti hai, GC wapas laata hai, limit se door.'; });
+    schedule('leak', fns, 320, 200);
+  }
+  function leakAnim() { leakRun('leak'); }
+
+  renderQuiz('quiz', [
+    { q: "Kaunsa object Large Object Heap (LOH) pe jaayega?", o: ["new byte[80_000]", "new byte[100_000]", "new int[1000]", "Ek string jisme 100 chars hain"], a: 1, why: "LOH threshold 85,000 bytes hai. byte[100_000] ≈ 100 KB → LOH. int[1000] = ~4 KB." },
+    { q: "s.AsSpan(6, 4) kitni heap allocation karta hai?", o: ["Ek nayi string", "Ek char[] copy", "Zero", "Depends on string length"], a: 2, why: "Span sirf (pointer, length) ka struct hai jo stack pe rehta hai. Data copy nahi hota." },
+    { q: "Class field mein buffer ka view store karna hai jo async methods mein use hoga. Kya use karoge?", o: ["Span<byte>", "Memory<byte>", "stackalloc byte[]", "ReadOnlySpan<byte>"], a: 1, why: "Span&lt;T&gt; ref struct hai: field/await ke paar nahi. Memory&lt;T&gt; heap-friendly hai." },
+    { q: "ArrayPool&lt;byte&gt;.Shared.Rent(1000) ke baad kya sahi hai?", o: ["Length hamesha exactly 1000", "Array hamesha zeroed hota hai", "Length >= 1000 ho sakti hai aur purana data ho sakta hai", "Return karna optional nahi, warna memory leak"], a: 2, why: "Bucket size (typically 1024) milta hai aur contents dirty ho sakte hain. Return bhoolna leak nahi, bas pooling ka faida gaya." },
+    { q: "Private bytes badh rahe hain lekin GC heap size flat hai. Sabse likely?", o: ["Static Dictionary leak", "Event handler leak", "Native/unmanaged memory leak", "Gen0 GC zyada ho rahe hain"], a: 2, why: "Managed leak mein GC heap bhi badhta. Flat heap + badhte private bytes = native side (handles, NativeMemory, native libs, threads)." },
+    { q: "IMemoryCache mein SizeLimit = 1000 set kiya aur entry bina Size ke Set ki. Kya hoga?", o: ["Entry size 1 maan li jaayegi", "InvalidOperationException", "Entry silently ignore", "SizeLimit ignore ho jaayega"], a: 1, why: "SizeLimit set ho to har entry ko Size dena mandatory hai. Isliye shared AddMemoryCache() pe SizeLimit mat lagao." },
+    { q: "Pod restart reason 'OOMKilled', exit code 137, app logs mein koi OutOfMemoryException nahi. Kyun?", o: ["GC ne exception swallow kar di", "Kernel ne cgroup memory limit pe process kill kiya", "Kubernetes ne liveness probe fail kiya", ".NET container limit nahi padhta"], a: 1, why: "OOMKilled = Linux kernel ka kill. .NET ko exception phenkne ka mauka nahi milta. GC hard limit hit hota to OutOfMemoryException aata." },
+    { q: "Readonly field mein rakhe non-readonly struct pe method call karne se kya hota hai?", o: ["Compile error", "Compiler hidden defensive copy banata hai", "Struct box ho jaata hai", "Kuch nahi, direct call"], a: 1, why: "Compiler guarantee nahi kar sakta ki method state nahi badlega, to copy pe call karta hai. readonly struct isse bachata hai." }
+  ]);
+</script>
+</body>
+</html>

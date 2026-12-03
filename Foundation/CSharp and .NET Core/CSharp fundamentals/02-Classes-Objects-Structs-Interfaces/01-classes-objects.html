@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏗️ Classes &amp; Objects | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  .mem { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+  .zone { background: #0b1120; border-radius: 10px; padding: 10px; min-height: 150px; border: 2px solid #334155; }
+  .zone h4 { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+  .chip { display: inline-block; margin: 4px; padding: 6px 10px; border-radius: 8px; font-family: Consolas, monospace; font-size: .82rem; animation: pop .45s cubic-bezier(.34,1.56,.64,1); transition: background .3s, opacity .4s, box-shadow .3s; }
+  .chip.ref { background: #1e3a8a; }
+  .chip.obj { background: #14532d; }
+  .chip.null { background: #3f1717; color: #fca5a5; }
+  .chip.hot { box-shadow: 0 0 16px var(--yellow); }
+  .chip.dead { opacity: .25; text-decoration: line-through; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .chain { display: flex; flex-direction: column; gap: 8px; }
+  .stage { padding: 8px 12px; border-radius: 8px; background: #0b1120; border-left: 4px solid #334155; font-family: Consolas, monospace; font-size: .82rem; opacity: .35; transition: opacity .35s, border-color .35s, transform .35s, background .35s; word-break: break-word; }
+  .stage.lit { opacity: 1; border-color: var(--green); transform: translateX(6px); background: #0c3b2e; }
+  .stage.skip { opacity: .6; border-color: var(--muted); background: #1f2937; text-decoration: line-through; }
+  .stat { display: inline-block; padding: 6px 12px; border-radius: 20px; background: #2a1a3f; font-family: Consolas, monospace; font-size: .85rem; margin: 4px; }
+  .life { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+  .lstage { padding: 10px; border-radius: 10px; background: #0b1120; border: 2px solid #334155; font-size: .82rem; opacity: .35; transition: opacity .35s, border-color .35s, transform .35s, background .35s; }
+  .lstage small { display: block; color: var(--muted); margin-top: 4px; }
+  .lstage.on { opacity: 1; border-color: var(--green); background: #0c3b2e; transform: translateY(-4px); }
+  .lstage.fin.on { border-color: var(--orange); background: #3b2a0b; }
+  .lstage.off { opacity: .15; text-decoration: line-through; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏗️ Classes &amp; Objects</h1>
+  <p>Topic 02 · Part 1 · "Naksha ek, ghar anek"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-classes-objects.html" class="active">🏗️ Classes &amp; Objects</a>
+    <a href="02-structs.html">📦 Structs</a>
+    <a href="03-interfaces.html">🔌 Interfaces</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Class aur Object kya hai?</h2>
+    <p class="step"><b>Class</b> ek <b>user-defined reference type</b> hai. Ye ek <b>blueprint</b> hai jo batata hai ki object ke paas kaunsa <b>data</b> (fields/properties) aur kaunsa <b>behaviour</b> (methods) hoga.</p>
+    <p class="step"><b>Object</b> us class ka ek <b>instance</b> hai, jo <code>new</code> keyword se <b>managed heap</b> pe banta hai. Variable ke paas sirf us object ka <b>reference (address)</b> hota hai.</p>
+    <p class="step">Ek class se jitne chahe utne objects bana sakte ho. Har object ka <b>apna alag data</b> hota hai, lekin methods ka code sab share karte hain.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Cookie cutter</b>Cookie cutter (saancha) = <b>class</b>. Usse kati hui har cookie = <b>object</b>. Shape sabki same, lekin kisi pe chocolate, kisi pe sugar (alag data).</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ghar ka address</b>Object ek <b>ghar</b> hai jo heap naam ki colony mein bana. Variable ke paas ghar nahi, sirf <b>address ki parchi</b> hai. Parchi ki photocopy kisi ko do to wo bhi <b>usi ghar</b> pahunchega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🎬 Animation: <code>new</code> karne pe memory mein kya hota hai?</h2>
+    <p class="step">Left mein <b>stack</b> (local variables, yaani address ki parchiyan) aur right mein <b>heap</b> (asli objects). Buttons ek-ek karke dabao.</p>
+    <div class="demo step" data-onshow="heapAuto">
+      <span class="tag">ANIMATION · buttons dabao</span>
+      <div class="mem">
+        <div class="zone"><h4>📚 Stack (variables / references)</h4><div id="stk"></div></div>
+        <div class="zone"><h4>🏔️ Managed Heap (objects)</h4><div id="hp"></div></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="heapStep(1)">1. var c1 = new Car("Laal")</button>
+        <button onclick="heapStep(2)">2. var c2 = c1</button>
+        <button class="alt" onclick="heapStep(3)">3. c2.Color = "Neela"</button>
+        <button onclick="heapStep(4)">4. var c3 = new Car("Peela")</button>
+        <button class="danger" onclick="heapStep(5)">5. c1 = null; c2 = null</button>
+        <button class="ghost" onclick="heapAuto()">↺ Auto play</button>
+      </div>
+      <div class="log" id="heapLog">// Button dabao aur dekho kya hota hai</div>
+    </div>
+    <ul>
+      <li class="step"><code>new</code> teen kaam karta hai: heap pe <b>memory allocate</b>, fields ko <b>default/initial value</b>, aur <b>constructor call</b>. Phir reference return karta hai.</li>
+      <li class="step"><code>c2 = c1</code> object copy <b>nahi</b> karta, sirf <b>reference copy</b> karta hai. Isliye <code>c2</code> se badla to <code>c1</code> mein bhi dikhega.</li>
+      <li class="step">Jab kisi object ka koi reference nahi bachta, to <b>Garbage Collector (GC)</b> baad mein use saaf kar deta hai. Hum khud <code>delete</code> nahi karte.</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Pro point</b>85,000 bytes ya usse bade objects (jaise bade arrays) <b>Large Object Heap (LOH)</b> mein jaate hain. Aur "reference stack pe" wali baat local variables ke liye hai. Class ka field ho to wo reference bhi heap pe, object ke andar hota hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ Code: class, fields, properties, methods</h2>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Car</span>
+{
+    <span class="kw">private int</span> _speed;                              <span class="cm">// field (private data)</span>
+    <span class="kw">public string</span> Color { <span class="kw">get</span>; <span class="kw">set</span>; }                <span class="cm">// property</span>
+
+    <span class="kw">public</span> Car(<span class="kw">string</span> color) => Color = color;       <span class="cm">// constructor</span>
+
+    <span class="kw">public void</span> Accelerate(<span class="kw">int</span> by) => _speed += by;  <span class="cm">// method (behaviour)</span>
+    <span class="kw">public override string</span> ToString() => <span class="st">$"{Color} car @ {_speed} km/h"</span>;
+}
+
+<span class="kw">var</span> c1 = <span class="kw">new</span> <span class="ty">Car</span>(<span class="st">"Laal"</span>);   <span class="cm">// object heap pe bana, c1 ke paas reference</span>
+<span class="ty">Car</span> c3 = <span class="kw">new</span>(<span class="st">"Peela"</span>);      <span class="cm">// target-typed new (C# 9): type left side se samajh gaya</span>
+<span class="kw">var</span> c2 = c1;                  <span class="cm">// sirf reference copy, object ek hi hai</span>
+c2.Color = <span class="st">"Neela"</span>;
+Console.WriteLine(c1.Color);   <span class="cm">// "Neela" 😮 kyunki dono same object pe point kar rahe hain</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Constructors: object ka "janam" kaise hota hai</h2>
+    <p class="step"><b>Constructor</b> ek special method hai jiska naam class jaisa hota hai aur koi return type nahi hota. Object bante hi ye <b>initial state</b> set karta hai.</p>
+    <ul>
+      <li class="step">🟢 <b>Default (parameterless)</b>: agar aapne <b>koi bhi constructor nahi likha</b>, to compiler khud ek public parameterless constructor de deta hai. Ek bhi likh diya to ye free wala gayab.</li>
+      <li class="step">🟡 <b>Parameterized</b>: values leke object banata hai, taaki object shuru se hi valid ho.</li>
+      <li class="step">🟣 <b>Static constructor</b>: koi access modifier nahi, koi parameter nahi. Type ke pehle use se pehle <b>sirf ek baar</b> chalta hai (CLR isse thread-safe chalata hai).</li>
+      <li class="step">🔗 <b>Chaining with <code>this(...)</code></b>: ek constructor doosre ko call karta hai, taaki initialization logic <b>ek hi jagah</b> rahe (DRY).</li>
+      <li class="step">🔒 <b>Private constructor</b>: bahar se <code>new</code> band. Singleton ya factory method (<code>Create()</code>) ke liye use hota hai.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Employee</span>
+{
+    <span class="kw">public static int</span> Count;                            <span class="cm">// static: poori class ka ek hi counter</span>
+    <span class="kw">public static readonly</span> <span class="ty">DateTime</span> AppStart;
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; _skills = [];      <span class="cm">// field initializer</span>
+
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; }
+    <span class="kw">public string</span> Dept { <span class="kw">get</span>; }
+
+    <span class="kw">static</span> Employee()                                    <span class="cm">// static ctor: sirf ek baar</span>
+    {
+        AppStart = <span class="ty">DateTime</span>.UtcNow;
+    }
+
+    <span class="kw">public</span> Employee() : <span class="kw">this</span>(<span class="st">"Unknown"</span>) { }              <span class="cm">// default → chain</span>
+    <span class="kw">public</span> Employee(<span class="kw">string</span> name) : <span class="kw">this</span>(name, <span class="st">"IT"</span>) { }  <span class="cm">// parameterized → chain</span>
+
+    <span class="kw">public</span> Employee(<span class="kw">string</span> name, <span class="kw">string</span> dept)            <span class="cm">// asli kaam sirf yahan</span>
+    {
+        Name = name;
+        Dept = dept;
+        Count++;
+    }
+}</code></pre>
+    <p class="step">Ab dekho <code>new Employee("Anshul")</code> likhne pe kaunsa code <b>kis order</b> mein chalta hai:</p>
+    <div class="demo step" data-onshow="ctorRun">
+      <span class="tag">ANIMATION · constructor order</span>
+      <div class="chain">
+        <div class="stage" id="s1">① static Employee() → AppStart set (sirf pehli baar!)</div>
+        <div class="stage" id="s2">② Field initializers → _skills = []</div>
+        <div class="stage" id="s3">③ base constructor → object()</div>
+        <div class="stage" id="s4">④ Employee(name, dept) ka body → Name, Dept, Count++</div>
+        <div class="stage" id="s5">⑤ Employee(name) ka body → { } (khaali, chain ne kaam kar diya)</div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <span class="stat">Employee.Count = <b id="cnt">0</b></span>
+        <span class="stat">Static ctor chala? <b id="stc">Nahi</b></span>
+      </div>
+      <div class="center">
+        <button onclick="ctorRun()">▶ new Employee("Anshul")</button>
+        <button class="ghost" onclick="ctorReset()">↺ App restart (type reset)</button>
+      </div>
+      <div class="log" id="ctorLog">// Button dabao. Doosri baar dabane pe static ctor skip hoga.</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Order yaad rakho</b>Static (ek baar) → field initializers → <code>base(...)</code> → <code>this(...)</code> wale constructor ka body → jo constructor call kiya uska body. Chained wala pehle, caller baad mein.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Static vs Instance members</h2>
+    <p class="step"><b>Instance member</b> har object ka apna hota hai, <code>obj.Member</code> se access hota hai. <b>Static member</b> poori class ka ek hi hota hai, <code>ClassName.Member</code> se access hota hai.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Class room</b>Har student ka <b>apna tiffin</b> = instance field. Class ka <b>ek hi blackboard</b>, jo sab dekhte hain = static field. Ek ne blackboard pe likha to sabko dikhega.</div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Counter</span>
+{
+    <span class="kw">public static int</span> Total;         <span class="cm">// sabka shared</span>
+    <span class="kw">public int</span> Mine;                 <span class="cm">// har object ka apna</span>
+
+    <span class="kw">public void</span> Click() { Mine++; Total++; }
+    <span class="kw">public static void</span> ResetAll() => Total = 0;   <span class="cm">// static method: 'this' nahi hota, Mine access nahi kar sakta</span>
+}
+
+<span class="kw">var</span> a = <span class="kw">new</span> <span class="ty">Counter</span>(); <span class="kw">var</span> b = <span class="kw">new</span> <span class="ty">Counter</span>();
+a.Click(); a.Click(); b.Click();
+<span class="cm">// a.Mine = 2, b.Mine = 1, Counter.Total = 3</span>
+
+<span class="kw">public static class</span> <span class="ty">MathHelper</span>     <span class="cm">// static class: na object banega, na inherit hogi</span>
+{
+    <span class="kw">public static double</span> Square(<span class="kw">double</span> x) => x * x;
+}</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Instance member</th><th>Static member</th></tr>
+        <tr><td>Kiska hai?</td><td>Har object ka apna</td><td>Type (class) ka, ek hi copy</td></tr>
+        <tr><td>Access</td><td><code>obj.Name</code></td><td><code>Employee.Count</code></td></tr>
+        <tr><td><code>this</code> milta hai?</td><td>Haan</td><td>Nahi</td></tr>
+        <tr><td>Kab use karein?</td><td>Object ki state/behaviour</td><td>Helpers, constants, shared counters, factory methods</td></tr>
+        <tr><td>Khatra</td><td>Kam</td><td>Shared mutable state = thread-safety issues, testing mushkil</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Object initializers, partial classes aur records</h2>
+    <h3 class="step">🧾 Object initializer</h3>
+    <p class="step">Constructor ke <b>baad</b> properties set karne ka short syntax. <code>init</code> aur <code>required</code> ke saath ye immutable objects ke liye best hai.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Product</span>
+{
+    <span class="kw">public required string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; }     <span class="cm">// dena compulsory (C# 11)</span>
+    <span class="kw">public decimal</span> Price { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; Tags { <span class="kw">get</span>; } = [];
+}
+
+<span class="kw">var</span> p = <span class="kw">new</span> <span class="ty">Product</span> { Name = <span class="st">"Laptop"</span>, Price = 55000, Tags = { <span class="st">"tech"</span>, <span class="st">"sale"</span> } };
+<span class="cm">// p.Price = 1;  ❌ compile error: init property baad mein set nahi hoti</span></code></pre>
+    <h3 class="step">🧩 Partial class</h3>
+    <p class="step">Ek hi class ko <b>kai files mein baant</b> sakte ho. Compile hone pe sab milke <b>ek hi type</b> banta hai. Saare parts same assembly aur same namespace mein hone chahiye.</p>
+<pre class="step"><code><span class="cm">// Order.cs  (hamara likha code)</span>
+<span class="kw">public partial class</span> <span class="ty">Order</span> { <span class="kw">public decimal</span> Total() => 0; }
+
+<span class="cm">// Order.Generated.cs  (tool / source generator ka code)</span>
+<span class="kw">public partial class</span> <span class="ty">Order</span> { <span class="kw">public int</span> Id { <span class="kw">get</span>; <span class="kw">set</span>; } }
+
+<span class="cm">// Real use: source generator wala Regex (.NET 7+)</span>
+<span class="kw">public static partial class</span> <span class="ty">Validators</span>
+{
+    [<span class="ty">GeneratedRegex</span>(<span class="st">@"^\d{6}$"</span>)]
+    <span class="kw">public static partial</span> <span class="ty">Regex</span> PinCode();   <span class="cm">// body compiler generate karega</span>
+}</code></pre>
+    <h3 class="step">📜 Records (briefly)</h3>
+    <p class="step"><code>record</code> (C# 9) ek reference type hai jo <b>data ke liye</b> bana hai: <b>value-based equality</b>, built-in <code>ToString()</code>, aur <code>with</code> se copy. DTOs ke liye perfect.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">UserDto</span>(<span class="kw">int</span> Id, <span class="kw">string</span> Email);   <span class="cm">// positional record: init properties ban gayi</span>
+
+<span class="kw">var</span> u1 = <span class="kw">new</span> <span class="ty">UserDto</span>(1, <span class="st">"a@x.com"</span>);
+<span class="kw">var</span> u2 = <span class="kw">new</span> <span class="ty">UserDto</span>(1, <span class="st">"a@x.com"</span>);
+Console.WriteLine(u1 == u2);                  <span class="cm">// True ✅ (class hoti to False, kyunki reference alag)</span>
+<span class="kw">var</span> u3 = u1 <span class="kw">with</span> { Email = <span class="st">"b@x.com"</span> };      <span class="cm">// non-destructive copy</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein (ASP.NET Core Web API)</h2>
+    <p class="step">Real project mein classes har jagah hain: <b>entity</b>, <b>service</b>, <b>controller</b>. Aur DTOs ke liye <b>records</b>. Services ke objects hum khud <code>new</code> nahi karte, <b>DI container</b> banata hai.</p>
+<pre class="step"><code><span class="cm">// DTO: record, kyunki sirf data hai</span>
+<span class="kw">public record</span> <span class="ty">CreateOrderRequest</span>(<span class="kw">int</span> CustomerId, <span class="kw">decimal</span> Amount);
+
+<span class="cm">// Service: C# 12 primary constructor se dependency aayi</span>
+<span class="kw">public class</span> <span class="ty">OrderService</span>(<span class="ty">AppDbContext</span> db, <span class="ty">ILogger</span>&lt;<span class="ty">OrderService</span>&gt; logger)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; CreateAsync(<span class="ty">CreateOrderRequest</span> req)
+    {
+        <span class="kw">var</span> order = <span class="kw">new</span> <span class="ty">Order</span> { CustomerId = req.CustomerId, Amount = req.Amount }; <span class="cm">// entity object</span>
+        db.Orders.Add(order);
+        <span class="kw">await</span> db.SaveChangesAsync();
+        logger.LogInformation(<span class="st">"Order {Id} bana"</span>, order.Id);
+        <span class="kw">return</span> order.Id;
+    }
+}
+
+<span class="cm">// Program.cs: object banane ki zimmedari DI container ki</span>
+builder.Services.AddScoped&lt;<span class="ty">OrderService</span>&gt;();   <span class="cm">// har HTTP request pe ek naya object</span></code></pre>
+    <ul>
+      <li class="step"><b>Scoped</b> = har request ka naya object, <b>Singleton</b> = poori app mein ek object, <b>Transient</b> = har baar naya. Ye object lifetime hai.</li>
+      <li class="step">Primary constructor ke parameters (<code>db</code>, <code>logger</code>) <b>properties nahi</b> hain. Ye poori class mein available captured parameters hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ Sochna ki <code>var b = a;</code> se naya object ban gaya. Nahi, class ke liye sirf <b>reference copy</b> hota hai.</li>
+      <li class="step">❌ Parameterized constructor likhne ke baad <code>new Car()</code> chalana. Free default constructor ab nahi milta, khud likhna padega.</li>
+      <li class="step">❌ Har constructor mein same validation copy-paste karna. <code>this(...)</code> se chain karo.</li>
+      <li class="step">❌ Static mutable field mein request-specific data rakhna (jaise current user). Web app mein sab requests share karengi, data mix ho jaayega.</li>
+      <li class="step">❌ Static constructor mein heavy kaam ya exception. Exception aaya to <code>TypeInitializationException</code> aur wo type poori app life ke liye unusable.</li>
+      <li class="step">❌ Records ko EF Core entity bana dena jahan identity/mutation chahiye. Records value equality dete hain, entities ko identity chahiye.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Static constructor ki poori kahani + static class vs Singleton</h2>
+    <p class="step"><b>Static constructor</b> per <b>type</b> (per AppDomain/process) <b>sirf ek baar</b> chalta hai. Generic type ho to har closed type ka alag: <code>Cache&lt;int&gt;</code> aur <code>Cache&lt;string&gt;</code> dono ka static ctor alag-alag ek baar chalega.</p>
+    <p class="step">Kab chalta hai? <b>Pehla instance banne se pehle</b>, ya <b>pehla static member</b> access hone se pehle, jo bhi pehle ho. Hum ise <b>khud call nahi kar sakte</b>, aur ye <b>thread-safe</b> hai: CLR lock leke chalata hai, doosre threads wait karte hain.</p>
+    <ul>
+      <li class="step">🧪 <b>beforefieldinit</b>: agar class mein <b>explicit static constructor nahi</b> hai, sirf static field initializers hain, to compiler type ko <code>beforefieldinit</code> mark karta hai. Matlab runtime initializers ko "kabhi bhi, pehle static field access se pehle" chala sakta hai (timing guaranteed nahi). Explicit <code>static Foo() { }</code> likhte hi timing <b>precise</b> ho jaati hai (aur thoda sa check overhead aata hai).</li>
+      <li class="step">💥 <b>TypeInitializationException</b>: static ctor (ya static field initializer) mein exception aaya to CLR use <code>TypeInitializationException</code> mein wrap karta hai (asli error <code>InnerException</code> mein). Aur ye <b>cache</b> ho jaata hai: us type ko dobara chhuoge to har baar wahi exception. App restart ke bina type "dead" hai.</li>
+      <li class="step">🔁 Order inside type: pehle <b>static field initializers</b> (textual order mein), phir <b>static constructor ka body</b>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Settings</span>
+{
+    <span class="kw">public static readonly string</span> ConnStr = Load();        <span class="cm">// ① pehle initializer</span>
+    <span class="kw">static</span> Settings() => Console.WriteLine(<span class="st">"static ctor"</span>);  <span class="cm">// ② phir body</span>
+
+    <span class="kw">static string</span> Load() => <span class="ty">Environment</span>.GetEnvironmentVariable(<span class="st">"DB"</span>)
+        ?? <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"DB env missing"</span>);
+}
+
+<span class="kw">try</span> { _ = Settings.ConnStr; }
+<span class="kw">catch</span> (<span class="ty">TypeInitializationException</span> ex) { Console.WriteLine(ex.InnerException!.Message); } <span class="cm">// DB env missing</span>
+<span class="cm">// _ = Settings.ConnStr;  ❌ dobara bhi TypeInitializationException, type ab use nahi ho sakta</span></code></pre>
+    <h3 class="step">🆚 Static class vs Singleton</h3>
+<pre class="step"><code><span class="cm">// Static class: compiler ise IL mein 'abstract sealed' bana deta hai</span>
+<span class="kw">public static class</span> <span class="ty">Slug</span> { <span class="kw">public static string</span> From(<span class="kw">string</span> s) => s.Trim().ToLower().Replace(<span class="st">' '</span>, <span class="st">'-'</span>); }
+
+<span class="cm">// Classic thread-safe lazy Singleton (private ctor + Lazy&lt;T&gt;)</span>
+<span class="kw">public sealed class</span> <span class="ty">Clock</span> : <span class="ty">IClock</span>
+{
+    <span class="kw">private static readonly</span> <span class="ty">Lazy</span>&lt;<span class="ty">Clock</span>&gt; _inst = <span class="kw">new</span>(() =&gt; <span class="kw">new</span> <span class="ty">Clock</span>());  <span class="cm">// by default thread-safe</span>
+    <span class="kw">public static</span> <span class="ty">Clock</span> Instance => _inst.Value;
+    <span class="kw">private</span> Clock() { }                                         <span class="cm">// bahar se new band</span>
+    <span class="kw">public</span> <span class="ty">DateTime</span> UtcNow => <span class="ty">DateTime</span>.UtcNow;
+}
+
+<span class="cm">// Modern ASP.NET Core way: DI singleton (testable, mock ho sakta hai)</span>
+builder.Services.AddSingleton&lt;<span class="ty">IClock</span>, <span class="ty">Clock</span>&gt;();   <span class="cm">// (DI ke liye ctor public rakhna padega)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>static class</th><th>Singleton (object)</th></tr>
+        <tr><td>Instance</td><td>Koi object nahi banta</td><td>Ek hi object banta hai</td></tr>
+        <tr><td>Interface implement?</td><td>❌ Nahi</td><td>✅ Haan (<code>IClock</code>)</td></tr>
+        <tr><td>Parameter ki tarah pass?</td><td>❌ Nahi</td><td>✅ Haan</td></tr>
+        <tr><td>Inheritance</td><td>❌ (sealed + abstract)</td><td>Base class le sakta hai</td></tr>
+        <tr><td>Lazy init</td><td>Static ctor timing pe depend</td><td><code>Lazy&lt;T&gt;</code> se control</td></tr>
+        <tr><td>Unit testing / mocking</td><td>Mushkil</td><td>Easy (khaas kar DI singleton)</td></tr>
+        <tr><td>Best for</td><td>Stateless helpers, extension methods, constants</td><td>Shared state/resource wali service (cache, config, clock)</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Senior answer</b>"Hand-written singleton aaj kal kam likhte hain. ASP.NET Core mein <code>AddSingleton</code> use karta hoon, taaki lifetime container manage kare aur testing mein fake inject ho sake. Singleton thread-safe hona chahiye kyunki saari requests use share karti hain."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Chaining, private ctor, <code>this</code>, sealed, nested aur default access</h2>
+    <h3 class="step">🔗 <code>this(...)</code> vs <code>base(...)</code></h3>
+    <p class="step"><code>: this(...)</code> = <b>same class</b> ka doosra constructor. <code>: base(...)</code> = <b>parent class</b> ka constructor. Ek constructor mein in dono mein se <b>sirf ek</b> likh sakte ho. Kuch na likho to compiler chupke se <code>: base()</code> laga deta hai, aur agar parent ka parameterless ctor nahi hai to <b>compile error</b> (CS7036).</p>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Vehicle</span>
+{
+    <span class="kw">protected</span> Vehicle(<span class="kw">string</span> regNo) => RegNo = regNo;   <span class="cm">// abstract class ka bhi ctor hota hai</span>
+    <span class="kw">public string</span> RegNo { <span class="kw">get</span>; }
+}
+
+<span class="kw">public sealed class</span> <span class="ty">Truck</span> : <span class="ty">Vehicle</span>
+{
+    <span class="kw">public int</span> Tons { <span class="kw">get</span>; }
+    <span class="kw">public</span> Truck(<span class="kw">string</span> regNo) : <span class="kw">this</span>(regNo, 10) { }          <span class="cm">// same class chain</span>
+    <span class="kw">public</span> Truck(<span class="kw">string</span> regNo, <span class="kw">int</span> tons) : <span class="kw">base</span>(regNo)    <span class="cm">// parent ko data diya</span>
+        => Tons = tons;
+}
+<span class="cm">// new Truck("MH12") → field inits(Truck) → field inits(Vehicle) → Vehicle ctor body → Truck(reg,tons) body → Truck(reg) body</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Gotcha: field initializers ka order</b>Field initializers <b>derived se base ki taraf</b> chalte hain (pehle <code>Truck</code> ke, phir <code>Vehicle</code> ke), lekin constructor <b>bodies base se derived</b> ki taraf. Aur base ctor se <code>virtual</code> method call karna khatarnak hai: derived override chalega jab derived ka ctor body abhi chala hi nahi.</div>
+    <h3 class="step">🔒 Private constructor ke 4 use</h3>
+    <ul>
+      <li class="step">1️⃣ <b>Singleton</b>: bahar se <code>new</code> band, sirf <code>Instance</code>.</li>
+      <li class="step">2️⃣ <b>Static factory / validation</b>: <code>Email.Create("x")</code> jo invalid input pe <code>Result</code>/exception de. Object kabhi invalid state mein nahi banega.</li>
+      <li class="step">3️⃣ <b>Inheritance rokna, nested ko allow</b>: sirf nested classes hi derive kar sakti hain (closed hierarchy, "smart enum").</li>
+      <li class="step">4️⃣ <b>EF Core / serializers</b>: ORM ke liye private parameterless ctor, public API mein sirf meaningful ctor.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Email</span>
+{
+    <span class="kw">public string</span> Value { <span class="kw">get</span>; }
+    <span class="kw">private</span> Email(<span class="kw">string</span> v) => Value = v;                          <span class="cm">// direct new band</span>
+    <span class="kw">public static</span> <span class="ty">Email</span> Create(<span class="kw">string</span> v) => v.Contains(<span class="st">'@'</span>)
+        ? <span class="kw">new</span>(v) : <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"Galat email"</span>);   <span class="cm">// validation ek jagah</span>
+}</code></pre>
+    <h3 class="step">👉 <code>this</code> keyword ke 5 kaam</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Matrix</span>
+{
+    <span class="kw">private readonly int</span>[] cells = <span class="kw">new int</span>[9];
+    <span class="kw">private string</span> name;
+    <span class="kw">public</span> Matrix(<span class="kw">string</span> name) { <span class="kw">this</span>.name = name; }       <span class="cm">// ① field vs parameter naam clash</span>
+    <span class="kw">public</span> Matrix() : <span class="kw">this</span>(<span class="st">"M"</span>) { }                           <span class="cm">// ② constructor chaining</span>
+    <span class="kw">public int this</span>[<span class="kw">int</span> i] { <span class="kw">get</span> => cells[i]; <span class="kw">set</span> => cells[i] = <span class="kw">value</span>; } <span class="cm">// ③ indexer</span>
+    <span class="kw">public void</span> Register(<span class="ty">Registry</span> r) => r.Add(<span class="kw">this</span>);        <span class="cm">// ④ apna reference pass karna</span>
+    <span class="kw">public</span> <span class="ty">Matrix</span> Named(<span class="kw">string</span> n) { name = n; <span class="kw">return this</span>; } <span class="cm">// fluent API ke liye 'this' return</span>
+}
+<span class="kw">public static class</span> <span class="ty">StrExt</span> { <span class="kw">public static bool</span> IsBlank(<span class="kw">this string</span>? s) => <span class="kw">string</span>.IsNullOrWhiteSpace(s); } <span class="cm">// ⑤ extension method</span></code></pre>
+    <h3 class="step">🧱 sealed, nested classes aur default access modifiers</h3>
+    <p class="step"><code>sealed</code> class se koi inherit nahi kar sakta (<code>string</code> sealed hai). Fayde: design intent clear, aur JIT <b>devirtualization</b> kar sakta hai (virtual calls direct ban jaati hain, type checks fast). .NET analyzers (CA1852) internal classes ko seal karne ka suggestion dete hain. <code>sealed override</code> se ek method ka aage override bhi rok sakte ho.</p>
+    <p class="step"><b>Nested class</b> doosri class ke andar declare hoti hai. Ye outer class ke <b>private members</b> access kar sakti hai (outer ke instance ke through). Use: Builder pattern, private helper, custom enumerator. Nested type ka default access <b>private</b> hai.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Pizza</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; _toppings = [];
+    <span class="kw">private</span> Pizza() { }
+    <span class="kw">public sealed class</span> <span class="ty">Builder</span>                       <span class="cm">// nested: Pizza.Builder</span>
+    {
+        <span class="kw">private readonly</span> <span class="ty">Pizza</span> _p = <span class="kw">new</span>();               <span class="cm">// outer ka PRIVATE ctor access ✅</span>
+        <span class="kw">public</span> <span class="ty">Builder</span> Add(<span class="kw">string</span> t) { _p._toppings.Add(t); <span class="kw">return this</span>; } <span class="cm">// outer ka private field ✅</span>
+        <span class="kw">public</span> <span class="ty">Pizza</span> Build() => _p;
+    }
+}
+<span class="kw">var</span> pizza = <span class="kw">new</span> <span class="ty">Pizza</span>.<span class="ty">Builder</span>().Add(<span class="st">"Paneer"</span>).Add(<span class="st">"Onion"</span>).Build();</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Kahan declare kiya</th><th>Default access</th><th>Note</th></tr>
+        <tr><td>Top-level class / struct / interface / record / enum</td><td><code>internal</code></td><td>Sirf same assembly mein dikhega</td></tr>
+        <tr><td>Class / struct ke members (fields, methods, nested types)</td><td><code>private</code></td><td>Sabse restrictive</td></tr>
+        <tr><td>Interface members</td><td><code>public</code></td><td>C# 8+ mein explicitly private/protected bhi likh sakte ho</td></tr>
+        <tr><td>Enum members</td><td><code>public</code></td><td>Modifier lagta hi nahi</td></tr>
+        <tr><td>Namespace</td><td>(koi modifier nahi)</td><td>Hamesha public</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Access modifiers ka ladder</b><code>private</code> → <code>private protected</code> (same assembly ki derived) → <code>protected</code> (koi bhi derived) → <code>internal</code> (same assembly) → <code>protected internal</code> (same assembly YA derived) → <code>public</code>. C# 11 ka <code>file</code> modifier type ko sirf usi file tak rakhta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Object lifecycle, GC aur Finalizer (destructor)</h2>
+    <p class="step">Har object ki zindagi 5 stage mein: <b>allocation</b> (<code>new</code>) → <b>use</b> → <b>unreachable</b> (koi root reference nahi) → <b>GC collect</b> → <b>memory reclaim</b>. Agar class mein <b>finalizer</b> hai, to beech mein ek extra chakkar lagta hai.</p>
+    <p class="step"><b>GC roots</b> = jahan se GC "zinda" objects dhoondhna shuru karta hai: local variables (stack), static fields, CPU registers, GC handles. Root se reachable = zinda, baaki = garbage.</p>
+    <p class="step"><b>Generations</b>: naye objects <b>Gen 0</b> mein. Bache to <b>Gen 1</b>, phir <b>Gen 2</b> (long-lived). Gen 0 collection bahut sasti aur frequent hai. LOH logically Gen 2 ke saath collect hota hai.</p>
+    <div class="demo step" data-onshow="lifeRun">
+      <span class="tag">ANIMATION · object ki zindagi</span>
+      <div class="center" style="margin-bottom:8px">
+        <label class="no-advance" style="cursor:pointer"><input type="checkbox" id="lifeFin" onchange="lifeRun()"> Class mein finalizer <code>~FileWrap()</code> hai</label>
+      </div>
+      <div class="life">
+        <div class="lstage" id="lf1">① new → Gen 0 allocation<small id="lf1s">heap pe jagah mili, ctor chala</small></div>
+        <div class="lstage" id="lf2">② Use → reference zinda<small>methods call, fields badle</small></div>
+        <div class="lstage" id="lf3">③ Unreachable<small>scope khatam / null, koi root nahi</small></div>
+        <div class="lstage fin" id="lf4">④ GC #1: finalizer hai → f-reachable queue<small>object ZINDA rakha gaya, Gen 1 promote</small></div>
+        <div class="lstage fin" id="lf5">⑤ Finalizer thread: ~FileWrap() chala<small>order/time guaranteed nahi</small></div>
+        <div class="lstage" id="lf6">⑥ Memory reclaim<small id="lf6s">GC ne jagah free ki</small></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button onclick="lifeRun()">▶ Play</button>
+        <button class="alt" onclick="document.getElementById('lifeFin').checked=!document.getElementById('lifeFin').checked;lifeRun()">⇄ Finalizer toggle</button>
+      </div>
+      <div class="log" id="lifeLog">// Play dabao. Phir finalizer ON karke dobara dekho.</div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">FileWrap</span>
+{
+    <span class="kw">private</span> <span class="ty">IntPtr</span> _handle;                 <span class="cm">// unmanaged handle (OS ka)</span>
+    ~FileWrap()                               <span class="cm">// finalizer: no modifier, no params, no overload</span>
+    {
+        CloseHandle(_handle);                 <span class="cm">// sirf unmanaged cleanup. Managed objects ko mat chhuo!</span>
+    }
+}
+<span class="cm">// Compiler isko banata hai: protected override void Finalize() { try { ... } finally { base.Finalize(); } }</span></code></pre>
+    <ul>
+      <li class="step">⏳ Finalizer <b>non-deterministic</b> hai: kab chalega, kis order mein chalega, guaranteed nahi. App band hote waqt (.NET Core+) to shayad chale hi nahi.</li>
+      <li class="step">🐢 Finalizer wala object <b>kam se kam 2 GC</b> survive karta hai aur promote hota hai, to memory der tak rukti hai. Isliye finalizer <b>bina zaroorat mat likho</b>.</li>
+      <li class="step">🛡️ Modern code mein raw handle ki jagah <b><code>SafeHandle</code></b> use karo. Uske andar finalizer already hai, to aapko sirf <code>IDisposable</code> chahiye.</li>
+      <li class="step">🧹 Deterministic cleanup = <b><code>Dispose()</code> + <code>using</code></b>. Dispose mein <code>GC.SuppressFinalize(this)</code> call karke finalizer ka extra chakkar hataate hain (full pattern Interfaces page pe).</li>
+      <li class="step">🚫 Structs mein finalizer nahi ho sakta. <code>GC.Collect()</code> production code mein khud call karna lagbhag hamesha galat hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Records in depth, identity vs equality, anonymous types</h2>
+    <p class="step"><code>record</code> (= <code>record class</code>) likhte hi compiler ye sab generate karta hai: <code>Equals(object)</code>, <code>Equals(R)</code> (<code>IEquatable&lt;R&gt;</code>), <code>GetHashCode()</code>, <code>==</code>/<code>!=</code>, <code>ToString()</code> (+ <code>PrintMembers</code>), protected <b>copy constructor</b>, aur <code>EqualityContract</code>. Positional record ho to <b>public init properties</b>, primary ctor aur <code>Deconstruct</code> bhi.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Person</span>(<span class="kw">string</span> Name, <span class="kw">int</span> Age)
+{
+    <span class="kw">public string</span> City { <span class="kw">get</span>; <span class="kw">init</span>; } = <span class="st">"Pune"</span>;       <span class="cm">// extra member bhi add kar sakte ho</span>
+}
+
+<span class="kw">var</span> p1 = <span class="kw">new</span> <span class="ty">Person</span>(<span class="st">"Anshul"</span>, 30);
+Console.WriteLine(p1);                     <span class="cm">// Person { Name = Anshul, Age = 30, City = Pune }</span>
+<span class="kw">var</span> (name, age) = p1;                      <span class="cm">// Deconstruct (positional ka bonus)</span>
+<span class="kw">var</span> p2 = p1 <span class="kw">with</span> { Age = 31 };            <span class="cm">// copy ctor se clone, phir Age set</span>
+Console.WriteLine(p1 == p2);               <span class="cm">// False (Age alag)</span>
+Console.WriteLine(p1 == (p2 <span class="kw">with</span> { Age = 30 })); <span class="cm">// True (saari values same)</span></code></pre>
+    <ul>
+      <li class="step">🪞 <code>with</code> = <b>shallow copy</b>. Andar <code>List</code> jaisa reference ho to dono copies <b>same list</b> share karengi.</li>
+      <li class="step">🧬 Record inheritance chalti hai (record sirf record se). Equality mein <code>EqualityContract</code> (runtime type) bhi compare hota hai, to <code>Student : Person</code> aur <code>Person</code> same values ke saath bhi <b>equal nahi</b>.</li>
+      <li class="step">✏️ Record by default immutable-friendly hai, lekin <code>{ get; set; }</code> likh ke mutable bana sakte ho. Mutable record ko <code>Dictionary</code> key/<code>HashSet</code> mein daal ke badla to <b>hash code badal jaayega</b> aur item "kho" jaayega.</li>
+      <li class="step">⚖️ <code>sealed</code> nahi hai to record ka <code>ToString</code>/<code>Equals</code> derived records override kar sakte hain. <code>sealed override ToString()</code> bhi likh sakte ho (C# 10).</li>
+    </ul>
+    <h3 class="step">🆔 Identity vs Equality: <code>==</code>, <code>Equals</code>, <code>ReferenceEquals</code></h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Check</th><th>Normal class</th><th>record</th><th>string</th></tr>
+        <tr><td><code>a == b</code></td><td>Reference (jab tak operator overload na ho)</td><td>Value</td><td>Value (overloaded)</td></tr>
+        <tr><td><code>a.Equals(b)</code></td><td>Reference (jab tak override na ho)</td><td>Value</td><td>Value</td></tr>
+        <tr><td><code>ReferenceEquals(a, b)</code></td><td>Identity (same object?)</td><td>Identity</td><td>Identity (interning se True bhi aa sakta)</td></tr>
+      </table>
+    </div>
+    <p class="step"><b>Identity</b> = "kya ye <b>wahi</b> object hai?" (same address). <b>Equality</b> = "kya dono ki <b>value</b> same hai?". Entities (Customer #42) identity se pehchaane jaate hain, value objects (Money ₹500) equality se.</p>
+    <h3 class="step">👻 Anonymous types</h3>
+<pre class="step"><code><span class="kw">var</span> a = <span class="kw">new</span> { Id = 1, Name = <span class="st">"Pen"</span> };      <span class="cm">// compiler: internal sealed class &lt;&gt;f__AnonymousType0</span>
+<span class="kw">var</span> b = <span class="kw">new</span> { Id = 1, Name = <span class="st">"Pen"</span> };      <span class="cm">// same naam + type + order → SAME generated type</span>
+Console.WriteLine(a.Equals(b));               <span class="cm">// True  (Equals/GetHashCode value-based override)</span>
+Console.WriteLine(a == b);                    <span class="cm">// False (== overload nahi, reference compare!)</span>
+<span class="kw">var</span> c = a <span class="kw">with</span> { Name = <span class="st">"Pencil"</span> };          <span class="cm">// C# 10+: anonymous type pe bhi 'with'</span>
+<span class="cm">// a.Id = 5;  ❌ properties read-only hain</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kab use?</b>Anonymous types method ke <b>andar</b> temporary shape ke liye (LINQ <code>Select(x =&gt; new { x.Id, x.Name })</code>). Method se bahar return karna ho to <b>record</b> ya tuple use karo, kyunki anonymous type ka naam likh hi nahi sakte.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Modern C# features: required, primary ctor, target-typed new, partial methods</h2>
+    <h3 class="step">🧾 Object initializer vs constructor + <code>required</code> (C# 11)</h3>
+    <p class="step">Initializer <b>constructor ke baad</b> chalta hai. <code>required</code> member ko initializer mein set na kiya to <b>compile error CS9035</b>. Agar koi constructor khud saare required members set karta hai, to us pe <code>[SetsRequiredMembers]</code> lagao, warna caller ko phir bhi initializer mein dena padega.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Customer</span>
+{
+    <span class="kw">public required string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public required string</span> Email { <span class="kw">get</span>; <span class="kw">init</span>; }
+    <span class="kw">public</span> Customer() { }
+
+    [<span class="ty">SetsRequiredMembers</span>]                                  <span class="cm">// "ye ctor sab set kar deta hai"</span>
+    <span class="kw">public</span> Customer(<span class="kw">string</span> name, <span class="kw">string</span> email) { Name = name; Email = email; }
+}
+<span class="kw">var</span> ok1 = <span class="kw">new</span> <span class="ty">Customer</span> { Name = <span class="st">"A"</span>, Email = <span class="st">"a@x.com"</span> };  <span class="cm">// ✅</span>
+<span class="kw">var</span> ok2 = <span class="kw">new</span> <span class="ty">Customer</span>(<span class="st">"A"</span>, <span class="st">"a@x.com"</span>);                    <span class="cm">// ✅ attribute ki wajah se</span>
+<span class="cm">// var bad = new Customer { Name = "A" };   ❌ CS9035: Email required hai</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Constructor</th><th>Object initializer (+ required/init)</th></tr>
+        <tr><td>Chalta kab hai</td><td>Pehle</td><td>Ctor ke baad, property setters/init</td></tr>
+        <tr><td>Validation / invariants</td><td>✅ Best jagah (cross-field rules)</td><td>Property-level hi (setter mein)</td></tr>
+        <tr><td>Readability (bahut fields)</td><td>Lambi parameter list</td><td>✅ Named, readable</td></tr>
+        <tr><td>Immutability</td><td><code>get;</code> only properties</td><td><code>init</code> accessor</td></tr>
+        <tr><td>Compulsory data</td><td>Parameters</td><td><code>required</code> (C# 11)</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🧷 Primary constructors (C# 12) ka caveat</h3>
+    <p class="step">Class/struct ke primary ctor parameters <b>fields ya properties nahi</b> hain. Ye poori class mein <b>captured parameters</b> hain. Agar kisi member ne use kiya to compiler ek hidden field banata hai, warna kuch nahi. Aur sabse bada trap: ye <b>mutable</b> hain (<code>readonly</code> nahi), aur <code>this.param</code> se access nahi hote.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Wallet</span>(<span class="kw">decimal</span> balance)
+{
+    <span class="kw">public decimal</span> Balance => balance;                 <span class="cm">// har baar current captured value</span>
+    <span class="kw">public void</span> Spend(<span class="kw">decimal</span> amt) => balance -= amt; <span class="cm">// 😮 parameter ko assign kar sakte ho!</span>
+}
+
+<span class="cm">// Immutable chahiye? explicit readonly field / get-only property mein copy karo</span>
+<span class="kw">public class</span> <span class="ty">OrderService</span>(<span class="ty">IOrderRepo</span> repo)
+{
+    <span class="kw">private readonly</span> <span class="ty">IOrderRepo</span> _repo = repo ?? <span class="kw">throw new</span> <span class="ty">ArgumentNullException</span>(<span class="kw">nameof</span>(repo));
+}
+
+<span class="cm">// ⚠️ Warning CS9124: parameter property init mein bhi use hua aur member mein bhi → do copies (double storage)</span>
+<span class="kw">public class</span> <span class="ty">Tag</span>(<span class="kw">string</span> name) { <span class="kw">public string</span> Name { <span class="kw">get</span>; } = name; <span class="kw">public string</span> Upper() => name.ToUpper(); }</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Record vs class primary ctor</b><code>record Person(string Name)</code> mein parameter se <b>public property</b> banti hai. <code>class Person(string name)</code> mein <b>koi property nahi</b> banti. Ek hi syntax, alag result: interview ka favourite trap.</div>
+    <h3 class="step">🎯 Target-typed <code>new()</code> (C# 9)</h3>
+<pre class="step"><code><span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;&gt; map = <span class="kw">new</span>();       <span class="cm">// type left side se</span>
+<span class="kw">private readonly</span> <span class="ty">Lock</span> _gate = <span class="kw">new</span>();                  <span class="cm">// field declaration mein best (.NET 9 Lock type)</span>
+Draw(<span class="kw">new</span>(10, 20));                                    <span class="cm">// parameter type Point se samjha</span>
+<span class="cm">// var x = new();   ❌ CS8754: target type hi nahi pata</span></code></pre>
+    <h3 class="step">🧩 Partial methods (classic vs extended)</h3>
+<pre class="step"><code><span class="kw">public partial class</span> <span class="ty">Order</span>
+{
+    <span class="kw">partial void</span> OnCreated();                 <span class="cm">// classic: no modifier, void, implement karna OPTIONAL</span>
+    <span class="kw">public partial bool</span> Validate(<span class="kw">out string</span> error); <span class="cm">// C# 9 extended: modifier hai → implement karna COMPULSORY</span>
+}
+<span class="kw">public partial class</span> <span class="ty">Order</span>
+{
+    <span class="kw">public partial bool</span> Validate(<span class="kw">out string</span> error) { error = <span class="st">""</span>; <span class="kw">return true</span>; }
+    <span class="cm">// OnCreated implement nahi kiya → compiler uski call hi hata deta hai (zero cost)</span>
+}</code></pre>
+    <p class="step">Classic partial method (<code>partial void</code>, no access modifier) implement na ho to <b>call bhi compile se hat jaati hai</b>. Access modifier, return value ya <code>out</code> param ho to implementation <b>zaroori</b> hai (source generators isi pe chalte hain). C# 13 se <b>partial properties/indexers</b> bhi aaye.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo. Interviewers aise hi snippets dete hain.</p>
+    <div class="step"><pre><code><span class="kw">class</span> <span class="ty">A</span>
+{
+    <span class="kw">static</span> A() => Console.Write(<span class="st">"S "</span>);
+    <span class="kw">public</span> A() => Console.Write(<span class="st">"I "</span>);
+}
+<span class="kw">new</span> <span class="ty">A</span>(); <span class="kw">new</span> <span class="ty">A</span>();</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>S I I</code></b><br>Static ctor type ke pehle use pe <b>sirf ek baar</b> chalta hai, instance ctor har <code>new</code> pe.</div></details></div>
+    <div class="step"><pre><code><span class="kw">record</span> <span class="ty">P</span>(<span class="kw">int</span> X);
+<span class="kw">var</span> a = <span class="kw">new</span> <span class="ty">P</span>(1); <span class="kw">var</span> b = <span class="kw">new</span> <span class="ty">P</span>(1);
+Console.WriteLine(<span class="st">$"{a == b} {ReferenceEquals(a, b)} {a}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>True False P { X = 1 }</code></b><br>Record ka <code>==</code> value compare karta hai (True), lekin objects do alag hain, to identity False. <code>ToString</code> compiler-generated format deta hai.</div></details></div>
+    <div class="step"><pre><code><span class="kw">var</span> x = <span class="kw">new</span> { Id = 1 };
+<span class="kw">var</span> y = <span class="kw">new</span> { Id = 1 };
+Console.WriteLine(x == y);
+Console.WriteLine(x.Equals(y));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>False</code> phir <code>True</code></b><br>Anonymous types <code>Equals</code>/<code>GetHashCode</code> value-based override karte hain, lekin <code>==</code> operator overload nahi karte, to <code>==</code> reference compare hai.</div></details></div>
+    <div class="step"><pre><code><span class="kw">class</span> <span class="ty">Counter</span>(<span class="kw">int</span> start)
+{
+    <span class="kw">public int</span> Next() => ++start;
+    <span class="kw">public int</span> Start => start;
+}
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">Counter</span>(5);
+c.Next(); c.Next();
+Console.WriteLine(c.Start);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>7</code></b><br>Primary ctor parameter ek <b>mutable captured</b> variable hai. <code>Next()</code> ne usi ko badla, aur <code>Start</code> usi ko padhta hai. "Start" naam hone ke bawajood 5 nahi aaya.</div></details></div>
+    <div class="step"><pre><code><span class="kw">record</span> <span class="ty">Team</span>(<span class="kw">string</span> Name, <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; Members);
+<span class="kw">var</span> t1 = <span class="kw">new</span> <span class="ty">Team</span>(<span class="st">"A"</span>, [<span class="st">"x"</span>]);
+<span class="kw">var</span> t2 = t1 <span class="kw">with</span> { Name = <span class="st">"B"</span> };
+t2.Members.Add(<span class="st">"y"</span>);
+Console.WriteLine(<span class="st">$"{t1.Members.Count} {t1 == t2}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>2 False</code></b><br><code>with</code> shallow copy hai: list ka reference copy hua, to t1 ki list mein bhi "y" aa gaya. Name alag hai isliye <code>==</code> False. (List equality bhi reference se hoti hai.)</div></details></div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main answer ke baad interviewer aise follow-ups poochta hai. Ek-do line mein crisp jawab:</p>
+    <ul>
+      <li class="step"><b>Static constructor ko khud call kar sakte ho?</b> Nahi. CLR hi call karta hai, ek baar, aur uspe access modifier/parameters allowed nahi.</li>
+      <li class="step"><b>Abstract class ka constructor hota hai?</b> Haan. Object directly nahi banta, lekin derived class <code>base(...)</code> se use call karti hai. Usually <code>protected</code> rakhte hain.</li>
+      <li class="step"><b>Private constructor wali class inherit ho sakti hai?</b> Bahar se nahi (derived ko koi accessible base ctor chahiye). Nested class andar se derive kar sakti hai.</li>
+      <li class="step"><b>Static class interface implement kar sakti hai?</b> Nahi. Isliye usko DI mein inject ya mock nahi kar sakte. Wahan singleton/DI better hai.</li>
+      <li class="step"><b>Destructor aur Dispose mein fark?</b> Finalizer GC chalata hai (non-deterministic, sirf unmanaged safety net). Dispose hum <code>using</code> se turant chalate hain (deterministic).</li>
+      <li class="step"><b><code>GC.Collect()</code> call karna chahiye?</b> Production mein almost kabhi nahi. GC khud tuned hai; manual call se performance kharab hoti hai.</li>
+      <li class="step"><b>Record ko EF Core entity bana sakte ho?</b> Ban sakta hai, par value equality + <code>with</code> copies change tracking aur identity ko confuse karte hain. Entities ke liye class.</li>
+      <li class="step"><b><code>sealed</code> se performance fayda?</b> Haan, thoda: JIT virtual calls devirtualize kar sakta hai aur <code>is</code>/cast checks fast hote hain.</li>
+      <li class="step"><b>Nested class outer ke private members access kar sakti hai?</b> Haan, outer ke instance ke through. Ulta (outer → nested ke private) nahi.</li>
+      <li class="step"><b>Class ke primary ctor param ko <code>readonly</code> bana sakte ho?</b> C# 12/13 mein nahi. <code>private readonly</code> field mein copy karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Class aur Object mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Class = naksha (compile-time definition). Object = us naksha se bana ghar (runtime pe heap mein).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Class ek blueprint ya type definition hai jo batati hai ki uske objects mein kaunse fields, properties aur methods honge. Object us class ka runtime instance hai jo <code>new</code> se managed heap pe allocate hota hai, aur variable ke paas uska reference hota hai. Ek class se kai objects ban sakte hain, har ek ki apni state hoti hai, lekin behaviour, yaani methods ka code, sab share karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Class compile-time, object runtime" aur "reference heap pe point karta hai", ye do points depth dikhate hain.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Constructor ke types batao. Static constructor kab chalta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Default, parameterized, static, private, aur chaining. Static wala type ka "opening ceremony" hai, sirf ek baar.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# mein default yaani parameterless constructor hota hai, jo compiler tabhi deta hai jab hum koi constructor na likhein. Parameterized constructor object ko shuru se valid state mein banata hai. Private constructor se bahar se instantiation band hoti hai, jaise singleton mein. Static constructor ka koi modifier ya parameter nahi hota, aur CLR use type ke pehle use se pehle, yaani pehla instance banne ya pehla static member access hone se pehle, sirf ek baar aur thread-safe tarike se chalata hai. Aur <code>this(...)</code> se constructors ko chain karke duplicate logic hataate hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Static ctor ke saath "exception aaye to <code>TypeInitializationException</code>" bol do. Ye bonus point hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Constructor chaining kya hai aur execution order kya hota hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Chhote constructors bade constructor ko kaam de dete hain. Bada wala pehle chalta hai, phir chhote ka body.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Constructor chaining mein ek constructor <code>: this(...)</code> se same class ke doosre constructor ko, ya <code>: base(...)</code> se parent ke constructor ko call karta hai. Isse validation aur initialization ek hi jagah rehta hai. Order ye hota hai: pehle field initializers, phir base constructor, phir chained constructor ka body, aur last mein jis constructor ko humne call kiya uska body."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek chhota example bolo: "<code>Employee(name)</code> → <code>this(name, "IT")</code>". Example se answer yaad bhi rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Static aur instance members mein kya fark hai? Static class kab banate ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Instance = har student ka tiffin. Static = class ka ek blackboard.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Instance members har object ke saath alag hote hain aur object ke reference se access hote hain. Static members type ke saath judte hain, unki ek hi copy hoti hai aur class name se access hote hain, aur static methods mein <code>this</code> nahi hota. Static class tab banata hoon jab sirf stateless helpers ya extension methods chahiye, jaise <code>MathHelper</code>. Wo sealed hoti hai aur uska object nahi banta. Lekin shared mutable static state se bachta hoon kyunki wo thread-safety aur unit testing dono mein problem deta hai. Wahan DI ka singleton better hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Static state se bachta hoon, DI singleton use karta hoon" bolna senior mindset dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Object initializer aur constructor mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Constructor pehle chalta hai, phir initializer properties set karta hai. Ye bas syntax sugar hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Object initializer syntax sugar hai: compiler pehle constructor call karta hai, phir listed properties ko assign karta hai. Constructor compulsory data aur invariants enforce karne ke liye best hai, jabki initializer optional properties ke liye readable hai. Modern C# mein <code>init</code> accessor aur <code>required</code> modifier ke saath initializer bhi immutable aur compulsory properties enforce kar sakta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><code>required</code> (C# 11) aur <code>init</code> (C# 9) ka naam lena dikhata hai ki aap modern C# follow karte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Partial class aur record kab use kiye?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Partial = ek class, kai files (generated + manual). Record = data wali class jisme value equality free.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Partial class tab use hoti hai jab ek type ka kuch code tool ya source generator likhta hai aur kuch hum, jaise WinForms designer, Razor, ya .NET 7+ ka <code>[GeneratedRegex]</code>. Compile pe sab ek hi type banta hai. Records maine API DTOs aur commands ke liye use kiye, kyunki unme value-based equality, readable <code>ToString</code> aur <code>with</code> expression milta hai, aur wo by default immutable-friendly hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Record ke saath "entity ke liye nahi, DTO ke liye" bolo. Isse trade-off ki samajh dikhti hai.</div>
+    </details>
+
+          <details class="step"><summary>Q7. Static class aur Singleton mein kya fark hai? Kab kya choose karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Static class = notice board (koi object nahi, bas shared rules). Singleton = office ka ek hi printer (asli object, jise pass kar sakte ho, replace kar sakte ho).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Static class ka koi instance nahi banta, compiler use sealed aur abstract bana deta hai, wo interface implement nahi kar sakti aur parameter ki tarah pass nahi hoti. Isliye main use sirf stateless helpers aur extension methods ke liye use karta hoon. Singleton ek real object hai jiski ek hi instance hoti hai: wo interface implement kar sakta hai, lazy initialize ho sakta hai, aur mock ho sakta hai. Modern ASP.NET Core mein main hand-written singleton ki jagah <code>AddSingleton&lt;IClock, Clock&gt;()</code> use karta hoon, taaki lifetime container manage kare aur tests mein fake inject ho. Dono cases mein shared state thread-safe honi chahiye."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Testability ko deciding factor bolo. "Static = hidden dependency, DI singleton = explicit dependency" ek strong line hai.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Static constructor kab chalta hai? beforefieldinit aur TypeInitializationException samjhao.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dukaan ka "opening" ek hi baar. Opening mein aag lag gayi to dukaan hamesha ke liye seal.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Static constructor per type ek baar chalta hai, pehla instance banne ya pehla static member access hone se pehle, aur CLR use thread-safe tarike se chalata hai. Agar class mein explicit static constructor nahi hai aur sirf static field initializers hain, to type <code>beforefieldinit</code> mark hota hai, jisse runtime initialization ko thoda pehle ya lazily kabhi bhi kar sakta hai, timing precise nahi hoti. Agar static initialization mein exception aaye to wo <code>TypeInitializationException</code> mein wrap hota hai aur cache ho jaata hai, yaani us type ka har aage ka access fail hoga jab tak process restart na ho. Isliye static ctor mein I/O ya heavy kaam avoid karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Generic types ka point add karo: "<code>Foo&lt;int&gt;</code> aur <code>Foo&lt;string&gt;</code> ka static ctor alag-alag chalta hai". Ye senior-level detail hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Finalizer (destructor) kya hai? Object lifecycle aur Dispose se kaise juda hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Dispose = hotel checkout khud karna (turant). Finalizer = housekeeping kabhi baad mein room check karegi (pata nahi kab).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Object ka lifecycle hai: <code>new</code> se Gen 0 mein allocation, use, phir jab koi GC root use reach nahi karta to wo unreachable ho jaata hai aur GC uski memory reclaim karta hai. Finalizer, yaani <code>~ClassName()</code>, compile hoke <code>Finalize()</code> override banta hai aur GC ke finalizer thread pe non-deterministic time pe chalta hai. Finalizer wala object ek extra GC survive karta hai, isliye ye costly hai. Main finalizer sirf unmanaged resources ke safety net ke liye maanta hoon, aur wo bhi aaj kal <code>SafeHandle</code> handle karta hai. Deterministic cleanup ke liye <code>IDisposable</code> aur <code>using</code>, aur Dispose mein <code>GC.SuppressFinalize(this)</code>."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Finalizer = safety net, Dispose = primary" ye framing yaad rakho. <code>SafeHandle</code> bolna bonus.</div>
+          </details>
+
+          <details class="step"><summary>Q10. Record aur class mein kya fark hai? with expression kya karta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Class = "kaun hai" (identity). Record = "kya data hai" (value). <code>with</code> = photocopy leke ek cheez badalna, lekin andar ke links same rehte hain.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Record bhi reference type hai, lekin compiler uske liye value-based <code>Equals</code>, <code>GetHashCode</code>, <code>==</code>, readable <code>ToString</code>, copy constructor aur positional ho to <code>Deconstruct</code> generate karta hai. Positional record ki properties init-only hoti hain, to wo immutable-friendly hai. <code>with</code> expression copy constructor se shallow clone banake specified properties badalta hai, isliye nested lists share ho jaati hain. Equality mein runtime type bhi compare hota hai, to derived record base ke equal nahi hota. Main records DTOs, commands, events aur value objects ke liye use karta hoon, entities ke liye class."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Shallow copy" aur "EqualityContract / runtime type" ye do words aapko average candidate se upar le jaate hain.</div>
+          </details>
+
+          <details class="step"><summary>Q11. ==, Equals() aur ReferenceEquals() mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Identity = "kya ye wahi insaan hai?" Equality = "kya dono ka naam-umar same hai?"</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ReferenceEquals</code> hamesha identity check karta hai, yaani dono reference same object pe hain ya nahi, aur override nahi ho sakta. <code>Equals</code> virtual hai: class mein default reference equality, lekin types ise override karke value equality de sakte hain, jaise string ya records. <code>==</code> ek operator hai jo static resolve hota hai: class pe default reference compare, lekin string, records ya custom overload mein value compare. Isliye generic code mein main <code>EqualityComparer&lt;T&gt;.Default</code> use karta hoon. Aur agar <code>Equals</code> override karo to <code>GetHashCode</code> bhi zaroor override karna chahiye, warna Dictionary/HashSet toot jaate hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"<code>==</code> static binding, <code>Equals</code> virtual" bolna technical clarity dikhata hai. Anonymous type ka example (Equals True, == False) de sakte ho.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Design) Ek domain object banao jo kabhi invalid state mein na bane. Kaise karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Factory gate pe hi quality check: kharab maal andar aayega hi nahi. Private ctor + factory + immutability.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main constructor ko private rakhunga aur ek static factory, jaise <code>Email.Create(string)</code>, banaunga jo validation kare aur invalid input pe exception ya Result return kare. Properties get-only ya <code>init</code> rakhunga taaki bante hi object freeze ho jaaye, aur state change chahiye to naya object return karunga. Class ko <code>sealed</code> karunga taaki koi subclass invariants na tode. Agar ye value object hai to <code>record</code> ya <code>readonly record struct</code> lunga taaki value equality free mile. EF Core ke liye ek private parameterless constructor rakh sakte hain. Isse validation ek hi jagah rehti hai aur baaki code ko har jagah check nahi karna padta."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Design questions mein 3-4 concrete decisions ginao (private ctor, factory, immutability, sealed) aur har ek ka "kyun" ek line mein do.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Class = reference type blueprint; object = heap instance; assignment = reference copy.</li>
+            <li class="step">Static ctor: per type ek baar, thread-safe, khud call nahi; exception = <code>TypeInitializationException</code> (cached). No explicit static ctor → <code>beforefieldinit</code>.</li>
+            <li class="step">Order: derived field inits → base field inits → base ctor body → chained <code>this(...)</code> body → caller body.</li>
+            <li class="step">Static class = stateless helpers (no interface, no mock). Singleton/DI singleton = shared object, testable.</li>
+            <li class="step">Private ctor: singleton, factory + validation, closed hierarchy, ORM ctor.</li>
+            <li class="step">Default access: top-level <code>internal</code>, members <code>private</code>, interface members <code>public</code>. <code>sealed</code> = no inheritance + devirtualization.</li>
+            <li class="step">Lifecycle: new (Gen 0) → use → unreachable → GC → reclaim. Finalizer = non-deterministic, extra GC, sirf unmanaged; prefer <code>SafeHandle</code> + Dispose.</li>
+            <li class="step">Record: value equality, ToString, <code>with</code> (shallow), Deconstruct, EqualityContract. <code>ReferenceEquals</code> = identity.</li>
+            <li class="step">Anonymous type: <code>Equals</code> True, <code>==</code> False. Method ke andar hi use karo.</li>
+            <li class="step"><code>required</code> (C# 11) + <code>[SetsRequiredMembers]</code>; primary ctor params (C# 12) = captured, mutable, property nahi (record mein property!).</li>
+            <li class="step">Partial method: <code>partial void</code> optional (call hat jaati hai); modifier/return wala compulsory.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-structs.html">Agla: 📦 Structs ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  /* ---------- Heap demo ---------- */
+  let heapState, heapTimers = [];
+  const heapLog = document.getElementById('heapLog');
+  function heapInit() { heapState = { refs: [], objs: {}, done: 0 }; heapRender(); }
+  function heapRender(hot) {
+    const stk = document.getElementById('stk'), hp = document.getElementById('hp');
+    stk.innerHTML = heapState.refs.map(r => r.to
+      ? `<span class="chip ref">${r.name} → ${r.to}</span>`
+      : `<span class="chip null">${r.name} → null</span>`).join('');
+    hp.innerHTML = Object.keys(heapState.objs).map(k => {
+      const o = heapState.objs[k];
+      return `<span class="chip obj${o.dead ? ' dead' : ''}${hot === k ? ' hot' : ''}">${k} Car { Color = "${o.color}" }</span>`;
+    }).join('');
+  }
+  function setRef(name, to) {
+    const r = heapState.refs.find(x => x.name === name);
+    if (r) r.to = to; else heapState.refs.push({ name, to });
+  }
+  function heapStep(n) {
+    if (!heapState) heapInit();
+    if (n > 1 && !heapState.objs['#A1']) { heapLog.textContent = '⚠️ Pehle step 1 dabao (object to banao!).'; return; }
+    if (n === 1) {
+      heapInit();
+      heapState.objs['#A1'] = { color: 'Laal' }; setRef('c1', '#A1'); heapRender('#A1');
+      heapLog.textContent = '✅ new Car("Laal"): heap pe object #A1 bana, constructor chala, aur c1 ko sirf ADDRESS (#A1) mila.';
+    } else if (n === 2) {
+      setRef('c2', '#A1'); heapRender('#A1');
+      heapLog.textContent = '📋 c2 = c1: naya object NAHI bana! Sirf address copy hua. Ab c1 aur c2 dono #A1 pe point karte hain.';
+    } else if (n === 3) {
+      heapState.objs['#A1'].color = 'Neela'; heapRender('#A1');
+      heapLog.textContent = '🎨 c2.Color = "Neela": object #A1 badla.\n→ c1.Color bhi ab "Neela" hai, kyunki object ek hi hai.';
+    } else if (n === 4) {
+      heapState.objs['#B7'] = { color: 'Peela' }; setRef('c3', '#B7'); heapRender('#B7');
+      heapLog.textContent = '✅ new Car("Peela"): ek aur naya object #B7, apne alag data ke saath.';
+    } else if (n === 5) {
+      setRef('c1', null); setRef('c2', null); heapState.objs['#A1'].dead = true; heapRender();
+      heapLog.textContent = '🗑️ c1 = null; c2 = null: #A1 ka ab koi reference nahi bacha.\n→ GC isko baad mein saaf karega. #B7 zinda hai kyunki c3 abhi bhi use point kar raha hai.';
+    }
+  }
+  function heapAuto() {
+    heapTimers.forEach(clearTimeout); heapTimers = [];
+    heapInit(); heapLog.textContent = '▶ Auto play shuru...';
+    [1, 2, 3, 4, 5].forEach((n, i) => heapTimers.push(setTimeout(() => heapStep(n), 400 + i * 1500)));
+  }
+
+  /* ---------- Constructor order demo ---------- */
+  let ctorCount = 0, staticRan = false, ctorTimers = [];
+  const ctorLog = document.getElementById('ctorLog');
+  function ctorClear() {
+    ctorTimers.forEach(clearTimeout); ctorTimers = [];
+    ['s1','s2','s3','s4','s5'].forEach(id => document.getElementById(id).classList.remove('lit', 'skip'));
+  }
+  function ctorRun() {
+    ctorClear();
+    const firstTime = !staticRan;
+    const lines = [];
+    ['s1','s2','s3','s4','s5'].forEach((id, i) => ctorTimers.push(setTimeout(() => {
+      const el = document.getElementById(id);
+      if (id === 's1' && !firstTime) { el.classList.add('skip'); lines.push('① static ctor SKIP: ye pehle hi chal chuka hai'); }
+      else { el.classList.add('lit'); lines.push(el.textContent); }
+      if (id === 's1') { staticRan = true; document.getElementById('stc').textContent = 'Haan ✅'; }
+      if (id === 's4') { ctorCount++; document.getElementById('cnt').textContent = ctorCount; }
+      ctorLog.textContent = lines.join('\n') + (i === 4 ? '\n✅ Object ready! (Count = ' + ctorCount + ')' : '');
+    }, 250 + i * 700)));
+  }
+  function ctorReset() {
+    ctorClear(); ctorCount = 0; staticRan = false;
+    document.getElementById('cnt').textContent = '0';
+    document.getElementById('stc').textContent = 'Nahi';
+    ctorLog.textContent = '↺ App restart: type phir se load hoga, static ctor phir ek baar chalega.';
+  }
+
+  /* ---------- Object lifecycle demo ---------- */
+  let lifeTimers = [];
+  function lifeRun() {
+    lifeTimers.forEach(clearTimeout); lifeTimers = [];
+    const fin = document.getElementById('lifeFin').checked;
+    const ids = ['lf1', 'lf2', 'lf3', 'lf4', 'lf5', 'lf6'];
+    ids.forEach(id => document.getElementById(id).classList.remove('on', 'off'));
+    if (!fin) { document.getElementById('lf4').classList.add('off'); document.getElementById('lf5').classList.add('off'); }
+    document.getElementById('lf1s').textContent = fin ? 'heap pe jagah + finalization queue mein entry' : 'heap pe jagah mili, ctor chala';
+    document.getElementById('lf6s').textContent = fin ? 'GC #2 (Gen 1) mein jaake jagah free' : 'GC #1 mein hi jagah free (Gen 0, sasta)';
+    const msgs = {
+      lf1: '① new FileWrap(): Gen 0 mein allocate.' + (fin ? ' Finalizer hai, to finalization queue mein bhi register hua.' : ''),
+      lf2: '② Object use ho raha hai, stack ka local reference isko zinda rakhta hai.',
+      lf3: '③ Method khatam: ab koi GC root isko reach nahi karta. Garbage ban gaya.',
+      lf4: '④ GC #1: finalizer ki wajah se object turant free NAHI hua. f-reachable queue mein gaya aur Gen 1 mein promote.',
+      lf5: '⑤ Finalizer thread ne ~FileWrap() chalaya (kab? guaranteed nahi).',
+      lf6: fin ? '⑥ Agle Gen 1 GC mein memory reclaim. Total 2 GC laga! 🐢 Isliye Dispose + GC.SuppressFinalize.' : '⑥ Pehle hi GC mein memory reclaim. ✅ Bina finalizer = fast cleanup.'
+    };
+    const order = fin ? ids : ['lf1', 'lf2', 'lf3', 'lf6'];
+    const log = document.getElementById('lifeLog');
+    const lines = [];
+    log.textContent = '▶ ' + (fin ? 'Finalizer ON' : 'Finalizer OFF') + '...';
+    order.forEach((id, i) => lifeTimers.push(setTimeout(() => {
+      document.getElementById(id).classList.add('on');
+      lines.push(msgs[id]);
+      log.textContent = lines.join('\n');
+    }, 300 + i * 1000)));
+  }
+
+  heapInit();
+
+  renderQuiz('quiz', [
+    { q: "var c2 = c1; (Car ek class hai). Iske baad c2.Color badla to c1.Color?", o: ["Purana hi rahega", "Badal jaayega, kyunki dono same object pe point karte hain", "Compile error", "null ho jaayega"], a: 1, why: "Class reference type hai. Assignment sirf reference copy karta hai." },
+    { q: "Compiler free parameterless constructor kab deta hai?", o: ["Hamesha", "Jab class mein koi bhi constructor declare nahi kiya", "Sirf static class mein", "Kabhi nahi"], a: 1, why: "Ek bhi constructor likha, to default wala nahi milega." },
+    { q: "Static constructor ke baare mein kya sahi hai?", o: ["Har object pe chalta hai", "Public hona zaroori hai", "Type ke pehle use se pehle sirf ek baar chalta hai", "Parameters le sakta hai"], a: 2 },
+    { q: "Employee(string n) : this(n, \"IT\") { Log(); }. Pehle kya chalega?", o: ["Log()", "this(n, \"IT\") wala constructor ka body", "Dono saath", "Kuch nahi"], a: 1, why: "Chained constructor pehle, phir caller ka body." },
+    { q: "record UserDto(int Id). new UserDto(1) == new UserDto(1) ka result?", o: ["False", "True", "Compile error", "Exception"], a: 1, why: "Records value-based equality dete hain." },
+    { q: "Static constructor mein exception aaya. Us type ko dobara access karne pe?", o: ["Static ctor dobara try hoga", "Har baar TypeInitializationException aayega", "Default values mil jaayengi", "Kuch nahi hoga"], a: 1, why: "Failure cache ho jaata hai; type process ki life tak unusable." },
+    { q: "class Wallet(decimal balance) (C# 12) mein 'balance' kya hai?", o: ["Public property", "Readonly field", "Captured mutable parameter (property nahi)", "Static field"], a: 2, why: "Class primary ctor params property nahi banate. Record mein bante hain." },
+    { q: "var a = new { Id = 1 }; var b = new { Id = 1 }; a == b ?", o: ["True", "False", "Compile error", "Exception"], a: 1, why: "Anonymous types Equals override karte hain, == nahi. == reference compare hai." }
+  ]);
+</script>
+</body>
+</html>

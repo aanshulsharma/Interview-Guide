@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📦 Value vs Reference Types | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--yellow); }
+  /* ---------- Memory visualizer (stack + heap) ---------- */
+  .mcode { margin: 0 0 12px; }
+  .mcode .ln { display: block; padding: 0 6px; border-radius: 4px; transition: background .3s; }
+  .mcode .ln.hl { background: #334155; box-shadow: inset 3px 0 0 var(--yellow); }
+  .mem { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(18px, 6vw, 56px); }
+  .mem .col { background: #0b1120; border-radius: 10px; padding: 8px; min-height: 170px; border: 1px dashed #334155; }
+  .mem h4, .pp h4 { margin: 0 0 6px; font-size: .72rem; letter-spacing: .12em; color: var(--muted); text-align: center; }
+  .stk { display: flex; flex-direction: column-reverse; gap: 5px; }
+  .hp { display: flex; flex-direction: column; gap: 8px; }
+  .slot, .obj { border-radius: 6px; padding: 4px 8px; font-family: Consolas, monospace; font-size: clamp(.68rem, 2.5vw, .85rem); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; align-items: center; word-break: break-word; }
+  .slot { background: #1e3a8a; }
+  .slot small, .obj small { color: #93c5fd; }
+  .obj { background: #4c1d95; flex-direction: column; align-items: flex-start; }
+  .obj small { color: #ddd6fe; }
+  .obj.dead { opacity: .35; filter: grayscale(1); }
+  .ptr { color: var(--yellow); font-size: 1.1em; }
+  .pop { animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+  .chg { animation: chg 1s; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes chg { 0%,100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px var(--yellow), 0 0 18px var(--yellow); } }
+  .mem svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .mem svg path.arr { fill: none; stroke: var(--yellow); stroke-width: 2; }
+  .mem svg path.arr.draw { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw .8s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  /* ---------- Type chips ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+  .chip { padding: 5px 12px; border-radius: 20px; font-family: Consolas, monospace; font-size: .85rem; opacity: 0; transform: translateY(12px); transition: opacity .4s, transform .4s; }
+  .chip.on { opacity: 1; transform: none; }
+  .chip.v { background: #1e3a8a; } .chip.r { background: #4c1d95; }
+
+  /* ---------- Parameter passing demo ---------- */
+  .pp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(54px, auto) minmax(0, 1fr); gap: 8px; align-items: center; }
+  .pp .fr { background: #0b1120; border: 1px dashed #334155; border-radius: 10px; padding: 8px; min-height: 84px; }
+  .pp .slot2 { background: #1e3a8a; border-radius: 6px; padding: 6px 8px; font-family: Consolas, monospace; font-size: clamp(.7rem, 2.6vw, .9rem); text-align: center; transition: background .3s, opacity .3s; word-break: break-word; }
+  .pp .slot2.off { opacity: .25; }
+  .pp .slot2.err { background: #7f1d1d; animation: shake .5s; }
+  .wire { height: 0; border-top: 3px dashed #475569; position: relative; text-align: center; transition: border-color .3s; }
+  .wire span { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90px; font-size: .65rem; line-height: 1.2; color: var(--muted); }
+  .wire.copy { border-color: var(--blue); }
+  .wire.alias { border-top-style: solid; border-color: var(--yellow); box-shadow: 0 0 12px var(--yellow); }
+  .wire .dot { position: absolute; top: -8px; left: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--blue); opacity: 0; }
+  .wire.copy .dot { animation: run 1s ease-in-out; }
+  @keyframes run { 0% { left: 0; opacity: 1; } 100% { left: calc(100% - 13px); opacity: 1; } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25%,75% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+  .pheap { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; min-height: 10px; }
+  .pheap .obj { min-width: 120px; }
+  .modes { display: flex; flex-wrap: wrap; justify-content: center; }
+
+  /* ---------- Stack frames demo ---------- */
+  .fwrap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; }
+  .fwrap h4 { margin: 0 0 6px; font-size: .72rem; letter-spacing: .12em; color: var(--muted); text-align: center; }
+  .fcol { background: #0b1120; border-radius: 10px; padding: 8px; border: 1px dashed #334155; min-height: 200px; }
+  .fstk { display: flex; flex-direction: column-reverse; gap: 6px; }
+  .frm { border: 2px solid var(--blue); border-radius: 8px; padding: 6px; background: #13233f; }
+  .frm h5 { margin: 0 0 4px; font-size: .75rem; color: var(--blue); font-family: Consolas, monospace; }
+  .frm .slot { margin: 3px 0; }
+  .frm.out { animation: frOut .7s forwards; }
+  @keyframes frOut { to { opacity: 0; transform: translateX(30px) scale(.9); } }
+
+  /* ---------- Memory layout demo ---------- */
+  .lay { margin: 10px 0; transition: opacity .4s; }
+  .lay .lt { font-size: .8rem; color: var(--text); margin-bottom: 3px; }
+  .cells { display: flex; gap: 3px; }
+  .bc { flex: var(--w) 1 0; min-width: 34px; border-radius: 5px; padding: 4px 3px; font-family: Consolas, monospace; font-size: clamp(.58rem, 2.2vw, .76rem); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: scaleX(.3); transform-origin: left; transition: opacity .35s, transform .35s; }
+  .bc small { display: block; opacity: .8; }
+  .bc.on { opacity: 1; transform: none; }
+  .bc.v { background: #1e3a8a; } .bc.r { background: #854d0e; } .bc.h { background: #7f1d1d; } .bc.m { background: #4c1d95; }
+  .lay .tot { font-size: .76rem; color: var(--yellow); text-align: right; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Value Types vs Reference Types</h1>
+  <p>Foundation › C# and .NET Core › C# fundamentals › Topic 04 · "Copy milti hai ya address?"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="../03-Abstract-Class-vs-Interface/index.html">◀ 03 Abstract vs Interface</a>
+    <a href="index.html" class="active">📦 Value vs Reference</a>
+    <a href="../05-Boxing-Unboxing/index.html">05 Boxing/Unboxing ▶</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Value type aur Reference type kya hai?</h2>
+    <p class="step">C# mein har type do family mein se ek mein aata hai: <b>value type</b> ya <b>reference type</b>. Fark sirf ek sawal ka hai: <b>variable ke andar kya rakha hai?</b></p>
+    <p class="step"><b>Value type</b>: variable ke andar <b>asli data</b> hi rakha hota hai. Assign karoge to <b>poori value ki copy</b> banegi.</p>
+    <p class="step"><b>Reference type</b>: variable ke andar sirf ek <b>reference (address)</b> hota hai, asli object <b>heap</b> pe rehta hai. Assign karoge to sirf <b>address copy</b> hoga, object wahi rahega.</p>
+    <div class="demo step" data-onshow="showChips">
+      <span class="tag">ANIMATION</span>
+      <p class="center"><b>🔵 Value types</b> (System.ValueType se aate hain)</p>
+      <div class="chips" id="vChips">
+        <span class="chip v">int</span><span class="chip v">double</span><span class="chip v">bool</span><span class="chip v">char</span><span class="chip v">decimal</span><span class="chip v">struct</span><span class="chip v">enum</span><span class="chip v">DateTime</span><span class="chip v">Guid</span><span class="chip v">(int, string) tuple</span><span class="chip v">record struct</span>
+      </div>
+      <p class="center"><b>🟣 Reference types</b> (object se aate hain, heap pe)</p>
+      <div class="chips" id="rChips">
+        <span class="chip r">class</span><span class="chip r">string</span><span class="chip r">array (int[] bhi!)</span><span class="chip r">delegate / Func&lt;T&gt;</span><span class="chip r">object</span><span class="chip r">interface</span><span class="chip r">record</span><span class="chip r">List&lt;T&gt;</span>
+      </div>
+      <div class="center"><button onclick="showChips()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakhne ki trick</b><code>struct</code>, <code>enum</code> aur saare built-in number/bool/char = <b>value</b>. <code>class</code>, <code>string</code>, array, <code>interface</code>, <code>delegate</code>, <code>record</code> = <b>reference</b>. <code>DateTime</code> aur <code>Guid</code> andar se <code>struct</code> hain, isliye value type.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Photocopy vs Google Docs link</b>Value type = <b>photocopy</b>. Tumne dost ko notes ki photocopy di, usne us pe likh diya, tumhari copy waisi ki waisi. Reference type = <b>Google Docs link</b>. Tumne link share kiya, dost ne doc edit kiya, tumhe bhi wahi change dikhega, kyunki document ek hi hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Wallet vs Locker ki chaabi</b>Wallet mein <b>cash</b> hai (value type: asli cheez saath mein). Bank locker ki sirf <b>chaabi</b> tumhare paas hai (reference type: asli saman bank, yaani heap, mein). Chaabi ki duplicate banao, dono chaabi <b>usi ek locker</b> ko kholengi.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Stack = plate ka dher, Heap = godown</b><b>Stack</b> canteen ki plates ki tarah hai: upar rakho, upar se uthao, method khatam to plate hat gayi. Bahut fast. <b>Heap</b> ek bada godown hai: jahan jagah mile wahan saman rakho, safai <b>Garbage Collector (GC)</b> karta hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Stack vs Heap</h2>
+    <p class="step">Neeche code line-by-line chalega. Dekho kaunsa variable <b>stack</b> pe value ke saath aata hai, aur kaunsa sirf <b>arrow (reference)</b> leke aata hai jo <b>heap</b> ke object ko point karta hai.</p>
+    <div class="demo step" data-onshow="playStackHeap">
+      <span class="tag">ANIMATION · stack + heap</span>
+      <div id="m1"></div>
+      <div class="center"><button onclick="memPlay('m1')">▶ Play</button><button class="ghost" onclick="memStep('m1')">⏭ Ek step</button></div>
+    </div>
+    <ul>
+      <li class="step"><code>age</code>, <code>price</code> value types hain: <b>value seedha stack slot mein</b>.</li>
+      <li class="step"><code>p</code>, <code>marks</code>, <code>city</code> reference types hain: stack pe sirf <b>address</b>, asli data heap pe.</li>
+      <li class="step"><code>int[]</code> bhi reference type hai! Array ke elements int hain, lekin poora array heap pe ek object hai.</li>
+      <li class="step">Method khatam hote hi stack frame hat jaata hai. Heap object tab tak rehta hai jab tak koi reference use point kar raha ho, phir GC use saaf karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ 🎬 Animation: Copy behaviour (a = b)</h2>
+    <p class="step">Sabse zyada pucha jaane wala concept: <b>assign karke ek ko badlo, doosre pe asar padega ya nahi?</b></p>
+    <div class="demo step" data-onshow="playCopy">
+      <span class="tag">ANIMATION · copy vs share</span>
+      <div id="m2"></div>
+      <div class="center"><button onclick="memPlay('m2')">▶ Play</button><button class="ghost" onclick="memStep('m2')">⏭ Ek step</button></div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Nichod</b><b>Value type</b>: <code>b = a</code> ke baad dono <b>independent</b> hain. <b>Reference type</b>: <code>p2 = p1</code> ke baad dono <b>ek hi object</b> ko point karte hain, ek se badlo to doosre mein bhi dikhega.</div>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">PointS</span> { <span class="kw">public int</span> X; }   <span class="cm">// value type</span>
+<span class="kw">public class</span>  <span class="ty">PointC</span> { <span class="kw">public int</span> X; }   <span class="cm">// reference type</span>
+
+<span class="kw">var</span> s1 = <span class="kw">new</span> <span class="ty">PointS</span> { X = 1 };
+<span class="kw">var</span> s2 = s1;  s2.X = 99;
+<span class="ty">Console</span>.WriteLine(s1.X);   <span class="cm">// 1  → copy bani thi, s1 safe</span>
+
+<span class="kw">var</span> c1 = <span class="kw">new</span> <span class="ty">PointC</span> { X = 1 };
+<span class="kw">var</span> c2 = c1;  c2.X = 99;
+<span class="ty">Console</span>.WriteLine(c1.X);   <span class="cm">// 99 → dono ek hi object pe the</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ string: reference type, lekin immutable</h2>
+    <p class="step"><code>string</code> ek <b>class</b> hai, yaani reference type. Lekin ye value type jaisa <b>behave</b> karta hai, kyunki ye <b>immutable</b> hai: ek baar bana to kabhi badalta nahi.</p>
+    <p class="step"><code>s2 += " there"</code> purane object ko edit nahi karta. Ye heap pe <b>naya string object</b> banata hai aur <code>s2</code> ko us naye object pe point kar deta hai.</p>
+    <div class="demo step" data-onshow="playString">
+      <span class="tag">ANIMATION · string immutability</span>
+      <div id="m3"></div>
+      <div class="center"><button onclick="memPlay('m3')">▶ Play</button><button class="ghost" onclick="memStep('m3')">⏭ Ek step</button></div>
+    </div>
+    <ul>
+      <li class="step"><code>==</code> string pe <b>content</b> compare karta hai (operator overload hai), address nahi. Isliye <code>"abc" == "abc"</code> true.</li>
+      <li class="step">Loop mein baar-baar <code>+=</code> karoge to har baar naya object banega, GC pe load. Wahan <code>StringBuilder</code> use karo.</li>
+      <li class="step">String literals <b>intern</b> hote hain: same literal ka ek hi object memory mein reuse hota hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ null, Nullable&lt;T&gt; aur int?</h2>
+    <p class="step">Reference type ka default <code>null</code> hota hai: "ye variable kisi object ko point nahi kar raha". Null pe member call karoge to <code>NullReferenceException</code>.</p>
+    <p class="step">Value type ka default <b>null nahi</b>, balki zero jaisa hota hai: <code>int</code> → 0, <code>bool</code> → false, <code>DateTime</code> → 01-01-0001.</p>
+    <p class="step">Value type mein "value nahi hai" dikhana ho (jaise DB ka NULL column), to <code>Nullable&lt;T&gt;</code> yaani <code>int?</code> use karo. Ye khud bhi ek <b>struct</b> hai jisme <code>HasValue</code> + <code>Value</code> hota hai.</p>
+<pre class="step"><code><span class="kw">int</span>? discount = <span class="kw">null</span>;                 <span class="cm">// Nullable&lt;int&gt;, abhi value nahi</span>
+<span class="kw">if</span> (discount.HasValue) <span class="ty">Console</span>.WriteLine(discount.Value);
+<span class="kw">int</span> final = discount ?? 0;              <span class="cm">// null ho to 0 lo</span>
+<span class="kw">int</span> safe  = discount.GetValueOrDefault(); <span class="cm">// 0</span>
+<span class="kw">int</span> boom  = discount.Value;              <span class="cm">// 💥 InvalidOperationException (value nahi hai)</span>
+
+<span class="cm">// Nullable reference types (C# 8+, .NET 6+ templates mein ON by default)</span>
+<span class="kw">string</span>? middleName = <span class="kw">null</span>;            <span class="cm">// sirf compiler hint, runtime pe type wahi string hai</span>
+<span class="ty">Console</span>.WriteLine(middleName.Length);   <span class="cm">// ⚠️ warning CS8602: null ho sakta hai</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Fark samjho</b><code>int?</code> = asli naya type <code>Nullable&lt;int&gt;</code> (runtime pe bhi). <code>string?</code> = sirf <b>annotation</b>, compiler warning ke liye. Runtime pe <code>string</code> aur <code>string?</code> same hain.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ 🎬 Parameters pass karna: by value, ref, out, in</h2>
+    <p class="step">C# mein default <b>pass by value</b> hai: method ko variable ki <b>copy</b> milti hai. Reference type ke case mein <b>reference ki copy</b> milti hai (object ki nahi!).</p>
+    <p class="step"><code>ref</code>, <code>out</code>, <code>in</code> lagane se method ko variable ka <b>alias</b> milta hai: same memory location, koi copy nahi.</p>
+    <div class="demo step" data-onshow="playParams">
+      <span class="tag">ANIMATION · mode chuno</span>
+      <div class="modes">
+        <button onclick="playParams('val')">By value</button>
+        <button class="alt" onclick="playParams('ref')">ref</button>
+        <button class="alt" onclick="playParams('out')">out</button>
+        <button class="alt" onclick="playParams('in')">in</button>
+        <button class="ok" onclick="playParams('cls')">Class object (by value)</button>
+      </div>
+      <pre class="mcode"><code id="ppCode"></code></pre>
+      <div class="pp">
+        <div class="fr"><h4>CALLER · Main()</h4><div class="slot2" id="ppX"></div></div>
+        <div class="wire" id="ppWire"><span id="ppWireT"></span><i class="dot"></i></div>
+        <div class="fr"><h4 id="ppM">METHOD</h4><div class="slot2" id="ppN"></div></div>
+      </div>
+      <div class="pheap" id="ppHeap"></div>
+      <div class="log" id="ppLog"></div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Keyword</th><th>Method ko kya milta hai?</th><th>Caller ko pehle assign karna zaroori?</th><th>Method andar assign karega?</th><th>Kab use karein?</th></tr>
+        <tr><td>(kuch nahi)</td><td>Copy (value ki ya reference ki)</td><td>Haan</td><td>Optional, caller pe asar nahi</td><td>Default, 95% cases</td></tr>
+        <tr><td><code>ref</code></td><td>Alias, read + write</td><td>Haan</td><td>Optional, caller pe asar hoga</td><td>Swap, caller ka variable badalna</td></tr>
+        <tr><td><code>out</code></td><td>Alias, sirf output</td><td>Nahi</td><td><b>Compulsory</b> (return se pehle)</td><td><code>TryParse</code> pattern, multiple outputs</td></tr>
+        <tr><td><code>in</code></td><td>Alias, <b>read-only</b></td><td>Haan</td><td>Nahi kar sakta (compile error)</td><td>Bade <code>readonly struct</code> bina copy pass karne ke liye</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">static void</span> Swap(<span class="kw">ref int</span> a, <span class="kw">ref int</span> b) => (a, b) = (b, a);   <span class="cm">// caller ke variables hi badlenge</span>
+
+<span class="kw">if</span> (<span class="kw">int</span>.TryParse(<span class="st">"42"</span>, <span class="kw">out int</span> qty))                    <span class="cm">// out: method value bhar ke dega</span>
+    <span class="ty">Console</span>.WriteLine(qty);
+
+<span class="kw">static double</span> Distance(<span class="kw">in</span> <span class="ty">Vector3D</span> p1, <span class="kw">in</span> <span class="ty">Vector3D</span> p2)   <span class="cm">// in: bada struct, copy nahi, read-only</span>
+    => <span class="ty">Math</span>.Sqrt(<span class="ty">Math</span>.Pow(p1.X - p2.X, 2) + <span class="ty">Math</span>.Pow(p1.Y - p2.Y, 2) + <span class="ty">Math</span>.Pow(p1.Z - p2.Z, 2));
+
+<span class="kw">public readonly record struct</span> <span class="ty">Vector3D</span>(<span class="kw">double</span> X, <span class="kw">double</span> Y, <span class="kw">double</span> Z);</code></pre>
+    <div class="box tip step"><b class="lbl">💡 in ke saath readonly struct kyun?</b>Agar struct <code>readonly</code> nahi hai aur <code>in</code> se pass kiya, to member call karne pe compiler safety ke liye <b>defensive copy</b> bana sakta hai, aur <code>in</code> ka fayda khatam. Isliye <code>in</code> ko <code>readonly struct</code> ke saath use karo. (C# 12 mein <code>ref readonly</code> parameter bhi aaya hai, similar idea.)</div>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ == vs Equals: dono kinds ke liye</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th><code>==</code></th><th><code>Equals()</code></th></tr>
+        <tr><td><code>int</code>, <code>double</code>, <code>enum</code></td><td>Value compare</td><td>Value compare</td></tr>
+        <tr><td>Custom <code>struct</code></td><td>❌ Compile error (CS0019) jab tak operator khud na likho</td><td><code>ValueType.Equals</code>: field-by-field (reflection ho sakta hai, slow + boxing). <code>IEquatable&lt;T&gt;</code> implement karo</td></tr>
+        <tr><td><code>record struct</code></td><td>Value compare (generated)</td><td>Value compare (generated)</td></tr>
+        <tr><td>Normal <code>class</code></td><td><b>Reference</b> compare (same object?)</td><td>Reference compare, jab tak override na karo</td></tr>
+        <tr><td><code>record</code> (class)</td><td>Value compare (generated)</td><td>Value compare (generated)</td></tr>
+        <tr><td><code>string</code></td><td><b>Content</b> compare (overloaded)</td><td>Content compare</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">var</span> a = <span class="kw">new</span> <span class="ty">Person</span>(<span class="st">"Ravi"</span>);  <span class="kw">var</span> b = <span class="kw">new</span> <span class="ty">Person</span>(<span class="st">"Ravi"</span>);
+<span class="ty">Console</span>.WriteLine(a == b);            <span class="cm">// False → class: do alag objects</span>
+
+<span class="kw">var</span> r1 = <span class="kw">new</span> <span class="ty">PersonRec</span>(<span class="st">"Ravi"</span>); <span class="kw">var</span> r2 = <span class="kw">new</span> <span class="ty">PersonRec</span>(<span class="st">"Ravi"</span>);
+<span class="ty">Console</span>.WriteLine(r1 == r2);          <span class="cm">// True  → record: value equality</span>
+
+<span class="kw">object</span> o1 = <span class="st">"hi"</span>; <span class="kw">object</span> o2 = <span class="kw">new string</span>(<span class="st">"hi"</span>);
+<span class="ty">Console</span>.WriteLine(o1 == o2);          <span class="cm">// False → object ka == reference compare karta hai!</span>
+<span class="ty">Console</span>.WriteLine(o1.Equals(o2));     <span class="cm">// True  → virtual Equals string ka chala</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">ReferenceEquals</span>(a, a)); <span class="cm">// True → pakka address compare</span>
+
+<span class="kw">public class</span> <span class="ty">Person</span>(<span class="kw">string</span> name) { <span class="kw">public string</span> Name { <span class="kw">get</span>; } = name; }
+<span class="kw">public record</span> <span class="ty">PersonRec</span>(<span class="kw">string</span> Name);</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Trap</b><code>==</code> <b>compile-time type</b> dekh ke decide hota hai (static), <code>Equals</code> <b>runtime type</b> dekh ke (virtual). Isliye <code>object</code> variable mein rakhi string pe <code>==</code> reference compare karega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Nuance: value types HAMESHA stack pe nahi rehte</h2>
+    <p class="step">"Value type stack pe, reference type heap pe" sirf <b>aadha sach</b> hai. Sahi rule: <b>value type wahin rehta hai jahan uska container (variable) rehta hai.</b></p>
+    <ul>
+      <li class="step">🏠 <b>Method ka local variable</b> → usually stack pe (ya CPU register mein, JIT decide karta hai).</li>
+      <li class="step">🏢 <b>Class ka field</b> (<code>int Age</code> inside <code>class Person</code>) → object ke andar, yaani <b>heap</b> pe.</li>
+      <li class="step">📚 <b>Array ke elements</b> (<code>int[]</code>) → array object ke andar, <b>heap</b> pe.</li>
+      <li class="step">🪝 <b>Lambda/closure mein captured local</b>, ya <code>async</code>/iterator method ke locals → compiler ek hidden class banata hai, wo <b>heap</b> pe.</li>
+      <li class="step">📦 <b>Boxed</b> value (<code>object o = 5;</code>) → heap pe naya box (next topic!).</li>
+      <li class="step">🔒 Sirf <code>ref struct</code> (jaise <code>Span&lt;T&gt;</code>) ki guarantee hai ki ye <b>kabhi heap pe nahi jaayega</b>.</li>
+    </ul>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Order</span> { <span class="kw">public decimal</span> Total; }   <span class="cm">// Total value type hai, par Order ke saath HEAP pe</span>
+
+<span class="kw">int</span> counter = 0;                                 <span class="cm">// local... lekin</span>
+<span class="ty">Action</span> inc = () => counter++;                     <span class="cm">// lambda ne capture kiya → hidden closure class (heap)</span>
+inc(); <span class="ty">Console</span>.WriteLine(counter);                <span class="cm">// 1</span></code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Interview gold line</b>"Value vs reference ka asli fark <b>copy semantics</b> hai, memory location nahi. Stack/heap ek implementation detail hai."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Real project mein (ASP.NET Core Web API)</h2>
+    <p class="step"><b>Bug story:</b> ek <code>ProductService</code> (singleton) <code>IMemoryCache</code> se product list deta tha. Ek controller ne discount lagane ke liye list ke objects edit kar diye. Kyunki cache ne <b>same reference</b> diya tha, <b>har user</b> ko discounted price dikhne laga! 😱</p>
+<pre class="step"><code><span class="cm">// ❌ Bug: cache ka object hi mutate ho gaya (reference shared hai)</span>
+<span class="kw">var</span> products = <span class="kw">await</span> _cache.GetOrCreateAsync(<span class="st">"products"</span>, _ => _repo.GetAllAsync());
+<span class="kw">foreach</span> (<span class="kw">var</span> p <span class="kw">in</span> products!) p.Price *= 0.9m;     <span class="cm">// cache ke andar wale objects badal gaye</span>
+
+<span class="cm">// ✅ Fix: immutable record + 'with' se nayi copy banao</span>
+<span class="kw">public sealed record</span> <span class="ty">ProductDto</span>(<span class="kw">int</span> Id, <span class="kw">string</span> Name, <span class="kw">decimal</span> Price);
+
+<span class="kw">var</span> discounted = products.Select(p => p <span class="kw">with</span> { Price = p.Price * 0.9m }).ToList();
+<span class="cm">// original cache safe, response ke liye nayi copies</span></code></pre>
+    <p class="step"><b>Value type ka smart use:</b> strongly-typed IDs, taaki galti se <code>CustomerId</code> ki jagah <code>OrderId</code> pass na ho. Ye chhote, immutable aur allocation-free hain.</p>
+<pre class="step"><code><span class="kw">public readonly record struct</span> <span class="ty">OrderId</span>(<span class="ty">Guid</span> Value);
+<span class="kw">public readonly record struct</span> <span class="ty">Money</span>(<span class="kw">decimal</span> Amount, <span class="kw">string</span> Currency);
+
+<span class="kw">public</span> <span class="ty">Task</span>&lt;<span class="ty">Order</span>?&gt; GetAsync(<span class="ty">OrderId</span> id);   <span class="cm">// Guid galat jagah nahi jayega, type check karega</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>⚠️ Common galtiyan</h2>
+    <ul>
+      <li class="step">❌ Sochna ki method mein object pass kiya to <b>copy</b> gayi. Nahi! Reference ki copy gayi, <b>object same</b> hai. Method andar <code>order.Status = ...</code> karega to caller ka order badal jayega.</li>
+      <li class="step">❌ Ulta bhi: method mein <code>order = new Order()</code> karke sochna ki caller ka variable badal gaya. Nahi badlega (jab tak <code>ref</code> na ho).</li>
+      <li class="step">❌ <code>List&lt;PointS&gt;</code> mein <code>list[0].X = 5;</code> likhna. Compile error CS1612, kyunki indexer <b>copy</b> return karta hai. Pura element replace karo: <code>list[0] = list[0] with { X = 5 };</code></li>
+      <li class="step">❌ Bada mutable struct banana (16 bytes se zyada, kaafi fields). Har assign/pass pe poori copy banti hai, aur mutation copy pe ho jaata hai. Struct chhota aur <code>readonly</code> rakho.</li>
+      <li class="step">❌ Custom struct pe <code>Equals</code>/<code>IEquatable&lt;T&gt;</code> implement na karna, phir use <code>Dictionary</code> key banana. Default <code>ValueType.Equals</code> slow hai aur boxing karta hai. <code>record struct</code> use karo.</li>
+      <li class="step">❌ <code>int?</code> pe bina check <code>.Value</code> access karna → <code>InvalidOperationException</code>.</li>
+      <li class="step">❌ Loop mein <code>string +=</code>. Har baar naya object. <code>StringBuilder</code> lo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Stack frames aur method call ki lifetime</h2>
+    <p class="step">Har method call pe runtime stack pe ek naya <b>stack frame</b> PUSH karta hai. Is frame mein hota hai: method ke <b>parameters</b> (copies), <b>local variables</b>, aur <b>return address</b> (kaam khatam hone ke baad wapas kahan jaana hai).</p>
+    <p class="step">Stack <b>LIFO</b> hai: jo method sabse baad mein call hua, wahi sabse pehle khatam hoga aur uska frame POP hoga. Pop ke liye GC ki zaroorat nahi, bas <b>stack pointer</b> peeche khisak jaata hai. Isliye stack allocation lagbhag free hai.</p>
+    <div class="demo step" data-onshow="playFrames">
+      <span class="tag">ANIMATION · frames push/pop</span>
+      <pre class="mcode"><code id="frCode"></code></pre>
+      <div class="fwrap">
+        <div class="fcol"><h4>STACK (upar = latest frame)</h4><div class="fstk" id="frStk"></div></div>
+        <div class="fcol"><h4>HEAP</h4><div class="hp" id="frHeap"></div></div>
+      </div>
+      <div class="log" id="frLog"></div>
+      <div class="center"><button onclick="playFrames()">▶ Phir se chalao</button></div>
+    </div>
+    <ul>
+      <li class="step">Parameters <b>copy</b> hoke naye frame mein aate hain (by value). Callee apna <code>price</code> badle, caller ka variable safe rehta hai.</li>
+      <li class="step">Frame POP hote hi uske saare locals <b>khatam</b>. Lekin heap object (<code>order</code>) tab tak zinda rehta hai jab tak koi reference use point kare. Main ka frame gaya → koi reference nahi bacha → object <b>GC eligible</b>.</li>
+      <li class="step">Har thread ka <b>apna alag stack</b> hota hai (Windows pe default lagbhag 1 MB). Heap poore process mein shared hota hai. Isliye locals thread-safe hain, heap objects nahi.</li>
+      <li class="step">Bahut gehri recursion → frames bharte jaate hain → <code>StackOverflowException</code>. Ye <b>catch nahi</b> hoti, process seedha crash hota hai.</li>
+      <li class="step">Isi wajah se local variable ka <code>ref</code> return nahi kar sakte (<b>CS8168</b>): frame pop hote hi wo memory invalid ho jaayegi.</li>
+    </ul>
+<pre class="step"><code><span class="kw">static int</span> Depth(<span class="kw">int</span> n) => Depth(n + 1);   <span class="cm">// har call = naya frame, kabhi pop nahi</span>
+Depth(0);                                     <span class="cm">// 💥 StackOverflowException, try/catch bhi nahi bachayega</span>
+
+<span class="kw">static ref int</span> Bad() { <span class="kw">int</span> x = 5; <span class="kw">return ref</span> x; } <span class="cm">// ❌ CS8168: x ka frame return pe mar jaayega</span></code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Interview line</b>"Stack frame method ki lifetime se bandha hai, deterministic hai, aur free hai. Heap object ki lifetime <b>reachability</b> se decide hoti hai, aur use GC saaf karta hai."</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Kaun exactly kahan rehta hai?</h2>
+    <p class="step">Golden rule yaad rakho: <b>reference type ka object hamesha heap pe</b>. <b>Value type wahin rehta hai jahan uska container hai.</b> Ab har case ek table mein:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cheez</th><th>Kahan rehti hai</th><th>Note</th></tr>
+        <tr><td>Method ka local <code>int</code> / struct</td><td>Stack frame (ya CPU register)</td><td>JIT optimize karke register mein bhi rakh sakta hai</td></tr>
+        <tr><td>Method ka local reference (<code>var p = new Person()</code>)</td><td>Reference stack pe, object heap pe</td><td>Reference khud 8 bytes (64-bit)</td></tr>
+        <tr><td>Class ka field (<code>int Age</code>)</td><td>Heap, object ke andar inline</td><td>Container (object) heap pe hai</td></tr>
+        <tr><td>Struct field jo class ke andar hai</td><td>Heap, class object ke andar <b>inline embed</b></td><td>Struct ka alag object nahi banta</td></tr>
+        <tr><td>Struct ke andar reference field (<code>string City</code>)</td><td>Reference struct ke saath, string object heap pe</td><td>Struct copy = reference copy (shallow)</td></tr>
+        <tr><td>Array elements (<code>int[]</code>, <code>PointS[]</code>)</td><td>Heap, array object ke andar contiguous</td><td>Array khud reference type</td></tr>
+        <tr><td>Lambda mein captured local</td><td>Heap, compiler ki hidden closure class (<code>DisplayClass</code>)</td><td><code>static</code> lambda (C# 9) capture rok deta hai</td></tr>
+        <tr><td><code>async</code> method ke locals jo <code>await</code> ke paar jaate hain</td><td>State machine ke fields. Release build mein struct, jo pehle incomplete await pe <b>heap pe box</b> hota hai</td><td>Isliye <code>Span&lt;T&gt;</code> await ke paar nahi chal sakta</td></tr>
+        <tr><td>Iterator (<code>yield</code>) ke locals</td><td>Heap, compiler ki iterator class</td><td>Har <code>GetEnumerator</code> = ek object</td></tr>
+        <tr><td><code>static</code> field</td><td>Type ki static storage (heap side)</td><td>Stack pe kabhi nahi, app ke saath jeeta hai</td></tr>
+        <tr><td>Boxed value (<code>object o = 5</code>)</td><td>Heap pe naya box object</td><td>Topic 05 mein detail</td></tr>
+        <tr><td><code>ref struct</code> (<code>Span&lt;T&gt;</code>)</td><td><b>Sirf</b> stack (ya doosre ref struct ke andar)</td><td>Compiler guarantee karta hai</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public struct</span> <span class="ty">Address</span>  { <span class="kw">public int</span> Pin; <span class="kw">public string</span> City; }
+<span class="kw">public class</span>  <span class="ty">Customer</span> { <span class="kw">public int</span> Id; <span class="kw">public</span> <span class="ty">Address</span> Addr; }  <span class="cm">// Addr Customer object ke ANDAR heap pe</span>
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="ty">Customer</span>();
+c.Addr.Pin = 411001;          <span class="cm">// ✅ chalega: field ek variable hai, in-place change</span>
+
+<span class="kw">async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; SumAsync()
+{
+    <span class="kw">int</span> total = 0;             <span class="cm">// await ke paar jaayega → state machine ka field ban jaata hai</span>
+    <span class="kw">await</span> <span class="ty">Task</span>.Delay(10);
+    <span class="kw">return</span> total + 5;
+}</code></pre>
+    <p class="step"><b>Arrays hamesha reference type hain</b>, chahe <code>int[]</code> ho. Assign karo ya method mein bhejo, sirf reference copy hota hai:</p>
+<pre class="step"><code><span class="kw">int</span>[] a = { 1, 2, 3 };
+<span class="kw">int</span>[] b = a;                  <span class="cm">// sirf address copy</span>
+b[0] = 99;
+<span class="ty">Console</span>.WriteLine(a[0]);      <span class="cm">// 99 → dono same array</span>
+
+<span class="kw">int</span>[] copy = (<span class="kw">int</span>[])a.Clone(); <span class="cm">// asli nayi copy chahiye to Clone / ToArray / [.. a]</span>
+
+<span class="kw">object</span>[] objs = <span class="kw">new string</span>[2]; <span class="cm">// reference arrays covariant hain...</span>
+objs[0] = 5;                   <span class="cm">// 💥 runtime ArrayTypeMismatchException</span>
+<span class="cm">// object[] nums = new int[2]; // ❌ compile error: value-type arrays covariant NAHI</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Senior point</b>Array covariance sirf reference-type arrays mein hoti hai, kyunki <code>int</code> aur <code>object</code> ka memory layout alag hai (4 bytes vs 8-byte reference). Isliye <code>int[]</code> ko <code>object[]</code> nahi bana sakte.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Parameter passing table, in / ref readonly, ref locals &amp; ref returns, ref struct, Span&lt;T&gt;, stackalloc</h2>
+    <p class="step">Sabse important table. 4 combinations ratt lo, aadhe interview questions isi se aate hain:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Kya pass kiya</th><th>Method ko kya mila</th><th>Andar member/field badla</th><th>Andar naya value/object assign kiya</th></tr>
+        <tr><td>Value type, by value</td><td>Value ki copy</td><td>Sirf copy badli ❌</td><td>Sirf copy badli ❌</td></tr>
+        <tr><td>Value type, <code>ref</code></td><td>Caller ke variable ka alias</td><td>Caller ki value badli ✅</td><td>Caller ki value badli ✅</td></tr>
+        <tr><td>Reference type, by value</td><td>Reference ki copy (object same)</td><td>Caller ko dikhega ✅</td><td>Sirf local copy naye object pe ❌</td></tr>
+        <tr><td>Reference type, <code>ref</code></td><td>Caller ke reference variable ka alias</td><td>Caller ko dikhega ✅</td><td>Caller ka variable bhi naye object pe ✅</td></tr>
+      </table>
+    </div>
+    <h3 class="step">in vs ref readonly (C# 12)</h3>
+    <p class="step">Dono read-only reference dete hain (copy nahi). Fark caller side pe hai:</p>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>in</code></th><th><code>ref readonly</code> (C# 12)</th></tr>
+        <tr><td>Caller kaise call kare</td><td><code>M(x)</code> ya <code>M(in x)</code></td><td><code>M(ref x)</code> ya <code>M(in x)</code>; bina modifier → warning</td></tr>
+        <tr><td>Literal / temporary pass</td><td>Allowed (compiler temp variable banata hai)</td><td>Warning: variable expected</td></tr>
+        <tr><td>Kab use karein</td><td>Bade <code>readonly struct</code> ko bina copy pass karna</td><td>API jo sach mein ek <b>variable</b> ka reference chahti hai, read-only; purani <code>ref</code> API ko safely migrate karna</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public readonly struct</span> <span class="ty">Matrix4</span> { <span class="cm">/* 16 doubles = 128 bytes */</span> }
+
+<span class="kw">static double</span> Det(<span class="kw">in</span> <span class="ty">Matrix4</span> m) { <span class="cm">/* ... */</span> <span class="kw">return</span> 0; }           <span class="cm">// 128 bytes copy nahi, sirf 8-byte reference</span>
+<span class="kw">static double</span> Trace(<span class="kw">ref readonly</span> <span class="ty">Matrix4</span> m) { <span class="cm">/* ... */</span> <span class="kw">return</span> 0; }
+
+<span class="kw">var</span> mat = <span class="kw">new</span> <span class="ty">Matrix4</span>();
+Det(mat);              <span class="cm">// ✅ in: modifier optional</span>
+Trace(<span class="kw">ref</span> mat);        <span class="cm">// ✅ ref readonly: caller explicit batata hai ki variable ka reference ja raha hai</span></code></pre>
+    <h3 class="step">ref locals &amp; ref returns</h3>
+    <p class="step"><code>ref</code> sirf parameter nahi hai. Method <b>kisi storage location ka reference return</b> kar sakta hai, aur aap use <b>ref local</b> mein pakad ke seedha wahi memory badal sakte ho. Koi copy nahi.</p>
+<pre class="step"><code><span class="kw">static ref int</span> FindSeat(<span class="kw">int</span>[] seats, <span class="kw">int</span> id)
+{
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; seats.Length; i++)
+        <span class="kw">if</span> (seats[i] == id) <span class="kw">return ref</span> seats[i];   <span class="cm">// array element ka reference (heap pe hai, safe)</span>
+    <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Seat nahi mili"</span>);
+}
+
+<span class="kw">int</span>[] seats = { 101, 102, 103 };
+<span class="kw">ref int</span> s = <span class="kw">ref</span> FindSeat(seats, 102);   <span class="cm">// ref local</span>
+s = 0;                                     <span class="cm">// seats[1] hi 0 ho gaya!</span>
+s = <span class="kw">ref</span> seats[2];                         <span class="cm">// ref reassign (C# 7.3+): ab s seats[2] ka alias</span>
+<span class="kw">ref readonly int</span> first = <span class="kw">ref</span> seats[0];    <span class="cm">// padh sakte ho, likh nahi sakte</span>
+
+<span class="cm">// Real use: List ke andar structs ko in-place badlo (copy nahi)</span>
+<span class="kw">var</span> points = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">PointS</span>&gt; { <span class="kw">new</span>() };
+<span class="ty">Span</span>&lt;<span class="ty">PointS</span>&gt; span = <span class="ty">CollectionsMarshal</span>.AsSpan(points);
+span[0].X = 5;                             <span class="cm">// ✅ list[0].X = 5 wala CS1612 problem solve (list ka size mat badalna beech mein)</span></code></pre>
+    <h3 class="step">ref struct, Span&lt;T&gt; aur stackalloc</h3>
+    <p class="step"><code>ref struct</code> ek aisa struct hai jo <b>kabhi heap pe nahi ja sakta</b>. <code>Span&lt;T&gt;</code> aur <code>ReadOnlySpan&lt;T&gt;</code> isi ke examples hain: ye kisi contiguous memory (array, string, stackalloc, native memory) ki ek <b>window</b> hain: andar bas ek reference + length.</p>
+    <ul>
+      <li class="step">❌ Class ka field nahi ban sakta, box nahi ho sakta (<code>object</code>/interface mein convert nahi).</li>
+      <li class="step">❌ Lambda mein capture nahi ho sakta, aur <code>await</code>/<code>yield</code> boundary ke paar nahi ja sakta. (C# 13 se async/iterator methods mein ref struct local likh sakte ho, bas await ke paar use nahi.)</li>
+      <li class="step">❌ Generic type argument nahi ban sakta, jab tak generic pe <code>where T : allows ref struct</code> (C# 13) anti-constraint na ho. C# 13 se ref struct interfaces implement bhi kar sakta hai.</li>
+      <li class="step">✅ Fayda: bina allocation ke slicing, parsing, buffer kaam. Heap pe kuch nahi, GC pe zero load.</li>
+    </ul>
+<pre class="step"><code><span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; orderNo = <span class="st">"ORD-2024-0042"</span>;
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; year = orderNo.Slice(4, 4);   <span class="cm">// "2024", naya string NAHI bana</span>
+<span class="kw">int</span> y = <span class="kw">int</span>.Parse(year);                           <span class="cm">// span overload, zero allocation</span>
+
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; buf = <span class="kw">stackalloc byte</span>[128];          <span class="cm">// 128 bytes STACK pe, unsafe ki zaroorat nahi</span>
+
+<span class="cm">// Safe pattern: chhota ho to stack, bada ho to heap</span>
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; data = len &lt;= 256 ? <span class="kw">stackalloc byte</span>[len] : <span class="kw">new byte</span>[len];
+
+<span class="kw">public class</span> <span class="ty">Parser</span> { <span class="cm">// private Span&lt;byte&gt; _buf;  ❌ CS8345: class field nahi ban sakta</span>
+    <span class="kw">private</span> <span class="ty">Memory</span>&lt;<span class="kw">byte</span>&gt; _buf;                    <span class="cm">// ✅ heap-safe alternative: Memory&lt;T&gt; (async mein bhi chalega)</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ stackalloc ka rule</b>Sirf <b>chhote aur bounded</b> size (kuch sau bytes, max ~1 KB) ke liye. User input se size kabhi mat lo, warna StackOverflow. Bada buffer chahiye to <code>ArrayPool&lt;T&gt;.Shared.Rent()</code> use karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Equality ka poora khel (class vs record vs struct vs record struct)</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>class</code></th><th><code>record</code> (class)</th><th><code>struct</code></th><th><code>record struct</code></th></tr>
+        <tr><td>Kind</td><td>Reference</td><td>Reference</td><td>Value</td><td>Value</td></tr>
+        <tr><td><code>==</code> default</td><td>Reference equality</td><td>Value equality (generated)</td><td>❌ Compile error CS0019</td><td>Value equality (generated)</td></tr>
+        <tr><td><code>Equals()</code> default</td><td>Reference</td><td><code>EqualityContract</code> (runtime type) + saare fields</td><td><code>ValueType.Equals</code>: field-wise, reflection/boxing ho sakta hai, slow</td><td>Fast, <code>IEquatable&lt;T&gt;</code> generated</td></tr>
+        <tr><td><code>GetHashCode()</code></td><td>Object identity se</td><td>Fields se generated</td><td>Default kamzor aur slow</td><td>Fields se generated</td></tr>
+        <tr><td><code>ToString()</code></td><td>Type ka naam</td><td><code>PersonRec { Name = Ravi }</code></td><td>Type ka naam</td><td>Generated, fields ke saath</td></tr>
+        <tr><td>Positional properties</td><td>-</td><td><code>init</code>-only (immutable)</td><td>-</td><td><b>Mutable</b>! (<code>readonly record struct</code> immutable)</td></tr>
+        <tr><td><code>with</code> expression</td><td>❌</td><td>✅</td><td>✅ (C# 10)</td><td>✅</td></tr>
+        <tr><td>Inheritance</td><td>✅</td><td>✅ (sirf record se)</td><td>❌</td><td>❌</td></tr>
+      </table>
+    </div>
+    <p class="step">Normal class mein value equality chahiye to <b>teen cheezein saath</b> mein karo: <code>Equals</code>, <code>GetHashCode</code> aur <code>==</code>/<code>!=</code>. Ek bhi chhoda to bugs aayenge.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">Money</span> : <span class="ty">IEquatable</span>&lt;<span class="ty">Money</span>&gt;
+{
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; }
+    <span class="kw">public string</span> Currency { <span class="kw">get</span>; }
+    <span class="kw">public</span> Money(<span class="kw">decimal</span> amount, <span class="kw">string</span> currency) => (Amount, Currency) = (amount, currency);
+
+    <span class="kw">public bool</span> Equals(<span class="ty">Money</span>? other) =>
+        other <span class="kw">is not null</span> &amp;&amp; Amount == other.Amount &amp;&amp; Currency == other.Currency;
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? obj) => Equals(obj <span class="kw">as</span> <span class="ty">Money</span>);
+    <span class="kw">public override int</span> GetHashCode() => <span class="ty">HashCode</span>.Combine(Amount, Currency);  <span class="cm">// Equals ke saath ZAROORI</span>
+
+    <span class="kw">public static bool operator</span> ==(<span class="ty">Money</span>? l, <span class="ty">Money</span>? r) => l <span class="kw">is null</span> ? r <span class="kw">is null</span> : l.Equals(r);
+    <span class="kw">public static bool operator</span> !=(<span class="ty">Money</span>? l, <span class="ty">Money</span>? r) => !(l == r);
+}
+
+<span class="kw">var</span> m1 = <span class="kw">new</span> <span class="ty">Money</span>(10, <span class="st">"INR"</span>); <span class="kw">var</span> m2 = <span class="kw">new</span> <span class="ty">Money</span>(10, <span class="st">"INR"</span>);
+<span class="ty">Console</span>.WriteLine(m1 == m2);                     <span class="cm">// True  → overloaded ==</span>
+<span class="ty">Console</span>.WriteLine(<span class="kw">object</span>.ReferenceEquals(m1, m2)); <span class="cm">// False → alag objects</span>
+<span class="ty">Console</span>.WriteLine((<span class="kw">object</span>)m1 == (<span class="kw">object</span>)m2);     <span class="cm">// False → object ka == chala (static resolve)</span>
+
+<span class="cm">// Ye ek line upar ka sab kuch generate kar deti hai:</span>
+<span class="kw">public sealed record</span> <span class="ty">MoneyRec</span>(<span class="kw">decimal</span> Amount, <span class="kw">string</span> Currency);</code></pre>
+    <ul>
+      <li class="step"><code>Equals</code> override kiya aur <code>GetHashCode</code> nahi → warning CS0659, aur <code>Dictionary</code>/<code>HashSet</code> mein equal objects alag buckets mein jaayenge. Item "kho" jaayega.</li>
+      <li class="step"><code>ReferenceEquals</code> static hai, override nahi ho sakta, hamesha address compare. Value types pe hamesha <b>False</b> (dono alag boxes ban jaate hain).</li>
+      <li class="step">Null check ke liye <code>x is null</code> use karo. <code>x == null</code> overloaded operator call kar sakta hai jo galat likha ho.</li>
+      <li class="step">Mutable object ko <code>Dictionary</code> key mat banao: key add karne ke baad field badla to hash badal gaya, lookup fail.</li>
+      <li class="step">Record equality <b>shallow</b> hai: record ke andar <code>List&lt;T&gt;</code> field ho to list ka reference compare hoga, content nahi.</li>
+      <li class="step">Record ka <code>EqualityContract</code> runtime type check karta hai: <code>Person("Ravi")</code> aur <code>Student("Ravi") : Person</code> equal <b>nahi</b> honge.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: String interning aur string vs StringBuilder</h2>
+    <p class="step">CLR ek <b>intern pool</b> rakhta hai: ek hash table jisme har unique string literal ka sirf <b>ek object</b> hota hai. Code mein <code>"hello"</code> 100 jagah likho, memory mein ek hi object.</p>
+    <p class="step">Compile-time constant jodne (<code>"hel" + "lo"</code>) ko compiler khud fold karke literal bana deta hai, to wo bhi interned. Lekin <b>runtime pe bani string</b> (concat, <code>ReadLine</code>, JSON se) apne aap intern <b>nahi</b> hoti.</p>
+    <div class="demo step" data-onshow="playIntern">
+      <span class="tag">ANIMATION · intern pool</span>
+      <div id="m4"></div>
+      <div class="center"><button onclick="memPlay('m4')">▶ Play</button><button class="ghost" onclick="memStep('m4')">⏭ Ek step</button></div>
+    </div>
+<pre class="step"><code><span class="kw">string</span> a = <span class="st">"hello"</span>;
+<span class="kw">string</span> c = <span class="kw">string</span>.Concat(<span class="st">"hel"</span>, <span class="st">"lo"</span>);       <span class="cm">// runtime pe naya object</span>
+<span class="ty">Console</span>.WriteLine(<span class="kw">string</span>.IsInterned(c) != <span class="kw">null</span>); <span class="cm">// True: "hello" pool mein hai (a ki wajah se), pool wala object milega</span>
+<span class="kw">string</span> d = <span class="kw">string</span>.Intern(c);                  <span class="cm">// pool wala object return → ReferenceEquals(a, d) == True</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Intern soch samajh ke</b>Interned strings practically <b>process khatam hone tak</b> zinda rehti hain (GC inhe free nahi karta). User input ya unlimited data ko intern kiya to memory leak jaisa ho jaayega. Aur kabhi bhi strings ko reference se compare mat karo: <code>==</code> ya <code>string.Equals(a, b, StringComparison.OrdinalIgnoreCase)</code> use karo.</div>
+    <p class="step"><b>string vs StringBuilder:</b> string immutable hai, to loop mein <code>+=</code> har baar <b>poori purani string copy</b> karke naya object banata hai: n iterations = lagbhag O(n²) copying + n garbage objects. <code>StringBuilder</code> andar ek <b>growable buffer (chunks)</b> rakhta hai, append amortized O(1).</p>
+<pre class="step"><code><span class="cm">// ❌ 10,000 baar naya string object, har baar pura copy</span>
+<span class="kw">string</span> csv = <span class="st">""</span>;
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders) csv += o.Id + <span class="st">","</span>;
+
+<span class="cm">// ✅ ek buffer, end mein ek ToString()</span>
+<span class="kw">var</span> sb = <span class="kw">new</span> <span class="ty">StringBuilder</span>(capacity: orders.Count * 8);   <span class="cm">// capacity hint = kam resize</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders) sb.Append(o.Id).Append(<span class="st">','</span>);
+<span class="kw">string</span> result = sb.ToString();
+
+<span class="cm">// ✅ Aur bhi simple: string.Join(",", orders.Select(o =&gt; o.Id));</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Scenario</th><th>Best choice</th><th>Kyun</th></tr>
+        <tr><td>2-4 pieces ek hi expression mein</td><td><code>+</code> ya <code>$"..."</code></td><td>Compiler ek hi <code>string.Concat</code> / <code>DefaultInterpolatedStringHandler</code> bana deta hai, StringBuilder overkill</td></tr>
+        <tr><td>Loop mein unknown number of pieces</td><td><code>StringBuilder</code></td><td>Ek buffer, O(n²) copying nahi</td></tr>
+        <tr><td>Collection ko separator se jodna</td><td><code>string.Join</code></td><td>Simple aur optimized</td></tr>
+        <tr><td>Hot path, final length pata hai</td><td><code>string.Create</code> / <code>Span&lt;char&gt;</code></td><td>Exactly ek allocation</td></tr>
+        <tr><td>Bahut saare repeated chhote strings (limited set)</td><td>Custom cache ya <code>string.Intern</code></td><td>Duplicate objects kam; sirf trusted, bounded data</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Default values, Nullable&lt;T&gt; vs nullable reference types, ValueTuple vs Tuple</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th><code>default</code> value</th></tr>
+        <tr><td><code>int</code>, <code>long</code>, <code>double</code>, <code>decimal</code></td><td><code>0</code> / <code>0.0</code> / <code>0m</code></td></tr>
+        <tr><td><code>bool</code></td><td><code>false</code></td></tr>
+        <tr><td><code>char</code></td><td><code>'\0'</code> (U+0000)</td></tr>
+        <tr><td><code>enum</code></td><td><code>0</code>, chahe 0 wala member define hi na ho!</td></tr>
+        <tr><td><code>DateTime</code> / <code>Guid</code></td><td><code>0001-01-01 00:00:00</code> / <code>00000000-0000-...</code> (<code>Guid.Empty</code>)</td></tr>
+        <tr><td>Custom <code>struct</code></td><td>Saare fields apne default pe (all bits zero)</td></tr>
+        <tr><td><code>int?</code> (<code>Nullable&lt;T&gt;</code>)</td><td><code>null</code> (<code>HasValue = false</code>)</td></tr>
+        <tr><td><code>class</code>, <code>string</code>, array, interface, delegate</td><td><code>null</code></td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">int</span> x = <span class="kw">default</span>;                 <span class="cm">// default literal (C# 7.1+), x = 0</span>
+
+<span class="kw">public struct</span> <span class="ty">Temp</span>
+{
+    <span class="kw">public double</span> C;
+    <span class="kw">public</span> Temp() { C = 25; }       <span class="cm">// parameterless ctor C# 10 se allowed</span>
+}
+<span class="kw">var</span> t1 = <span class="kw">new</span> <span class="ty">Temp</span>();              <span class="cm">// C = 25 → ctor chala</span>
+<span class="kw">var</span> t2 = <span class="kw">default</span>(<span class="ty">Temp</span>);          <span class="cm">// C = 0  → ctor NAHI chala (sirf zero memory)</span>
+<span class="kw">var</span> arr = <span class="kw">new</span> <span class="ty">Temp</span>[3];           <span class="cm">// har element C = 0 → ctor NAHI chala</span>
+
+<span class="kw">int</span> y;  <span class="cm">// Console.WriteLine(y); ❌ CS0165: local ko use se pehle assign karna padta hai (fields auto-default hote hain)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>int?</code> = <code>Nullable&lt;T&gt;</code></th><th><code>string?</code> = Nullable reference types (NRT)</th></tr>
+        <tr><td>Kab aaya</td><td>C# 2</td><td>C# 8 (.NET 6+ templates mein default ON)</td></tr>
+        <tr><td>Runtime pe kya hai</td><td>Asli alag struct type: <code>HasValue</code> + <code>Value</code></td><td>Wahi <code>string</code> type, sirf metadata attributes</td></tr>
+        <tr><td>Check kaun karta hai</td><td>Runtime (<code>.Value</code> pe <code>InvalidOperationException</code>)</td><td>Sirf compiler (warnings), runtime check zero</td></tr>
+        <tr><td>Enable kaise</td><td>Hamesha available</td><td><code>&lt;Nullable&gt;enable&lt;/Nullable&gt;</code> ya <code>#nullable enable</code></td></tr>
+        <tr><td>Kiske liye</td><td>Value types</td><td>Reference types</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">#nullable enable</span>
+<span class="kw">public class</span> <span class="ty">Customer</span>
+{
+    <span class="kw">public string</span> Name { <span class="kw">get</span>; <span class="kw">set</span>; } = <span class="st">""</span>;          <span class="cm">// non-nullable: initialize karo warna CS8618</span>
+    <span class="kw">public required string</span> Email { <span class="kw">get</span>; <span class="kw">init</span>; }     <span class="cm">// C# 11: object banate waqt dena hi padega</span>
+    <span class="kw">public string</span>? Phone { <span class="kw">get</span>; <span class="kw">set</span>; }              <span class="cm">// null allowed, explicitly bataya</span>
+}
+
+<span class="kw">int</span> n1 = cust.Phone.Length;          <span class="cm">// ⚠️ CS8602: possible null dereference</span>
+<span class="kw">int</span> n2 = cust.Phone?.Length ?? 0;    <span class="cm">// ✅ null-safe</span>
+<span class="kw">string</span> p = cust.Phone!;              <span class="cm">// ! = null-forgiving: "compiler, chup raho, mujhe pata hai". Runtime pe kuch nahi karta</span>
+
+<span class="kw">static bool</span> TryFind(<span class="kw">int</span> id, [<span class="ty">NotNullWhen</span>(<span class="kw">true</span>)] <span class="kw">out</span> <span class="ty">Customer</span>? c) { c = <span class="kw">null</span>; <span class="kw">return false</span>; }
+<span class="cm">// true return hua to compiler maan lega c null nahi hai</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ NRT ek safety net hai, deewar nahi</b><code>!</code> ka overuse matlab warnings daba ke bug chhupana. NRT runtime pe kuch check nahi karta, isliye public API pe abhi bhi <code>ArgumentNullException.ThrowIfNull(arg)</code> lagao.</div>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>Tuple&lt;int, string&gt;</code></th><th><code>(int, string)</code> = <code>ValueTuple</code></th></tr>
+        <tr><td>Kind</td><td>class (heap allocation)</td><td>struct (allocation nahi)</td></tr>
+        <tr><td>Mutability</td><td>Immutable (<code>Item1</code> read-only property)</td><td>Mutable public <b>fields</b></td></tr>
+        <tr><td>Naming</td><td>Sirf <code>Item1</code>, <code>Item2</code></td><td><code>(int Id, string Name)</code>: names sirf compile-time, runtime pe <code>Item1</code></td></tr>
+        <tr><td>Equality</td><td><code>Equals</code> value-based, <code>==</code> reference</td><td><code>==</code>/<code>!=</code> value-based (C# 7.3)</td></tr>
+        <tr><td>Syntax</td><td><code>Tuple.Create(1, "a")</code></td><td><code>(1, "a")</code>, deconstruction <code>var (id, name) = ...</code></td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">static</span> (<span class="kw">int</span> Id, <span class="kw">string</span> Name) GetUser() => (1, <span class="st">"Ravi"</span>);
+<span class="kw">var</span> (id, name) = GetUser();                     <span class="cm">// deconstruction</span>
+<span class="kw">var</span> u = GetUser(); u.Name = <span class="st">"Amit"</span>;             <span class="cm">// ✅ mutable field (copy pe change)</span>
+<span class="ty">Console</span>.WriteLine((1, <span class="st">"a"</span>) == (1, <span class="st">"a"</span>));       <span class="cm">// True</span>
+<span class="cm">// Public API / JSON response ke liye record lo: tuple ke naam runtime pe nahi bachte,</span>
+<span class="cm">// aur System.Text.Json fields default mein serialize nahi karta → {} aa jaayega</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: Memory size, object header, GC, immutability aur performance</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th>Size (bytes)</th><th>Type</th><th>Size (bytes)</th></tr>
+        <tr><td><code>bool</code>, <code>byte</code></td><td>1</td><td><code>long</code>, <code>double</code>, <code>DateTime</code></td><td>8</td></tr>
+        <tr><td><code>char</code> (UTF-16), <code>short</code></td><td>2</td><td><code>decimal</code>, <code>Guid</code></td><td>16</td></tr>
+        <tr><td><code>int</code>, <code>float</code></td><td>4</td><td>Reference (64-bit process)</td><td>8</td></tr>
+      </table>
+    </div>
+    <p class="step">Heap pe har object ke saath <b>hidden overhead</b> aata hai (64-bit): <b>8 bytes object header</b> (lock/sync block, hash code info) + <b>8 bytes MethodTable pointer</b> (object ka type kya hai, virtual methods kahan hain). Isliye minimum object size <b>24 bytes</b> hai, chahe class khaali ho. Struct pe ye overhead nahi (jab tak box na ho).</p>
+    <div class="demo step" data-onshow="playLayout">
+      <span class="tag">ANIMATION · memory layout</span>
+      <div id="layBox"></div>
+      <div class="log" id="layLog"></div>
+      <div class="center"><button onclick="playLayout()">▶ Phir se chalao</button></div>
+    </div>
+<pre class="step"><code><span class="ty">Console</span>.WriteLine(<span class="kw">sizeof</span>(<span class="kw">int</span>));               <span class="cm">// 4 → built-in types pe safe code mein chalta hai</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">Unsafe</span>.SizeOf&lt;<span class="ty">PointS</span>&gt;());   <span class="cm">// 8 → custom struct ka managed size (sizeof ke liye unsafe chahiye)</span>
+<span class="cm">// Marshal.SizeOf = unmanaged/interop size, managed size se alag ho sakta hai</span>
+
+<span class="kw">long</span> before = <span class="ty">GC</span>.GetAllocatedBytesForCurrentThread();
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">PointC</span>&gt;();
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) list.Add(<span class="kw">new</span> <span class="ty">PointC</span>());
+<span class="ty">Console</span>.WriteLine(<span class="ty">GC</span>.GetAllocatedBytesForCurrentThread() - before); <span class="cm">// kitna allocate hua, khud naapo</span></code></pre>
+    <h3 class="step">GC ka relation</h3>
+    <ul>
+      <li class="step"><b>Stack</b>: method return → frame pop. GC ka koi kaam nahi.</li>
+      <li class="step"><b>Heap</b>: GC <b>roots</b> (stack locals, static fields, CPU registers, GC handles) se reachable objects ko <b>mark</b> karta hai, baaki garbage. Phir memory free karke <b>compact</b> karta hai (objects khiska ke gaps band).</li>
+      <li class="step"><b>Generations</b>: Gen0 (naye objects, sabse jaldi aur sasta collect), Gen1 (buffer), Gen2 (long-lived, jaise cache, singletons). Zyaadatar objects Gen0 mein hi mar jaate hain.</li>
+      <li class="step"><b>LOH (Large Object Heap)</b>: <b>85,000 bytes ya usse bade</b> objects (bade arrays/strings) yahan jaate hain. Gen2 ke saath collect hote hain aur by default compact nahi hote → fragmentation. Fix: <code>ArrayPool&lt;T&gt;.Shared</code> se buffers reuse karo.</li>
+      <li class="step">Value types ko GC alag se track nahi karta: local → frame ke saath, field → apne container object ke saath. Struct ke andar reference field ho to GC us reference ko follow karta hai.</li>
+      <li class="step">File/DB connection jaise unmanaged resources GC ke bharose mat chhodo: <code>IDisposable</code> + <code>using</code>.</li>
+    </ul>
+    <h3 class="step">Immutability aur thread-safety</h3>
+    <ul>
+      <li class="step">Immutable object ko <b>multiple threads bina lock</b> ke padh sakte hain: koi likh hi nahi sakta, to data race ho hi nahi sakti. Examples: <code>string</code>, <code>DateTime</code>, records, <code>FrozenDictionary</code> (.NET 8), <code>ImmutableArray&lt;T&gt;</code>.</li>
+      <li class="step"><code>readonly struct</code>: compiler guarantee ki koi field nahi badlega, aur <code>in</code>/readonly field pe defensive copies nahi banengi.</li>
+      <li class="step">Mutable struct ka khatra: copy pe change ho jaata hai aur original waisa hi rehta hai (silent bug). Isliye struct = <b>immutable</b> rakho.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Performance guideline</th><th>Kyun</th></tr>
+        <tr><td>Chhota (≤ ~16 bytes), immutable, short-lived data → <code>readonly record struct</code></td><td>Zero heap allocation, GC pressure kam</td></tr>
+        <tr><td>Bada struct mat banao; bana hai to <code>in</code> / <code>ref readonly</code> se pass karo</td><td>Har assign/pass/return pe poori copy</td></tr>
+        <tr><td>Hot path pe struct ko <code>object</code>/interface mein mat daalo</td><td>Boxing = heap allocation (Topic 05)</td></tr>
+        <tr><td><code>List&lt;int&gt;</code> lo, <code>ArrayList</code> nahi</td><td>Generics boxing avoid karte hain</td></tr>
+        <tr><td>Bade buffers reuse karo: <code>ArrayPool&lt;T&gt;</code>, <code>Span&lt;T&gt;</code>, <code>stackalloc</code> (chhota)</td><td>LOH aur Gen2 collections avoid</td></tr>
+        <tr><td>Pehle naapo: BenchmarkDotNet <code>[MemoryDiagnoser]</code></td><td>Andaaze se optimize karna = time waste</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "Jawab dekho" kholo. Interviewer exactly aise hi snippets deta hai.</p>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 1: reference type, by value: modify vs reassign</span>
+<span class="kw">class</span> <span class="ty">Box</span> { <span class="kw">public int</span> V; }
+
+<span class="kw">static void</span> Change(<span class="ty">Box</span> b)
+{
+    b.V = 10;
+    b = <span class="kw">new</span> <span class="ty">Box</span> { V = 20 };
+    b.V = 30;
+}
+
+<span class="kw">var</span> box = <span class="kw">new</span> <span class="ty">Box</span> { V = 1 };
+Change(box);
+<span class="ty">Console</span>.WriteLine(box.V);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: 10</b><br>Method ko reference ki <b>copy</b> mili. <code>b.V = 10</code> shared object pe hua, caller ko dikha. Phir <code>b = new Box</code> ne sirf local copy ko naye object pe point kiya; <code>V = 20</code> aur <code>30</code> us naye object pe hue jo method khatam hote hi garbage ban gaya.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 2: wahi code, lekin ref ke saath</span>
+<span class="kw">static void</span> Change(<span class="kw">ref</span> <span class="ty">Box</span> b)
+{
+    b.V = 10;
+    b = <span class="kw">new</span> <span class="ty">Box</span> { V = 20 };
+    b.V = 30;
+}
+
+<span class="kw">var</span> box = <span class="kw">new</span> <span class="ty">Box</span> { V = 1 };
+<span class="kw">var</span> old = box;
+Change(<span class="kw">ref</span> box);
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{box.V} {old.V}"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: 30 10</b><br><code>ref</code> se <code>b</code> caller ke variable <code>box</code> ka alias hai. Pehle purane object pe <code>V = 10</code> (jo <code>old</code> abhi bhi point karta hai). Phir <code>b = new Box</code> ne <b>caller ka box</b> hi naye object pe shift kar diya, aur us pe <code>V = 30</code>.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 3: struct List mein, foreach se modify</span>
+<span class="kw">struct</span> <span class="ty">P</span> { <span class="kw">public int</span> X; <span class="kw">public void</span> Inc() => X++; }
+
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">P</span>&gt; { <span class="kw">new</span> <span class="ty">P</span>(), <span class="kw">new</span> <span class="ty">P</span>() };
+<span class="kw">foreach</span> (<span class="kw">var</span> p <span class="kw">in</span> list) p.X = 5;     <span class="cm">// Line A</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> p <span class="kw">in</span> list) p.Inc();     <span class="cm">// Line B</span>
+<span class="ty">Console</span>.WriteLine(list[0].X);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Line A: compile error CS1654</b> ("Cannot modify members of 'p' because it is a 'foreach iteration variable'").<br>Line A hata do to <b>Output: 0</b>. Line B compile ho jaati hai, lekin <code>p</code> list element ki <b>copy</b> hai (aur readonly iteration variable hai), to <code>Inc()</code> copy pe chala. List ke elements waise hi rahe.<br>Fix: <code>for</code> loop mein <code>var t = list[i]; t.X = 5; list[i] = t;</code> ya <code>CollectionsMarshal.AsSpan(list)</code>. Best fix: struct ko immutable banao.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 4: string method mein "badla"</span>
+<span class="kw">static void</span> AddSuffix(<span class="kw">string</span> s)        { s += <span class="st">"_v2"</span>; }
+<span class="kw">static void</span> AddSuffixRef(<span class="kw">ref string</span> s) { s += <span class="st">"_v2"</span>; }
+
+<span class="kw">string</span> name = <span class="st">"report"</span>;
+AddSuffix(name);
+<span class="ty">Console</span>.WriteLine(name);
+AddSuffixRef(<span class="kw">ref</span> name);
+<span class="ty">Console</span>.WriteLine(name);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output:<br>report<br>report_v2</b><br>string immutable hai: <code>+=</code> naya object banata hai aur sirf <b>local</b> <code>s</code> ko us pe point karta hai. Bina <code>ref</code> ke caller ka <code>name</code> purane "report" pe hi rehta hai. <code>ref</code> ke saath <code>s</code> hi <code>name</code> hai, to caller ka variable naye object pe shift ho gaya. (Better design: <code>return</code> karo naya string.)</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 5: array of structs vs List of structs</span>
+<span class="kw">struct</span> <span class="ty">P</span> { <span class="kw">public int</span> X; }
+
+<span class="ty">P</span>[] arr = <span class="kw">new</span> <span class="ty">P</span>[2];
+arr[0].X = 7;
+<span class="kw">var</span> e = arr[1];
+e.X = 9;
+<span class="ty">Console</span>.WriteLine(<span class="st">$"{arr[0].X} {arr[1].X}"</span>);
+
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">P</span>&gt; { <span class="kw">new</span> <span class="ty">P</span>() };
+list[0].X = 7;   <span class="cm">// ?</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: 7 0</b>, aur <b>last line pe compile error CS1612</b>.<br>Array element ek asli <b>storage location (variable)</b> hai, to <code>arr[0].X = 7</code> seedha heap pe array ke andar badalta hai. <code>var e = arr[1]</code> copy hai, isliye <code>arr[1].X</code> 0 hi raha.<br><code>List&lt;T&gt;</code> ka indexer ek <b>method</b> (property getter) hai jo copy return karta hai; temporary copy ko badalna bekaar hai, isliye compiler rok deta hai.</div></details>
+    </div>
+
+    <div class="step">
+<pre><code><span class="cm">// Puzzle 6: == on boxed ints aur strings</span>
+<span class="kw">object</span> a = 5, b = 5;
+<span class="ty">Console</span>.WriteLine(a == b);
+<span class="ty">Console</span>.WriteLine(a.Equals(b));
+
+<span class="kw">string</span> s1 = <span class="st">"hello"</span>;
+<span class="kw">string</span> s2 = <span class="st">"hel"</span> + <span class="st">"lo"</span>;
+<span class="kw">string</span> part = <span class="st">"hel"</span>;
+<span class="kw">string</span> s3 = part + <span class="st">"lo"</span>;
+<span class="ty">Console</span>.WriteLine(s1 == s3);
+<span class="ty">Console</span>.WriteLine((<span class="kw">object</span>)s1 == (<span class="kw">object</span>)s2);
+<span class="ty">Console</span>.WriteLine((<span class="kw">object</span>)s1 == (<span class="kw">object</span>)s3);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: False, True, True, True, False</b><br>1) <code>a</code> aur <code>b</code> do <b>alag boxes</b> hain; <code>object</code> ka <code>==</code> reference compare karta hai → False.<br>2) <code>Equals</code> virtual hai, <code>Int32.Equals</code> chala → value compare → True.<br>3) <code>string == string</code> overloaded, content compare → True.<br>4) <code>"hel" + "lo"</code> compile-time pe fold hokar literal <code>"hello"</code> bana, intern pool ka same object → True.<br>5) <code>s3</code> runtime pe bana naya object, intern nahi hua → False.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <p class="step">Main answer ke baad interviewer turant ye follow-ups maarta hai. Chhote, crisp jawab ready rakho:</p>
+    <ul>
+      <li class="step"><b>"Struct ka parameterless constructor ho sakta hai?"</b> Haan, C# 10 se. Lekin <code>default(S)</code> aur <code>new S[n]</code> use <b>bypass</b> karte hain, fields zero hi rehte hain.</li>
+      <li class="step"><b>"Struct inherit kar sakta hai?"</b> Nahi. Struct implicitly <code>sealed</code> hai aur <code>System.ValueType</code> se aata hai. Interfaces implement kar sakta hai (lekin interface ke through use = boxing).</li>
+      <li class="step"><b>"Struct null ho sakta hai?"</b> Nahi. Null chahiye to <code>Nullable&lt;S&gt;</code> yaani <code>S?</code>.</li>
+      <li class="step"><b>"int bhi object hai?"</b> Haan. <code>int</code> = <code>System.Int32</code> struct, jo <code>ValueType</code> → <code>Object</code> se derive hai. <code>5.ToString()</code> chalta hai; <code>object o = 5</code> = boxing.</li>
+      <li class="step"><b>"readonly struct aur struct ka readonly field, kya fark?"</b> <code>readonly struct</code> mein saare fields compile-time pe readonly enforced. Normal struct ka <code>readonly</code> field ho to us pe method call se compiler <b>defensive copy</b> banata hai.</li>
+      <li class="step"><b>"async method mein ref/in/out parameter le sakte ho?"</b> Nahi (CS1988). State machine heap pe box ho sakti hai, aur stack ka reference wahan zinda nahi reh sakta.</li>
+      <li class="step"><b>"Span&lt;T&gt; ko class field mein rakh sakte ho?"</b> Nahi, wo <code>ref struct</code> hai (CS8345). Field ya async ke liye <code>Memory&lt;T&gt;</code> lo.</li>
+      <li class="step"><b>"record ka == exactly kya compare karta hai?"</b> <code>EqualityContract</code> (runtime type) + har field ka <code>EqualityComparer&lt;T&gt;.Default</code>. Shallow hai: andar ki <code>List</code> reference se compare hogi.</li>
+      <li class="step"><b>"Interned strings GC hote hain?"</b> Practically nahi, process ke saath jeete hain. Isliye unbounded user input ko <code>string.Intern</code> mat karo.</li>
+      <li class="step"><b>"Value types ke liye GC kya karta hai?"</b> Seedha kuch nahi. Local → frame pop; field → container object ke saath collect; boxed → box ek normal heap object hai jise GC collect karta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Value type aur reference type mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Photocopy vs Google Docs link. Variable mein data hai ya address? Assign pe copy ya share?</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Value type ke variable mein seedha data hota hai, jaise <code>int</code>, <code>bool</code>, <code>struct</code>, <code>enum</code>. Assign ya pass karne pe poori value copy hoti hai, to dono variables independent rehte hain. Reference type ke variable mein sirf heap pe pade object ka reference hota hai, jaise <code>class</code>, <code>string</code>, arrays, delegates. Assign karne pe reference copy hota hai, to dono same object ko point karte hain aur ek se kiya change doosre mein dikhta hai. Value types ka default value zero jaisa hota hai aur reference types ka <code>null</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Shuruaat <b>copy semantics</b> se karo, stack/heap baad mein. Ek chhota example (<code>b = a; b = 20;</code>) bol do, interviewer turant samajh jaata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. "Value types stack pe aur reference types heap pe rehte hain." Ye sahi hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye trap question hai. Value type wahin rehta hai jahan uska container hai. Class ke andar ka <code>int</code> heap pe hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye simplification hai, poora sach nahi. Reference type ke objects hamesha heap pe hote hain. Lekin value type wahin store hota hai jahan uska variable declare hua hai. Method ke local usually stack pe ya register mein hote hain, lekin class ke fields, array ke elements, lambda mein captured variables aur async method ke locals heap pe jaate hain, aur boxing se bhi value heap pe chali jaati hai. Sirf <code>ref struct</code> jaise <code>Span&lt;T&gt;</code> ki stack-only guarantee hai. Asli fark copy semantics ka hai; memory location runtime ka implementation detail hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Aadha sach hai" se shuru karo aur 2-3 counter examples do. Isse depth dikhti hai. Eric Lippert ki "stack is an implementation detail" line mention kar sakte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q3. string reference type hai, phir value type jaisa behave kyun karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Immutable hai, to koi bhi "change" naya object banata hai. Aur <code>==</code> overloaded hai jo content compare karta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>string</code> ek sealed class hai, to reference type hai. Lekin ye immutable hai, yaani ek baar bana string object kabhi modify nahi hota. <code>+=</code>, <code>Replace</code>, <code>ToUpper</code> sab naya string object return karte hain. Isliye do variables same string ko point karein, phir bhi ek ko 'badalne' se doosra affect nahi hota. Saath hi <code>==</code> operator overloaded hai jo content compare karta hai. Immutability ki wajah se string thread-safe hai, dictionary key ke liye safe hai, aur literals intern karke reuse ho sakte hain. Downside: loop mein concatenation se bahut objects bante hain, wahan <code>StringBuilder</code> use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do reasons bolo: <b>immutability + overloaded ==</b>. Phir benefit (thread-safe, interning) aur ek trade-off (StringBuilder). Complete answer.</div>
+    </details>
+
+    <details class="step"><summary>Q4. ref, out aur in mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Teeno alias dete hain. <b>ref</b> = padho + likho, <b>out</b> = sirf likh ke wapas do, <b>in</b> = sirf padho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teeno argument ko by reference pass karte hain, copy nahi banti. <code>ref</code> mein caller ko variable pehle initialize karna padta hai aur method usko padh bhi sakta hai aur badal bhi sakta hai. <code>out</code> mein caller ko initialize nahi karna padta, lekin method ko return se pehle value assign karni hi padegi, jaise <code>int.TryParse</code>. <code>in</code> read-only reference hai, method value badal nahi sakta. Ye bade readonly structs ko bina copy ke pass karne ke liye performance optimization hai. Async methods aur iterators mein ye parameters allowed nahi hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek-ek real use case bolo: <code>ref</code> → Swap, <code>out</code> → TryParse, <code>in</code> → bada struct (math/game code). Examples se answer yaad bhi rehta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Class object method mein pass kiya (bina ref). Andar change kiya to caller pe asar padega?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Locker ki duplicate chaabi di. Dost locker ka saman badal sakta hai (asar padega). Lekin agar wo apni chaabi kisi aur locker ki bana le, tumhari chaabi wahi rahegi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"C# mein default pass-by-value hai, aur reference type ke case mein reference ki copy jaati hai. To method object ke members badlega, jaise <code>customer.Name = "X"</code>, to caller ko change dikhega kyunki object same hai. Lekin agar method parameter ko naya object assign kare, <code>customer = new Customer()</code>, to sirf local copy naye object pe point karegi, caller ka variable purane object pe hi rahega. Caller ka variable bhi badalna ho to <code>ref</code> lagana padega."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do cases alag bolo: <b>mutation dikhega</b>, <b>reassignment nahi dikhega</b>. "Pass reference by value" phrase use karo, interviewer khush.</div>
+    </details>
+
+    <details class="step"><summary>Q6. == aur Equals mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>==</code> operator hai (compile-time type dekhta hai), <code>Equals</code> virtual method hai (runtime type dekhta hai). Class pe default dono reference compare.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Value types pe dono value compare karte hain, haalanki custom struct pe <code>==</code> tab tak compile nahi hota jab tak operator overload na karo, aur default <code>Equals</code> field-by-field compare karta hai jo slow hai, isliye <code>IEquatable&lt;T&gt;</code> implement karte hain. Reference types pe default dono reference equality karte hain. String aur records apna value-based <code>==</code> aur <code>Equals</code> dete hain. Ek important fark: <code>==</code> static resolve hota hai, to <code>object</code> type ke variable mein string ho to <code>==</code> reference compare karega, jabki <code>Equals</code> virtual hone ki wajah se string ka content compare chalega."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Static vs virtual dispatch" wala point bolo. Ye zyadatar candidates miss karte hain, aur senior level ka signal deta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Struct kab use karein aur class kab?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Struct = chhota sa "value" jaise sikka, pin code, Money. Class = "entity" jiski identity hai, jaise Customer, Order. Sikke ki photocopy sasti hai, ghar ki photocopy nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main struct tab choose karta hoon jab type logically ek single value ho, chhota ho (roughly 16 bytes tak), immutable ho, short-lived ho aur baar-baar box na ho. Jaise strongly-typed IDs, <code>Money</code>, coordinates. Iska fayda hai zero heap allocation aur kam GC pressure, khaaskar arrays aur hot paths mein. Baaki sab ke liye class: jahan identity chahiye, inheritance chahiye, object bada hai ya shared mutable state hai. Struct ko main <code>readonly record struct</code> banana prefer karta hoon taaki value equality free mile aur mutable-copy wale bugs na hon. Bada struct banana pade to <code>in</code> ya <code>ref readonly</code> se pass karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Microsoft ki guideline ke 4 points bolo (single value, ≤16 bytes, immutable, rarely boxed), phir ek real example (<code>OrderId</code>). Checklist + example = confident answer.</div>
+    </details>
+
+    <details class="step"><summary>Q8. ref struct aur Span&lt;T&gt; kya hain? Ye heap pe kyun nahi ja sakte?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Span ek "magnifying glass" hai jo kisi memory ke ek hisse ko dekhta hai. Agar wo stack memory dekh raha hai aur khud heap pe chala gaya, to frame pop hone ke baad wo mari hui memory dekhega. Isliye use stack pe hi bandh diya.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ref struct</code> aisa value type hai jo compiler sirf stack pe rehne deta hai. <code>Span&lt;T&gt;</code> ek ref struct hai jo contiguous memory ka view hai: ek managed reference plus length. Wo array, string, <code>stackalloc</code> ya native memory, kisi ko bhi point kar sakta hai, aur bina allocation ke slicing deta hai. Kyunki ye stack memory ko point kar sakta hai, agar ye heap pe chala jaaye to frame khatam hone ke baad dangling reference ban jaata. Isliye ye class field nahi ban sakta, box nahi hota, lambda mein capture nahi hota aur await ke paar nahi jaata. Async ya field ke liye <code>Memory&lt;T&gt;</code> use karte hain. Real use: parsing aur buffer processing mein allocations zero karna."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"<b>Kya</b> hai, <b>kyun</b> restriction hai (dangling reference), <b>alternative</b> kya hai (Memory&lt;T&gt;)" ke order mein bolo. "Kyun" wala part senior signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. class, struct, record aur record struct mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do axis socho: (1) value ya reference? (2) equality identity se ya data se? class = reference + identity, record = reference + data, struct = value + (slow) data, record struct = value + fast data.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>class</code> aur <code>record</code> dono reference types hain; <code>struct</code> aur <code>record struct</code> value types. Fark equality aur generated code mein hai. Class default reference equality karti hai. Record compiler-generated value equality deta hai, jisme runtime type bhi check hota hai, saath mein <code>ToString</code>, deconstruction aur <code>with</code> expression; positional record ki properties init-only hoti hain. Plain struct pe <code>==</code> compile nahi hota aur default <code>Equals</code> reflection based slow ho sakta hai. Record struct struct ke liye fast <code>IEquatable</code>, <code>==</code> aur <code>ToString</code> generate karta hai; lekin positional record struct mutable hota hai, isliye main <code>readonly record struct</code> prefer karta hoon. DTOs ke liye record, entities ke liye class, chhote values ke liye readonly record struct."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>2x2 grid (value/reference × identity/data equality) bol do, interviewer ko structure dikhega. End mein "kab kya use karta hoon" zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q10. Nullable&lt;T&gt; aur nullable reference types mein kya fark hai? ! operator kya karta hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>int?</code> = asli dabba jisme value hai ya nahi (runtime pe). <code>string?</code> = sirf ek sticker jo compiler padhta hai. <code>!</code> = sticker pe "trust me" likh dena.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Nullable&lt;T&gt;</code> C# 2 se hai aur value types ke liye ek asli struct hai jisme <code>HasValue</code> aur <code>Value</code> hote hain; <code>.Value</code> null pe <code>InvalidOperationException</code> deta hai. Nullable reference types C# 8 ka compile-time feature hai: project mein enable karne ke baad <code>string</code> ka matlab non-nullable aur <code>string?</code> ka matlab nullable, aur compiler flow analysis se CS8602, CS8618 jaise warnings deta hai. Runtime pe <code>string</code> aur <code>string?</code> ek hi type hain, koi check nahi hota. <code>!</code> null-forgiving operator sirf warning chup karata hai, runtime pe kuch nahi karta. Isliye main <code>!</code> kam use karta hoon, <code>required</code> members aur <code>[NotNullWhen]</code> jaise attributes lagata hoon, aur public API pe <code>ArgumentNullException.ThrowIfNull</code> rakhta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek line mein fark: "<b>Runtime type vs compile-time annotation</b>". Phir <code>!</code> ka khatra bolo, ye practical maturity dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q11. GC ka stack aur heap se kya relation hai? LOH kya hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Stack = plates jo method ke saath apne aap hat jaati hain. Heap = godown jiski safai GC karta hai. Bade saman (85 KB+) ke liye alag godown hai: LOH.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Stack memory method ke frame ke saath allocate aur free hoti hai, GC ka usme koi role nahi. GC sirf managed heap sambhalta hai. Wo roots se, yaani stack ke references, static fields, registers aur GC handles se, reachable objects mark karta hai, baaki ko free karke heap compact karta hai. Heap generational hai: Gen0 naye objects ke liye, Gen1 buffer, Gen2 long-lived objects ke liye, kyunki zyaadatar objects jaldi mar jaate hain. 85,000 bytes ya usse bade objects Large Object Heap pe jaate hain, jo Gen2 ke saath collect hota hai aur by default compact nahi hota, isliye fragmentation aur costly Gen2 collections ho sakti hain. Isse bachne ke liye main <code>ArrayPool</code> se bade buffers reuse karta hoon. Value types GC ke liye alag se exist nahi karte; wo apne container ke saath jeete marte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Mark → sweep → compact", "Gen0/1/2", "85,000 bytes" — ye teen keywords bol do, answer automatically senior lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q12. Ek object kitni memory leta hai, aur allocations kaise kam karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Har heap object ke saath ek "packing box" ka kharcha aata hai: header + type ka label (16 bytes). 1000 chhote objects = 1000 packing box. Struct array = ek bada box jisme sab seedha rakha.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"64-bit process mein har heap object ke saath 8 bytes ka object header aur 8 bytes ka MethodTable pointer hota hai, aur minimum object size 24 bytes hai. Reference khud 8 bytes ka hota hai. To 8 bytes data wale class ke 1000 objects ka array lagbhag 32 KB aur 1001 objects banata hai, jabki struct array lagbhag 8 KB aur sirf ek object. Allocations kam karne ke liye: chhote immutable data ke liye <code>readonly struct</code>, generics taaki boxing na ho, loops mein <code>StringBuilder</code>, parsing mein <code>Span&lt;T&gt;</code> aur chhote buffers ke liye <code>stackalloc</code>, bade buffers ke liye <code>ArrayPool</code>, aur hot path pe LINQ/closures se bachna. Aur sabse pehle BenchmarkDotNet ke <code>MemoryDiagnoser</code> se measure karna."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Numbers bolo (16 bytes overhead, 24 bytes minimum), phir 4-5 techniques, aur end mein "measure first". Numbers + tools = credible senior answer.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">Asli fark <b>copy semantics</b>: value = data copy, reference = address copy. Stack/heap implementation detail.</li>
+      <li class="step">Value type <b>container ke saath</b> rehta hai: local → stack, field/array element/closure/async local/boxed → heap. <code>ref struct</code> = stack-only guarantee.</li>
+      <li class="step">Method call = frame push, return = frame pop (free, no GC). Thread ka apna stack, heap shared.</li>
+      <li class="step">4 combos: value by value ❌, value by ref ✅, reference by value = mutation ✅ reassign ❌, reference by ref = dono ✅.</li>
+      <li class="step"><code>ref</code> read+write, <code>out</code> must assign, <code>in</code> read-only (temp allowed), <code>ref readonly</code> (C# 12) read-only, variable expected. ref returns/locals = storage ka alias.</li>
+      <li class="step"><code>Span&lt;T&gt;</code>: zero-allocation window, field nahi, await ke paar nahi; field/async ke liye <code>Memory&lt;T&gt;</code>. <code>stackalloc</code> sirf chhota.</li>
+      <li class="step">Equality: class = reference, record/record struct = generated value, struct <code>==</code> compile error. <code>Equals</code> + <code>GetHashCode</code> + <code>==</code> saath override. <code>==</code> static, <code>Equals</code> virtual.</li>
+      <li class="step">string immutable + literals interned; runtime strings nahi. Loop mein <code>StringBuilder</code>, 2-4 pieces mein <code>+</code>/<code>$""</code>.</li>
+      <li class="step"><code>int?</code> = runtime struct; <code>string?</code> = compile-time annotation; <code>!</code> sirf warning chup karata hai. <code>default(S)</code> struct ctor bypass karta hai.</li>
+      <li class="step">ValueTuple = mutable struct, names compile-time only; Tuple = immutable class.</li>
+      <li class="step">Heap object overhead 16 bytes (64-bit), min 24 bytes. LOH ≥ 85,000 bytes. Gen0/1/2. Chhota immutable data → <code>readonly record struct</code>, bada struct → <code>in</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="../03-Abstract-Class-vs-Interface/index.html">◀ Pichla: 03 Abstract vs Interface</a>
+    <a href="../05-Boxing-Unboxing/index.html">Agla: 05 Boxing/Unboxing ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  /* ---------- Type chips ---------- */
+  let chipTimers = [];
+  function showChips() {
+    chipTimers.forEach(clearTimeout); chipTimers = [];
+    const all = Array.from(document.querySelectorAll('#vChips .chip, #rChips .chip'));
+    all.forEach(c => c.classList.remove('on'));
+    all.forEach((c, i) => chipTimers.push(setTimeout(() => c.classList.add('on'), 120 + i * 140)));
+  }
+
+  /* ---------- Memory visualizer engine ---------- */
+  const MEMS = {};
+  const K = s => '<span class="kw">' + s + '</span>', T = s => '<span class="ty">' + s + '</span>', S = s => '<span class="st">' + s + '</span>', C = s => '<span class="cm">' + s + '</span>';
+
+  function memInit(id, sc) {
+    const root = document.getElementById(id);
+    root.innerHTML = '<pre class="mcode"><code>' + sc.code.map(l => '<span class="ln">' + l + '</span>').join('') + '</code></pre>' +
+      '<div class="mem"><div class="col"><h4>STACK</h4><div class="stk"></div></div><div class="col"><h4>HEAP</h4><div class="hp"></div></div><svg aria-hidden="true"></svg></div>' +
+      '<div class="log"></div>';
+    MEMS[id] = { sc, i: -1, timers: [], lines: root.querySelectorAll('.ln'), stk: root.querySelector('.stk'), hp: root.querySelector('.hp'),
+      svg: root.querySelector('svg'), mem: root.querySelector('.mem'), log: root.querySelector('.log') };
+    memShow(id, -1);
+  }
+
+  function memShow(id, i) {
+    const m = MEMS[id]; m.i = i;
+    const s = i >= 0 ? m.sc.steps[i] : { hl: -1, stack: [], heap: [], log: '// ▶ Play dabao, ya "Ek step" se line-by-line chalo' };
+    const pv = i > 0 ? m.sc.steps[i - 1] : { stack: [], heap: [] };
+    m.lines.forEach((el, j) => el.classList.toggle('hl', j === s.hl));
+    m.stk.innerHTML = s.stack.map(v => {
+      const p = pv.stack.find(x => x.k === v.k);
+      const cls = !p ? ' pop' : (p.v !== v.v || p.r !== v.r ? ' chg' : '');
+      const val = v.r ? '<span class="ptr">●</span>' : v.v;
+      return '<div class="slot' + cls + '" data-r="' + (v.r || '') + '"><span><small>' + v.t + '</small> <b>' + v.k + '</b></span><span class="val">' + val + '</span></div>';
+    }).join('');
+    m.hp.innerHTML = s.heap.map(o => {
+      const p = pv.heap.find(x => x.k === o.k);
+      const cls = (!p ? ' pop' : (p.v !== o.v ? ' chg' : '')) + (o.dead ? ' dead' : '');
+      return '<div class="obj' + cls + '" data-k="' + o.k + '"><small>' + o.t + '</small><b>' + o.v + '</b></div>';
+    }).join('');
+    m.log.innerHTML = s.log;
+    m.svg.innerHTML = '';
+    m.timers.push(setTimeout(() => memArrows(id, true), 480));
+  }
+
+  function memArrows(id, anim) {
+    const m = MEMS[id]; const box = m.mem.getBoundingClientRect();
+    if (!box.width) return;
+    let html = '<defs><marker id="ah-' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#facc15"/></marker></defs>';
+    m.stk.querySelectorAll('.slot').forEach(sl => {
+      const r = sl.dataset.r; if (!r) return;
+      const o = m.hp.querySelector('[data-k="' + r + '"]'); const ptr = sl.querySelector('.ptr');
+      if (!o || !ptr) return;
+      const a = ptr.getBoundingClientRect(), b = o.getBoundingClientRect();
+      const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left - 2, y2 = b.top + Math.min(b.height / 2, 16) - box.top;
+      const dx = Math.max(18, (x2 - x1) / 2);
+      const draw = anim && (sl.classList.contains('pop') || sl.classList.contains('chg')) ? ' draw' : '';
+      html += '<path class="arr' + draw + '" d="M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2 + '" marker-end="url(#ah-' + id + ')"/>';
+    });
+    m.svg.innerHTML = html;
+  }
+
+  function memClear(id) { const m = MEMS[id]; m.timers.forEach(clearTimeout); m.timers = []; }
+  function memPlay(id) {
+    memClear(id); memShow(id, -1);
+    const m = MEMS[id];
+    m.sc.steps.forEach((_, i) => m.timers.push(setTimeout(() => memShow(id, i), 600 + i * 1900)));
+  }
+  function memStep(id) {
+    memClear(id); const m = MEMS[id];
+    memShow(id, m.i >= m.sc.steps.length - 1 ? -1 : m.i + 1);
+  }
+  window.addEventListener('resize', () => Object.keys(MEMS).forEach(k => memArrows(k, false)));
+
+  /* Scenario 1: stack vs heap */
+  const vAge = { k: 'age', t: 'int', v: '25' }, vPrice = { k: 'price', t: 'double', v: '99.5' };
+  const vP = { k: 'p', t: 'Person', r: 'o1' }, vMarks = { k: 'marks', t: 'int[]', r: 'o2' }, vCity = { k: 'city', t: 'string', r: 'o3' };
+  const hP = { k: 'o1', t: 'Person', v: 'Name = "Ravi"' }, hM = { k: 'o2', t: 'int[2]', v: '[ 80, 90 ]' }, hC = { k: 'o3', t: 'string', v: '"Pune"' };
+  memInit('m1', {
+    code: [
+      K('int') + ' age = 25;',
+      K('double') + ' price = 99.5;',
+      K('var') + ' p = ' + K('new') + ' ' + T('Person') + ' { Name = ' + S('"Ravi"') + ' };',
+      K('int') + '[] marks = { 80, 90 };',
+      K('string') + ' city = ' + S('"Pune"') + ';',
+      T('Person') + '? nobody = ' + K('null') + ';'
+    ],
+    steps: [
+      { hl: 0, stack: [vAge], heap: [], log: '🔵 age value type hai → 25 seedha STACK slot mein.' },
+      { hl: 1, stack: [vAge, vPrice], heap: [], log: '🔵 price bhi value type → 99.5 stack pe. Heap abhi khaali.' },
+      { hl: 2, stack: [vAge, vPrice, vP], heap: [hP], log: '🟣 new Person → object HEAP pe bana. Stack pe p ke paas sirf address (● → arrow).' },
+      { hl: 3, stack: [vAge, vPrice, vP, vMarks], heap: [hP, hM], log: '🟣 int[] array bhi reference type! Elements (80, 90) array object ke andar heap pe.' },
+      { hl: 4, stack: [vAge, vPrice, vP, vMarks, vCity], heap: [hP, hM, hC], log: '🟣 string class hai → "Pune" heap pe, city mein reference.' },
+      { hl: 5, stack: [vAge, vPrice, vP, vMarks, vCity, { k: 'nobody', t: 'Person?', v: 'null' }], heap: [hP, hM, hC], log: '⚪ null = reference hai lekin kisi object ko point nahi karta. Heap pe kuch nahi bana.\n✅ Method khatam → stack frame gaya. Heap objects ko baad mein GC saaf karega.' }
+    ]
+  });
+
+  /* Scenario 2: copy behaviour */
+  memInit('m2', {
+    code: [
+      K('int') + ' a = 10;',
+      K('int') + ' b = a;            ' + C('// value copy'),
+      'b = 20;',
+      K('var') + ' p1 = ' + K('new') + ' ' + T('Person') + ' { Name = ' + S('"Ravi"') + ' };',
+      K('var') + ' p2 = p1;          ' + C('// reference copy'),
+      'p2.Name = ' + S('"Amit"') + ';',
+      T('Console') + '.WriteLine($' + S('"{a} {p1.Name}"') + ');'
+    ],
+    steps: [
+      { hl: 0, stack: [{ k: 'a', t: 'int', v: '10' }], heap: [], log: 'a = 10 stack pe.' },
+      { hl: 1, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '10' }], heap: [], log: '📄 b = a → value ki PHOTOCOPY. b ka apna alag slot hai.' },
+      { hl: 2, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '20' }], heap: [], log: '✏️ b = 20 → sirf b badla. a abhi bhi 10. Independent! 🔵' },
+      { hl: 3, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '20' }, { k: 'p1', t: 'Person', r: 'x1' }], heap: [{ k: 'x1', t: 'Person', v: 'Name = "Ravi"' }], log: 'p1 → heap pe Person object.' },
+      { hl: 4, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '20' }, { k: 'p1', t: 'Person', r: 'x1' }, { k: 'p2', t: 'Person', r: 'x1' }], heap: [{ k: 'x1', t: 'Person', v: 'Name = "Ravi"' }], log: '🔗 p2 = p1 → sirf ADDRESS copy hua. Dekho dono arrows ek hi object pe! Naya object nahi bana.' },
+      { hl: 5, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '20' }, { k: 'p1', t: 'Person', r: 'x1' }, { k: 'p2', t: 'Person', r: 'x1' }], heap: [{ k: 'x1', t: 'Person', v: 'Name = "Amit"' }], log: '✏️ p2.Name = "Amit" → shared object badla. Ab p1.Name bhi "Amit" hai! 🟣' },
+      { hl: 6, stack: [{ k: 'a', t: 'int', v: '10' }, { k: 'b', t: 'int', v: '20' }, { k: 'p1', t: 'Person', r: 'x1' }, { k: 'p2', t: 'Person', r: 'x1' }], heap: [{ k: 'x1', t: 'Person', v: 'Name = "Amit"' }], log: '🖨️ Output: 10 Amit\n→ Value type: copy independent. Reference type: object shared.' }
+    ]
+  });
+
+  /* Scenario 3: string immutability */
+  memInit('m3', {
+    code: [
+      K('string') + ' s1 = ' + S('"Hi"') + ';',
+      K('string') + ' s2 = s1;          ' + C('// same object'),
+      's2 += ' + S('" there"') + ';       ' + C('// NAYA object banega'),
+      T('Console') + '.WriteLine(s1);   ' + C('// ?')
+    ],
+    steps: [
+      { hl: 0, stack: [{ k: 's1', t: 'string', r: 'h1' }], heap: [{ k: 'h1', t: 'string', v: '"Hi"' }], log: 's1 → heap pe "Hi".' },
+      { hl: 1, stack: [{ k: 's1', t: 'string', r: 'h1' }, { k: 's2', t: 'string', r: 'h1' }], heap: [{ k: 'h1', t: 'string', v: '"Hi"' }], log: '🔗 s2 = s1 → dono same object pe (reference type hai na).' },
+      { hl: 2, stack: [{ k: 's1', t: 'string', r: 'h1' }, { k: 's2', t: 'string', r: 'h2' }], heap: [{ k: 'h1', t: 'string', v: '"Hi"' }, { k: 'h2', t: 'string', v: '"Hi there"' }], log: '🆕 += ne purana object EDIT nahi kiya. Heap pe NAYA "Hi there" bana, aur s2 ka arrow wahan shift hua.' },
+      { hl: 3, stack: [{ k: 's1', t: 'string', r: 'h1' }, { k: 's2', t: 'string', r: 'h2' }], heap: [{ k: 'h1', t: 'string', v: '"Hi"' }, { k: 'h2', t: 'string', v: '"Hi there"' }], log: '🖨️ Output: Hi\n→ string immutable hai, isliye reference type hote hue bhi value jaisa feel hota hai.' }
+    ]
+  });
+
+  function playStackHeap() { memPlay('m1'); }
+  function playCopy() { memPlay('m2'); }
+  function playString() { memPlay('m3'); }
+
+  /* Scenario 4: string intern pool */
+  const iA = { k: 'a', t: 'string', r: 'i1' }, iB = { k: 'b', t: 'string', r: 'i1' }, iP = { k: 'part', t: 'string', r: 'i2' }, iC = { k: 'c', t: 'string', r: 'i3' };
+  const hI1 = { k: 'i1', t: 'string 📌 intern pool', v: '"hello"' }, hI2 = { k: 'i2', t: 'string 📌 intern pool', v: '"hel"' }, hI3 = { k: 'i3', t: 'string (runtime, NOT interned)', v: '"hello"' };
+  memInit('m4', {
+    code: [
+      K('string') + ' a = ' + S('"hello"') + ';           ' + C('// literal'),
+      K('string') + ' b = ' + S('"hel"') + ' + ' + S('"lo"') + ';     ' + C('// compile-time fold'),
+      K('string') + ' part = ' + S('"hel"') + ';',
+      K('string') + ' c = part + ' + S('"lo"') + ';      ' + C('// runtime concat'),
+      K('string') + ' d = ' + K('string') + '.Intern(c);',
+      T('Console') + '.WriteLine($' + S('"{(object)a == b} {(object)a == c} {(object)a == d} {a == c}"') + ');'
+    ],
+    steps: [
+      { hl: 0, stack: [iA], heap: [hI1], log: '📌 Literal "hello" intern pool mein gaya. a us pool object ko point karta hai.' },
+      { hl: 1, stack: [iA, iB], heap: [hI1], log: '🔗 "hel" + "lo" compiler ne compile-time pe "hello" bana diya → SAME pool object. Naya object nahi bana!' },
+      { hl: 2, stack: [iA, iB, iP], heap: [hI1, hI2], log: '📌 "hel" bhi ek literal hai → pool mein.' },
+      { hl: 3, stack: [iA, iB, iP, iC], heap: [hI1, hI2, hI3], log: '🆕 part + "lo" RUNTIME pe hua → heap pe NAYA "hello" object. Content same, address alag, pool mein nahi.' },
+      { hl: 4, stack: [iA, iB, iP, iC, { k: 'd', t: 'string', r: 'i1' }], heap: [hI1, hI2, hI3], log: '🔍 string.Intern(c): pool mein "hello" dhoondha, mil gaya → pool wala object (a wala) return hua.' },
+      { hl: 5, stack: [iA, iB, iP, iC, { k: 'd', t: 'string', r: 'i1' }], heap: [hI1, hI2, hI3], log: '🖨️ Output: True False True True\n→ Reference: a==b ✅, a==c ❌, a==d ✅. Content (string ==): a==c ✅. Strings ko hamesha content se compare karo.' }
+    ]
+  });
+  function playIntern() { memPlay('m4'); }
+
+  /* ---------- Parameter passing demo ---------- */
+  let ppT = [];
+  const $ = id => document.getElementById(id);
+  function ppFlash(el, cls) { el.classList.remove('chg', 'err', 'pop'); void el.offsetWidth; el.classList.add(cls); }
+  function ppHL(i) { document.querySelectorAll('#ppCode .ln').forEach((el, j) => el.classList.toggle('hl', j === i)); }
+  function ppSet(id, html, cls) { const e = $(id); e.innerHTML = html; e.classList.remove('off'); ppFlash(e, cls || 'chg'); }
+  function ppWire(cls, txt) { const w = $('ppWire'); w.className = 'wire'; void w.offsetWidth; if (cls) w.classList.add(cls); $('ppWireT').textContent = txt || ''; }
+  function ppLog(t) { $('ppLog').textContent = t; }
+  const PP = {
+    val: {
+      m: 'Change(int n)',
+      code: [K('int') + ' x = 5;', 'Change(x);', C('// void Change(int n) { n = 99; }'), T('Console') + '.WriteLine(x);'],
+      seq: [
+        [300, () => { ppHL(0); ppSet('ppX', '<b>x</b> = 5', 'pop'); ppLog('Caller ke paas x = 5.'); }],
+        [1300, () => { ppHL(1); ppWire('copy', 'copy →'); ppLog('📄 By value: x ki COPY method ko jaa rahi hai...'); }],
+        [1000, () => { ppSet('ppN', '<b>n</b> = 5', 'pop'); ppLog('n ek alag slot hai, value 5 (copy).'); }],
+        [1300, () => { ppHL(2); ppSet('ppN', '<b>n</b> = 99'); ppLog('✏️ n = 99 → sirf copy badli.'); }],
+        [1500, () => { ppHL(3); $('ppN').classList.add('off'); ppWire('', ''); ppFlash($('ppX'), 'chg'); ppLog('🖨️ Output: 5\n→ Method return hua, n gayab. x pe koi asar nahi.'); }]
+      ]
+    },
+    ref: {
+      m: 'Change(ref int n)',
+      code: [K('int') + ' x = 5;', 'Change(' + K('ref') + ' x);', C('// void Change(ref int n) { n = 99; }'), T('Console') + '.WriteLine(x);'],
+      seq: [
+        [300, () => { ppHL(0); ppSet('ppX', '<b>x</b> = 5', 'pop'); ppLog('Caller ke paas x = 5 (ref ke liye pehle assign zaroori).'); }],
+        [1300, () => { ppHL(1); ppWire('alias', '🔗 alias'); ppSet('ppN', '<b>n</b> ⇢ x', 'pop'); ppLog('🔗 ref: koi copy nahi. n = x ka doosra naam (same memory).'); }],
+        [1500, () => { ppHL(2); ppSet('ppN', '<b>n</b> = 99'); ppSet('ppX', '<b>x</b> = 99'); ppLog('✏️ n = 99 → asal mein x hi badal gaya!'); }],
+        [1500, () => { ppHL(3); ppLog('🖨️ Output: 99\n→ ref se method caller ka variable read + write kar sakta hai.'); }]
+      ]
+    },
+    out: {
+      m: 'Init(out int n)',
+      code: [K('int') + ' x;               ' + C('// assign nahi kiya, chalega'), 'Init(' + K('out') + ' x);', C('// void Init(out int n) { n = 42; } // assign compulsory'), T('Console') + '.WriteLine(x);'],
+      seq: [
+        [300, () => { ppHL(0); ppSet('ppX', '<b>x</b> = ❓ (unassigned)', 'pop'); ppLog('out ke liye caller ko pehle value dena zaroori NAHI.'); }],
+        [1300, () => { ppHL(1); ppWire('alias', '🔗 alias (output)'); ppSet('ppN', '<b>n</b> ⇢ x', 'pop'); ppLog('🔗 out bhi alias hai, lekin method ko n PADHNE se pehle assign karna hoga.'); }],
+        [1500, () => { ppHL(2); ppSet('ppN', '<b>n</b> = 42'); ppSet('ppX', '<b>x</b> = 42'); ppLog('✏️ n = 42 → compiler ne force kiya ki return se pehle assign ho (warna CS0177).'); }],
+        [1500, () => { ppHL(3); ppLog('🖨️ Output: 42\n→ Pattern: int.TryParse("42", out int qty).'); }]
+      ]
+    },
+    in: {
+      m: 'Show(in int n)',
+      code: [K('int') + ' x = 5;', 'Show(' + K('in') + ' x);       ' + C('// "in" call pe optional hai'), C('// void Show(in int n) { n = 99; } ❌'), T('Console') + '.WriteLine(x);'],
+      seq: [
+        [300, () => { ppHL(0); ppSet('ppX', '<b>x</b> = 5', 'pop'); ppLog('Caller ke paas x = 5.'); }],
+        [1300, () => { ppHL(1); ppWire('alias', '🔗 read-only alias'); ppSet('ppN', '<b>n</b> ⇢ x 🔒', 'pop'); ppLog('🔒 in: alias hai (copy nahi), lekin READ-ONLY.'); }],
+        [1500, () => { ppHL(2); ppFlash($('ppN'), 'err'); ppLog('❌ n = 99 → Compile error CS8331: Cannot assign to variable \'n\' because it is a readonly variable.'); }],
+        [1700, () => { ppHL(3); ppFlash($('ppX'), 'chg'); ppLog('🖨️ Output: 5\n→ in ka asli fayda: BADE readonly struct ko bina copy pass karna.'); }]
+      ]
+    },
+    cls: {
+      m: 'Rename(Person n)',
+      code: [K('var') + ' x = ' + K('new') + ' ' + T('Person') + ' { Name = ' + S('"Ravi"') + ' };', 'Rename(x);', C('//   n.Name = "Amit";   → object badla'), C('//   n = new Person { Name = "Zoya" };  → sirf n badla'), T('Console') + '.WriteLine(x.Name);'],
+      seq: [
+        [300, () => { ppHL(0); ppSet('ppX', '<b>x</b> → #A1', 'pop'); $('ppHeap').innerHTML = '<div class="obj pop" id="hA1"><small>#A1 Person</small><b>Name = "Ravi"</b></div>'; ppLog('x mein object #A1 ka reference.'); }],
+        [1500, () => { ppHL(1); ppWire('copy', 'reference copy →'); ppLog('📄 By value: REFERENCE ki copy jaa rahi hai (object ki nahi).'); }],
+        [1000, () => { ppSet('ppN', '<b>n</b> → #A1', 'pop'); ppLog('n bhi #A1 ko point kar raha hai. Do chaabi, ek locker.'); }],
+        [1500, () => { ppHL(2); const h = $('hA1'); h.innerHTML = '<small>#A1 Person</small><b>Name = "Amit"</b>'; ppFlash(h, 'chg'); ppLog('✏️ n.Name = "Amit" → shared object badla. Caller ko DIKHEGA.'); }],
+        [1700, () => { ppHL(3); $('ppHeap').insertAdjacentHTML('beforeend', '<div class="obj pop"><small>#B2 Person</small><b>Name = "Zoya"</b></div>'); ppSet('ppN', '<b>n</b> → #B2'); ppLog('🆕 n = new Person → sirf n ka reference badla. x abhi bhi #A1 pe.'); }],
+        [1700, () => { ppHL(4); $('ppN').classList.add('off'); ppWire('', ''); ppFlash($('ppX'), 'chg'); ppLog('🖨️ Output: Amit\n→ Mutation dikhi ✅, reassignment nahi dikha ❌. (Reassign dikhana ho to ref lagao.)'); }]
+      ]
+    }
+  };
+  function playParams(mode) {
+    const cfg = PP[mode] || PP.val;
+    ppT.forEach(clearTimeout); ppT = [];
+    $('ppCode').innerHTML = cfg.code.map(l => '<span class="ln">' + l + '</span>').join('');
+    $('ppM').textContent = 'METHOD · ' + cfg.m;
+    $('ppX').innerHTML = '&nbsp;'; $('ppN').innerHTML = '&nbsp;'; $('ppN').classList.add('off'); $('ppHeap').innerHTML = '';
+    ppWire('', ''); ppLog('');
+    let t = 0;
+    cfg.seq.forEach(([d, fn]) => { t += d; ppT.push(setTimeout(fn, t)); });
+  }
+
+  /* ---------- Stack frames demo ---------- */
+  let frT = [];
+  const FR_CODE = [
+    K('static void') + ' Main() {',
+    '  ' + K('var') + ' order = ' + K('new') + ' ' + T('Order') + ' { Price = 100 };',
+    '  ' + K('decimal') + ' total = CalcTotal(order.Price, 2);',
+    '}',
+    K('static decimal') + ' CalcTotal(' + K('decimal') + ' price, ' + K('int') + ' qty) {',
+    '  ' + K('decimal') + ' sub = price * qty;',
+    '  ' + K('return') + ' sub + GetTax(sub);',
+    '}',
+    K('static decimal') + ' GetTax(' + K('decimal') + ' amt) => amt * 0.18m;'
+  ];
+  const frOrd = ['Order', 'order', '<span class="ptr">●</span> #O1'];
+  const frRet = ['ret', '↩ Main', ''];
+  const frCalc = (extra) => ({ n: 'CalcTotal()', s: [['decimal', 'price', '100'], ['int', 'qty', '2'], frRet].concat(extra || []) });
+  const frHeapLive = [{ k: '#O1 Order', v: 'Price = 100' }];
+  const FR_STEPS = [
+    { hl: 0, f: [{ n: 'Main()', s: [] }], h: [], log: '📥 Main() call hua → stack pe pehla frame PUSH.' },
+    { hl: 1, f: [{ n: 'Main()', s: [frOrd] }], h: frHeapLive, log: '🟣 new Order → object HEAP pe (#O1). Main ke frame mein sirf reference.' },
+    { hl: 4, f: [{ n: 'Main()', s: [frOrd] }, frCalc()], h: frHeapLive, log: '📥 CalcTotal() call → naya frame PUSH. price aur qty COPY hoke aaye, saath mein return address.' },
+    { hl: 5, f: [{ n: 'Main()', s: [frOrd] }, frCalc([['decimal', 'sub', '200']])], h: frHeapLive, log: '🔵 sub = 200 → CalcTotal ke apne frame ka local.' },
+    { hl: 8, f: [{ n: 'Main()', s: [frOrd] }, frCalc([['decimal', 'sub', '200']]), { n: 'GetTax()', s: [['decimal', 'amt', '200'], ['ret', '↩ CalcTotal', '']] }], h: frHeapLive, log: '📥 GetTax() call → teesra frame PUSH, sabse upar. amt = sub ki copy.' },
+    { hl: 8, f: [{ n: 'Main()', s: [frOrd] }, frCalc([['decimal', 'sub', '200']]), { n: 'GetTax()', s: [['decimal', 'amt', '200'], ['ret', '↩ CalcTotal', '']], out: true }], h: frHeapLive, log: '📤 GetTax ne 36 return kiya → frame POP. amt khatam. Koi GC nahi, bas stack pointer peeche.' },
+    { hl: 6, f: [{ n: 'Main()', s: [frOrd] }, Object.assign(frCalc([['decimal', 'sub', '200']]), { out: true })], h: frHeapLive, log: '📤 CalcTotal ne 200 + 36 = 236 return kiya → frame POP. price, qty, sub sab gayab.' },
+    { hl: 2, f: [{ n: 'Main()', s: [frOrd, ['decimal', 'total', '236']] }], h: frHeapLive, log: '🔵 total = 236 → Main ke frame mein aa gaya. (LIFO: jo last aaya, wo pehle gaya.)' },
+    { hl: 3, f: [{ n: 'Main()', s: [frOrd, ['decimal', 'total', '236']], out: true }], h: [{ k: '#O1 Order', v: 'Price = 100', dead: true }], log: '📤 Main khatam → frame POP. #O1 ko ab koi point nahi karta → GC eligible (GC apne time pe saaf karega).' }
+  ];
+  function frDraw(i) {
+    const s = FR_STEPS[i], pv = i > 0 ? FR_STEPS[i - 1] : { f: [] };
+    document.querySelectorAll('#frCode .ln').forEach((el, j) => el.classList.toggle('hl', j === s.hl));
+    $('frStk').innerHTML = s.f.map((fr, fi) => {
+      const isNew = !(pv.f[fi] && pv.f[fi].n === fr.n);
+      return '<div class="frm' + (isNew ? ' pop' : '') + (fr.out ? ' out' : '') + '"><h5>📦 ' + fr.n + ' frame</h5>' +
+        fr.s.map(x => '<div class="slot"><span><small>' + x[0] + '</small> <b>' + x[1] + '</b></span><span>' + x[2] + '</span></div>').join('') + '</div>';
+    }).join('');
+    $('frHeap').innerHTML = s.h.map(o => '<div class="obj' + (o.dead ? ' dead' : '') + '"><small>' + o.k + '</small><b>' + o.v + '</b></div>').join('');
+    $('frLog').textContent = s.log;
+  }
+  function playFrames() {
+    frT.forEach(clearTimeout); frT = [];
+    $('frCode').innerHTML = FR_CODE.map(l => '<span class="ln">' + l + '</span>').join('');
+    $('frStk').innerHTML = ''; $('frHeap').innerHTML = ''; $('frLog').textContent = '// Frames push/pop dekho...';
+    FR_STEPS.forEach((_, i) => frT.push(setTimeout(() => frDraw(i), 500 + i * 1800)));
+  }
+
+  /* ---------- Memory layout demo ---------- */
+  let layT = [];
+  const LAY = [
+    { t: '🔵 PointS s (struct) → STACK pe inline', c: [['X', '4B', 'v', 4], ['Y', '4B', 'v', 4]], tot: '= 8 bytes, 0 heap allocation', log: 'struct ke fields seedha variable ke andar. Na header, na pointer. Total 8 bytes.' },
+    { t: '🟣 PointC c → STACK pe sirf reference', c: [['ref ●', '8B', 'r', 8]], tot: '= 8 bytes (64-bit)', log: 'class variable mein sirf 8-byte reference. Asli data heap pe...' },
+    { t: '🟣 PointC object → HEAP', c: [['Header', '8B', 'h', 8], ['MT ptr', '8B', 'm', 8], ['X', '4B', 'v', 4], ['Y', '4B', 'v', 4]], tot: '= 24 bytes (+ 8B reference = 32)', log: 'Heap object = 8B header (lock/hash) + 8B MethodTable pointer (type info) + data. 8 bytes data ke liye 24 bytes!' },
+    { t: '📚 PointS[1000] → sirf 1 heap object', c: [['Hdr', '8B', 'h', 8], ['MT', '8B', 'm', 8], ['Len', '8B', 'm', 8], ['1000 structs inline', '8000B', 'v', 48]], tot: '≈ 8 KB, 1 object', log: 'Struct array: saare elements ek hi block mein contiguous. Cache-friendly, GC ke liye sirf 1 object.' },
+    { t: '📚 PointC[1000] → 1 array + 1000 objects', c: [['Hdr', '8B', 'h', 8], ['MT', '8B', 'm', 8], ['Len', '8B', 'm', 8], ['1000 refs', '8000B', 'r', 48], ['+1000 objects', '24000B', 'h', 72]], tot: '≈ 32 KB, 1001 objects → GC pressure 🔺', log: 'Class array: sirf references contiguous, objects heap pe bikhre hue. 4x memory, 1001 objects GC ko track karne padenge.' }
+  ];
+  function playLayout() {
+    layT.forEach(clearTimeout); layT = [];
+    $('layBox').innerHTML = LAY.map((r, ri) => '<div class="lay" id="lay' + ri + '" style="opacity:.15"><div class="lt">' + r.t + '</div><div class="cells">' +
+      r.c.map(c => '<div class="bc ' + c[2] + '" style="--w:' + c[3] + '" title="' + c[0] + ' ' + c[1] + '">' + c[0] + '<small>' + c[1] + '</small></div>').join('') +
+      '</div><div class="tot">' + r.tot + '</div></div>').join('');
+    $('layLog').textContent = '// Bytes gin ke dekho...';
+    let t = 400;
+    LAY.forEach((r, ri) => {
+      layT.push(setTimeout(() => { $('lay' + ri).style.opacity = 1; $('layLog').textContent = r.log; }, t));
+      r.c.forEach((_, ci) => layT.push(setTimeout(() => { const el = document.querySelectorAll('#lay' + ri + ' .bc')[ci]; if (el) el.classList.add('on'); }, t + 300 + ci * 300)));
+      t += 1500 + r.c.length * 300;
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "int a = 10; int b = a; b = 20; ab a kya hai?", o: ["20", "10", "0", "Compile error"], a: 1, why: "Value type: b = a ne copy banayi, dono independent hain." },
+    { q: "Inme se kaunsa reference type hai?", o: ["DateTime", "decimal", "int[]", "enum"], a: 2, why: "Array hamesha reference type hai, chahe elements value type hon. DateTime struct hai." },
+    { q: "class Person ke andar 'public int Age;' field memory mein kahan rehta hai?", o: ["Hamesha stack pe", "Person object ke saath heap pe", "Register mein", "Static memory mein"], a: 1, why: "Value type wahin rehta hai jahan uska container hai. Field object ka hissa hai, object heap pe hai." },
+    { q: "Kis keyword mein method ko return se pehle parameter assign karna COMPULSORY hai?", o: ["ref", "in", "out", "params"], a: 2, why: "out: caller initialize nahi karta, method ko value deni hi padti hai (TryParse pattern)." },
+    { q: "object o1 = \"hi\"; object o2 = new string(\"hi\"); o1 == o2 kya dega?", o: ["True", "False", "Compile error", "Exception"], a: 1, why: "== static type (object) pe resolve hota hai, to reference compare hua.     o1.Equals(o2) True dega." },
+        { q: "object a = 5; object b = 5; Console.WriteLine(a == b); kya print hoga?", o: ["True", "False", "Compile error", "InvalidCastException"], a: 1, why: "Dono alag boxes hain aur object ka == reference compare karta hai. a.Equals(b) True dega." },
+        { q: "Inme se kaun class ka field NAHI ban sakta?", o: ["int?", "(int, string) ValueTuple", "Span<int>", "Memory<int>"], a: 2, why: "Span&lt;T&gt; ek ref struct hai, heap pe nahi ja sakta (CS8345). Field ke liye Memory&lt;T&gt; lo." },
+        { q: "struct Temp { public double C; public Temp() { C = 25; } }  →  default(Temp).C kya hoga?", o: ["25", "0", "null", "Compile error"], a: 1, why: "default(T) aur new T[n] constructor call nahi karte, sirf memory zero karte hain. new Temp() hi 25 dega." }
+  ]);
+</script>
+</body>
+</html>

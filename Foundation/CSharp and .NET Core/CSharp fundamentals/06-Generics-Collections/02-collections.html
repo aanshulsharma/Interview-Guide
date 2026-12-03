@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📦 Collections | Generics &amp; Collections in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+  .lane { background: #0b1120; border-radius: 12px; padding: 12px; border: 2px solid #334155; }
+  .lane h4 { margin: 0 0 8px; font-size: .95rem; }
+  .qtrack { display: flex; gap: 6px; align-items: center; min-height: 54px; padding: 6px; border: 2px dashed #475569; border-radius: 10px; overflow: hidden; }
+  .qtrack .end { font-size: .7rem; color: var(--muted); writing-mode: vertical-rl; }
+  .stk { display: flex; flex-direction: column-reverse; gap: 5px; align-items: center; min-height: 190px; width: min(140px, 100%); margin: 0 auto; padding: 6px; border: 2px dashed #475569; border-top: none; border-radius: 0 0 10px 10px; }
+  .it { width: 42px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #0f172a; animation: pop .4s cubic-bezier(.34,1.56,.64,1); flex: none; }
+  .it.leaving { animation: leave .5s forwards; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes leave { to { transform: translateY(-30px) scale(.4); opacity: 0; } }
+  .buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
+  .bucket { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 6px; min-height: 92px; transition: border-color .3s, box-shadow .3s; }
+  .bucket .bh { font-size: .72rem; color: var(--muted); font-family: Consolas, monospace; }
+  .bucket.hit { border-color: var(--yellow); box-shadow: 0 0 16px #facc1566; }
+  .kv { display: block; margin: 4px 0; padding: 3px 6px; border-radius: 6px; background: var(--green); color: #052e16; font-family: Consolas, monospace; font-size: .78rem; font-weight: 700; animation: pop .4s; word-break: break-all; }
+  .kv.chain { background: var(--orange); color: #431407; }
+  .hashbox { text-align: center; font-family: Consolas, monospace; padding: 8px; background: #2a1a3f; border: 2px solid var(--purple); border-radius: 8px; min-height: 40px; font-size: clamp(.78rem, 2.2vw, .95rem); word-break: break-word; }
+  .cells { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 10px 0; }
+  .cell { width: 30px; height: 30px; border-radius: 6px; border: 2px dashed #475569; display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; transition: background .3s, border-color .3s; }
+  .cell.full { background: var(--green); border: 2px solid var(--green); color: #052e16; }
+  .cell.scan { background: var(--yellow); border-color: var(--yellow); color: #422006; }
+  .cell.found { background: var(--blue); border-color: var(--blue); color: #0f172a; }
+  .stat { text-align: center; font-family: Consolas, monospace; }
+  .tree { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tlevel { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .node { padding: 8px 12px; border-radius: 10px; font-family: Consolas, monospace; font-size: clamp(.72rem, 2.2vw, .88rem); text-align: center; opacity: .15; transform: translateY(10px); transition: opacity .45s, transform .45s; background: #0b1120; border: 2px solid var(--green); }
+  .node small { display: block; font-family: "Segoe UI", sans-serif; color: var(--muted); font-size: .7rem; }
+  .node.ro { border-color: var(--blue); }
+  .node.impl { border-color: var(--yellow); background: #3b2f0b; }
+  .node.on { opacity: 1; transform: none; }
+  .down { color: var(--muted); }
+  .flow { display: flex; flex-direction: column; gap: 8px; }
+  .fq { background: #0b1120; border-left: 4px solid var(--purple); border-radius: 8px; padding: 10px 12px; }
+  .fq b.ans { color: var(--green); }
+  .dilabel { font-size: .78rem; color: var(--muted); margin: 10px 0 4px; font-family: Consolas, monospace; }
+  .dibuckets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dib { min-width: 52px; padding: 6px 8px; border-radius: 8px; background: #0b1120; border: 2px solid #334155; text-align: center; font-family: Consolas, monospace; font-size: .8rem; transition: border-color .3s, box-shadow .3s; animation: pop .35s; }
+  .dib small { display: block; color: var(--muted); font-size: .68rem; }
+  .dib.hit { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .dib.miss { border-color: var(--red); box-shadow: 0 0 14px #f8717166; }
+  table.ditable { min-width: 0; font-family: Consolas, monospace; font-size: .78rem; }
+  table.ditable td, table.ditable th { padding: 4px 6px; }
+  table.ditable tr.new td { animation: pop .4s; background: #14532d; }
+  table.ditable tr.lost td { background: #450a0a; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Collections</h1>
+  <p>Topic 06 · Part 2 · "Sahi data ke liye sahi dabba chuno"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-generics.html">🧬 Generics</a>
+    <a href="02-collections.html" class="active">📦 Collections</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Collections kya hain?</h2>
+    <p class="step"><b>Collection</b> ek object hai jo <b>kai items ko ek saath</b> rakhta hai aur unhe add, remove, search, loop karne ke tarike deta hai.</p>
+    <p class="step">.NET mein ye teen namespaces mein milte hain: <code>System.Collections.Generic</code> (roz wale), <code>System.Collections.Concurrent</code> (multi-thread ke liye) aur <code>System.Collections.Immutable</code> (kabhi na badalne wale).</p>
+    <p class="step">Har collection ek alag <b>data structure</b> hai (array, hash table, linked list, tree), isliye har ek ki <b>speed alag kaam ke liye alag</b> hoti hai. Sahi choice = fast app.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Ghar ki storage</b><b>Array</b> = ande ka tray (fixed 12 khaane). <b>List</b> = bag jo badhta rehta hai. <b>Dictionary</b> = phone contacts (naam se seedha number). <b>HashSet</b> = shaadi ki guest list (koi naam do baar nahi). <b>Queue</b> = ticket counter ki line. <b>Stack</b> = plates ka dher.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Library</b>Kitaab dhoondhni hai. <b>List</b> mein ek-ek shelf dekhoge (slow). <b>Dictionary</b> mein catalogue number se seedha us almirah pe jaoge (fast). Yahi <b>O(n) vs O(1)</b> ka fark hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Main collections ek-ek karke</h2>
+    <h3 class="step">📋 <code>List&lt;T&gt;</code>: sabse common, index wali dynamic list</h3>
+<pre class="step"><code><span class="ty">List</span>&lt;<span class="kw">string</span>&gt; cities = [<span class="st">"Delhi"</span>, <span class="st">"Pune"</span>];   <span class="cm">// C# 12 collection expression</span>
+cities.Add(<span class="st">"Goa"</span>);                           <span class="cm">// end mein add: amortized O(1)</span>
+<span class="kw">string</span> first = cities[0];                    <span class="cm">// index se: O(1)</span>
+cities.Insert(0, <span class="st">"Agra"</span>);                     <span class="cm">// beech/shuru mein: O(n), sab shift honge</span>
+<span class="kw">bool</span> has = cities.Contains(<span class="st">"Pune"</span>);          <span class="cm">// O(n): ek-ek check</span></code></pre>
+    <h3 class="step">📖 <code>Dictionary&lt;TKey,TValue&gt;</code>: key se seedha value</h3>
+<pre class="step"><code><span class="kw">var</span> stock = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; { [<span class="st">"SKU-1"</span>] = 10, [<span class="st">"SKU-2"</span>] = 0 };
+stock[<span class="st">"SKU-3"</span>] = 25;                            <span class="cm">// add ya overwrite</span>
+<span class="kw">if</span> (stock.TryGetValue(<span class="st">"SKU-1"</span>, <span class="kw">out int</span> qty))    <span class="cm">// ✅ safe lookup, O(1) average</span>
+    Console.WriteLine(qty);
+<span class="cm">// var x = stock["NAHI-HAI"];                  // 💥 KeyNotFoundException</span>
+stock.TryAdd(<span class="st">"SKU-1"</span>, 99);                      <span class="cm">// already hai to false, exception nahi</span></code></pre>
+    <h3 class="step">🎟️ <code>HashSet&lt;T&gt;</code>: unique items, fast "hai ya nahi"</h3>
+<pre class="step"><code><span class="kw">var</span> seen = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+seen.Add(<span class="st">"amit@x.com"</span>);                <span class="cm">// true</span>
+seen.Add(<span class="st">"AMIT@x.com"</span>);                <span class="cm">// false: duplicate (case ignore)</span>
+seen.IntersectWith(otherEmails);       <span class="cm">// set operations: Union, Intersect, Except</span></code></pre>
+    <h3 class="step">🎫 <code>Queue&lt;T&gt;</code> (FIFO) aur 🍽️ <code>Stack&lt;T&gt;</code> (LIFO)</h3>
+<pre class="step"><code><span class="kw">var</span> jobs = <span class="kw">new</span> <span class="ty">Queue</span>&lt;<span class="kw">string</span>&gt;();
+jobs.Enqueue(<span class="st">"email-1"</span>); jobs.Enqueue(<span class="st">"email-2"</span>);
+<span class="kw">var</span> next = jobs.Dequeue();             <span class="cm">// "email-1": jo pehle aaya, wo pehle gaya</span>
+
+<span class="kw">var</span> undo = <span class="kw">new</span> <span class="ty">Stack</span>&lt;<span class="kw">string</span>&gt;();
+undo.Push(<span class="st">"type A"</span>); undo.Push(<span class="st">"type B"</span>);
+<span class="kw">var</span> last = undo.Pop();                <span class="cm">// "type B": jo last aaya, wo pehle gaya</span>
+undo.TryPeek(<span class="kw">out var</span> top);              <span class="cm">// bina nikale dekho, khaali ho to false</span></code></pre>
+    <h3 class="step">🔗 <code>LinkedList&lt;T&gt;</code>, 🌳 <code>SortedDictionary</code>, 🧵 <code>ConcurrentDictionary</code></h3>
+<pre class="step"><code><span class="cm">// LinkedList: node pata ho to beech mein insert/remove O(1), lekin index nahi hota</span>
+<span class="kw">var</span> playlist = <span class="kw">new</span> <span class="ty">LinkedList</span>&lt;<span class="kw">string</span>&gt;();
+<span class="ty">LinkedListNode</span>&lt;<span class="kw">string</span>&gt; song = playlist.AddLast(<span class="st">"Song A"</span>);
+playlist.AddAfter(song, <span class="st">"Song B"</span>);      <span class="cm">// O(1)</span>
+
+<span class="cm">// SortedDictionary: keys hamesha sorted (red-black tree), O(log n)</span>
+<span class="kw">var</span> leaderboard = <span class="kw">new</span> <span class="ty">SortedDictionary</span>&lt;<span class="kw">int</span>, <span class="kw">string</span>&gt; { [300] = <span class="st">"Neha"</span>, [100] = <span class="st">"Amit"</span> };
+<span class="cm">// foreach karoge to 100, phir 300: sorted order</span>
+
+<span class="cm">// ConcurrentDictionary: kai threads ek saath safely padh/likh sakte hain</span>
+<span class="kw">var</span> cache = <span class="kw">new</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="ty">Product</span>&gt;();
+<span class="kw">var</span> p = cache.GetOrAdd(<span class="st">"p1"</span>, id =&gt; LoadFromDb(id));   <span class="cm">// atomic-ish: factory kabhi 2 baar chal sakti hai!</span>
+cache.TryRemove(<span class="st">"p1"</span>, <span class="kw">out</span> _);                          <span class="cm">// Try* methods: exception nahi, bool milta hai</span></code></pre>
+    <h3 class="step">🔒 Read-only vs Immutable</h3>
+<pre class="step"><code><span class="kw">var</span> inner = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2 };
+<span class="ty">ReadOnlyCollection</span>&lt;<span class="kw">int</span>&gt; ro = inner.AsReadOnly();  <span class="cm">// sirf wrapper (view)</span>
+inner.Add(3);                                       <span class="cm">// ro.Count ab 3! asli list badli to view bhi badla</span>
+
+<span class="ty">ImmutableList</span>&lt;<span class="kw">int</span>&gt; im = [1, 2];                  <span class="cm">// System.Collections.Immutable</span>
+<span class="ty">ImmutableList</span>&lt;<span class="kw">int</span>&gt; im2 = im.Add(3);               <span class="cm">// naya list milta hai, im abhi bhi [1, 2]</span>
+
+<span class="cm">// .NET 8+: FrozenDictionary, ek baar banao, phir bahut fast read (config, lookup tables)</span>
+<span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; codes = stock.ToFrozenDictionary();</code></pre>
+    <ul>
+      <li class="step"><b>ReadOnlyCollection</b> = shop ka shisha: aap chhoo nahi sakte, lekin dukaandaar andar saamaan badal sakta hai.</li>
+      <li class="step"><b>ImmutableList</b> = chhapi hui kitaab: badlaav chahiye to naya edition chhapega, purana waise hi rahega. Thread-safe by design.</li>
+    </ul>
+    <h3 class="step">🥚 Array vs <code>List&lt;T&gt;</code></h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>T[]</code> Array</th><th><code>List&lt;T&gt;</code></th></tr>
+        <tr><td>Size</td><td>Fixed, banate waqt decide</td><td>Dynamic, khud badhti hai</td></tr>
+        <tr><td>Performance</td><td>Thoda fast, zero overhead</td><td>Andar array hi hai + thoda overhead</td></tr>
+        <tr><td>Add/Remove</td><td>Nahi (naya array banana padega)</td><td>Haan: Add, Remove, Insert</td></tr>
+        <tr><td>Kab use karein</td><td>Size pata hai, hot path, <code>Span&lt;T&gt;</code> interop</td><td>Size pata nahi, roz ka kaam</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Queue (FIFO) vs Stack (LIFO)</h2>
+    <p class="step">Dono mein A, B, C daalenge, phir nikaalenge. Dhyan do kaun pehle bahar aata hai.</p>
+    <div class="demo step" data-onshow="playQS">
+      <span class="tag">ANIMATION · FIFO vs LIFO</span>
+      <div class="lanes">
+        <div class="lane">
+          <h4>🎫 <code>Queue&lt;T&gt;</code>: First In, First Out</h4>
+          <div class="qtrack" id="qTrack"><span class="end">bahar ⬅</span></div>
+          <div class="center">
+            <button class="ok" onclick="qsAdd('q')">Enqueue</button>
+            <button class="danger" onclick="qsRemove('q')">Dequeue</button>
+          </div>
+        </div>
+        <div class="lane">
+          <h4>🍽️ <code>Stack&lt;T&gt;</code>: Last In, First Out</h4>
+          <div class="stk" id="sTrack"></div>
+          <div class="center">
+            <button class="ok" onclick="qsAdd('s')">Push</button>
+            <button class="danger" onclick="qsRemove('s')">Pop</button>
+          </div>
+        </div>
+      </div>
+      <div class="center"><button onclick="playQS()">▶ Phir se chalao</button></div>
+      <div class="log" id="qsLog">// ruko...</div>
+    </div>
+    <ul>
+      <li class="step">🎫 <b>Queue use cases:</b> background jobs, print queue, BFS traversal, rate-limited request processing. Priority chahiye to <code>PriorityQueue&lt;TElement,TPriority&gt;</code> (.NET 6+).</li>
+      <li class="step">🍽️ <b>Stack use cases:</b> Undo/Redo, browser back button, brackets match karna, DFS, expression evaluation.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ 🎬 Animation: Dictionary andar se kaise kaam karti hai (hashing)</h2>
+    <p class="step">Dictionary andar ek <b>buckets ka array</b> rakhti hai. Key ka <code>GetHashCode()</code> nikalta hai, phir <code>hash % buckets.Length</code> se bucket number milta hai. Isliye lookup seedha us bucket pe jaata hai: <b>O(1) average</b>.</p>
+    <p class="step">Agar do keys ka bucket same aa gaya to <b>collision</b>. .NET us bucket mein entries ki <b>chain</b> bana deta hai (naarangi rang). Bahut collisions = slow (worst case O(n)).</p>
+    <div class="demo step" data-onshow="playHash">
+      <span class="tag">ANIMATION · toy hash (letters ka sum % 5)</span>
+      <div class="hashbox" id="hashBox">hash("key") % 5 = ?</div>
+      <div class="buckets" id="buckets"></div>
+      <div class="center">
+        <button onclick="playHash()">▶ Phir se daalo</button>
+        <button class="alt" onclick="lookupHash('Ravi')">TryGetValue("Ravi")</button>
+        <button class="alt" onclick="lookupHash('Zoya')">TryGetValue("Zoya")</button>
+      </div>
+      <div class="log" id="hashLog">// ruko...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Asli .NET mein</b>Buckets ka size ek <b>prime number</b> hota hai aur bharne pe dictionary <b>resize</b> (lagbhag double, agla prime) karke saari entries ko <b>rehash</b> karti hai. Isliye size pata ho to <code>new Dictionary&lt;K,V&gt;(capacity)</code> do.</div>
+    <div class="box warn step"><b class="lbl">⚠️ Custom key ka rule</b>Apni class ko key banaoge to <code>Equals</code> aur <code>GetHashCode</code> <b>dono</b> override karo (ya <code>record</code> use karo). Aur key object ko dictionary mein daalne ke baad <b>mutate mat karo</b>, warna hash badal jaayega aur item "kho" jaayega.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Animation: List ki Capacity aur Resizing</h2>
+    <p class="step"><code>List&lt;T&gt;</code> andar ek <b>array</b> rakhti hai. <code>Count</code> = kitne items hain, <code>Capacity</code> = array mein kitni jagah hai.</p>
+    <p class="step">Khaali <code>new List&lt;T&gt;()</code> ki capacity <b>0</b> hoti hai. Pehle <code>Add</code> pe <b>4</b>, phir bharne pe <b>double</b>: 8, 16, 32... Har resize pe <b>naya bada array + saare items copy</b>.</p>
+    <div class="demo step" data-onshow="playCapacity">
+      <span class="tag">ANIMATION · Count vs Capacity</span>
+      <div class="stat" id="capStat">Count = 0 · Capacity = 0</div>
+      <div class="cells" id="capCells"></div>
+      <div class="center">
+        <button class="ok" onclick="capAdd()">list.Add(x)</button>
+        <button onclick="playCapacity()">▶ Phir se chalao</button>
+      </div>
+      <div class="log" id="capLog">// ruko...</div>
+    </div>
+<pre class="step"><code><span class="cm">// Pata hai 10,000 items aayenge? Pehle hi jagah bata do, baar-baar resize + copy nahi hoga</span>
+<span class="kw">var</span> rows = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">OrderDto</span>&gt;(capacity: 10_000);
+
+<span class="cm">// Ya existing list ke liye</span>
+rows.EnsureCapacity(20_000);   <span class="cm">// .NET 6+</span>
+rows.TrimExcess();             <span class="cm">// kaam khatam, extra memory waapas</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Amortized O(1)</b>Resize mehnga hai (O(n)), lekin itna kam hota hai ki average nikaalo to har <code>Add</code> O(1) hi padta hai. Isse <b>amortized O(1)</b> kehte hain. Interview mein ye shabd zaroor bolo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Big-O comparison table</h2>
+    <p class="step"><b>Big-O</b> batata hai ki items badhne pe operation kitna slow hoga. O(1) = hamesha fast, O(log n) = bahut thoda badhta hai, O(n) = items ke saath seedha badhta hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Collection</th><th>Index se padhna</th><th>Add</th><th>Search / Contains</th><th>Remove</th><th>Andar kya hai</th></tr>
+        <tr><td><code>T[]</code></td><td>O(1)</td><td>— (fixed)</td><td>O(n)</td><td>—</td><td>Continuous memory</td></tr>
+        <tr><td><code>List&lt;T&gt;</code></td><td>O(1)</td><td>O(1) amortized (end), O(n) Insert</td><td>O(n)</td><td>O(n)</td><td>Dynamic array</td></tr>
+        <tr><td><code>Dictionary&lt;K,V&gt;</code></td><td>— (key se O(1))</td><td>O(1) avg</td><td>O(1) avg key se</td><td>O(1) avg</td><td>Hash table</td></tr>
+        <tr><td><code>HashSet&lt;T&gt;</code></td><td>—</td><td>O(1) avg</td><td>O(1) avg</td><td>O(1) avg</td><td>Hash table (sirf keys)</td></tr>
+        <tr><td><code>SortedDictionary&lt;K,V&gt;</code></td><td>—</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>Red-black tree</td></tr>
+        <tr><td><code>SortedList&lt;K,V&gt;</code></td><td>O(1) index</td><td>O(n) (sorted beech mein insert)</td><td>O(log n) (binary search)</td><td>O(n)</td><td>Do sorted arrays, kam memory</td></tr>
+        <tr><td><code>Queue&lt;T&gt;</code> / <code>Stack&lt;T&gt;</code></td><td>—</td><td>O(1) amortized</td><td>O(n)</td><td>O(1) Dequeue/Pop</td><td>Circular array / array</td></tr>
+        <tr><td><code>LinkedList&lt;T&gt;</code></td><td>— (index nahi)</td><td>O(1) (node pata ho)</td><td>O(n)</td><td>O(1) (node pata ho)</td><td>Doubly linked nodes</td></tr>
+        <tr><td><code>ConcurrentDictionary&lt;K,V&gt;</code></td><td>—</td><td>O(1) avg</td><td>O(1) avg, lock-free read</td><td>O(1) avg</td><td>Hash table + fine-grained locks</td></tr>
+        <tr><td><code>ImmutableList&lt;T&gt;</code></td><td>O(log n)</td><td>O(log n) (naya list)</td><td>O(n)</td><td>O(log n)</td><td>AVL tree (sharing)</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Interview trick</b>"Dictionary O(1)" bolte waqt "<b>average case</b>, worst case O(n) agar hash collisions bahut ho" jod do. Ye detail sunke interviewer impress hota hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Interfaces ki hierarchy: IEnumerable vs ICollection vs IList</h2>
+    <div class="demo step" data-onshow="playTree">
+      <span class="tag">ANIMATION · upar se neeche zyada power</span>
+      <div class="tree">
+        <div class="tlevel"><div class="node" id="n1">IEnumerable&lt;T&gt;<small>sirf foreach (padho, ek-ek karke)</small></div></div>
+        <div class="down">⬇</div>
+        <div class="tlevel">
+          <div class="node" id="n2">ICollection&lt;T&gt;<small>+ Count, Add, Remove, Contains, Clear</small></div>
+          <div class="node ro" id="n3">IReadOnlyCollection&lt;T&gt;<small>+ sirf Count</small></div>
+        </div>
+        <div class="down">⬇</div>
+        <div class="tlevel">
+          <div class="node" id="n4">IList&lt;T&gt;<small>+ indexer [i], Insert, IndexOf, RemoveAt</small></div>
+          <div class="node ro" id="n5">IReadOnlyList&lt;T&gt;<small>+ sirf read indexer [i]</small></div>
+        </div>
+        <div class="down">⬇</div>
+        <div class="tlevel"><div class="node impl" id="n6">List&lt;T&gt; · T[]<small>sab implement karte hain</small></div></div>
+      </div>
+      <div class="center"><button onclick="playTree()">▶ Phir se dikhao</button></div>
+    </div>
+    <ul>
+      <li class="step"><code>IEnumerable&lt;T&gt;</code>: sirf loop. LINQ isi pe kaam karta hai aur <b>deferred execution</b> hota hai (query tab chalti hai jab loop karo).</li>
+      <li class="step"><code>ICollection&lt;T&gt;</code>: count karna, add/remove karna. <code>IList&lt;T&gt;</code>: position (index) se kaam.</li>
+      <li class="step"><b>Rule:</b> parameter mein <b>sabse chhota</b> interface lo jo kaam kare (<code>IEnumerable&lt;T&gt;</code>). Return mein <b>honest</b> type do: read-only data hai to <code>IReadOnlyList&lt;T&gt;</code>.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// ✅ Input: sirf loop karna hai, to IEnumerable. Array, List, HashSet sab chalega</span>
+<span class="kw">public decimal</span> Total(<span class="ty">IEnumerable</span>&lt;<span class="ty">OrderItem</span>&gt; items) =&gt; items.Sum(i =&gt; i.Price * i.Qty);
+
+<span class="cm">// ✅ Output: caller ko Count + index chahiye, lekin badalne nahi dena</span>
+<span class="kw">public</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">OrderItem</span>&gt; Items =&gt; _items;
+
+<span class="cm">// ⚠️ Multiple enumeration: IEnumerable query do baar loop = query do baar chalegi</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">User</span>&gt; active = users.Where(u =&gt; u.IsActive);
+<span class="kw">var</span> list = active.ToList();      <span class="cm">// ek baar materialize karo, phir baar-baar use karo</span></code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Sahi collection kaise chunein? (Flowchart)</h2>
+    <div class="flow">
+      <div class="fq step">❓ Kya <b>key se value</b> dhoondhni hai? → <b class="ans">Haan:</b> <code>Dictionary&lt;K,V&gt;</code>. Sorted keys bhi chahiye? <code>SortedDictionary</code>. Ek baar bana ke sirf padhna hai? <code>FrozenDictionary</code>.</div>
+      <div class="fq step">❓ Kya sirf <b>unique items</b> aur "hai ya nahi" check chahiye? → <b class="ans">Haan:</b> <code>HashSet&lt;T&gt;</code> (sorted chahiye to <code>SortedSet&lt;T&gt;</code>).</div>
+      <div class="fq step">❓ Kya <b>order mein process</b> karna hai, pehle aaya pehle gaya? → <b class="ans">Haan:</b> <code>Queue&lt;T&gt;</code>. Priority se? <code>PriorityQueue&lt;T,P&gt;</code>. Ulta (last pehle)? <code>Stack&lt;T&gt;</code>.</div>
+      <div class="fq step">❓ Kya <b>kai threads</b> ek saath likhenge? → <b class="ans">Haan:</b> <code>ConcurrentDictionary</code>, <code>ConcurrentQueue</code>, ya producer-consumer ke liye <code>Channel&lt;T&gt;</code>.</div>
+      <div class="fq step">❓ Kya data <b>kabhi nahi badalna</b> chahiye / threads mein share karna hai? → <b class="ans">Haan:</b> <code>ImmutableList</code> / <code>ImmutableDictionary</code>. Sirf bahar wale se bachana hai? <code>IReadOnlyList</code> / <code>ReadOnlyCollection</code>.</div>
+      <div class="fq step">❓ Beech mein <b>bahut zyada insert/remove</b>, node ka reference paas hai? → <b class="ans">Haan:</b> <code>LinkedList&lt;T&gt;</code> (rare hai, pehle measure karo).</div>
+      <div class="fq step">✅ Upar kuch nahi? → <b class="ans"><code>List&lt;T&gt;</code></b> (size fixed aur hot path ho to array). 90% cases mein yahi sahi hai.</div>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>9️⃣ Real project mein (ASP.NET Core)</h2>
+    <ul>
+      <li class="step">📖 <b>Dictionary / FrozenDictionary</b>: country code → country name, feature flags, permission lookup. Startup pe ek baar load, har request mein O(1) read.</li>
+      <li class="step">🧵 <b>ConcurrentDictionary</b>: singleton service mein in-memory cache ya per-tenant rate limit counters (kai requests = kai threads).</li>
+      <li class="step">🎟️ <b>HashSet</b>: bulk import mein duplicate emails hatana, ya "already processed IDs" track karna.</li>
+      <li class="step">🎫 <b>Queue / Channel&lt;T&gt;</b>: <code>BackgroundService</code> mein jobs process karna (email bhejna, report banana).</li>
+      <li class="step">📋 <b>IReadOnlyList</b>: domain entity se items expose karna, API response DTOs mein lists.</li>
+    </ul>
+<pre class="step"><code><span class="cm">// Singleton service: kai requests (threads) ek saath aayengi, isliye ConcurrentDictionary</span>
+<span class="kw">public sealed class</span> <span class="ty">TenantRateLimiter</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">ConcurrentDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; _hits = <span class="kw">new</span>();
+
+    <span class="kw">public bool</span> Allow(<span class="kw">string</span> tenantId, <span class="kw">int</span> limit)
+        =&gt; _hits.AddOrUpdate(tenantId, 1, (_, old) =&gt; old + 1) &lt;= limit;   <span class="cm">// thread-safe increment</span>
+}
+
+<span class="cm">// Bulk import: duplicate hatao + existing check O(1) mein</span>
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">int</span>&gt; ImportAsync(<span class="ty">IEnumerable</span>&lt;<span class="ty">UserRow</span>&gt; rows)
+{
+    <span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt; existing = [.. <span class="kw">await</span> db.Users.Select(u =&gt; u.Email).ToListAsync()];
+    <span class="kw">var</span> toInsert = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">User</span>&gt;();
+    <span class="kw">foreach</span> (<span class="kw">var</span> r <span class="kw">in</span> rows)
+        <span class="kw">if</span> (existing.Add(r.Email))           <span class="cm">// Add false deta hai agar pehle se hai</span>
+            toInsert.Add(<span class="kw">new</span> <span class="ty">User</span>(r.Email, r.Name));
+    db.Users.AddRange(toInsert);
+    <span class="kw">return await</span> db.SaveChangesAsync();
+}</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>🔟 Common galtiyan ⚠️</h2>
+    <h3 class="step">❌ Galti 1: foreach ke andar collection badalna</h3>
+<pre class="step"><code><span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    <span class="kw">if</span> (o.IsCancelled) orders.Remove(o);   <span class="cm">// 💥 InvalidOperationException: Collection was modified</span>
+
+<span class="cm">// ✅ Fix 1: built-in method</span>
+orders.RemoveAll(o =&gt; o.IsCancelled);
+
+<span class="cm">// ✅ Fix 2: ulta for loop (index shift se bachne ke liye)</span>
+<span class="kw">for</span> (<span class="kw">int</span> i = orders.Count - 1; i &gt;= 0; i--)
+    <span class="kw">if</span> (orders[i].IsCancelled) orders.RemoveAt(i);
+
+<span class="cm">// ✅ Fix 3: copy pe loop karo</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders.ToList()) { <span class="cm">/* ab orders badal sakte ho */</span> }</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Chhoti detail</b>.NET Core 3.0+ mein <code>Dictionary</code> pe foreach ke dauraan <code>Remove</code> aur <code>Clear</code> allowed hai, lekin <b>Add</b> abhi bhi exception dega. <code>List</code> pe koi bhi badlaav exception deta hai.</div>
+    <h3 class="step">❌ Galti 2: loop ke andar <code>List.Contains</code> (chupa hua O(n²))</h3>
+    <div class="demo step" data-onshow="playContains">
+      <span class="tag">ANIMATION · Contains(42): List vs HashSet</span>
+      <div class="lanes">
+        <div class="lane">
+          <h4>🐢 <code>List.Contains</code>: ek-ek check</h4>
+          <div class="cells" id="listCells"></div>
+          <div class="stat" id="listStat">checks: 0</div>
+        </div>
+        <div class="lane">
+          <h4>🚀 <code>HashSet.Contains</code>: hash se seedha</h4>
+          <div class="cells" id="setCells"></div>
+          <div class="stat" id="setStat">checks: 0</div>
+        </div>
+      </div>
+      <div class="center"><button onclick="playContains()">▶ Phir se dhoondho</button></div>
+    </div>
+<pre class="step"><code><span class="cm">// ❌ 10,000 orders × 10,000 blocked IDs = 10 crore comparisons</span>
+<span class="kw">var</span> bad = orders.Where(o =&gt; blockedIdsList.Contains(o.CustomerId)).ToList();
+
+<span class="cm">// ✅ Pehle HashSet banao: ab har check O(1), total O(n)</span>
+<span class="kw">var</span> blocked = blockedIdsList.ToHashSet();
+<span class="kw">var</span> good = orders.Where(o =&gt; blocked.Contains(o.CustomerId)).ToList();</code></pre>
+    <ul>
+      <li class="step">❌ <code>dict[key]</code> bina check ke padhna → <code>KeyNotFoundException</code>. <code>TryGetValue</code> use karo.</li>
+      <li class="step">❌ Multi-thread code mein normal <code>Dictionary</code>/<code>List</code> mein likhna. Data corrupt ya infinite loop ho sakta hai. Concurrent collection ya lock lo.</li>
+      <li class="step">❌ <code>.Count()</code> (LINQ) ko <code>.Count</code> property ki jagah, ya <code>Count() &gt; 0</code> ki jagah <code>Any()</code> na use karna. IEnumerable pe <code>Count()</code> poora loop kar sakta hai.</li>
+      <li class="step">❌ Public property se <code>List&lt;T&gt;</code> return karna. Bahar wala <code>Add/Clear</code> kar dega. <code>IReadOnlyList&lt;T&gt;</code> do.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Dictionary ke andar asli layout (buckets[] + entries[])</h2>
+    <p class="step">Upar wala animation concept tha. Asli <code>Dictionary&lt;TKey,TValue&gt;</code> andar <b>do arrays</b> rakhti hai: <code>int[] buckets</code> aur <code>Entry[] entries</code>. Har <code>Entry</code> mein 4 cheezein: <code>hashCode</code>, <code>next</code> (chain ka agla index, -1 = end), <code>key</code>, <code>value</code>.</p>
+    <ul>
+      <li class="step"><b>Add:</b> <code>hash = comparer.GetHashCode(key)</code> → <code>bucket = hash % buckets.Length</code> → naya entry <code>entries[count]</code> mein, uska <code>next</code> = bucket ka purana head, aur bucket ab naye entry ko point karta hai (chain ke aage jodna).</li>
+      <li class="step"><b>Lookup:</b> bucket se chain pe chalo; har entry pe pehle <b>stored hashCode</b> compare (sasta), match ho to <b><code>Equals</code></b> (mehnga). Isliye hash + Equals dono chahiye.</li>
+      <li class="step"><b>Resize:</b> jab <code>count == entries.Length</code>, size lagbhag double karke <b>agla prime</b> (3 → 7 → 17 → 37...), aur saari entries <b>rehash</b> hoke naye buckets mein jaati hain: O(n), lekin kabhi-kabhi, to Add amortized O(1).</li>
+      <li class="step"><b>Remove:</b> entry ko chain se hata ke ek <b>free list</b> mein daal diya jaata hai; agla Add pehle wahi khaali slot reuse karta hai. (Isliye removals ke baad enumeration order insertion order jaisa nahi rehta.)</li>
+    </ul>
+    <div class="demo step" data-onshow="dictInternals">
+      <span class="tag">ANIMATION · buckets, entries, collision, resize, mutable key</span>
+      <div class="hashbox" id="diHead">new Dictionary&lt;Person, int&gt;()</div>
+      <div class="dilabel">int[] buckets (index → entry #)</div>
+      <div class="dibuckets" id="diBuckets"></div>
+      <div class="dilabel">Entry[] entries</div>
+      <div class="tbl"><table class="ditable"><thead><tr><th>#</th><th>hashCode</th><th>next</th><th>key</th><th>value</th></tr></thead><tbody id="diEntries"></tbody></table></div>
+      <div class="center"><button onclick="dictInternals()">▶ Phir se chalao</button></div>
+      <div class="log" id="diLog">// ruko...</div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th><code>GetHashCode</code> / <code>Equals</code> contract</th><th>Tootne pe kya hota hai</th></tr>
+        <tr><td>Agar <code>a.Equals(b)</code> true, to <code>a.GetHashCode() == b.GetHashCode()</code> <b>zaroori</b></td><td>Equal keys alag buckets mein → duplicates, lookup fail</td></tr>
+        <tr><td>Same hash ka matlab equal <b>nahi</b> (collision allowed)</td><td>Kuch nahi toota, bas chain lambi = slow</td></tr>
+        <tr><td>Collection mein rehte hue hash <b>badalna nahi</b> chahiye</td><td>Item "kho" jaata hai: Contains false, Remove fail, memory leak</td></tr>
+        <tr><td><code>Equals</code>: reflexive, symmetric, transitive; <code>GetHashCode</code> fast + exception-free</td><td>Random behaviour, hard-to-find bugs</td></tr>
+        <tr><td>Hamesha same hash (<code>return 1;</code>)</td><td>Correct lekin har lookup O(n): dictionary list ban gayi</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// ✅ Best: record / record struct, Equals + GetHashCode compiler likhta hai (value equality)</span>
+<span class="kw">public readonly record struct</span> <span class="ty">CacheKey</span>(<span class="kw">string</span> Tenant, <span class="kw">int</span> ProductId);
+<span class="kw">var</span> prices = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="ty">CacheKey</span>, <span class="kw">decimal</span>&gt;();
+prices[<span class="kw">new</span>(<span class="st">"acme"</span>, 42)] = 99m;
+Console.WriteLine(prices.ContainsKey(<span class="kw">new</span>(<span class="st">"acme"</span>, 42)));    <span class="cm">// True: naya object, same value</span>
+
+<span class="cm">// ✅ Manual class: dono override, HashCode.Combine se</span>
+<span class="kw">public sealed class</span> <span class="ty">Point</span>(<span class="kw">int</span> x, <span class="kw">int</span> y) : <span class="ty">IEquatable</span>&lt;<span class="ty">Point</span>&gt;
+{
+    <span class="kw">public int</span> X { <span class="kw">get</span>; } = x;                       <span class="cm">// get-only: key immutable rahe</span>
+    <span class="kw">public int</span> Y { <span class="kw">get</span>; } = y;
+    <span class="kw">public bool</span> Equals(<span class="ty">Point</span>? o) =&gt; o <span class="kw">is not null</span> &amp;&amp; X == o.X &amp;&amp; Y == o.Y;
+    <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? o) =&gt; Equals(o <span class="kw">as</span> <span class="ty">Point</span>);
+    <span class="kw">public override int</span> GetHashCode() =&gt; <span class="ty">HashCode</span>.Combine(X, Y);
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Mutable key ka khatra</b>Key object ki koi property jo hash mein use hoti hai, dictionary/HashSet mein daalne ke baad badal di, to entry purane bucket mein purane hashCode ke saath padi rehti hai. Naya hash doosre bucket pe le jaata hai → <code>ContainsKey</code> false, <code>Remove</code> false, lekin <code>Count</code> mein abhi bhi gina jaata hai. Fix: keys ko <b>immutable</b> rakho (record, get-only props, string, int, Guid).</div>
+    <div class="box tip step"><b class="lbl">💡 Security + persistence</b>.NET Core mein <code>string.GetHashCode()</code> <b>randomized</b> hai (har process mein alag), taaki attacker jaan-boojh ke collisions (HashDoS) na bana sake. Isliye hash code ko kabhi <b>DB ya file mein save mat karo</b>; stable hash chahiye to SHA256 / XxHash jaisa explicit algorithm lo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Custom <code>IEqualityComparer</code>, <code>StringComparer</code> aur HashSet set operations</h2>
+    <p class="step">Har hash collection (<code>Dictionary</code>, <code>HashSet</code>, <code>ConcurrentDictionary</code>, LINQ <code>Distinct</code>/<code>GroupBy</code>/<code>ToDictionary</code>) constructor ya parameter mein <b><code>IEqualityComparer&lt;T&gt;</code></b> leta hai. Isse "equal" ki definition <b>class ko chhue bina</b> badal sakte ho.</p>
+<pre class="step"><code><span class="cm">// ✅ Case-insensitive keys: headers, emails, usernames, config keys</span>
+<span class="kw">var</span> headers = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+headers[<span class="st">"Content-Type"</span>] = <span class="st">"json"</span>;
+Console.WriteLine(headers[<span class="st">"content-type"</span>]);      <span class="cm">// json ✅</span>
+
+<span class="cm">// ❌ Ye mat karo: har lookup pe nayi string allocate, aur culture bugs (Turkish 'i')</span>
+<span class="cm">// dict[key.ToLower()]</span>
+
+<span class="cm">// ✅ Custom comparer: Product ko sirf Sku se equal maano (class mein Equals override kiye bina)</span>
+<span class="kw">public sealed class</span> <span class="ty">SkuComparer</span> : <span class="ty">IEqualityComparer</span>&lt;<span class="ty">Product</span>&gt;
+{
+    <span class="kw">public bool</span> Equals(<span class="ty">Product</span>? a, <span class="ty">Product</span>? b) =&gt;
+        <span class="ty">StringComparer</span>.OrdinalIgnoreCase.Equals(a?.Sku, b?.Sku);
+    <span class="kw">public int</span> GetHashCode(<span class="ty">Product</span> p) =&gt;
+        <span class="ty">StringComparer</span>.OrdinalIgnoreCase.GetHashCode(p.Sku);   <span class="cm">// hash bhi usi rule se!</span>
+}
+<span class="kw">var</span> unique = products.Distinct(<span class="kw">new</span> <span class="ty">SkuComparer</span>()).ToList();
+<span class="kw">var</span> bySku  = products.DistinctBy(p =&gt; p.Sku, <span class="ty">StringComparer</span>.OrdinalIgnoreCase);  <span class="cm">// .NET 6+ shortcut</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Comparer</th><th>Kab use karein</th></tr>
+        <tr><td><code>StringComparer.Ordinal</code></td><td>IDs, keys, file paths (Linux), sabse fast, byte-by-byte</td></tr>
+        <tr><td><code>StringComparer.OrdinalIgnoreCase</code></td><td>HTTP headers, emails, config keys, Windows paths</td></tr>
+        <tr><td><code>StringComparer.CurrentCulture(IgnoreCase)</code></td><td>Sirf UI mein user ko dikhane wali sorting</td></tr>
+        <tr><td><code>StringComparer.InvariantCulture</code></td><td>Culture-neutral linguistic comparison (rare)</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🎟️ HashSet set operations (in-place, O(n))</h3>
+<pre class="step"><code><span class="ty">HashSet</span>&lt;<span class="kw">int</span>&gt; a = [1, 2, 3, 4];
+<span class="kw">int</span>[] b = [3, 4, 5];
+
+<span class="kw">var</span> u = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">int</span>&gt;(a); u.UnionWith(b);           <span class="cm">// {1,2,3,4,5}   A ∪ B</span>
+<span class="kw">var</span> i = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">int</span>&gt;(a); i.IntersectWith(b);       <span class="cm">// {3,4}         A ∩ B</span>
+<span class="kw">var</span> e = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">int</span>&gt;(a); e.ExceptWith(b);          <span class="cm">// {1,2}         A − B</span>
+<span class="kw">var</span> x = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">int</span>&gt;(a); x.SymmetricExceptWith(b); <span class="cm">// {1,2,5}       sirf ek mein</span>
+
+a.SetEquals([4, 3, 2, 1, 1]);   <span class="cm">// True: order aur duplicates ignore</span>
+a.IsSubsetOf([1, 2, 3, 4, 9]);  <span class="cm">// True</span>
+a.Overlaps(b);                  <span class="cm">// True: koi ek common hai</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 HashSet methods vs LINQ</b><code>UnionWith</code> / <code>IntersectWith</code> <b>usi set ko badalte hain</b> (void). LINQ <code>Union</code> / <code>Intersect</code> / <code>Except</code> <b>naya lazy sequence</b> dete hain aur original ko nahi chhoote. Real use: "kaunse permissions naye hain" = <code>requested.ExceptWith(existing)</code>, "dono roles mein common" = <code>IntersectWith</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: SortedList vs SortedDictionary vs SortedSet, PriorityQueue aur Frozen collections</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>SortedList&lt;K,V&gt;</code></th><th><code>SortedDictionary&lt;K,V&gt;</code></th><th><code>SortedSet&lt;T&gt;</code></th></tr>
+        <tr><td>Andar</td><td>Do sorted arrays (keys[], values[])</td><td>Red-black tree</td><td>Red-black tree (sirf values)</td></tr>
+        <tr><td>Lookup</td><td>O(log n) binary search</td><td>O(log n)</td><td>O(log n) Contains</td></tr>
+        <tr><td>Insert / Remove</td><td>O(n) (shift), end mein sorted aaye to fast</td><td>O(log n)</td><td>O(log n)</td></tr>
+        <tr><td>Index se access</td><td>✅ <code>Keys[i]</code>, <code>GetKeyAtIndex(i)</code></td><td>❌</td><td>❌ (lekin <code>Min</code>, <code>Max</code>, <code>GetViewBetween</code>)</td></tr>
+        <tr><td>Memory</td><td>Kam (compact arrays)</td><td>Zyada (har node object)</td><td>Zyada</td></tr>
+        <tr><td>Best for</td><td>Ek baar bharo, zyada padho; chhota data</td><td>Bahut insert/remove + sorted iteration</td><td>Unique sorted items, range queries</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// SortedSet range query: 18 se 30 ke beech ki ages, O(log n + k)</span>
+<span class="ty">SortedSet</span>&lt;<span class="kw">int</span>&gt; ages = [42, 18, 25, 30, 61];
+<span class="kw">var</span> young = ages.GetViewBetween(18, 30);     <span class="cm">// 18, 25, 30 (live view)</span>
+Console.WriteLine(<span class="st">$"</span>{ages.Min}<span class="st"> </span>{ages.Max}<span class="st">"</span>);       <span class="cm">// 18 61</span></code></pre>
+    <h3 class="step">🏆 <code>PriorityQueue&lt;TElement, TPriority&gt;</code> (.NET 6+)</h3>
+    <p class="step">Andar <b>array-based min-heap</b> (4-ary heap). <b>Sabse chhoti priority pehle</b> nikalti hai. Enqueue/Dequeue O(log n), Peek O(1). Element aur priority alag-alag hain, to element ko <code>IComparable</code> nahi banana padta.</p>
+<pre class="step"><code><span class="kw">var</span> jobs = <span class="kw">new</span> <span class="ty">PriorityQueue</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;();
+jobs.Enqueue(<span class="st">"send newsletter"</span>, 5);
+jobs.Enqueue(<span class="st">"reset password"</span>, 1);     <span class="cm">// urgent: chhota number</span>
+jobs.Enqueue(<span class="st">"generate invoice"</span>, 3);
+<span class="kw">while</span> (jobs.TryDequeue(<span class="kw">out var</span> job, <span class="kw">out var</span> pr))
+    Console.WriteLine(<span class="st">$"</span>{pr}<span class="st">: </span>{job}<span class="st">"</span>);    <span class="cm">// 1 reset, 3 invoice, 5 newsletter</span>
+
+<span class="cm">// Max-heap chahiye (leaderboard: sabse bada score pehle)? Comparer ulta karo</span>
+<span class="kw">var</span> top = <span class="kw">new</span> <span class="ty">PriorityQueue</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;(<span class="ty">Comparer</span>&lt;<span class="kw">int</span>&gt;.Create((a, b) =&gt; b.CompareTo(a)));
+
+<span class="cm">// Top-K pattern: size K ka min-heap rakho, O(n log k)</span>
+<span class="kw">var</span> heap = <span class="kw">new</span> <span class="ty">PriorityQueue</span>&lt;<span class="ty">Player</span>, <span class="kw">int</span>&gt;();
+<span class="kw">foreach</span> (<span class="kw">var</span> p <span class="kw">in</span> players)
+{
+    heap.Enqueue(p, p.Score);
+    <span class="kw">if</span> (heap.Count &gt; 10) heap.Dequeue();     <span class="cm">// sabse kam score wala bahar, top 10 bache</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ PriorityQueue ke gotchas</b><b>1.</b> Same priority wale items ka order <b>guaranteed nahi</b> (stable nahi). <b>2.</b> Priority update / beech se remove ka direct API nahi (.NET 9 ne <code>Remove</code> joda hai, O(n)); usually naya entry daal ke purana ignore karte hain. <b>3.</b> <code>UnorderedItems</code> sorted nahi hote. <b>4.</b> Thread-safe nahi.</div>
+    <h3 class="step">🧊 <code>FrozenDictionary</code> / <code>FrozenSet</code> (.NET 8+)</h3>
+    <p class="step"><code>System.Collections.Frozen</code>: <b>banana mehnga, padhna sabse fast</b>. Create karte waqt ye data analyse karke best hashing strategy chunta hai (jaise strings ke liye sirf kuch characters hash karna). Ek baar banne ke baad kabhi nahi badalta, aur thread-safe reads.</p>
+<pre class="step"><code><span class="cm">// Startup pe ek baar, phir har request mein lakhon reads</span>
+<span class="kw">private static readonly</span> <span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt; Countries =
+    <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">string</span>&gt; { [<span class="st">"IN"</span>] = <span class="st">"India"</span>, [<span class="st">"US"</span>] = <span class="st">"USA"</span> }
+        .ToFrozenDictionary(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+
+<span class="kw">private static readonly</span> <span class="ty">FrozenSet</span>&lt;<span class="kw">string</span>&gt; BlockedDomains =
+    <span class="kw">new</span>[] { <span class="st">"spam.com"</span>, <span class="st">"fake.io"</span> }.ToFrozenSet(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>FrozenDictionary</code></th><th><code>ImmutableDictionary</code></th><th><code>ReadOnlyDictionary</code></th></tr>
+        <tr><td>Badal sakta hai?</td><td>Kabhi nahi</td><td>Nahi, lekin <code>Add</code> naya dictionary deta hai</td><td>Wrapper, andar wala badle to dikhega</td></tr>
+        <tr><td>Read speed</td><td>🚀 Sabse fast</td><td>🐢 Slower (tree, O(log n))</td><td>Dictionary jaisa + ek indirection</td></tr>
+        <tr><td>Create cost</td><td>Zyada</td><td>Medium</td><td>Almost zero</td></tr>
+        <tr><td>Best for</td><td>Static lookup tables, config, allow-lists</td><td>Baar-baar badalne wala shared snapshot state</td><td>API se read-only view dena</td></tr>
+      </table>
+    </div>
+    <h3 class="step">📊 Extended Big-O table</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Collection</th><th>Add</th><th>Remove</th><th>Lookup / Contains</th><th>Min / Max / Peek</th><th>Ordered?</th></tr>
+        <tr><td><code>List&lt;T&gt;</code></td><td>O(1)* end</td><td>O(n)</td><td>O(n), sorted ho to <code>BinarySearch</code> O(log n)</td><td>O(n)</td><td>Insertion</td></tr>
+        <tr><td><code>Dictionary</code> / <code>HashSet</code></td><td>O(1) avg</td><td>O(1) avg</td><td>O(1) avg, O(n) worst</td><td>O(n)</td><td>❌</td></tr>
+        <tr><td><code>SortedDictionary</code> / <code>SortedSet</code></td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>Key sorted</td></tr>
+        <tr><td><code>SortedList</code></td><td>O(n)</td><td>O(n)</td><td>O(log n)</td><td>O(1) index 0 / last</td><td>Key sorted</td></tr>
+        <tr><td><code>PriorityQueue</code></td><td>O(log n)</td><td>O(log n) Dequeue</td><td>O(n)</td><td>O(1) Peek (min)</td><td>Heap order</td></tr>
+        <tr><td><code>Queue</code> / <code>Stack</code></td><td>O(1)*</td><td>O(1)</td><td>O(n)</td><td>O(1) Peek</td><td>FIFO / LIFO</td></tr>
+        <tr><td><code>LinkedList</code></td><td>O(1) node pe</td><td>O(1) node pe</td><td>O(n)</td><td>O(1) First/Last</td><td>Insertion</td></tr>
+        <tr><td><code>FrozenDictionary</code></td><td>— (create O(n))</td><td>—</td><td>O(1), sabse fast</td><td>O(n)</td><td>❌</td></tr>
+        <tr><td><code>ImmutableList</code></td><td>O(log n)</td><td>O(log n)</td><td>O(n)</td><td>O(log n) index</td><td>Insertion</td></tr>
+        <tr><td><code>ImmutableArray</code></td><td>O(n) (poori copy)</td><td>O(n)</td><td>O(n), O(1) index</td><td>O(1) index</td><td>Insertion</td></tr>
+      </table>
+    </div>
+    <p class="step">* = amortized. Resize wala Add O(n) hai, lekin average O(1).</p>
+    <h3 class="step">🎯 Scenario se collection chuno</h3>
+    <div class="tbl step">
+      <table>
+        <tr><th>Scenario</th><th>Collection</th><th>Kyun</th></tr>
+        <tr><td>In-memory cache (singleton, kai threads)</td><td><code>ConcurrentDictionary</code> / <code>IMemoryCache</code></td><td>Thread-safe, O(1); expiry chahiye to IMemoryCache</td></tr>
+        <tr><td>Startup pe load, phir sirf lookup (country codes)</td><td><code>FrozenDictionary</code></td><td>Fastest reads, immutable</td></tr>
+        <tr><td>Unique emails / "already processed?"</td><td><code>HashSet</code> (OrdinalIgnoreCase)</td><td>O(1) Add/Contains, duplicates auto reject</td></tr>
+        <tr><td>Sorted report / range query</td><td><code>SortedDictionary</code> / <code>SortedSet.GetViewBetween</code></td><td>Hamesha sorted, O(log n)</td></tr>
+        <tr><td>Background jobs FIFO (async)</td><td><code>Channel&lt;T&gt;</code></td><td>Async producer-consumer, backpressure</td></tr>
+        <tr><td>Urgent pehle wali job queue</td><td><code>PriorityQueue&lt;T,P&gt;</code></td><td>Min-heap, O(log n)</td></tr>
+        <tr><td>Leaderboard top 10</td><td><code>PriorityQueue</code> (size-K heap) ya <code>SortedSet</code> + custom comparer</td><td>O(n log k) / sorted iteration</td></tr>
+        <tr><td>Undo / redo, DFS</td><td><code>Stack&lt;T&gt;</code></td><td>LIFO</td></tr>
+        <tr><td>LRU cache</td><td><code>Dictionary</code> + <code>LinkedList</code></td><td>O(1) lookup + O(1) move-to-front</td></tr>
+        <tr><td>API response list</td><td><code>List&lt;T&gt;</code> return as <code>IReadOnlyList&lt;T&gt;</code></td><td>Fast, honest contract</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Concurrent collections, BlockingCollection, Channels + thread-safety table</h2>
+    <p class="step"><code>System.Collections.Concurrent</code> ke collections <b>bina external lock</b> ke kai threads se safe hain. Inke APIs <b>Try*</b> pattern pe hain (<code>TryDequeue</code>, <code>TryTake</code>), kyunki "pehle check, phir lo" do threads ke beech race hai.</p>
+<pre class="step"><code><span class="cm">// ConcurrentQueue: lock-free FIFO (logs, events buffer)</span>
+<span class="kw">var</span> q = <span class="kw">new</span> <span class="ty">ConcurrentQueue</span>&lt;<span class="kw">string</span>&gt;();
+q.Enqueue(<span class="st">"evt-1"</span>);
+<span class="kw">if</span> (q.TryDequeue(<span class="kw">out var</span> evt)) Process(evt);
+<span class="cm">// ❌ if (q.Count &gt; 0) q.Dequeue()  → aisa API hi nahi; aur Count check race hai</span>
+
+<span class="cm">// ConcurrentBag: unordered, har thread ki apni local list (same thread add+take kare to sabse fast)</span>
+<span class="kw">var</span> results = <span class="kw">new</span> <span class="ty">ConcurrentBag</span>&lt;<span class="ty">Result</span>&gt;();
+<span class="ty">Parallel</span>.ForEach(files, f =&gt; results.Add(Parse(f)));   <span class="cm">// order ki parwah nahi</span>
+
+<span class="cm">// BlockingCollection (purana, sync): bounded + consumer block hota hai jab tak item na aaye</span>
+<span class="kw">using var</span> bc = <span class="kw">new</span> <span class="ty">BlockingCollection</span>&lt;<span class="ty">Job</span>&gt;(boundedCapacity: 100);
+<span class="kw">var</span> consumer = <span class="ty">Task</span>.Run(() =&gt; { <span class="kw">foreach</span> (<span class="kw">var</span> j <span class="kw">in</span> bc.GetConsumingEnumerable()) Run(j); });
+bc.Add(<span class="kw">new</span> <span class="ty">Job</span>()); bc.CompleteAdding();             <span class="cm">// thread block karta hai: ASP.NET mein avoid</span>
+
+<span class="cm">// ✅ Modern async: System.Threading.Channels</span>
+<span class="kw">var</span> ch = <span class="ty">Channel</span>.CreateBounded&lt;<span class="ty">Job</span>&gt;(<span class="kw">new</span> <span class="ty">BoundedChannelOptions</span>(100)
+{ FullMode = <span class="ty">BoundedChannelFullMode</span>.Wait });         <span class="cm">// backpressure: full ho to producer await kare</span>
+<span class="kw">await</span> ch.Writer.WriteAsync(<span class="kw">new</span> <span class="ty">Job</span>());
+<span class="kw">await foreach</span> (<span class="kw">var</span> job <span class="kw">in</span> ch.Reader.ReadAllAsync(ct))   <span class="cm">// BackgroundService mein, thread block nahi</span>
+    <span class="kw">await</span> RunAsync(job);</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Collection</th><th>Thread-safe?</th><th>Note</th></tr>
+        <tr><td><code>List</code>, <code>Dictionary</code>, <code>HashSet</code>, <code>Queue</code>, <code>Stack</code></td><td>❌ Sirf concurrent <b>reads</b> safe (koi writer na ho)</td><td>Ek bhi writer = lock chahiye; Dictionary corrupt / infinite loop ho sakti hai</td></tr>
+        <tr><td><code>ConcurrentDictionary</code></td><td>✅</td><td>Lock-free reads, striped locks; <code>Count</code>/<code>ToArray</code> saare locks leta hai (mehnga)</td></tr>
+        <tr><td><code>ConcurrentQueue</code> / <code>ConcurrentStack</code></td><td>✅ Lock-free</td><td>FIFO / LIFO</td></tr>
+        <tr><td><code>ConcurrentBag</code></td><td>✅</td><td>Unordered; same-thread produce-consume best</td></tr>
+        <tr><td><code>BlockingCollection</code></td><td>✅</td><td>Sync blocking, bounded; naye code mein Channels</td></tr>
+        <tr><td><code>Channel&lt;T&gt;</code></td><td>✅</td><td>Async producer-consumer, bounded/unbounded</td></tr>
+        <tr><td><code>ImmutableList</code> / <code>ImmutableDictionary</code></td><td>✅ (kabhi badalte hi nahi)</td><td>Update ke liye <code>ImmutableInterlocked</code> ya lock se reference swap</td></tr>
+        <tr><td><code>FrozenDictionary</code> / <code>FrozenSet</code></td><td>✅ Reads</td><td>Read-only after create</td></tr>
+        <tr><td><code>ReadOnlyCollection</code></td><td>⚠️ Utna hi jitna andar wala</td><td>Wrapper hai, khud koi safety nahi</td></tr>
+        <tr><td><code>Hashtable</code> (non-generic)</td><td>⚠️ Multiple readers + single writer safe</td><td>Legacy; <code>Synchronized()</code> wrappers bhi legacy</td></tr>
+      </table>
+    </div>
+    <div class="box warn step"><b class="lbl">⚠️ Thread-safe collection ≠ thread-safe logic</b><code>if (!dict.ContainsKey(k)) dict[k] = v;</code> ConcurrentDictionary pe bhi <b>race</b> hai (do steps). Atomic API use karo: <code>GetOrAdd</code>, <code>AddOrUpdate</code>, <code>TryAdd</code>, <code>TryUpdate</code>. Aur <code>GetOrAdd</code> ki value factory do baar chal sakti hai, mehnga ho to <code>Lazy&lt;T&gt;</code>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: Immutable vs Read-only + API design with <code>IReadOnly*</code></h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th>Kya hai</th><th>Asli data badle to?</th><th>Cost</th></tr>
+        <tr><td><code>IReadOnlyList&lt;T&gt;</code> (interface)</td><td>Sirf contract: "main modify API nahi dunga"</td><td>Badla hua dikhega; caller cast karke <code>List</code> bhi bana sakta hai</td><td>Free</td></tr>
+        <tr><td><code>ReadOnlyCollection&lt;T&gt;</code> (<code>AsReadOnly()</code>)</td><td><b>Wrapper / view</b>, cast se bhi modify nahi</td><td>Badla hua dikhega</td><td>O(1) wrap, no copy</td></tr>
+        <tr><td><code>ImmutableList&lt;T&gt;</code></td><td>AVL tree, <b>structural sharing</b></td><td>Kabhi nahi badalta; Add = naya list</td><td>O(log n) per op</td></tr>
+        <tr><td><code>ImmutableArray&lt;T&gt;</code></td><td>Array ka immutable struct wrapper</td><td>Kabhi nahi</td><td>Reads array jaise fast, har Add = poori copy</td></tr>
+        <tr><td><code>FrozenSet</code> / <code>FrozenDictionary</code></td><td>Read-optimized, immutable</td><td>Kabhi nahi</td><td>Create mehnga, reads fastest</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Order</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="ty">OrderLine</span>&gt; _lines = [];
+
+    <span class="cm">// ⚠️ Kamzor: caller (List&lt;OrderLine&gt;)order.Lines karke Add kar sakta hai</span>
+    <span class="cm">// public IReadOnlyList&lt;OrderLine&gt; Lines =&gt; _lines;</span>
+
+    <span class="cm">// ✅ Mazboot: wrapper, cast karke bhi modify nahi (NotSupportedException)</span>
+    <span class="kw">public</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">OrderLine</span>&gt; Lines =&gt; _lines.AsReadOnly();
+
+    <span class="kw">public void</span> AddLine(<span class="ty">OrderLine</span> l) { Validate(l); _lines.Add(l); }   <span class="cm">// badlaav sirf method se (DDD invariant)</span>
+}
+
+<span class="cm">// Immutable: bahut saare badlaav ho to Builder lo (har step pe naya object na bane)</span>
+<span class="kw">var</span> b = <span class="ty">ImmutableList</span>.CreateBuilder&lt;<span class="kw">int</span>&gt;();
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 1000; i++) b.Add(i);
+<span class="ty">ImmutableList</span>&lt;<span class="kw">int</span>&gt; snapshot = b.ToImmutable();
+
+<span class="cm">// Shared state ko lock-free update: naya snapshot banao, reference atomically swap</span>
+<span class="ty">ImmutableInterlocked</span>.Update(<span class="kw">ref</span> _subscribers, s =&gt; s.Add(newSub));</code></pre>
+    <ul>
+      <li class="step">📥 <b>Parameter:</b> <code>IEnumerable&lt;T&gt;</code> (sirf loop), <code>IReadOnlyCollection&lt;T&gt;</code> (Count bhi chahiye, multiple enumeration safe), <code>IReadOnlyList&lt;T&gt;</code> (index chahiye).</li>
+      <li class="step">📤 <b>Return:</b> <code>IReadOnlyList&lt;T&gt;</code> / <code>IReadOnlyDictionary&lt;K,V&gt;</code>: caller ko Count + index milta hai, modify ka promise nahi. Kabhi <code>null</code> return mat karo, khaali collection do (<code>[]</code> / <code>Array.Empty&lt;T&gt;()</code>).</li>
+      <li class="step">⚠️ <code>IReadOnlyList&lt;T&gt;</code> <b>immutable ki guarantee nahi</b> hai: aapki hi class baad mein andar ki list badal sakti hai. Snapshot chahiye to <code>ToImmutableArray()</code> / <code>ToArray()</code>.</li>
+      <li class="step">ℹ️ <code>IList&lt;T&gt;</code> <code>IReadOnlyList&lt;T&gt;</code> ko inherit <b>nahi</b> karta (historical reason), lekin <code>List&lt;T&gt;</code> aur arrays dono implement karte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: <code>yield return</code>, iterator state machine aur "Collection was modified"</h2>
+    <p class="step"><code>foreach</code> sirf syntax sugar hai: compiler <code>GetEnumerator()</code> leta hai, phir loop mein <code>MoveNext()</code> + <code>Current</code>, aur end mein <code>Dispose()</code>. (Duck typing: interface zaroori nahi, bas public <code>GetEnumerator()</code> chahiye.)</p>
+<pre class="step"><code><span class="cm">// Aapka foreach:</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> list) Console.WriteLine(x);
+
+<span class="cm">// Compiler ise aisa banata hai:</span>
+<span class="ty">List</span>&lt;<span class="kw">int</span>&gt;.<span class="ty">Enumerator</span> e = list.GetEnumerator();   <span class="cm">// struct enumerator: heap allocation nahi!</span>
+<span class="kw">try</span> { <span class="kw">while</span> (e.MoveNext()) Console.WriteLine(e.Current); }
+<span class="kw">finally</span> { e.Dispose(); }</code></pre>
+    <p class="step"><b><code>yield return</code></b> wala method call karne pe body <b>chalti hi nahi</b>. Compiler ek hidden class (state machine) banata hai jisme <code>state</code> field aur locals fields ban jaate hain. Har <code>MoveNext()</code> pichli <code>yield</code> ke baad se agli <code>yield</code> tak chalta hai. Yahi LINQ ki <b>deferred / lazy execution</b> hai.</p>
+<pre class="step"><code><span class="kw">static</span> <span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; Evens(<span class="kw">int</span> max)
+{
+    Console.WriteLine(<span class="st">"start"</span>);                <span class="cm">// pehle MoveNext() pe chalega, call pe nahi</span>
+    <span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt;= max; i += 2)
+        <span class="kw">yield return</span> i;                         <span class="cm">// yahan ruk jaata hai, state save</span>
+    <span class="cm">// yield break; se jaldi khatam kar sakte ho</span>
+}
+
+<span class="kw">var</span> seq = Evens(1_000_000);                   <span class="cm">// kuch print nahi hua</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> n <span class="kw">in</span> seq.Take(3)) Console.WriteLine(n);   <span class="cm">// start, 0, 2, 4: sirf 3 items bane, memory O(1)</span>
+
+<span class="cm">// ✅ Argument validation turant chahiye? Wrapper + local iterator function</span>
+<span class="kw">static</span> <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; Chunked&lt;<span class="ty">T</span>&gt;(<span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; src, <span class="kw">int</span> size)
+{
+    <span class="ty">ArgumentNullException</span>.ThrowIfNull(src);           <span class="cm">// call pe hi exception (eager)</span>
+    <span class="ty">ArgumentOutOfRangeException</span>.ThrowIfLessThan(size, 1);
+    <span class="kw">return</span> Iterate();
+    <span class="ty">IEnumerable</span>&lt;<span class="ty">T</span>&gt; Iterate() { <span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> src) <span class="kw">yield return</span> x; <span class="cm">/* simplified */</span> }
+}</code></pre>
+    <p class="step"><b>"Collection was modified" kaise pakda jaata hai?</b> <code>List&lt;T&gt;</code> mein ek private <code>_version</code> int hai jo har <code>Add/Remove/Insert/Clear</code> (aur indexer set) pe badhta hai. Enumerator banate waqt version copy hota hai; har <code>MoveNext()</code> pe compare. Mismatch = <code>InvalidOperationException</code>. Ye "fail-fast" hai, taaki galat data chupchaap na mile.</p>
+    <div class="box tip step"><b class="lbl">💡 Iterator rules</b><code>yield</code> wale method mein <code>ref</code>/<code>out</code> parameters nahi; <code>try</code> + <code>catch</code> ke andar <code>yield return</code> nahi (try-finally chalta hai); async version <code>IAsyncEnumerable&lt;T&gt;</code> + <code>await foreach</code>. Interface (<code>IEnumerable&lt;T&gt;</code>) ke through foreach karoge to struct enumerator <b>box</b> hota hai (ek allocation).</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: List&lt;T&gt; internals, Array vs List vs Span/ArrayPool, collection expressions</h2>
+    <ul>
+      <li class="step">📋 <code>List&lt;T&gt;</code> = <code>T[] _items</code> + <code>int _size</code> + <code>int _version</code>. <code>Count</code> = <code>_size</code>, <code>Capacity</code> = <code>_items.Length</code>.</li>
+      <li class="step">📈 Growth: 0 → 4 → 8 → 16 (double). Har grow = naya array + <code>Array.Copy</code> + purana array GC ke liye. Bada list (&gt;85KB) <b>LOH</b> pe jaata hai, isliye capacity pehle do.</li>
+      <li class="step">✂️ <code>TrimExcess()</code> sirf tab trim karta hai jab <code>Count</code> capacity ke <b>90% se kam</b> ho. <code>EnsureCapacity(n)</code> (.NET 6+) ek hi baar mein jagah bana deta hai.</li>
+      <li class="step">⚡ <code>CollectionsMarshal.AsSpan(list)</code>: list ke andar wale array ka <code>Span&lt;T&gt;</code>, bina copy (hot loops). Us dauraan list ko Add/Remove mat karna.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>T[]</code></th><th><code>List&lt;T&gt;</code></th><th><code>Span&lt;T&gt;</code> / <code>ReadOnlySpan&lt;T&gt;</code></th><th><code>ArrayPool&lt;T&gt;</code></th></tr>
+        <tr><td>Kya hai</td><td>Fixed heap block</td><td>Growable array wrapper</td><td>Kisi bhi memory ka view (array, stack, native), <b>ref struct</b></td><td>Reusable arrays ka pool</td></tr>
+        <tr><td>Allocation</td><td>Har baar heap</td><td>Heap + grow pe naye arrays</td><td>Zero (sirf view); <code>stackalloc</code> stack pe</td><td>Rent/Return, GC pressure kam</td></tr>
+        <tr><td>Limit</td><td>Size fix</td><td>Thoda overhead</td><td>Heap pe store nahi (field/async/lambda capture nahi)</td><td>Return bhoolna = leak-ish; <b>size bada mil sakta hai</b></td></tr>
+        <tr><td>Use</td><td>Fixed data, interop</td><td>Default</td><td>Parsing, slicing, hot paths</td><td>Temporary buffers (I/O, serialization)</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="cm">// Span: slicing bina copy</span>
+<span class="ty">ReadOnlySpan</span>&lt;<span class="kw">char</span>&gt; line = <span class="st">"2024-05-17,ORD-9"</span>;
+<span class="kw">var</span> year = <span class="kw">int</span>.Parse(line[..4]);                   <span class="cm">// substring allocate nahi hui</span>
+<span class="ty">Span</span>&lt;<span class="kw">byte</span>&gt; small = <span class="kw">stackalloc byte</span>[256];         <span class="cm">// chhote buffers stack pe</span>
+
+<span class="cm">// ArrayPool: bade temporary buffer</span>
+<span class="kw">byte</span>[] buf = <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Rent(64 * 1024);  <span class="cm">// length &gt;= 65536 ho sakti hai!</span>
+<span class="kw">try</span>
+{
+    <span class="kw">int</span> read = <span class="kw">await</span> stream.ReadAsync(buf.AsMemory(0, 64 * 1024));
+    Process(buf.AsSpan(0, read));                    <span class="cm">// hamesha asli length use karo, buf.Length nahi</span>
+}
+<span class="kw">finally</span> { <span class="ty">ArrayPool</span>&lt;<span class="kw">byte</span>&gt;.Shared.Return(buf); }   <span class="cm">// return ke baad buf use mat karo</span></code></pre>
+    <h3 class="step">🧺 Collection expressions <code>[...]</code> aur spread <code>..</code> (C# 12)</h3>
+<pre class="step"><code><span class="kw">int</span>[] a = [1, 2, 3];                       <span class="cm">// array</span>
+<span class="ty">List</span>&lt;<span class="kw">int</span>&gt; l = [.. a, 4, 5];               <span class="cm">// spread: a ke saare items + 4, 5</span>
+<span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt; tags = [<span class="st">"c#"</span>, <span class="st">"dotnet"</span>];
+<span class="ty">Span</span>&lt;<span class="kw">int</span>&gt; s = [1, 2, 3];                   <span class="cm">// span bhi (compiler stack/inline array use kar sakta hai)</span>
+<span class="ty">ImmutableArray</span>&lt;<span class="kw">int</span>&gt; ia = [1, 2];           <span class="cm">// [CollectionBuilder] attribute ki wajah se</span>
+<span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; none = [];               <span class="cm">// khaali: compiler efficient empty instance deta hai</span>
+<span class="ty">IReadOnlyList</span>&lt;<span class="kw">int</span>&gt; merged = [.. l, .. a];   <span class="cm">// interface target: compiler concrete type chunta hai</span>
+<span class="cm">// var x = [1, 2];                          // ❌ CS9176: target type chahiye</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Kyun better?</b>Ek hi syntax har collection ke liye, aur compiler <b>exact size pata hone pe</b> pehle se sahi capacity allocate karta hai (spread ke saath bhi jab count pata ho). Purane <code>new List&lt;int&gt; { 1, 2 }</code> mein har item pe <code>Add()</code> call hota tha.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo.</p>
+    <div class="step">
+<pre><code><span class="kw">class</span> <span class="ty">P</span> { <span class="kw">public string</span> Name = <span class="st">""</span>;
+  <span class="kw">public override bool</span> Equals(<span class="kw">object</span>? o) =&gt; o <span class="kw">is</span> <span class="ty">P</span> p &amp;&amp; p.Name == Name;
+  <span class="kw">public override int</span> GetHashCode() =&gt; Name.GetHashCode(); }
+
+<span class="kw">var</span> p = <span class="kw">new</span> <span class="ty">P</span> { Name = <span class="st">"A"</span> };
+<span class="kw">var</span> set = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="ty">P</span>&gt; { p };
+p.Name = <span class="st">"B"</span>;
+Console.WriteLine(set.Contains(p));
+Console.WriteLine(set.Count);
+Console.WriteLine(set.Remove(p));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>False</code>, <code>1</code>, <code>False</code></b><br>Entry purane hashCode ("A" ka) ke saath padi hai. Naya hash ("B" ka) match hi nahi karta, to Contains aur Remove dono fail, lekin item set mein abhi bhi hai (Count 1). Ye mutable key bug hai.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">static</span> <span class="ty">IEnumerable</span>&lt;<span class="kw">int</span>&gt; Numbers(<span class="kw">int</span>[] src)
+{
+    <span class="kw">if</span> (src <span class="kw">is null</span>) <span class="kw">throw new</span> <span class="ty">ArgumentNullException</span>(<span class="kw">nameof</span>(src));
+    <span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> src) <span class="kw">yield return</span> x;
+}
+
+<span class="kw">var</span> q = Numbers(<span class="kw">null</span>!);
+Console.WriteLine(<span class="st">"created"</span>);
+<span class="kw">foreach</span> (<span class="kw">var</span> n <span class="kw">in</span> q) Console.WriteLine(n);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>created</code>, phir 💥 <code>ArgumentNullException</code></b><br>Iterator method ki poori body (validation bhi) <b>pehle <code>MoveNext()</code></b> pe chalti hai, call pe nahi. Isliye exception foreach mein aaya. Fix: validation non-iterator wrapper mein, iteration local function mein.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">var</span> d = <span class="kw">new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">int</span>, <span class="kw">string</span>&gt; { [1] = <span class="st">"a"</span>, [2] = <span class="st">"b"</span>, [3] = <span class="st">"c"</span> };
+<span class="kw">foreach</span> (<span class="kw">var</span> kv <span class="kw">in</span> d)
+    <span class="kw">if</span> (kv.Key == 2) d.Remove(kv.Key);
+Console.WriteLine(d.Count);
+
+<span class="kw">foreach</span> (<span class="kw">var</span> kv <span class="kw">in</span> d)
+    d.Add(kv.Key + 10, <span class="st">"x"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>2</code>, phir 💥 <code>InvalidOperationException</code></b><br>.NET Core 3.0+ mein Dictionary enumeration ke dauraan <code>Remove</code> allowed hai (version nahi badhta). Lekin <code>Add</code> version badhata hai (resize ho sakta hai), to agle <code>MoveNext()</code> pe "Collection was modified". <code>List</code> pe pehla loop bhi crash karta.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt;();
+<span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; 5; i++) list.Add(i);
+Console.WriteLine(<span class="st">$"</span>{list.Count}<span class="st"> </span>{list.Capacity}<span class="st">"</span>);
+list.TrimExcess();
+Console.WriteLine(list.Capacity);
+list.Add(99);
+Console.WriteLine(list.Capacity);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>5 8</code>, <code>5</code>, <code>10</code></b><br>0 → 4 → 8 growth. <code>TrimExcess</code>: 5 &lt; 90% of 8, to capacity 5. Agla Add pe jagah khatam, double → 10.</div></details>
+    </div>
+    <div class="step">
+<pre><code><span class="kw">var</span> inner = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2 };
+<span class="kw">var</span> ro  = inner.AsReadOnly();
+<span class="kw">var</span> imm = inner.ToImmutableList();
+<span class="kw">var</span> s   = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt; { <span class="st">"a"</span>, <span class="st">"A"</span> };
+inner.Add(3);
+Console.WriteLine(<span class="st">$"</span>{ro.Count}<span class="st"> </span>{imm.Count}<span class="st"> </span>{s.Count}<span class="st">"</span>);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Output: <code>3 2 2</code></b><br><code>ro</code> sirf view hai to 3 dikhata hai. <code>imm</code> snapshot tha, 2 hi rahega. HashSet default comparer case-sensitive hai, to "a" aur "A" alag: 2. <code>StringComparer.OrdinalIgnoreCase</code> dete to 1.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>"Dictionary insertion order maintain karti hai?"</b> → Guarantee nahi. Bina remove ke aksar order same dikhta hai, lekin removals ke baad free-list slots reuse hote hain. Order chahiye: <code>SortedDictionary</code> (key order) ya .NET 9 ka generic <code>OrderedDictionary&lt;K,V&gt;</code> (insertion order).</li>
+      <li class="step"><b>"Dictionary mein null key?"</b> → Nahi, <code>ArgumentNullException</code>. Value null ho sakti hai.</li>
+      <li class="step"><b>"GetHashCode DB mein save kar sakte hain?"</b> → Nahi. String hashing per-process randomized hai, aur runtime versions ke beech badal sakti hai.</li>
+      <li class="step"><b>"List&lt;T&gt; multiple threads se padhna safe hai?"</b> → Sirf reads ho to haan. Ek bhi writer aaya to lock ya concurrent/immutable collection chahiye.</li>
+      <li class="step"><b>"ConcurrentDictionary.Count baar-baar call karna theek hai?"</b> → Nahi, <code>Count</code> saare internal locks leta hai. Hot path mein avoid; "khaali hai?" ke liye <code>IsEmpty</code> better (pehle bina lock check karta hai).</li>
+      <li class="step"><b>"foreach on List allocate karta hai?"</b> → Concrete <code>List&lt;T&gt;</code> pe nahi (struct enumerator). <code>IEnumerable&lt;T&gt;</code> variable pe foreach = enumerator box = ek allocation.</li>
+      <li class="step"><b>"ArrayPool.Rent(100) ka array kitna bada hoga?"</b> → Kam se kam 100, aksar bada (bucket size, jaise 128). Isliye apni length alag track karo.</li>
+      <li class="step"><b>"Hashtable vs Dictionary?"</b> → Hashtable non-generic (boxing, casting), multiple-readers/single-writer safe; Dictionary generic, fast, thread-safe nahi. Naye code mein Dictionary.</li>
+      <li class="step"><b>"Forward for loop mein RemoveAt kyun galat hai?"</b> → Remove ke baad items left shift hote hain aur <code>i++</code> agla item skip kar deta hai. Ulta loop ya <code>RemoveAll</code>.</li>
+      <li class="step"><b>"Span&lt;T&gt; ko class field ya async method mein kyun nahi rakh sakte?"</b> → Ref struct hai, stack-only. Wahan <code>Memory&lt;T&gt;</code> use karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Dictionary andar se kaise kaam karti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Buckets array + GetHashCode + modulo + collision chaining + resize. Ye 5 shabd flow mein bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dictionary ek hash table hai. Jab hum key add karte hain, wo key ka <code>GetHashCode()</code> nikaalti hai aur modulo se bucket index decide karti hai. Lookup ke waqt bhi same hash se seedha us bucket pe jaati hai, aur <code>Equals</code> se exact key confirm karti hai, isliye average O(1) hai. Agar do keys same bucket mein aaye to collision hota hai, jise .NET chaining se handle karta hai. Jab entries bhar jaati hain to dictionary bade prime size ke array mein resize aur rehash karti hai. Isliye custom key ke liye <code>Equals</code> aur <code>GetHashCode</code> dono sahi override karna zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last mein "custom key ke liye Equals + GetHashCode" wala practical point zaroor jodo. Theory se practice pe aana senior lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. List aur HashSet mein kab kya use karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>List = order + duplicates + index. HashSet = unique + fast Contains, order ki guarantee nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>List&lt;T&gt;</code> tab use karta hoon jab order matter karta hai, duplicates allowed hain, ya index se access chahiye. Uska <code>Contains</code> O(n) hai. <code>HashSet&lt;T&gt;</code> tab jab items unique chahiye aur baar-baar 'hai ya nahi' check karna hai, kyunki uska <code>Contains</code> average O(1) hai. Ek real case mein loop ke andar <code>List.Contains</code> se O(n²) ho raha tha, maine list ko pehle <code>ToHashSet()</code> kiya aur processing time kaafi kam ho gaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Big-O + ek optimization story = perfect combo. Story chhoti rakho, result pe khatam karo.</div>
+    </details>
+
+    <details class="step"><summary>Q3. IEnumerable, ICollection aur IList mein kya fark hai? Method se kya return karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Seedhi (ladder): IEnumerable (sirf loop) → ICollection (+ Count, Add/Remove) → IList (+ index). Input chhota, output honest.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Ye ek hierarchy hai. <code>IEnumerable&lt;T&gt;</code> sirf forward iteration deta hai aur LINQ ke saath deferred execution support karta hai. <code>ICollection&lt;T&gt;</code> usme <code>Count</code>, <code>Add</code>, <code>Remove</code>, <code>Contains</code> jodta hai. <code>IList&lt;T&gt;</code> index-based access, <code>Insert</code> aur <code>RemoveAt</code> deta hai. Parameters mein main sabse general type leta hoon, jaise <code>IEnumerable&lt;T&gt;</code>, taaki caller kuch bhi pass kar sake. Return mein agar data already memory mein hai aur caller ko badalna nahi chahiye to <code>IReadOnlyList&lt;T&gt;</code> deta hoon, taaki multiple enumeration ka issue bhi na ho."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Accept general, return specific" ye principle naam se bolo. Design sense dikhta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. ConcurrentDictionary kab use karte hain? Dictionary + lock se better kyun?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek lock = poore mall ka ek hi gate. ConcurrentDictionary = har floor ka alag gate (fine-grained locking), aur dekhne (read) ke liye gate hi nahi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Jab kai threads ek hi dictionary ko saath mein padh aur likh rahe hon, jaise singleton service mein cache, tab <code>ConcurrentDictionary</code> use karta hoon. Normal <code>Dictionary</code> thread-safe nahi hai, concurrent writes se data corrupt ho sakta hai. Ek global lock lagaoge to saare threads line mein lagenge. ConcurrentDictionary fine-grained locking use karti hai aur reads lock-free hote hain, isliye contention kam hota hai. Saath mein <code>GetOrAdd</code>, <code>AddOrUpdate</code> jaise atomic APIs milti hain. Bas dhyan rahe ki <code>GetOrAdd</code> ka factory delegate kabhi-kabhi do baar chal sakta hai, to mehnga kaam ho to <code>Lazy&lt;T&gt;</code> wrap karta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Factory do baar chal sakti hai, Lazy&lt;T&gt; se fix" ye gotcha bolna real experience dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q5. ReadOnlyCollection aur ImmutableList mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ReadOnly = shisha (view), andar saamaan badal sakta hai. Immutable = chhapi kitaab, kabhi nahi badlegi, badlaav pe naya edition.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ReadOnlyCollection&lt;T&gt;</code> ek wrapper hai jo caller ko modify karne nahi deta, lekin agar underlying list badli to wrapper mein bhi dikhega. Matlab ye read-only view hai, immutable nahi. <code>ImmutableList&lt;T&gt;</code> sach mein kabhi nahi badalti: <code>Add</code> karne pe naya list return hota hai, aur andar structural sharing hoti hai taaki poori copy na bane. Immutable collections bina lock ke threads mein share ki ja sakti hain. API boundary pe main usually <code>IReadOnlyList</code> deta hoon, aur shared state ya snapshot ke liye immutable."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"View vs snapshot" ye do shabd bol do, interviewer ko turant samajh aa jaata hai ki aapko fark clear hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. foreach ke andar list se item remove kiya to kya hoga?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Enumerator ek <code>version</code> number yaad rakhta hai. List badli, version badla, enumerator ne pakad liya aur exception phenka.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>InvalidOperationException</code> aayega, 'Collection was modified'. List andar ek version counter rakhti hai jo har modification pe badhta hai, aur enumerator har <code>MoveNext</code> pe check karta hai. Fix ke liye main <code>RemoveAll</code> predicate ke saath use karta hoon, ya ulta <code>for</code> loop index se, ya <code>ToList()</code> copy pe iterate karta hoon. Dictionary mein .NET Core 3.0 ke baad enumeration ke dauraan <code>Remove</code> allowed hai, lekin <code>Add</code> nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Kyun" (version counter) + teen fixes. Teen options dena problem-solving dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q7. GetHashCode aur Equals ka contract kya hai? Custom key ya case-insensitive key kaise banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Hash = almirah number, Equals = kitaab ka exact naam. Same kitaab hamesha same almirah mein honi chahiye, aur almirah number beech mein badla to kitaab kho jaayegi.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Rule ye hai ki agar do objects <code>Equals</code> ke hisaab se equal hain to unka <code>GetHashCode</code> same hona hi chahiye, ulta zaroori nahi, same hash collision ho sakta hai. Aur jab tak object hash collection mein hai, uska hash badalna nahi chahiye, warna lookup aur remove fail ho jaate hain. Custom key ke liye main <code>record struct</code> use karta hoon jo value equality khud deta hai, ya manually <code>IEquatable&lt;T&gt;</code> + <code>HashCode.Combine</code> karta hoon aur properties get-only rakhta hoon. Agar class ko chhedna nahi hai ya alag rule chahiye, to <code>IEqualityComparer&lt;T&gt;</code> constructor mein pass karta hoon, jaise strings ke liye <code>StringComparer.OrdinalIgnoreCase</code>, jo <code>ToLower()</code> se fast aur culture-safe hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Contract (2 rules) → solution (record / comparer) → trap (mutable key, ToLower). Teen layer ka jawab senior lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q8. SortedList, SortedDictionary aur SortedSet mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>SortedList = register mein likhe sorted naam (beech mein naam ghusana ho to sab neeche khiskao). SortedDictionary = family tree jisme naya node kahin bhi jud jaata hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Teeno sorted rakhte hain lekin andar alag hain. <code>SortedList&lt;K,V&gt;</code> do sorted arrays hai: lookup binary search se O(log n), memory kam, index se access milta hai, lekin beech mein insert/remove O(n) hai. <code>SortedDictionary&lt;K,V&gt;</code> red-black tree hai: insert, remove, lookup sab O(log n), lekin har node alag object hai to memory zyada. <code>SortedSet&lt;T&gt;</code> bhi tree hai lekin sirf unique values ke liye, aur <code>Min</code>, <code>Max</code>, <code>GetViewBetween</code> jaise range queries deta hai. Data ek baar load hoke zyada padha jaaye ya sorted order mein aaye to SortedList, bahut insert/remove ho to SortedDictionary."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Array vs tree" ek line mein bolo, phir Big-O. Interviewer yahi trade-off sunna chahta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q9. PriorityQueue kya hai? Leaderboard ya top-K kaise banaoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Hospital emergency: jo sabse serious (chhota priority number) wo pehle, chahe baad mein aaya ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>PriorityQueue&lt;TElement, TPriority&gt;</code> .NET 6 mein aaya, ye array-based min-heap hai: sabse chhoti priority pehle dequeue hoti hai, Enqueue aur Dequeue O(log n), Peek O(1). Max-heap ke liye reversed <code>Comparer</code> pass karte hain. Top-K ke liye main size K ka min-heap rakhta hoon: har item enqueue karo, count K se zyada ho to dequeue, end mein K sabse bade bache, total O(n log k), poora sort O(n log n) se better. Dhyan rahe ki same priority ka order stable nahi hai, priority update ka direct API nahi hai, aur ye thread-safe nahi hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Top-K heap trick bolna DSA + .NET dono ki knowledge dikhata hai. O(n log k) zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q10. ConcurrentQueue, ConcurrentBag, BlockingCollection aur Channel mein kab kya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>ConcurrentQueue = line, ConcurrentBag = har worker ki apni tokri, BlockingCollection = counter jahan khaali ho to clerk baith ke wait karta hai, Channel = token system jahan aap chai pee sakte ho (async wait).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ConcurrentQueue</code> lock-free FIFO hai jab order chahiye. <code>ConcurrentBag</code> unordered hai aur thread-local storage use karta hai, to best tab hai jab same thread items add aur take kare, jaise parallel results collect karna. <code>BlockingCollection</code> purana producer-consumer wrapper hai jo bounded capacity aur blocking take deta hai, lekin thread block karta hai. Naye async code mein, jaise ASP.NET Core <code>BackgroundService</code>, main <code>Channel&lt;T&gt;</code> use karta hoon: bounded channel backpressure deta hai, <code>WriteAsync</code> aur <code>ReadAllAsync</code> se bina thread block kiye kaam hota hai. Aur yaad rakhta hoon ki thread-safe collection hone se compound logic jaise check-then-add safe nahi hota, atomic APIs use karne padte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line (thread-safe collection ≠ thread-safe logic) bahut log miss karte hain, aap bol do to standout.</div>
+    </details>
+
+    <details class="step"><summary>Q11. yield return andar se kaise kaam karta hai? Iterator ke pitfalls?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Netflix ka "resume watching": har <code>MoveNext()</code> pe wahin se chalta hai jahan pichli baar ruka tha, aur jab tak play na dabao kuch nahi chalta.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>yield return</code> wale method ko compiler ek state machine class mein badal deta hai jo <code>IEnumerable</code> aur <code>IEnumerator</code> implement karti hai. Locals fields ban jaate hain aur ek state number track hota hai. Method call karne pe body nahi chalti, har <code>MoveNext()</code> agli <code>yield</code> tak chalta hai. Isse lazy, memory-efficient streaming milti hai, LINQ isi pe bana hai. Pitfalls: argument validation bhi deferred ho jaati hai, isliye main wrapper method mein validate karke local iterator function return karta hoon; sequence ko do baar enumerate karoge to body do baar chalegi; aur iterator mein <code>ref</code>/<code>out</code> params ya catch block ke andar yield allowed nahi."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"State machine" + "deferred validation" do keywords bolo; follow-up mein multiple enumeration ka example de do.</div>
+    </details>
+
+    <details class="step"><summary>Q12. FrozenDictionary, ImmutableDictionary aur ReadOnlyDictionary mein kya fark hai? Arrays vs Span vs ArrayPool kab?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Frozen = laminated menu card (kabhi nahi badlega, padhna sabse fast). Immutable = har edit pe naya photocopy edition. ReadOnly = shisha (andar badal sakta hai).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>ReadOnlyDictionary</code> sirf wrapper hai, underlying dictionary badle to dikhega. <code>ImmutableDictionary</code> kabhi nahi badalti, Add naya instance deta hai structural sharing ke saath, lekin reads tree ki wajah se slower hain, isliye ye baar-baar update hone wale shared snapshots ke liye hai. .NET 8 ka <code>FrozenDictionary</code> banane mein mehnga hai lekin reads ke liye sabse optimized, to startup pe load hone wale lookup tables ke liye perfect. Memory side pe, fixed data ke liye array, roz ke liye <code>List</code>, bina copy slicing aur hot-path parsing ke liye <code>Span&lt;T&gt;</code>, aur bade temporary buffers ke liye <code>ArrayPool&lt;T&gt;.Shared</code> jisme Rent ka array bada ho sakta hai aur finally mein Return zaroori hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Har option ke saath "kab" bolo (startup lookup, shared snapshot, API view). Sirf definition se jawab adhoora lagta hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">📖 Dictionary = <code>buckets[]</code> + <code>entries[]</code> (hashCode, next, key, value); hash % size → chain → hashCode compare → <code>Equals</code>. Resize prime (3→7→17) + rehash.</li>
+      <li class="step">🔑 Contract: equal → same hash; key mutate mat karo; <code>record struct</code> / <code>HashCode.Combine</code>; hash persist mat karo (randomized).</li>
+      <li class="step">🔤 <code>StringComparer.OrdinalIgnoreCase</code> &gt; <code>ToLower()</code>. Custom rule = <code>IEqualityComparer&lt;T&gt;</code>.</li>
+      <li class="step">🎟️ HashSet: <code>UnionWith</code>, <code>IntersectWith</code>, <code>ExceptWith</code>, <code>SetEquals</code> in-place; LINQ versions naya sequence.</li>
+      <li class="step">🌳 SortedList (arrays, kam memory, O(n) insert) vs SortedDictionary (tree, O(log n)) vs SortedSet (unique + range).</li>
+      <li class="step">🏆 <code>PriorityQueue</code> = min-heap, O(log n), unstable; top-K = size-K heap O(n log k).</li>
+      <li class="step">🧊 Frozen (.NET 8) = fastest reads; Immutable = snapshots; ReadOnly = view; API return <code>IReadOnlyList&lt;T&gt;</code>.</li>
+      <li class="step">🧵 Concurrent: Queue/Stack lock-free, Bag thread-local, BlockingCollection sync, <b>Channel async</b>. Check-then-act = race → <code>GetOrAdd</code>/<code>AddOrUpdate</code>.</li>
+      <li class="step">🔁 <code>yield</code> = state machine, lazy, validation deferred; <code>_version</code> → "Collection was modified" (Dictionary Remove allowed .NET Core 3+).</li>
+      <li class="step">📋 List: 0→4→8 double, <code>TrimExcess</code> (&lt;90%), <code>EnsureCapacity</code>; Span zero-copy; ArrayPool Rent/Return; C# 12 <code>[.. a, 4]</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-generics.html">◀ Pichla: 🧬 Generics</a>
+    <a href="../07-Delegates-Events-Lambda/index.html">Agla topic: Delegates, Events &amp; Lambda ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const COLORS = ['var(--blue)', 'var(--orange)', 'var(--purple)', 'var(--yellow)', 'var(--green)', 'var(--red)'];
+  function el(id) { return document.getElementById(id); }
+
+  // ---------- Animation 1: Queue vs Stack ----------
+  let qsTimers = [], qsNext = 0;
+  function qsItem(label) {
+    const d = document.createElement('div');
+    d.className = 'it';
+    d.textContent = label;
+    d.style.background = COLORS[(label.charCodeAt(0) - 65) % COLORS.length];
+    return d;
+  }
+  function qsAdd(which) {
+    const label = String.fromCharCode(65 + (qsNext++ % 26));
+    if (which === 'q') { el('qTrack').appendChild(qsItem(label)); el('qsLog').textContent = 'queue.Enqueue("' + label + '") → line ke peeche laga'; }
+    else { el('sTrack').appendChild(qsItem(label)); el('qsLog').textContent = 'stack.Push("' + label + '") → dher ke upar rakha'; }
+  }
+  function qsRemove(which) {
+    const track = which === 'q' ? el('qTrack') : el('sTrack');
+    const items = Array.from(track.querySelectorAll('.it:not(.leaving)'));
+    if (!items.length) { el('qsLog').textContent = which === 'q' ? '💥 Dequeue() khaali queue pe → InvalidOperationException (TryDequeue use karo)' : '💥 Pop() khaali stack pe → InvalidOperationException (TryPop use karo)'; return; }
+    const out = which === 'q' ? items[0] : items[items.length - 1];
+    out.classList.add('leaving');
+    el('qsLog').textContent = (which === 'q' ? 'queue.Dequeue() → "' : 'stack.Pop() → "') + out.textContent + '" bahar ' + (which === 'q' ? '(sabse PEHLE aaya tha)' : '(sabse LAST aaya tha)');
+    setTimeout(() => out.remove(), 500);
+  }
+  function playQS() {
+    qsTimers.forEach(clearTimeout); qsTimers = [];
+    qsNext = 0;
+    el('qTrack').innerHTML = '<span class="end">bahar ⬅</span>';
+    el('sTrack').innerHTML = '';
+    el('qsLog').textContent = '// A, B, C dono mein daal rahe hain...';
+    const seq = [() => { qsAdd('q'); qsNext--; qsAdd('s'); }, () => { qsAdd('q'); qsNext--; qsAdd('s'); }, () => { qsAdd('q'); qsNext--; qsAdd('s'); },
+      () => qsRemove('q'), () => qsRemove('s'),
+      () => { el('qsLog').textContent += '\n👉 Queue se A nikla (FIFO), Stack se C nikla (LIFO)!'; }];
+    seq.forEach((fn, i) => qsTimers.push(setTimeout(fn, 300 + i * 800)));
+  }
+
+  // ---------- Animation 2: Dictionary hashing ----------
+  const HKEYS = ['Amit', 'Neha', 'Ravi', 'Sara', 'Zoya', 'Kiran'];
+  const NB = 5;
+  let hashTimers = [];
+  function toyHash(s) { let h = 0; for (const c of s) h += c.charCodeAt(0); return h; }
+  function buildBuckets() {
+    const wrap = el('buckets');
+    wrap.innerHTML = '';
+    for (let i = 0; i < NB; i++) {
+      const b = document.createElement('div');
+      b.className = 'bucket'; b.id = 'bk' + i;
+      b.innerHTML = '<div class="bh">bucket[' + i + ']</div>';
+      wrap.appendChild(b);
+    }
+  }
+  function playHash() {
+    hashTimers.forEach(clearTimeout); hashTimers = [];
+    buildBuckets();
+    el('hashLog').textContent = '';
+    el('hashBox').textContent = 'hash("key") % 5 = ?';
+    HKEYS.forEach((k, i) => hashTimers.push(setTimeout(() => {
+      const h = toyHash(k), idx = h % NB, bk = el('bk' + idx);
+      const collide = bk.querySelectorAll('.kv').length > 0;
+      el('hashBox').textContent = 'hash("' + k + '") = ' + h + ' → ' + h + ' % 5 = ' + idx;
+      const kv = document.createElement('span');
+      kv.className = 'kv' + (collide ? ' chain' : '');
+      kv.textContent = (collide ? '↳ ' : '') + k + ': ' + (i + 1) * 100;
+      bk.appendChild(kv);
+      document.querySelectorAll('.bucket').forEach(b => b.classList.remove('hit'));
+      bk.classList.add('hit');
+      el('hashLog').textContent += 'Add("' + k + '") → bucket[' + idx + ']' + (collide ? '  ⚠️ collision! chain mein joda' : '') + '\n';
+    }, 300 + i * 900)));
+  }
+  function lookupHash(k) {
+    if (!el('bk0')) buildBuckets();
+    const h = toyHash(k), idx = h % NB, bk = el('bk' + idx);
+    document.querySelectorAll('.bucket').forEach(b => b.classList.remove('hit'));
+    void bk.offsetWidth;
+    bk.classList.add('hit');
+    const found = Array.from(bk.querySelectorAll('.kv')).find(x => x.textContent.includes(k + ':'));
+    el('hashBox').textContent = 'hash("' + k + '") = ' + h + ' → seedha bucket[' + idx + '] pe jao';
+    el('hashLog').textContent = 'TryGetValue("' + k + '") → sirf bucket[' + idx + '] check kiya, baaki buckets chhue bhi nahi (O(1))\n' +
+      (found ? '✅ Equals() se key match hui → value = ' + found.textContent.split(': ')[1] : '❌ Key nahi mili → false return (exception nahi)');
+  }
+
+  // ---------- Animation 3: List capacity ----------
+  let capCount = 0, capCap = 0, capTimers = [];
+  function renderCap(fresh) {
+    const cells = el('capCells');
+    cells.innerHTML = '';
+    for (let i = 0; i < capCap; i++) {
+      const c = document.createElement('div');
+      c.className = 'cell' + (i < capCount ? ' full' : '');
+      c.textContent = i < capCount ? (i + 1) : '';
+      cells.appendChild(c);
+    }
+    el('capStat').textContent = 'Count = ' + capCount + ' · Capacity = ' + capCap;
+  }
+  function capAdd() {
+    if (capCount >= 32) { el('capLog').textContent += '\n// Demo limit 32 tak. "Phir se chalao" dabao.'; return; }
+    if (capCount === capCap) {
+      const old = capCap;
+      capCap = capCap === 0 ? 4 : capCap * 2;
+      el('capLog').textContent += '\n🔁 Jagah khatam! Naya array[' + capCap + '] bana, ' + old + ' items copy hue (O(n))';
+    }
+    capCount++;
+    renderCap();
+    el('capLog').textContent += '\nAdd(' + capCount + ') → Count ' + capCount + '/' + capCap;
+    el('capLog').scrollTop = el('capLog').scrollHeight;
+  }
+  function playCapacity() {
+    capTimers.forEach(clearTimeout); capTimers = [];
+    capCount = 0; capCap = 0; renderCap();
+    el('capLog').textContent = 'new List<int>() → Capacity 0';
+    for (let i = 0; i < 9; i++) capTimers.push(setTimeout(capAdd, 300 + i * 550));
+  }
+
+  // ---------- Animation 4: Contains race ----------
+  let ctTimers = [];
+  function playContains() {
+    ctTimers.forEach(clearTimeout); ctTimers = [];
+    const N = 16, target = 13;
+    const lc = el('listCells'), sc = el('setCells');
+    lc.innerHTML = ''; sc.innerHTML = '';
+    for (let i = 0; i < N; i++) {
+      const a = document.createElement('div'); a.className = 'cell full'; a.textContent = i === target ? 42 : (i * 7 + 3) % 40; lc.appendChild(a);
+      const b = document.createElement('div'); b.className = 'cell full'; b.textContent = i === target ? 42 : (i * 7 + 3) % 40; sc.appendChild(b);
+    }
+    el('listStat').textContent = 'checks: 0'; el('setStat').textContent = 'checks: 0';
+    for (let i = 0; i <= target; i++) {
+      ctTimers.push(setTimeout(() => {
+        if (i > 0) lc.children[i - 1].className = 'cell full';
+        lc.children[i].className = 'cell ' + (i === target ? 'found' : 'scan');
+        el('listStat').textContent = 'checks: ' + (i + 1) + (i === target ? ' → mila! O(n) 🐢' : '');
+      }, 300 + i * 220));
+    }
+    ctTimers.push(setTimeout(() => {
+      sc.children[target].className = 'cell found';
+      el('setStat').textContent = 'checks: 1 → hash se seedha! O(1) 🚀';
+    }, 500));
+  }
+
+  // ---------- Animation 5: interface tree ----------
+  let treeTimers = [];
+  function playTree() {
+    treeTimers.forEach(clearTimeout); treeTimers = [];
+    const ids = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
+    ids.forEach(id => el(id).classList.remove('on'));
+    ids.forEach((id, i) => treeTimers.push(setTimeout(() => el(id).classList.add('on'), 250 + i * 400)));
+  }
+
+  // ---------- Animation 6: Dictionary internals (buckets[] + entries[]) ----------
+  let diTimers = [], di = null;
+  function diRender(hit, hitCls, newRow, lostRow) {
+    const bw = el('diBuckets'), tb = el('diEntries');
+    bw.innerHTML = ''; tb.innerHTML = '';
+    for (let i = 0; i < di.size; i++) {
+      const c = document.createElement('div');
+      c.className = 'dib' + (i === hit ? ' ' + hitCls : '');
+      c.innerHTML = '[' + i + ']<small>' + (di.buckets[i] >= 0 ? '→ #' + di.buckets[i] : 'khaali') + '</small>';
+      bw.appendChild(c);
+    }
+    di.entries.forEach((e, i) => {
+      const tr = document.createElement('tr');
+      if (i === newRow) tr.className = 'new';
+      if (i === lostRow) tr.className = 'lost';
+      tr.innerHTML = '<td>#' + i + '</td><td>' + e.h + '</td><td>' + e.next + '</td><td>' + e.key + '</td><td>' + e.val + '</td>';
+      tb.appendChild(tr);
+    });
+  }
+  function diInsert(key, h, val) {
+    const b = h % di.size, idx = di.entries.length;
+    di.entries.push({ key: key, h: h, val: val, next: di.buckets[b] });
+    di.buckets[b] = idx;
+    return b;
+  }
+  function diResize(newSize) {
+    di.size = newSize;
+    di.buckets = new Array(newSize).fill(-1);
+    di.entries.forEach((e, i) => { const b = e.h % newSize; e.next = di.buckets[b]; di.buckets[b] = i; });
+  }
+  function dictInternals() {
+    diTimers.forEach(clearTimeout); diTimers = [];
+    di = { size: 3, buckets: [-1, -1, -1], entries: [] };
+    const log = el('diLog'), head = el('diHead');
+    log.textContent = '';
+    head.textContent = 'new Dictionary<Person, int>() → pehle Add pe size = 3 (prime)';
+    diRender(-1);
+    const add = (k, h, v, extra) => () => {
+      const before = di.buckets[h % di.size];
+      const b = diInsert(k, h, v);
+      head.textContent = 'hash("' + k + '") = ' + h + ' → ' + h + ' % ' + di.size + ' = bucket[' + b + ']';
+      diRender(b, 'hit', di.entries.length - 1);
+      log.textContent += 'Add(' + k + ') → entries[#' + (di.entries.length - 1) + '], bucket[' + b + ']' +
+        (before >= 0 ? '  ⚠️ collision! next = #' + before + ' (chain)' : '') + (extra || '') + '\n';
+    };
+    const steps = [
+      add('Amit', 10, 100),
+      add('Neha', 7, 200),
+      add('Ravi', 12, 300),
+      () => {
+        head.textContent = 'count (3) == entries.Length (3) → RESIZE: agla prime 7, sab rehash';
+        diResize(7);
+        diRender(-1);
+        log.textContent += '🔁 Resize 3 → 7: har entry ka bucket = hashCode % 7 se dobara nikla (O(n))\n';
+      },
+      add('Sara', 20, 400),
+      () => {
+        const b = 7 % di.size;
+        head.textContent = 'TryGetValue(Neha): hash 7 → bucket[' + b + '] → #' + di.buckets[b];
+        diRender(b, 'hit');
+        log.textContent += '🔎 TryGetValue(Neha) → bucket[' + b + '] → #1: stored hashCode 7 == 7 ✅ → Equals() ✅ → 200\n';
+      },
+      () => {
+        const b = 11 % di.size;
+        head.textContent = 'amit.Name = "Amir" (MUTATE!) → naya hash 11 → bucket[' + b + ']';
+        diRender(b, 'miss', -1, 0);
+        log.textContent += '💥 Key mutate ki: TryGetValue(amit) → bucket[' + b + '] khaali → NOT FOUND\n' +
+          '   Entry #0 abhi bhi purane hash 10 ke saath padi hai. Count = ' + di.entries.length + ', lekin item "kho" gaya!\n';
+      }
+    ];
+    steps.forEach((fn, i) => diTimers.push(setTimeout(fn, 400 + i * 1500)));
+  }
+
+  renderQuiz('quiz', [
+    { q: "Lakhon items mein baar-baar 'ye ID hai ya nahi' check karna hai. Best choice?", o: ["List<int>", "HashSet<int>", "LinkedList<int>", "Stack<int>"], a: 1, why: "HashSet.Contains average O(1), List.Contains O(n)." },
+    { q: "new List&lt;int&gt;() mein pehla Add karne ke baad Capacity kitni hoti hai?", o: ["0", "1", "4", "16"], a: 2, why: "Empty list ki capacity 0, pehle Add pe 4, phir har baar double." },
+    { q: "Undo feature ke liye kaunsa collection?", o: ["Queue<T>", "Stack<T>", "HashSet<T>", "SortedDictionary"], a: 1, why: "Undo = jo last hua wo pehle waapas: LIFO = Stack." },
+    { q: "foreach ke andar List.Remove() karne pe kya hota hai?", o: ["Kuch nahi, chal jaata hai", "Item skip ho jaata hai bas", "InvalidOperationException", "Compile error"], a: 2, why: "Enumerator version check karta hai. RemoveAll ya ulta for loop use karo." },
+    { q: "ReadOnlyCollection&lt;T&gt; ke baare mein kya sach hai?", o: ["Ye fully immutable hai", "Underlying list badle to ye bhi badla hua dikhata hai", "Add karne pe naya collection deta hai", "Ye thread-safe writes allow karta hai"], a: 1, why: "Ye sirf read-only VIEW hai. Sach mein immutable chahiye to ImmutableList." },
+    { q: "Startup pe ek baar load hone wali country-code lookup table (sirf reads) ke liye best?", o: ["ImmutableDictionary", "FrozenDictionary", "SortedList", "ConcurrentBag"], a: 1, why: ".NET 8 FrozenDictionary: create mehnga, reads sabse fast, immutable." },
+    { q: "HashSet mein daalne ke baad key object ki hash wali property badal di. set.Contains(obj)?", o: ["True", "False", "Exception", "Compile error"], a: 1, why: "Entry purane hashCode ke saath purane bucket mein hai. Keys immutable rakho." },
+    { q: "PriorityQueue&lt;string,int&gt; mein priorities 5, 1, 3 daali. Pehla Dequeue kaunsi dega?", o: ["5", "1", "3", "Insertion order wala pehla"], a: 1, why: "Default min-heap: sabse chhoti priority pehle." }
+  ]);
+</script>
+</body>
+</html>

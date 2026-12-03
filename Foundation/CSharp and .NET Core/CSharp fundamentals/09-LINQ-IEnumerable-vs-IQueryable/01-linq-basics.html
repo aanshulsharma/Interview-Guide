@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧮 LINQ Basics | C# Fundamentals</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--blue); }
+  /* Conveyor belt */
+  .belt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px; }
+  .station { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 120px; text-align: center; transition: border-color .3s, box-shadow .3s; }
+  .station h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .8rem; color: var(--blue); word-break: break-word; }
+  .station.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .station.stop { border-color: var(--red); box-shadow: 0 0 14px #f8717166; }
+  .track { height: 10px; border-radius: 6px; margin: 10px 0; background: repeating-linear-gradient(90deg, #334155 0 14px, #1e293b 14px 28px); background-size: 28px 10px; }
+  .track.moving { animation: belt 0.6s linear infinite; }
+  @keyframes belt { from { background-position: 0 0; } to { background-position: 28px 0; } }
+  .item { display: inline-block; margin: 3px; padding: 3px 8px; border-radius: 14px; font-size: .78rem; background: #273449; border: 1px solid #475569; transition: opacity .3s, background .3s; }
+  .item.cur { background: var(--yellow); color: #0f172a; font-weight: 700; animation: pop .35s; }
+  .item.pass { background: var(--green); color: #052e16; font-weight: 700; animation: pop .35s; }
+  .item.fail { background: var(--red); color: #450a0a; text-decoration: line-through; animation: pop .35s; }
+  .item.used { opacity: .35; }
+  .item.never { outline: 2px dashed var(--purple); }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  /* Deferred execution */
+  .codeview { font-family: Consolas, monospace; font-size: clamp(.72rem, 2vw, .85rem); background: #0b1120; border-radius: 8px; padding: 8px; border: 1px solid #334155; overflow-x: auto; }
+  .codeview div { padding: 3px 8px; border-radius: 4px; white-space: pre; transition: background .3s; }
+  .codeview div.hl { background: #1e3a8a; }
+  .meters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+  .meter { background: #0b1120; border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 120px; border: 1px solid #334155; }
+  .meter b { display: block; font-size: 1.5rem; color: var(--yellow); }
+  .meter.bump b { animation: pop .4s; color: var(--orange); }
+  /* Iterator pull (streaming vs buffering) */
+  .ip-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
+  .ip-col { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px; min-height: 110px; text-align: center; transition: border-color .3s, box-shadow .3s; }
+  .ip-col h4 { margin: 0 0 6px; font-family: Consolas, monospace; font-size: .8rem; color: var(--blue); }
+  .ip-col.busy { border-color: var(--yellow); box-shadow: 0 0 14px #facc1566; }
+  .ip-buf { min-height: 34px; border: 1px dashed #475569; border-radius: 8px; padding: 4px; }
+  .ip-buf.full { border-color: var(--orange); background: #3b2a0b; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧮 LINQ Basics</h1>
+  <p>Topic 09 · Part 1 · "Loop mat likho, query likho"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-linq-basics.html" class="active">🧮 LINQ Basics</a>
+    <a href="02-ienumerable-vs-iqueryable.html">⚖️ IEnumerable vs IQueryable</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ LINQ kya hai?</h2>
+    <p class="step"><b>LINQ = Language Integrated Query.</b> Matlab query likhne ki power seedha C# language ke andar, type-safe aur IntelliSense ke saath.</p>
+    <p class="step">Ek hi syntax se aap <b>List/array</b> (LINQ to Objects), <b>database</b> (EF Core), <b>XML</b> (LINQ to XML) sab pe query kar sakte ho.</p>
+    <p class="step">Technically LINQ operators <b>extension methods</b> hain: in-memory ke liye <code>System.Linq.Enumerable</code> class mein, aur database ke liye <code>System.Linq.Queryable</code> class mein.</p>
+    <p class="step">Har operator ek sequence leta hai aur nayi sequence (ya ek value) deta hai. Original collection <b>kabhi modify nahi hoti</b>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Excel ka filter</b>Excel mein column pe filter lagate ho, sort karte ho, sirf kuch columns dikhate ho. Original sheet wahi rehti hai. LINQ bhi yahi karta hai, bas code mein.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Conveyor belt</b>Data ek-ek item karke belt pe chalta hai. Har station (operator) apna kaam karta hai aur item aage bhejta hai. Aur sabse mazedaar baat: belt tab tak <b>chalti hi nahi</b> jab tak koi end pe saaman maange nahi (deferred execution).</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Query syntax vs Method syntax</h2>
+    <p class="step">LINQ do tarike se likh sakte ho. Dono ka result aur performance <b>bilkul same</b> hai, kyunki compiler query syntax ko method calls mein hi badal deta hai.</p>
+<pre class="step"><code><span class="kw">var</span> products = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Product</span>&gt; { <span class="cm">/* ... */</span> };
+
+<span class="cm">// 🅰️ Query syntax: SQL jaisa dikhta hai</span>
+<span class="kw">var</span> q1 = <span class="kw">from</span> p <span class="kw">in</span> products
+         <span class="kw">where</span> p.Price &gt; 1000
+         <span class="kw">orderby</span> p.Name
+         <span class="kw">select</span> p.Name;
+
+<span class="cm">// 🅱️ Method syntax: lambda + chaining (zyada popular)</span>
+<span class="kw">var</span> q2 = products
+         .Where(p =&gt; p.Price &gt; 1000)
+         .OrderBy(p =&gt; p.Name)
+         .Select(p =&gt; p.Name);
+
+<span class="cm">// Compiler q1 ko bhi q2 jaisa hi bana deta hai 👆</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th>Query syntax</th><th>Method syntax</th></tr>
+        <tr><td>Dikhta kaisa hai</td><td>SQL jaisa (<code>from ... where ... select</code>)</td><td>Method chain + lambda</td></tr>
+        <tr><td>Saare operators?</td><td>Nahi. <code>Take</code>, <code>Count</code>, <code>Distinct</code>, <code>First</code> ke keywords nahi hain</td><td>Haan, sab available</td></tr>
+        <tr><td>Kab accha lagta hai</td><td>Multiple <code>join</code>, <code>let</code>, nested <code>from</code></td><td>Roz ka kaam, chhoti queries</td></tr>
+        <tr><td>Performance</td><td colspan="2">Bilkul same (compile-time translation)</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Mix bhi kar sakte ho</b><code>(from p in products where p.InStock select p).Count()</code>: query syntax ko bracket mein daal ke method lagao.</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Conveyor belt pipeline</h2>
+    <p class="step">Query: <code>products.Where(p =&gt; p.Price &gt; 1000).Select(p =&gt; p.Name.ToUpper()).Take(2)</code>. Dekho har item <b>ek-ek karke</b> poori pipeline se guzarta hai, aur <code>Take(2)</code> poora hote hi belt <b>ruk jaati hai</b>.</p>
+    <div class="demo step" data-onshow="playBelt">
+      <span class="tag">ANIMATION · lazy streaming</span>
+      <div class="track" id="track"></div>
+      <div class="belt">
+        <div class="station" id="sSrc"><h4>📦 products</h4><div id="srcItems"></div></div>
+        <div class="station" id="sWhere"><h4>.Where(Price &gt; 1000)</h4><div id="whereSlot"></div></div>
+        <div class="station" id="sSelect"><h4>.Select(Name.ToUpper())</h4><div id="selectSlot"></div></div>
+        <div class="station" id="sTake"><h4>.Take(2)</h4><div id="takeSlot"></div></div>
+        <div class="station" id="sOut"><h4>✅ foreach / ToList</h4><div id="outSlot"></div></div>
+      </div>
+      <div class="track" id="track2"></div>
+      <div class="center"><button onclick="playBelt()">▶ Belt phir se chalao</button></div>
+      <div class="log" id="beltLog">// Belt start hone wali hai...</div>
+    </div>
+    <ul>
+      <li class="step">LINQ to Objects <b>streaming</b> hai: ek item poori chain se nikalta hai, tab agla item aata hai. Poori list ka copy har step pe nahi banta.</li>
+      <li class="step"><code>Take(2)</code> ne 2 item paate hi source se maangna band kar diya. <b>Watch, Laptop, Book ko kisi ne chhua bhi nahi</b>. Yahi laziness performance bachati hai.</li>
+      <li class="step">Dhyan do: <code>OrderBy</code>, <code>GroupBy</code>, <code>Reverse</code> jaise operators <b>buffering</b> karte hain. Sort karne ke liye unhe pehle saare items chahiye, phir hi wo pehla item de paate hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Core operators: ek-ek karke</h2>
+    <p class="step">Ye sample data saare examples mein use hoga:</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Employee</span>(<span class="kw">int</span> Id, <span class="kw">string</span> Name, <span class="kw">string</span> Dept, <span class="kw">decimal</span> Salary, <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; Skills);
+
+<span class="ty">List</span>&lt;<span class="ty">Employee</span>&gt; emps =
+[
+    <span class="kw">new</span>(1, <span class="st">"Aman"</span>,  <span class="st">"IT"</span>, 90000, [<span class="st">"C#"</span>, <span class="st">"SQL"</span>]),
+    <span class="kw">new</span>(2, <span class="st">"Riya"</span>,  <span class="st">"HR"</span>, 50000, [<span class="st">"Excel"</span>]),
+    <span class="kw">new</span>(3, <span class="st">"Kabir"</span>, <span class="st">"IT"</span>, 70000, [<span class="st">"C#"</span>, <span class="st">"Azure"</span>]),
+    <span class="kw">new</span>(4, <span class="st">"Neha"</span>,  <span class="st">"Sales"</span>, 60000, [<span class="st">"CRM"</span>, <span class="st">"Excel"</span>]),
+];</code></pre>
+
+    <h3 class="step">🔎 Filter aur shape badalna: Where, Select, SelectMany</h3>
+<pre class="step"><code><span class="kw">var</span> itWale = emps.Where(e =&gt; e.Dept == <span class="st">"IT"</span>);               <span class="cm">// Aman, Kabir (filter)</span>
+<span class="kw">var</span> names = emps.Select(e =&gt; e.Name);                       <span class="cm">// "Aman","Riya",... (projection)</span>
+<span class="kw">var</span> dto   = emps.Select(e =&gt; <span class="kw">new</span> { e.Name, Yearly = e.Salary * 12 }); <span class="cm">// naya shape</span>
+
+<span class="cm">// Select = har employee ki ek List → List of Lists</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">List</span>&lt;<span class="kw">string</span>&gt;&gt; nested = emps.Select(e =&gt; e.Skills);
+<span class="cm">// SelectMany = saari lists ko flatten karke ek seedhi list</span>
+<span class="kw">var</span> allSkills = emps.SelectMany(e =&gt; e.Skills).Distinct();  <span class="cm">// C#, SQL, Excel, Azure, CRM</span></code></pre>
+
+    <h3 class="step">📶 Sorting aur paging: OrderBy/ThenBy, Skip/Take</h3>
+<pre class="step"><code><span class="kw">var</span> sorted = emps.OrderBy(e =&gt; e.Dept)                 <span class="cm">// pehle Dept A→Z</span>
+                 .ThenByDescending(e =&gt; e.Salary);    <span class="cm">// same Dept mein Salary high→low</span>
+
+<span class="cm">// ❌ OrderBy(...).OrderBy(...) mat karo: doosra OrderBy pehle wale ko overwrite kar deta hai</span>
+
+<span class="kw">int</span> page = 2, size = 10;
+<span class="kw">var</span> paged = sorted.Skip((page - 1) * size).Take(size);  <span class="cm">// page 2 ke 10 records</span></code></pre>
+
+    <h3 class="step">🧺 Grouping aur Joining: GroupBy, Join</h3>
+<pre class="step"><code><span class="kw">var</span> byDept = emps.GroupBy(e =&gt; e.Dept)
+                 .Select(g =&gt; <span class="kw">new</span> { Dept = g.Key, Count = g.Count(), Avg = g.Average(e =&gt; e.Salary) });
+<span class="cm">// IT: 2 log, avg 80000 | HR: 1 | Sales: 1</span>
+
+<span class="kw">var</span> depts = <span class="kw">new</span>[] { (Code: <span class="st">"IT"</span>, Head: <span class="st">"Mr. Rao"</span>), (Code: <span class="st">"HR"</span>, Head: <span class="st">"Ms. Iyer"</span>) };
+<span class="kw">var</span> withHead = emps.Join(depts,
+                   e =&gt; e.Dept,          <span class="cm">// outer key</span>
+                   d =&gt; d.Code,          <span class="cm">// inner key</span>
+                   (e, d) =&gt; <span class="kw">new</span> { e.Name, d.Head });
+<span class="cm">// Join = INNER join. Neha (Sales) ka match nahi, to wo result mein nahi aayegi.</span>
+<span class="cm">// Left join chahiye? GroupJoin + SelectMany + DefaultIfEmpty() use karo.</span></code></pre>
+
+    <h3 class="step">✅ Check karna: Any, All, Count</h3>
+<pre class="step"><code><span class="kw">bool</span> koiHR     = emps.Any(e =&gt; e.Dept == <span class="st">"HR"</span>);       <span class="cm">// true, pehla match milte hi ruk jaata hai</span>
+<span class="kw">bool</span> sabAmeer  = emps.All(e =&gt; e.Salary &gt; 40000);       <span class="cm">// true</span>
+<span class="kw">int</span>  itCount   = emps.Count(e =&gt; e.Dept == <span class="st">"IT"</span>);     <span class="cm">// 2</span>
+
+<span class="cm">// Tip: "kuch hai ya nahi" ke liye Any() use karo, Count() &gt; 0 nahi</span>
+<span class="cm">// (Count poori sequence ginta hai, Any pehle item pe hi jawab de deta hai)</span></code></pre>
+
+    <h3 class="step">🎯 Ek item nikalna: First, FirstOrDefault, Single</h3>
+<pre class="step"><code><span class="kw">var</span> a = emps.First(e =&gt; e.Dept == <span class="st">"IT"</span>);              <span class="cm">// Aman (pehla match)</span>
+<span class="kw">var</span> b = emps.FirstOrDefault(e =&gt; e.Dept == <span class="st">"Legal"</span>);  <span class="cm">// null (koi nahi mila)</span>
+<span class="kw">var</span> c = emps.Single(e =&gt; e.Id == 3);                    <span class="cm">// Kabir (exactly ek hona chahiye)</span>
+<span class="kw">var</span> d = emps.Single(e =&gt; e.Dept == <span class="st">"IT"</span>);             <span class="cm">// 💥 InvalidOperationException: 2 match</span></code></pre>
+
+    <h3 class="step">➕ Aggregation: Sum, Distinct, Aggregate</h3>
+<pre class="step"><code><span class="kw">decimal</span> total = emps.Sum(e =&gt; e.Salary);                  <span class="cm">// 270000</span>
+<span class="kw">var</span> deptList  = emps.Select(e =&gt; e.Dept).Distinct();       <span class="cm">// IT, HR, Sales</span>
+<span class="kw">var</span> topPaid   = emps.MaxBy(e =&gt; e.Salary);                  <span class="cm">// Aman (.NET 6+)</span>
+
+<span class="cm">// Aggregate = apna khud ka "reduce": accumulator har item pe update hota hai</span>
+<span class="kw">string</span> csv = emps.Aggregate(<span class="st">""</span>, (acc, e) =&gt; acc == <span class="st">""</span> ? e.Name : acc + <span class="st">", "</span> + e.Name);
+<span class="cm">// "Aman, Riya, Kabir, Neha"  (real code mein string.Join zyada simple hai)</span></code></pre>
+
+    <h3 class="step">📦 Batching aur lookup: Chunk, ToDictionary</h3>
+<pre class="step"><code><span class="cm">// Chunk (.NET 6+): 2-2 ke batches. Bulk email / bulk API call ke liye perfect</span>
+<span class="kw">foreach</span> (<span class="ty">Employee</span>[] batch <span class="kw">in</span> emps.Chunk(2))
+    Console.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, batch.Select(e =&gt; e.Name)));  <span class="cm">// "Aman,Riya" phir "Kabir,Neha"</span>
+
+<span class="cm">// ToDictionary: Id se O(1) lookup. Duplicate key aayi to ArgumentException!</span>
+<span class="ty">Dictionary</span>&lt;<span class="kw">int</span>, <span class="ty">Employee</span>&gt; byId = emps.ToDictionary(e =&gt; e.Id);
+<span class="kw">var</span> kabir = byId[3];
+
+<span class="cm">// Ek key ke kai items? ToLookup ya GroupBy use karo</span>
+<span class="kw">var</span> lookup = emps.ToLookup(e =&gt; e.Dept);   <span class="cm">// lookup["IT"] → Aman, Kabir</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Naye .NET goodies</b><code>DistinctBy</code>, <code>MaxBy</code>, <code>MinBy</code>, <code>Chunk</code> (.NET 6), <code>Order()</code> (.NET 7), aur <code>CountBy</code>, <code>AggregateBy</code>, <code>Index()</code> (.NET 9). Interview mein naam le doge to modern knowledge dikhegi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ 🎬 Animation: Deferred vs Immediate execution</h2>
+    <p class="step"><b>Deferred execution</b>: query <b>likhne</b> se kuch nahi chalta. Sirf ek "recipe" banti hai. Asli kaam tab hota hai jab aap result <b>maangte</b> ho (<code>foreach</code>, <code>ToList()</code>, <code>Count()</code>...).</p>
+    <p class="step">Aur har baar enumerate karoge, query <b>dobara poori chalegi</b>, latest data ke saath.</p>
+    <div class="demo step" data-onshow="playDeferred">
+      <span class="tag">ANIMATION · line by line</span>
+      <div class="codeview" id="dcode">
+        <div id="d1">var nums = new List&lt;int&gt; { 1, 2, 3, 4 };</div>
+        <div id="d2">var q = nums.Where(n =&gt; { calls++; return n % 2 == 0; });</div>
+        <div id="d3">nums.Add(6);</div>
+        <div id="d4">foreach (var n in q) Print(n);   // run 1</div>
+        <div id="d5">foreach (var n in q) Print(n);   // run 2</div>
+        <div id="d6">var snap = q.ToList(); nums.Add(8);</div>
+      </div>
+      <div class="meters">
+        <div class="meter" id="mCalls"><small>predicate calls</small><b id="vCalls">0</b></div>
+        <div class="meter"><small>nums</small><b id="vNums" style="font-size:1rem">-</b></div>
+        <div class="meter"><small>snap (ToList)</small><b id="vSnap" style="font-size:1rem">-</b></div>
+      </div>
+      <div class="center"><button onclick="playDeferred()">▶ Phir se chalao</button></div>
+      <div class="log" id="dLog">// Dekho kab-kab predicate chalta hai...</div>
+    </div>
+    <ul>
+      <li class="step">Line 2 pe <b>calls = 0</b>. Query sirf define hui, chali nahi.</li>
+      <li class="step">Line 3 mein 6 add kiya <b>query ke baad</b>, phir bhi result mein 6 aaya. Kyunki query enumerate hote waqt chali.</li>
+      <li class="step">Do baar <code>foreach</code> = predicate <b>do baar</b> poori list pe chala. Database query hoti to <b>2 baar DB hit</b>!</li>
+      <li class="step"><code>ToList()</code> = <b>immediate execution</b>. Result ka snapshot ban gaya. Baad mein 8 add karne se <code>snap</code> nahi badla.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Type</th><th>Operators</th><th>Kya hota hai</th></tr>
+        <tr><td>🕒 Deferred (lazy)</td><td><code>Where</code>, <code>Select</code>, <code>SelectMany</code>, <code>OrderBy</code>, <code>GroupBy</code>, <code>Join</code>, <code>Skip</code>, <code>Take</code>, <code>Distinct</code>, <code>Chunk</code></td><td><code>IEnumerable&lt;T&gt;</code> return karte hain. Enumerate hone pe chalte hain.</td></tr>
+        <tr><td>⚡ Immediate</td><td><code>ToList</code>, <code>ToArray</code>, <code>ToDictionary</code>, <code>Count</code>, <code>Sum</code>, <code>Any</code>, <code>All</code>, <code>First</code>, <code>Single</code>, <code>Aggregate</code>, <code>Max</code></td><td>Turant chalte hain. Concrete collection ya single value dete hain.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ First vs Single vs FirstOrDefault</h2>
+    <div class="tbl step">
+      <table>
+        <tr><th>Method</th><th>0 match</th><th>1 match</th><th>2+ match</th><th>Kab use karein</th></tr>
+        <tr><td><code>First()</code></td><td>💥 Exception</td><td>✅ wo item</td><td>✅ pehla item</td><td>Pakka pata hai kam se kam ek hai</td></tr>
+        <tr><td><code>FirstOrDefault()</code></td><td><code>null</code>/default</td><td>✅ wo item</td><td>✅ pehla item</td><td>Shayad na mile (search, optional)</td></tr>
+        <tr><td><code>Single()</code></td><td>💥 Exception</td><td>✅ wo item</td><td>💥 Exception</td><td>Exactly ek hona hi chahiye (unique Id)</td></tr>
+        <tr><td><code>SingleOrDefault()</code></td><td><code>null</code>/default</td><td>✅ wo item</td><td>💥 Exception</td><td>0 ya 1 allowed, duplicate = bug</td></tr>
+        <tr><td><code>Last()</code> / <code>LastOrDefault()</code></td><td>💥 / default</td><td>✅</td><td>✅ aakhri item</td><td>Sorted data ka aakhri item</td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Exception type: <code>InvalidOperationException</code> ("Sequence contains no elements" / "more than one matching element").</li>
+      <li class="step">⚠️ Value types ka default <b>null nahi</b> hota: <code>new[] {1,2}.FirstOrDefault(x =&gt; x &gt; 5)</code> = <b>0</b>. .NET 6+ mein apna default de sakte ho: <code>FirstOrDefault(x =&gt; x &gt; 5, -1)</code>.</li>
+      <li class="step">Performance: <code>First</code> pehla match milte hi ruk jaata hai. <code>Single</code> ko confirm karna padta hai ki doosra nahi hai, isliye wo aage scan karta hai (EF Core mein <code>TOP(2)</code> banta hai, First mein <code>TOP(1)</code>).</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein (ASP.NET Core Web API)</h2>
+    <p class="step">Ek <b>Sales Dashboard</b> API: orders pehle se memory mein hain (cache se aaye), ab unka report banana hai.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">CityReport</span>(<span class="kw">string</span> City, <span class="kw">int</span> Orders, <span class="kw">decimal</span> Revenue, <span class="kw">string</span> TopCustomer);
+
+app.MapGet(<span class="st">"/api/reports/cities"</span>, <span class="kw">async</span> (<span class="ty">IOrderCache</span> cache) =&gt;
+{
+    <span class="ty">IReadOnlyList</span>&lt;<span class="ty">Order</span>&gt; orders = <span class="kw">await</span> cache.GetTodayAsync();   <span class="cm">// already memory mein</span>
+
+    <span class="kw">var</span> report = orders
+        .Where(o =&gt; o.Status != <span class="ty">OrderStatus</span>.Cancelled)          <span class="cm">// cancelled hatao</span>
+        .GroupBy(o =&gt; o.City)                                      <span class="cm">// city-wise baalti</span>
+        .Select(g =&gt; <span class="kw">new</span> <span class="ty">CityReport</span>(
+            g.Key,
+            g.Count(),
+            g.Sum(o =&gt; o.Total),
+            g.MaxBy(o =&gt; o.Total)!.CustomerName))
+        .OrderByDescending(r =&gt; r.Revenue)
+        .Take(5)
+        .ToList();                                                 <span class="cm">// ⚡ yahin ek baar execute</span>
+
+    <span class="kw">return</span> <span class="ty">Results</span>.Ok(report);
+});</code></pre>
+    <p class="step">Doosra common use: <b>nested loop ko Dictionary se replace karna</b> (O(n×m) se O(n+m)).</p>
+<pre class="step"><code><span class="cm">// ❌ Har order ke liye poori customers list scan: O(n × m)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    o.CustomerName = customers.First(c =&gt; c.Id == o.CustomerId).Name;
+
+<span class="cm">// ✅ Ek baar dictionary banao, phir O(1) lookup</span>
+<span class="kw">var</span> custById = customers.ToDictionary(c =&gt; c.Id);
+<span class="kw">foreach</span> (<span class="kw">var</span> o <span class="kw">in</span> orders)
+    o.CustomerName = custById[o.CustomerId].Name;
+
+<span class="cm">// ✅ Bulk notification: 100-100 ke batch mein bhejo (rate limit se bachao)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> batch <span class="kw">in</span> userEmails.Chunk(100))
+    <span class="kw">await</span> emailClient.SendBulkAsync(batch);</code></pre>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Multiple enumeration</b>: ek hi <code>IEnumerable</code> ko 2-3 baar loop/Count karna. Har baar query dobara chalti hai. Zaroorat ho to ek baar <code>ToList()</code> karo. (Analyzer warning <code>CA1851</code>.)</li>
+      <li class="step">❌ <code>Count() &gt; 0</code> likhna jab sirf existence check karna hai. <code>Any()</code> use karo.</li>
+      <li class="step">❌ <code>First()</code> use karna jab data na ho sakta ho. Production mein "Sequence contains no elements" crash. <code>FirstOrDefault()</code> + null check karo.</li>
+      <li class="step">❌ Unique Id ke liye <code>First</code> use karna. Duplicate data ka bug chhup jaata hai. <code>Single</code>/<code>SingleOrDefault</code> intention clear karta hai.</li>
+      <li class="step">❌ <code>.OrderBy(a).OrderBy(b)</code>: doosra sort pehle ko overwrite karta hai. <code>ThenBy</code> use karo.</li>
+      <li class="step">❌ Lambda ke andar side effects (variable badalna, DB call). Deferred execution ki wajah se ye kab aur kitni baar chalega, predict karna mushkil hai.</li>
+      <li class="step">❌ <code>ToDictionary</code> pe duplicate keys aa gayi to <code>ArgumentException</code>. Duplicate possible hai to <code>ToLookup</code>/<code>GroupBy</code> lo.</li>
+      <li class="step">❌ Har chhoti cheez ke baad <code>ToList()</code>: bina wajah nayi list allocate hoti hai. Sirf end pe ya jab snapshot chahiye tab karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Left join, GroupJoin aur Zip</h2>
+    <p class="step"><code>Join</code> = <b>INNER join</b>: jiska match nahi, wo gayab. <code>GroupJoin</code> = har outer item ke saath uske <b>saare matching inner items ka group</b> (group khaali bhi ho sakta hai). Isi khaali group ko <code>DefaultIfEmpty()</code> se "ek null row" bana do, to SQL jaisa <b>LEFT OUTER JOIN</b> ban jaata hai.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Dept</span>(<span class="kw">string</span> Code, <span class="kw">string</span> Head);
+<span class="ty">List</span>&lt;<span class="ty">Dept</span>&gt; depts = [<span class="kw">new</span>(<span class="st">"IT"</span>, <span class="st">"Mr. Rao"</span>), <span class="kw">new</span>(<span class="st">"HR"</span>, <span class="st">"Ms. Iyer"</span>)];   <span class="cm">// Sales ka head nahi hai</span>
+
+<span class="cm">// 🅱️ Method syntax: GroupJoin → SelectMany → DefaultIfEmpty</span>
+<span class="kw">var</span> leftJoin = emps
+    .GroupJoin(depts, e =&gt; e.Dept, d =&gt; d.Code, (e, ds) =&gt; <span class="kw">new</span> { e, ds })   <span class="cm">// har emp + uske depts ka group</span>
+    .SelectMany(x =&gt; x.ds.DefaultIfEmpty(),                                    <span class="cm">// khaali group → [null]</span>
+                (x, d) =&gt; <span class="kw">new</span> { x.e.Name, Head = d?.Head ?? <span class="st">"(koi head nahi)"</span> });
+<span class="cm">// Aman-Mr. Rao, Riya-Ms. Iyer, Kabir-Mr. Rao, Neha-(koi head nahi)  ✅ Neha bhi aayi</span></code></pre>
+<pre class="step"><code><span class="cm">// 🅰️ Query syntax: "join ... into" = GroupJoin, phir "from ... DefaultIfEmpty()" = SelectMany</span>
+<span class="kw">var</span> leftJoin2 = <span class="kw">from</span> e <span class="kw">in</span> emps
+                <span class="kw">join</span> d <span class="kw">in</span> depts <span class="kw">on</span> e.Dept <span class="kw">equals</span> d.Code <span class="kw">into</span> dg
+                <span class="kw">from</span> d <span class="kw">in</span> dg.DefaultIfEmpty()
+                <span class="kw">select new</span> { e.Name, Head = d?.Head ?? <span class="st">"(koi head nahi)"</span> };
+
+<span class="cm">// Sirf GroupJoin: dept-wise employees (har dept aayega, chahe 0 employee ho)</span>
+<span class="kw">var</span> deptWithEmps = depts.GroupJoin(emps, d =&gt; d.Code, e =&gt; e.Dept,
+                       (d, es) =&gt; <span class="kw">new</span> { d.Code, Count = es.Count() });</code></pre>
+    <div class="box tip step"><b class="lbl">💡 .NET 10 bonus</b>.NET 10 mein seedha <code>emps.LeftJoin(depts, e =&gt; e.Dept, d =&gt; d.Code, (e, d) =&gt; ...)</code> aur <code>RightJoin</code> operators aa gaye hain (EF Core 10 inhe SQL <code>LEFT JOIN</code> mein translate karta hai). Lekin interview mein GroupJoin + DefaultIfEmpty pattern hi poocha jaata hai, wo pakka yaad rakho.</div>
+    <p class="step"><b>Zip</b>: do (ya .NET 6+ mein teen) sequences ko <b>position ke hisaab se jodta hai</b>, jaise zipper ke daant. Result ki length = <b>sabse chhoti</b> sequence ki length.</p>
+<pre class="step"><code><span class="kw">string</span>[] names  = [<span class="st">"Aman"</span>, <span class="st">"Riya"</span>, <span class="st">"Kabir"</span>];
+<span class="kw">int</span>[]    scores = [90, 75];                                    <span class="cm">// sirf 2</span>
+
+<span class="kw">var</span> pairs = names.Zip(scores, (n, s) =&gt; <span class="st">$"</span>{n}:{s}<span class="st">"</span>);         <span class="cm">// "Aman:90", "Riya:75"  (Kabir drop!)</span>
+<span class="kw">var</span> tuples = names.Zip(scores);                               <span class="cm">// (First, Second) tuples</span>
+<span class="kw">var</span> three  = names.Zip(scores, [<span class="st">"A"</span>, <span class="st">"B"</span>]);                  <span class="cm">// .NET 6+: (First, Second, Third)</span>
+
+<span class="cm">// Classic use: consecutive items ka difference (din-ba-din growth)</span>
+<span class="kw">int</span>[] sales = [100, 130, 120, 180];
+<span class="kw">var</span> growth = sales.Zip(sales.Skip(1), (a, b) =&gt; b - a);      <span class="cm">// 30, -10, 60</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Operator</th><th>SQL jaisa</th><th>Unmatched outer item</th><th>Result shape</th></tr>
+        <tr><td><code>Join</code></td><td>INNER JOIN</td><td>❌ drop</td><td>Flat pairs</td></tr>
+        <tr><td><code>GroupJoin</code></td><td>(koi direct nahi)</td><td>✅ khaali group ke saath</td><td>Outer + IEnumerable&lt;inner&gt;</td></tr>
+        <tr><td><code>GroupJoin + SelectMany + DefaultIfEmpty</code></td><td>LEFT OUTER JOIN</td><td>✅ null inner ke saath</td><td>Flat pairs</td></tr>
+        <tr><td><code>SelectMany</code> (do <code>from</code>)</td><td>CROSS JOIN</td><td>-</td><td>Har combination</td></tr>
+        <tr><td><code>Zip</code></td><td>(position-wise)</td><td>Extra items drop</td><td>Pairs / tuples</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: OfType vs Cast, ToLookup vs GroupBy, null handling</h2>
+    <h3 class="step">🎭 OfType&lt;T&gt; vs Cast&lt;T&gt;</h3>
+<pre class="step"><code><span class="kw">object</span>[] mix = [1, <span class="st">"two"</span>, 3, <span class="kw">null</span>];
+
+<span class="kw">var</span> ints = mix.OfType&lt;<span class="kw">int</span>&gt;();     <span class="cm">// 1, 3 → jo type match nahi karta (aur null) chupchaap skip</span>
+<span class="kw">var</span> boom = mix.Cast&lt;<span class="kw">int</span>&gt;();       <span class="cm">// abhi koi error nahi (deferred!)</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> x <span class="kw">in</span> boom) { }         <span class="cm">// 💥 InvalidCastException jab "two" pe pahuncha</span>
+
+<span class="cm">// ⚠️ Cast sirf reference cast / unboxing karta hai, numeric conversion NAHI</span>
+<span class="kw">new object</span>[] { 1 }.Cast&lt;<span class="kw">long</span>&gt;().ToList();   <span class="cm">// 💥 boxed int ko long mein unbox nahi kar sakte</span>
+
+<span class="cm">// Asli use: purane non-generic collections (ArrayList, DataRowCollection) ko LINQ mein laana</span>
+<span class="kw">var</span> old = <span class="kw">new</span> <span class="ty">ArrayList</span> { <span class="st">"a"</span>, <span class="st">"b"</span> };
+<span class="kw">var</span> upper = old.Cast&lt;<span class="kw">string</span>&gt;().Select(s =&gt; s.ToUpper());</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th></th><th><code>OfType&lt;T&gt;</code></th><th><code>Cast&lt;T&gt;</code></th></tr>
+        <tr><td>Galat type ka item</td><td>Skip kar deta hai (filter)</td><td><code>InvalidCastException</code></td></tr>
+        <tr><td>null item</td><td>Skip</td><td>Reference type mein null aage jaata hai</td></tr>
+        <tr><td>Kab use karein</td><td>Mixed collection se ek type chhantna (jaise <code>controls.OfType&lt;Button&gt;()</code>)</td><td>Pakka pata hai sab T hain, bas non-generic ko generic banana hai</td></tr>
+        <tr><td>Execution</td><td colspan="2">Dono deferred (error enumerate hone pe aata hai)</td></tr>
+      </table>
+    </div>
+    <h3 class="step">📇 ToLookup vs GroupBy</h3>
+<pre class="step"><code><span class="kw">var</span> groups = emps.GroupBy(e =&gt; e.Dept);    <span class="cm">// 🕒 deferred: har enumerate pe dobara grouping</span>
+<span class="kw">var</span> lookup = emps.ToLookup(e =&gt; e.Dept);   <span class="cm">// ⚡ immediate: abhi ek baar bana, snapshot</span>
+
+<span class="kw">var</span> it    = lookup[<span class="st">"IT"</span>];        <span class="cm">// Aman, Kabir: O(1) indexer</span>
+<span class="kw">var</span> legal = lookup[<span class="st">"Legal"</span>];     <span class="cm">// khaali sequence, KOI exception nahi (Dictionary hota to KeyNotFoundException)</span>
+<span class="kw">bool</span> has  = lookup.Contains(<span class="st">"HR"</span>); <span class="cm">// true</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Point</th><th><code>GroupBy</code></th><th><code>ToLookup</code></th><th><code>ToDictionary</code></th></tr>
+        <tr><td>Execution</td><td>Deferred</td><td>Immediate</td><td>Immediate</td></tr>
+        <tr><td>Ek key pe kitne items</td><td>Many</td><td>Many</td><td>Exactly 1 (duplicate = exception)</td></tr>
+        <tr><td>Missing key</td><td>-</td><td>Empty sequence</td><td><code>KeyNotFoundException</code></td></tr>
+        <tr><td>Return type</td><td><code>IEnumerable&lt;IGrouping&lt;K,T&gt;&gt;</code></td><td><code>ILookup&lt;K,T&gt;</code> (immutable)</td><td><code>Dictionary&lt;K,V&gt;</code> (mutable)</td></tr>
+        <tr><td>EF Core / IQueryable</td><td>SQL GROUP BY (aggregate ke saath)</td><td>Client side (pehle data load)</td><td>Client side</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🕳️ Null aur empty handling</h3>
+<pre class="step"><code><span class="kw">int</span>[] empty = [];
+
+empty.FirstOrDefault();                 <span class="cm">// 0  (int ka default, null nahi!)</span>
+empty.FirstOrDefault(-1);               <span class="cm">// -1 (.NET 6+: apna default)</span>
+empty.DefaultIfEmpty(-1);               <span class="cm">// [-1] → khaali sequence ko ek default item de deta hai</span>
+empty.Sum();                            <span class="cm">// 0  (Sum khaali pe safe hai)</span>
+empty.Max();                            <span class="cm">// 💥 InvalidOperationException: Sequence contains no elements</span>
+empty.Average();                        <span class="cm">// 💥 same</span>
+empty.Max(x =&gt; (<span class="kw">int</span>?)x);              <span class="cm">// null ✅ trick: nullable mein cast karo</span>
+empty.DefaultIfEmpty().Max();           <span class="cm">// 0 ✅ doosri trick</span>
+
+<span class="ty">Employee</span>? top = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Employee</span>&gt;().MaxBy(e =&gt; e.Salary);  <span class="cm">// null (reference type ke liye)</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Interview trap</b>"FirstOrDefault null deta hai" bolna <b>aadha sach</b> hai. Wo <code>default(T)</code> deta hai: reference type → null, <code>int</code> → 0, <code>bool</code> → false, struct → saari fields default. Isliye <code>if (result == 0)</code> se "nahi mila" check karna bug hai, agar 0 valid value ho sakti hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Set operations aur modern operators (.NET 6 → .NET 9)</h2>
+<pre class="step"><code><span class="kw">int</span>[] a = [1, 2, 2, 3];
+<span class="kw">int</span>[] b = [3, 4];
+
+a.Concat(b);     <span class="cm">// 1,2,2,3,3,4 → bas jod do, duplicates RAHENGE (SQL: UNION ALL)</span>
+a.Union(b);      <span class="cm">// 1,2,3,4     → jodo + distinct (SQL: UNION)</span>
+a.Intersect(b);  <span class="cm">// 3           → dono mein common (distinct)</span>
+a.Except(b);     <span class="cm">// 1,2         → a mein hai, b mein nahi (distinct!)</span>
+a.Distinct();    <span class="cm">// 1,2,3</span></code></pre>
+    <p class="step">Custom class pe set operations tabhi sahi chalte hain jab <code>Equals</code>/<code>GetHashCode</code> override ho (ya <code>record</code> ho, ya <code>IEqualityComparer&lt;T&gt;</code> pass karo). Warna <b>reference</b> compare hota hai. .NET 6 ke <b>*By variants</b> ye jhanjhat khatam karte hain:</p>
+<pre class="step"><code><span class="cm">// *By = key selector se compare karo, poora object nahi</span>
+<span class="kw">var</span> uniqueDept = emps.DistinctBy(e =&gt; e.Dept);                  <span class="cm">// har dept ka pehla employee</span>
+<span class="kw">var</span> all       = oldEmps.UnionBy(newEmps, e =&gt; e.Id);            <span class="cm">// Id se distinct merge</span>
+<span class="kw">var</span> left      = emps.ExceptBy(resignedIds, e =&gt; e.Id);         <span class="cm">// ⚠️ 2nd argument KEYS ka sequence hai</span>
+<span class="kw">var</span> common    = emps.IntersectBy(activeIds, e =&gt; e.Id);         <span class="cm">// same: keys</span>
+
+<span class="cm">// MinBy / MaxBy: poora object do, sirf value nahi</span>
+<span class="kw">decimal</span>   maxSal = emps.Max(e =&gt; e.Salary);    <span class="cm">// 90000 (sirf number)</span>
+<span class="ty">Employee</span>? rich  = emps.MaxBy(e =&gt; e.Salary);  <span class="cm">// Aman (poora record)</span>
+
+<span class="cm">// Chunk: fixed size batches (aakhri batch chhota ho sakta hai)</span>
+<span class="kw">int</span>[][] batches = Enumerable.Range(1, 5).Chunk(2).ToArray();   <span class="cm">// [1,2] [3,4] [5]</span></code></pre>
+<pre class="step"><code><span class="cm">// .NET 9: GroupBy + Select ka shortcut, bina IGrouping allocate kiye</span>
+<span class="kw">foreach</span> (<span class="kw">var</span> (dept, count) <span class="kw">in</span> emps.CountBy(e =&gt; e.Dept))
+    Console.WriteLine(<span class="st">$"</span>{dept}: {count}<span class="st">"</span>);                        <span class="cm">// IT: 2, HR: 1, Sales: 1</span>
+
+<span class="kw">var</span> payroll = emps.AggregateBy(e =&gt; e.Dept, seed: 0m,
+                               (total, e) =&gt; total + e.Salary);   <span class="cm">// KeyValuePair&lt;string, decimal&gt;</span>
+
+<span class="kw">foreach</span> (<span class="kw">var</span> (i, e) <span class="kw">in</span> emps.Index())                              <span class="cm">// (int Index, T Item) tuple</span>
+    Console.WriteLine(<span class="st">$"</span>{i + 1}. {e.Name}<span class="st">"</span>);                       <span class="cm">// purana tarika: Select((e, i) =&gt; ...)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Version</th><th>Naye operators</th><th>Ek line use</th></tr>
+        <tr><td>.NET 6</td><td><code>DistinctBy</code>, <code>UnionBy</code>, <code>IntersectBy</code>, <code>ExceptBy</code>, <code>MinBy</code>, <code>MaxBy</code>, <code>Chunk</code>, <code>FirstOrDefault(default)</code>, <code>Take(range)</code>, <code>TryGetNonEnumeratedCount</code>, 3-way <code>Zip</code></td><td>Key se compare, poora object lo, batching</td></tr>
+        <tr><td>.NET 7</td><td><code>Order()</code>, <code>OrderDescending()</code></td><td>Seedha value sort, lambda ki zaroorat nahi</td></tr>
+        <tr><td>.NET 9</td><td><code>CountBy</code>, <code>AggregateBy</code>, <code>Index()</code></td><td>Group-count / group-sum bina GroupBy ke</td></tr>
+        <tr><td>.NET 10</td><td><code>LeftJoin</code>, <code>RightJoin</code></td><td>Left join ek call mein</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Query syntax ke andar: let, into aur compiler translation</h2>
+    <p class="step"><code>let</code> = query ke beech mein <b>naya variable</b> (ek baar calculate karo, baar-baar use karo). <code>into</code> = <b>query continuation</b>: <code>group</code>/<code>select</code>/<code>join</code> ke result ko naam do aur aage query chalate raho.</p>
+<pre class="step"><code><span class="kw">var</span> q = <span class="kw">from</span> e <span class="kw">in</span> emps
+        <span class="kw">let</span> yearly = e.Salary * 12                 <span class="cm">// let: ek baar compute</span>
+        <span class="kw">where</span> yearly &gt; 700000
+        <span class="kw">group</span> e <span class="kw">by</span> e.Dept <span class="kw">into</span> g                   <span class="cm">// into: group ke baad bhi query jaari</span>
+        <span class="kw">where</span> g.Count() &gt; 1                          <span class="cm">// SQL ka HAVING jaisa</span>
+        <span class="kw">orderby</span> g.Key
+        <span class="kw">select new</span> { Dept = g.Key, Count = g.Count() };</code></pre>
+    <p class="step">Compiler ise roughly aise method calls mein badalta hai. <code>let</code> ke liye wo ek <b>anonymous type</b> banata hai jise <b>transparent identifier</b> kehte hain:</p>
+<pre class="step"><code><span class="kw">var</span> q = emps
+    .Select(e =&gt; <span class="kw">new</span> { e, yearly = e.Salary * 12 })   <span class="cm">// let → Select + anonymous type</span>
+    .Where(t =&gt; t.yearly &gt; 700000)
+    .GroupBy(t =&gt; t.e.Dept, t =&gt; t.e)                  <span class="cm">// group e by ... → GroupBy(key, element)</span>
+    .Where(g =&gt; g.Count() &gt; 1)
+    .OrderBy(g =&gt; g.Key)
+    .Select(g =&gt; <span class="kw">new</span> { Dept = g.Key, Count = g.Count() });</code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Query clause</th><th>Compiler kya banata hai</th></tr>
+        <tr><td><code>where x</code></td><td><code>.Where(...)</code></td></tr>
+        <tr><td><code>select x</code></td><td><code>.Select(...)</code> (agar sirf identity hai aur pehle koi clause hai, to hata diya jaata hai)</td></tr>
+        <tr><td>doosra <code>from</code></td><td><code>.SelectMany(...)</code></td></tr>
+        <tr><td><code>orderby a, b descending</code></td><td><code>.OrderBy(a).ThenByDescending(b)</code></td></tr>
+        <tr><td><code>join ... on ... equals</code></td><td><code>.Join(...)</code></td></tr>
+        <tr><td><code>join ... into g</code></td><td><code>.GroupJoin(...)</code></td></tr>
+        <tr><td><code>group x by k</code></td><td><code>.GroupBy(k, x)</code></td></tr>
+        <tr><td><code>let v = ...</code></td><td><code>.Select(x =&gt; new { x, v = ... })</code></td></tr>
+      </table>
+    </div>
+    <ul>
+      <li class="step">Query syntax <b>pattern-based</b> hai: compiler bas <code>Where</code>/<code>Select</code> naam ke methods dhoondhta hai. Isliye ye <code>IEnumerable</code>, <code>IQueryable</code>, Rx <code>IObservable</code>, sab pe chalta hai.</li>
+      <li class="step"><code>join</code> mein sirf <b>equality</b> (<code>equals</code>) allowed hai, <code>==</code>, <code>&gt;</code> nahi. Range join chahiye to do <code>from</code> + <code>where</code> likho.</li>
+      <li class="step"><code>equals</code> ke left side outer sequence ka key, right side inner ka. Ulta likha to compile error.</li>
+      <li class="step">Query hamesha <code>select</code> ya <code>group</code> pe khatam hoti hai. Uske baad bhi chalana hai to <code>into</code> lagao.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: LINQ under the hood: yield, iterators, streaming vs buffering</h2>
+    <p class="step">LINQ to Objects koi jaadu nahi hai. Har operator ek <b>iterator method</b> hai jo <code>yield return</code> use karta hai. Compiler <code>yield</code> wale method ko ek <b>state machine class</b> mein badal deta hai jo <code>IEnumerable&lt;T&gt;</code> aur <code>IEnumerator&lt;T&gt;</code> implement karti hai.</p>
+<pre class="step"><code><span class="kw">public static class</span> <span class="ty">MyLinq</span>
+{
+    <span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;T&gt; MyWhere&lt;T&gt;(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;T&gt; source, <span class="ty">Func</span>&lt;T, <span class="kw">bool</span>&gt; predicate)
+    {
+        <span class="cm">// Validation TURANT chale, isliye iterator ko local function mein rakha</span>
+        <span class="ty">ArgumentNullException</span>.ThrowIfNull(source);
+        <span class="ty">ArgumentNullException</span>.ThrowIfNull(predicate);
+        <span class="kw">return</span> Iterator();
+
+        <span class="ty">IEnumerable</span>&lt;T&gt; Iterator()
+        {
+            <span class="kw">foreach</span> (T item <span class="kw">in</span> source)        <span class="cm">// source se ek item pull</span>
+                <span class="kw">if</span> (predicate(item))
+                    <span class="kw">yield return</span> item;          <span class="cm">// ⏸️ yahin ruko, item caller ko do</span>
+        }                                       <span class="cm">// agla MoveNext() yahin se resume karega</span>
+    }
+
+    <span class="kw">public static</span> <span class="ty">IEnumerable</span>&lt;R&gt; MySelect&lt;T, R&gt;(<span class="kw">this</span> <span class="ty">IEnumerable</span>&lt;T&gt; source, <span class="ty">Func</span>&lt;T, R&gt; map)
+    {
+        <span class="kw">foreach</span> (T item <span class="kw">in</span> source) <span class="kw">yield return</span> map(item);   <span class="cm">// ⚠️ yahan null check bhi deferred ho jaayega</span>
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>MyWhere(...)</code> call karne pe <b>loop nahi chalta</b>, sirf iterator object banta hai. <code>foreach</code> ka har <code>MoveNext()</code> code ko agle <code>yield return</code> tak chalata hai. Yahi <b>deferred execution</b> ka asli mechanism hai.</li>
+      <li class="step"><code>MySelect</code> mein validation bhi iterator ke andar hai, to <code>null</code> source ka exception <b>enumerate karne pe</b> aayega, call pe nahi. Isliye real BCL code local function wala pattern use karta hai.</li>
+      <li class="step">Real .NET mein <code>Where</code> aur bhi smart hai: source <code>List</code>/array ho to special iterators (<code>ListWhereIterator</code>) aur <code>Where().Select()</code> ko ek hi iterator mein jod deta hai.</li>
+    </ul>
+    <div class="demo step" data-onshow="playIterPull">
+      <span class="tag">ANIMATION · MoveNext() pull model</span>
+      <div class="ip-stage">
+        <div class="ip-col" id="ipSrcBox"><h4>📦 source</h4><div id="ipSrc"></div></div>
+        <div class="ip-col" id="ipOpBox"><h4 id="ipOpName">Where(x &gt; 3)</h4><div class="ip-buf" id="ipBuf"></div></div>
+        <div class="ip-col" id="ipOutBox"><h4>🧑‍💻 foreach (consumer)</h4><div id="ipOut"></div></div>
+      </div>
+      <div class="center">
+        <button onclick="playIterPull()">▶ Streaming: Where</button>
+        <button class="alt" onclick="playIterBuffer()">▶ Buffering: OrderBy</button>
+      </div>
+      <div class="log" id="ipLog">// foreach MoveNext() maangega...</div>
+    </div>
+    <ul>
+      <li class="step"><b>Streaming</b> (<code>Where</code>): pehla result <b>turant</b> mil gaya, jab source ka sirf pehla item padha tha. Memory: O(1).</li>
+      <li class="step"><b>Buffering</b> (<code>OrderBy</code>): pehla <code>MoveNext()</code> pe hi <b>poora source</b> padhna pada (sort ke liye sab chahiye). Memory: O(n). Infinite sequence pe <code>OrderBy</code> kabhi khatam nahi hoga!</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Category</th><th>Operators</th><th>Matlab</th></tr>
+        <tr><td>🌊 Streaming</td><td><code>Where</code>, <code>Select</code>, <code>SelectMany</code>, <code>Take</code>, <code>Skip</code>, <code>TakeWhile</code>, <code>Concat</code>, <code>Zip</code>, <code>Cast</code>, <code>OfType</code>, <code>Chunk</code></td><td>Ek item aaya, ek item gaya. Memory kam.</td></tr>
+        <tr><td>🌊+🧺 Partly</td><td><code>Distinct</code>, <code>Union</code> (stream karte hain par seen-items ka HashSet rakhte hain), <code>Join</code>/<code>GroupJoin</code>/<code>Except</code>/<code>Intersect</code> (inner/second sequence buffer, outer stream)</td><td>Ek side buffer, doosri stream</td></tr>
+        <tr><td>🧺 Buffering</td><td><code>OrderBy</code>, <code>ThenBy</code>, <code>GroupBy</code>, <code>Reverse</code>, <code>ToLookup</code></td><td>Pehle saara source padho, phir pehla item do</td></tr>
+        <tr><td>⚡ Immediate</td><td><code>ToList</code>, <code>Count</code>, <code>Sum</code>, <code>Max</code>, <code>First</code>, <code>Any</code>...</td><td>Turant poora (ya short-circuit tak) chalo</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Performance tips aur PLINQ</h2>
+<pre class="step"><code><span class="cm">// 1️⃣ Existence check</span>
+<span class="kw">if</span> (orders.Any())          { }   <span class="cm">// ✅ pehla item milte hi true</span>
+<span class="kw">if</span> (orders.Count() &gt; 0)    { }   <span class="cm">// ❌ lazy sequence pe poora ginega</span>
+
+<span class="cm">// 2️⃣ Count property vs Count() method</span>
+<span class="ty">List</span>&lt;<span class="ty">Order</span>&gt; list = ...;
+<span class="kw">int</span> n1 = list.Count;              <span class="cm">// ✅ property: O(1), seedha field</span>
+<span class="kw">int</span> n2 = list.Count();            <span class="cm">// OK: Count() andar ICollection&lt;T&gt; check karke property hi use karta hai</span>
+<span class="kw">int</span> n3 = list.Where(o =&gt; o.Paid).Count();   <span class="cm">// O(n): Where ke baad ICollection nahi raha</span>
+<span class="kw">if</span> (seq.TryGetNonEnumeratedCount(<span class="kw">out int</span> c)) { }  <span class="cm">// .NET 6: sasta ho to count do, warna false</span>
+
+<span class="cm">// 3️⃣ Multiple enumeration → materialize ONCE</span>
+<span class="ty">IEnumerable</span>&lt;<span class="ty">Order</span>&gt; big = ReadOrdersFromFile();   <span class="cm">// lazy, har enumerate pe file dobara padhegi</span>
+<span class="kw">var</span> data = big.ToList();                            <span class="cm">// ✅ ek baar padho</span>
+<span class="kw">var</span> total = data.Sum(o =&gt; o.Total);
+<span class="kw">var</span> maxO  = data.MaxBy(o =&gt; o.Total);
+
+<span class="cm">// 4️⃣ Loop ke andar Contains → HashSet</span>
+<span class="kw">var</span> blocked = blockedIds.ToHashSet();                <span class="cm">// O(1) Contains</span>
+<span class="kw">var</span> ok = users.Where(u =&gt; !blocked.Contains(u.Id));  <span class="cm">// List.Contains hota to O(n × m)</span>
+
+<span class="cm">// 5️⃣ Sirf ek chahiye to poora sort mat karo</span>
+<span class="kw">var</span> cheapest = products.MinBy(p =&gt; p.Price);          <span class="cm">// ✅ O(n)</span>
+<span class="kw">var</span> cheapest2 = products.OrderBy(p =&gt; p.Price).First(); <span class="cm">// ❌ O(n log n) (.NET ne optimize kiya hai, phir bhi intent unclear)</span></code></pre>
+    <div class="tbl step">
+      <table>
+        <tr><th>Situation</th><th>❌ Avoid</th><th>✅ Prefer</th></tr>
+        <tr><td>Kuch hai ya nahi</td><td><code>Count() &gt; 0</code></td><td><code>Any()</code></td></tr>
+        <tr><td>List/array ka size</td><td><code>Count()</code> / <code>Length</code> ki jagah loop</td><td><code>.Count</code> / <code>.Length</code> property</td></tr>
+        <tr><td>Result 2+ baar use</td><td>Lazy query baar-baar enumerate</td><td>Ek baar <code>ToList()</code></td></tr>
+        <tr><td>Bada lookup</td><td><code>First(x =&gt; x.Id == id)</code> loop mein</td><td><code>ToDictionary</code> / <code>ToHashSet</code></td></tr>
+        <tr><td>Hot path (har request, tight loop)</td><td>Bahut saari chained LINQ + closures</td><td>Simple <code>for</code>/<code>foreach</code> (kam allocation), benchmark karke</td></tr>
+        <tr><td>Har step ke baad</td><td><code>ToList()</code> beech mein</td><td>Sirf end mein materialize</td></tr>
+      </table>
+    </div>
+    <h3 class="step">🧵 PLINQ: AsParallel() (short mein)</h3>
+<pre class="step"><code><span class="kw">var</span> primes = Enumerable.Range(1, 5_000_000)
+    .AsParallel()                         <span class="cm">// ab saare cores pe chalega</span>
+    .WithDegreeOfParallelism(4)           <span class="cm">// optional: max 4 threads</span>
+    .AsOrdered()                          <span class="cm">// optional: order chahiye to (thoda slow)</span>
+    .Where(IsPrime)                       <span class="cm">// CPU-heavy kaam</span>
+    .ToList();</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ PLINQ ke caveats</b>(1) Sirf <b>CPU-bound</b> aur bade data pe faida. Chhoti list pe thread overhead se <b>slow</b> ho jaata hai. (2) Default mein <b>order guarantee nahi</b>. (3) Lambda ke andar shared state (<code>list.Add</code>, counter++) = race condition. (4) I/O (HTTP/DB) ke liye nahi: wahan <code>Task.WhenAll</code> / <code>Parallel.ForEachAsync</code> use karo. (5) EF Core <code>IQueryable</code> pe AsParallel ka koi matlab nahi; DbContext thread-safe bhi nahi hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 7: LINQ coding round: ready solutions</h2>
+    <p class="step">Ye sawal live coding mein sabse zyada aate hain. Har ek ko <b>edge case</b> ke saath bolo (empty list, ties, null).</p>
+<pre class="step"><code><span class="cm">// 🥈 1. Second highest salary (ties handle: Distinct, empty handle: nullable)</span>
+<span class="kw">decimal</span>? second = emps.Select(e =&gt; (<span class="kw">decimal</span>?)e.Salary)
+                       .Distinct()
+                       .OrderByDescending(s =&gt; s)
+                       .Skip(1)                 <span class="cm">// Nth highest: Skip(n - 1)</span>
+                       .FirstOrDefault();       <span class="cm">// koi nahi → null (0 nahi, confusion nahi)</span>
+<span class="kw">var</span> secondEmps = emps.Where(e =&gt; e.Salary == second);   <span class="cm">// us salary wale SAARE log</span>
+
+<span class="cm">// 🏆 2. Top N per group (har dept ke top 2 earners)</span>
+<span class="kw">var</span> top2 = emps.GroupBy(e =&gt; e.Dept)
+                .SelectMany(g =&gt; g.OrderByDescending(e =&gt; e.Salary).Take(2));
+
+<span class="cm">// 📊 3. Department-wise count (aur avg)</span>
+<span class="kw">var</span> deptCount = emps.GroupBy(e =&gt; e.Dept)
+                     .Select(g =&gt; <span class="kw">new</span> { Dept = g.Key, Count = g.Count(), Avg = g.Average(e =&gt; e.Salary) })
+                     .OrderByDescending(x =&gt; x.Count);
+<span class="kw">var</span> deptCount9 = emps.CountBy(e =&gt; e.Dept);            <span class="cm">// .NET 9 shortcut</span></code></pre>
+<pre class="step"><code><span class="cm">// 👯 4. Duplicates find karo</span>
+<span class="kw">string</span>[] names = [<span class="st">"amit"</span>, <span class="st">"riya"</span>, <span class="st">"Amit"</span>, <span class="st">"neha"</span>, <span class="st">"riya"</span>];
+<span class="kw">var</span> dups = names.GroupBy(n =&gt; n, <span class="ty">StringComparer</span>.OrdinalIgnoreCase)
+                 .Where(g =&gt; g.Count() &gt; 1)
+                 .Select(g =&gt; g.Key);                   <span class="cm">// amit, riya</span>
+<span class="cm">// O(n) single pass: HashSet.Add duplicate pe false deta hai</span>
+<span class="kw">var</span> seen = <span class="kw">new</span> <span class="ty">HashSet</span>&lt;<span class="kw">string</span>&gt;(<span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+<span class="kw">var</span> dups2 = names.Where(n =&gt; !seen.Add(n)).Distinct(<span class="ty">StringComparer</span>.OrdinalIgnoreCase).ToList();
+<span class="cm">// ⚠️ dups2 mein side effect hai (seen), isliye turant ToList() karo, dobara enumerate mat karna</span>
+
+<span class="cm">// 🔢 5. Frequency count (character / word)</span>
+<span class="kw">var</span> freq = <span class="st">"banana"</span>.GroupBy(c =&gt; c)
+                    .ToDictionary(g =&gt; g.Key, g =&gt; g.Count());   <span class="cm">// b:1, a:3, n:2</span>
+<span class="kw">var</span> mostCommon = <span class="st">"banana"</span>.CountBy(c =&gt; c).MaxBy(kv =&gt; kv.Value).Key;  <span class="cm">// 'a' (.NET 9)</span>
+
+<span class="cm">// 🧹 6. Nested list flatten</span>
+<span class="ty">List</span>&lt;<span class="ty">List</span>&lt;<span class="kw">int</span>&gt;&gt; nested = [[1, 2], [3], [], [4, 5]];
+<span class="kw">var</span> flat = nested.SelectMany(x =&gt; x).ToList();          <span class="cm">// 1,2,3,4,5</span>
+
+<span class="cm">// 📄 7. Pagination (OrderBy PEHLE, warna pages ka order random)</span>
+<span class="kw">var</span> page3 = emps.OrderBy(e =&gt; e.Id).Skip((3 - 1) * 10).Take(10).ToList();
+
+<span class="cm">// 🔗 8. Left join: har employee + dept head (ya "-")</span>
+<span class="kw">var</span> lj = <span class="kw">from</span> e <span class="kw">in</span> emps
+         <span class="kw">join</span> d <span class="kw">in</span> depts <span class="kw">on</span> e.Dept <span class="kw">equals</span> d.Code <span class="kw">into</span> dg
+         <span class="kw">from</span> d <span class="kw">in</span> dg.DefaultIfEmpty()
+         <span class="kw">select new</span> { e.Name, Head = d?.Head ?? <span class="st">"-"</span> };</code></pre>
+<pre class="step"><code><span class="cm">// 🧮 Bonus mix: har dept mein salary &gt; dept avg wale log</span>
+<span class="kw">var</span> aboveAvg = emps.GroupBy(e =&gt; e.Dept)
+    .SelectMany(g =&gt; { <span class="kw">var</span> avg = g.Average(e =&gt; e.Salary); <span class="kw">return</span> g.Where(e =&gt; e.Salary &gt; avg); });
+
+<span class="cm">// 🔁 Bonus: do lists mein jo naye aaye (Id se)</span>
+<span class="kw">var</span> newOnes = today.ExceptBy(yesterday.Select(y =&gt; y.Id), t =&gt; t.Id);
+
+<span class="cm">// 🔤 Bonus: anagram groups</span>
+<span class="kw">var</span> anagrams = words.GroupBy(w =&gt; <span class="kw">new string</span>(w.Order().ToArray()))
+                     .Where(g =&gt; g.Count() &gt; 1);</code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Coding round tip</b>Solution likhne ke baad khud bolo: "Complexity O(n log n) hai sort ki wajah se", "empty list pe null aayega", "ties ke liye Distinct lagaya". Interviewer ko edge-case thinking dikhti hai, sirf syntax nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir "👀 Jawab dekho" kholo. Ye sab real interviews mein poochhe gaye pattern hain.</p>
+    <div class="step"><pre><code><span class="cm">// Puzzle 1: query ke baad list badli</span>
+<span class="kw">var</span> list = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2, 3 };
+<span class="kw">var</span> q = list.Select(x =&gt; x * 10);
+list.Add(4);
+Console.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, q));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>10,20,30,40</b>. <code>Select</code> deferred hai, <code>string.Join</code> ne enumerate kiya tab tak list mein 4 aa chuka tha. (Agar <code>list.Add</code> enumerate ke <b>beech</b> mein karte to <code>InvalidOperationException: Collection was modified</code>.)</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 2: captured variable</span>
+<span class="kw">int</span> min = 1;
+<span class="kw">var</span> q = <span class="kw">new</span>[] { 1, 2, 3, 4 }.Where(x =&gt; x &gt; min);
+min = 3;
+Console.WriteLine(q.Count());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1</b>. Lambda ne <code>min</code> ki <b>value nahi, variable</b> capture kiya (closure). <code>Count()</code> ke waqt <code>min = 3</code> tha, to sirf 4 bacha. Fix: value chahiye to pehle local copy lo ya turant <code>ToList()</code> karo.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 3: multiple enumeration + side effect</span>
+<span class="kw">int</span> calls = 0;
+<span class="kw">var</span> q = <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; { 1, 2, 3 }.Select(x =&gt; { calls++; <span class="kw">return</span> x * 2; });
+<span class="kw">foreach</span> (<span class="kw">var</span> _ <span class="kw">in</span> q) { }
+<span class="kw">foreach</span> (<span class="kw">var</span> _ <span class="kw">in</span> q) { }
+<span class="kw">var</span> sum = q.Sum();
+Console.WriteLine(calls);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>9</b>. Teen baar enumerate (2 foreach + Sum) × 3 items = 9 selector calls. Query "result" nahi, "recipe" hai. Ek baar <code>ToList()</code> karte to <b>3</b> hota.</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 4: SingleOrDefault on 2 items</span>
+<span class="kw">int</span>[] nums = [5, 7];
+Console.WriteLine(nums.SingleOrDefault());
+Console.WriteLine(<span class="kw">new int</span>[0].SingleOrDefault());</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip">Pehli line pe hi <b>💥 InvalidOperationException</b> ("Sequence contains more than one element"). "OrDefault" sirf <b>0 items</b> ko handle karta hai, 2+ ko nahi. Doosri line tak pahunchte to <b>0</b> print hota (int ka default).</div></details>
+    </div>
+    <div class="step"><pre><code><span class="cm">// Puzzle 5: OrderBy().OrderBy() vs ThenBy</span>
+<span class="kw">var</span> people = <span class="kw">new</span>[] { (Name: <span class="st">"Riya"</span>, Dept: <span class="st">"HR"</span>), (Name: <span class="st">"Aman"</span>, Dept: <span class="st">"IT"</span>), (Name: <span class="st">"Kabir"</span>, Dept: <span class="st">"HR"</span>) };
+<span class="kw">var</span> a = people.OrderBy(p =&gt; p.Dept).OrderBy(p =&gt; p.Name).Select(p =&gt; p.Name);
+<span class="kw">var</span> b = people.OrderBy(p =&gt; p.Dept).ThenBy(p =&gt; p.Name).Select(p =&gt; p.Name);
+Console.WriteLine(<span class="kw">string</span>.Join(<span class="st">","</span>, a) + <span class="st">" | "</span> + <span class="kw">string</span>.Join(<span class="st">","</span>, b));</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Aman,Kabir,Riya | Kabir,Riya,Aman</b>. Doosra <code>OrderBy</code> naya primary sort hai, pehle wale ko overwrite kar deta hai (stable sort hone ki wajah se pehla sort sirf ties mein bachta hai). <code>ThenBy</code> secondary key hai: pehle Dept (HR, HR, IT), phir HR ke andar Name.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: LINQ foreach se slow hai?</b> → Thoda overhead (delegate calls, iterator allocation) hota hai. Normal code mein ignore karo; hot path mein benchmark (BenchmarkDotNet) karke decide karo. .NET 8/9 mein LINQ kaafi optimize hua hai.</li>
+      <li class="step"><b>Q: OrderBy stable hai?</b> → Haan, <code>Enumerable.OrderBy</code> stable sort hai: equal keys ka original order bana rehta hai. (<code>List.Sort</code> unstable hai.)</li>
+      <li class="step"><b>Q: GroupBy deferred hai ya immediate?</b> → Deferred, lekin buffering: pehle element maangne pe poora source padhta hai. <code>ToLookup</code> immediate hai.</li>
+      <li class="step"><b>Q: Custom class pe Distinct kaam kyun nahi kar raha?</b> → Default reference equality. <code>Equals</code>+<code>GetHashCode</code> override karo, <code>record</code> use karo, <code>IEqualityComparer&lt;T&gt;</code> do, ya <code>DistinctBy(x =&gt; x.Id)</code>.</li>
+      <li class="step"><b>Q: yield wala method call karte hi exception kyun nahi aaya?</b> → Iterator body pehle <code>MoveNext()</code> tak chalta hi nahi. Eager validation ke liye wrapper + local function iterator pattern.</li>
+      <li class="step"><b>Q: foreach ke andar same list modify kar sakte ho?</b> → Nahi, <code>InvalidOperationException: Collection was modified</code>. <code>ToList()</code> copy pe loop karo ya <code>RemoveAll</code> use karo.</li>
+      <li class="step"><b>Q: Select mein index kaise milega?</b> → <code>Select((item, i) =&gt; ...)</code> overload, ya .NET 9 mein <code>Index()</code>.</li>
+      <li class="step"><b>Q: Concat aur Union mein fark?</b> → Concat duplicates rakhta hai (UNION ALL), Union distinct karta hai (UNION).</li>
+      <li class="step"><b>Q: PLINQ order maintain karta hai?</b> → Default nahi. <code>AsOrdered()</code> lagao, thoda performance cost hai.</li>
+      <li class="step"><b>Q: Infinite sequence pe LINQ chal sakta hai?</b> → Haan, streaming operators (<code>Where</code>, <code>Take</code>) ke saath. <code>OrderBy</code>/<code>Count</code>/<code>ToList</code> kabhi khatam nahi honge.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. LINQ kya hai aur aap ise kyun use karte ho?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition (language mein query) + kaise kaam karta hai (extension methods + lambda) + benefit (readable, type-safe, ek syntax har source ke liye).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LINQ yaani Language Integrated Query, C# ka feature hai jisse hum collections, database ya XML pe ek hi consistent, type-safe syntax mein query likh sakte hain. Internally ye <code>IEnumerable&lt;T&gt;</code> aur <code>IQueryable&lt;T&gt;</code> pe defined extension methods hain, jaise <code>Where</code>, <code>Select</code>, <code>GroupBy</code>, jo lambda expressions lete hain. Iska fayda ye hai ki code declarative ho jaata hai: hum batate hain <i>kya</i> chahiye, <i>kaise</i> loop chalana hai wo nahi. Compile-time checking milti hai, aur EF Core ke saath wahi query SQL mein translate ho jaati hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Declarative vs imperative" aur "same syntax, different providers" bolo. Isse next sawal (IEnumerable vs IQueryable) ka darwaza khud khulta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Query syntax aur method syntax mein kya fark hai? Kaunsa fast hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Trick question. Dono same hain, compiler query syntax ko method calls mein translate kar deta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Performance mein koi fark nahi hai, kyunki compiler query syntax ko compile time pe method syntax mein hi convert karta hai, jaise <code>where</code> clause <code>.Where()</code> call ban jaata hai. Fark sirf readability ka hai. Query syntax complex joins aur <code>let</code> ke saath zyada readable lagta hai, lekin har operator ka keyword nahi hai, jaise <code>Take</code>, <code>Distinct</code>, <code>Count</code>. Isliye mostly main method syntax use karta hoon, aur multi-join queries mein query syntax."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Pehle seedha "koi performance difference nahi" bolo, phir "kyun" (compile-time translation). Confident jawab lagta hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Deferred execution kya hai? Isse kya problem ho sakti hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Recipe likhna vs khana banana. Query = recipe. <code>foreach</code>/<code>ToList</code> = khana banana. Do baar maangoge to do baar banega.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Deferred execution ka matlab hai ki LINQ query define karte waqt execute nahi hoti, sirf query ka plan banta hai. Asli execution tab hoti hai jab hum result enumerate karte hain, jaise <code>foreach</code>, <code>ToList()</code>, <code>Count()</code> ya <code>First()</code> se. Iska fayda hai ki hum query ko step by step compose kar sakte hain aur hamesha latest data milta hai. Problem multiple enumeration ki hai: agar same query do baar loop karein to wo do baar chalegi, aur agar wo database query hai to do baar DB hit hoga. Isliye jab result reuse karna ho to main ek baar <code>ToList()</code> karke materialize kar leta hoon."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Fayda + nuksaan + fix, teeno bolo. "Multiple enumeration" shabd zaroor use karo, ye senior-level keyword hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. First, FirstOrDefault, Single aur SingleOrDefault mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Table yaad rakho: "OrDefault" = 0 match pe crash nahi. "Single" = 2+ match pe crash.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>First</code> pehla matching element deta hai aur koi match na ho to <code>InvalidOperationException</code> throw karta hai. <code>FirstOrDefault</code> us case mein default value, yaani reference type ke liye null, deta hai. <code>Single</code> expect karta hai ki exactly ek element ho, zero ya ek se zyada pe exception. <code>SingleOrDefault</code> zero pe default deta hai lekin multiple pe phir bhi throw karta hai. Main unique key, jaise Id ya email, ke liye <code>SingleOrDefault</code> use karta hoon taaki duplicate data ka bug turant pakda jaaye, aur general search ke liye <code>FirstOrDefault</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>End mein "main kab kaunsa use karta hoon" bolo. Bonus: "Single ko scan aage karna padta hai, EF mein TOP(2) banta hai."</div>
+    </details>
+
+    <details class="step"><summary>Q5. Select aur SelectMany mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Select = har dabba ek dabba deta hai (dabbe ke andar dabba). SelectMany = saare dabbe khol ke saaman ek hi tokri mein daal do (flatten).</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Select</code> one-to-one projection hai: har input element ke liye exactly ek output. Agar har element khud ek collection return kare, to result collection of collections ban jaata hai. <code>SelectMany</code> one-to-many projection karke result ko flatten kar deta hai. Jaise har customer ke orders chahiye ek single list mein, to <code>customers.SelectMany(c =&gt; c.Orders)</code>. Query syntax mein do <code>from</code> clauses bhi SelectMany mein hi translate hote hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek real example (customers → orders) zaroor do. "Flatten" word key hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Any() aur Count() &gt; 0 mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>"Class mein koi hai?" poochne ke liye poori class ki ginti karne ki zaroorat nahi. Pehla student dikha, jawab "haan".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>Any()</code> pehla matching element milte hi true return kar deta hai, short-circuit karta hai. <code>Count()</code> ko poori sequence ginni padti hai, jab tak source <code>ICollection</code> na ho jiska Count property ready ho. Database mein bhi <code>Any()</code> <code>EXISTS</code> query banata hai jo <code>COUNT(*)</code> se sasta hai. Isliye existence check ke liye hamesha <code>Any()</code>, aur actual number chahiye tab <code>Count()</code>."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Short-circuit" aur "EXISTS vs COUNT" dono bolo. In-memory aur DB dono angle cover ho jaate hain.</div>
+    </details>
+
+          <details class="step"><summary>Q7. Left outer join LINQ mein kaise likhte ho? GroupJoin kya karta hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Join = sirf jodi wale log. GroupJoin = har aadmi ke saath uski "team ki list" (khaali bhi). DefaultIfEmpty = khaali list mein ek "null" kursi daal do, taaki aadmi list se gayab na ho.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LINQ ka <code>Join</code> inner join hai. Left join ke liye main <code>GroupJoin</code> use karta hoon, jo har outer element ke saath matching inner elements ka group deta hai, chahe wo khaali ho. Phir <code>SelectMany</code> ke saath <code>DefaultIfEmpty()</code> lagata hoon, jo khaali group ko ek default yaani null element mein badal deta hai, aur result flat ho jaata hai. Query syntax mein ye <code>join d in depts on e.Dept equals d.Code into dg from d in dg.DefaultIfEmpty()</code> hai. Projection mein <code>d?.Head</code> se null handle karta hoon. EF Core ise SQL <code>LEFT JOIN</code> mein translate karta hai, aur .NET 10 mein direct <code>LeftJoin</code> operator bhi aa gaya hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Whiteboard pe query syntax likho (zyada readable), aur bolo "null-safe projection zaroori hai". .NET 10 <code>LeftJoin</code> ka mention latest knowledge dikhata hai.</div>
+          </details>
+
+          <details class="step"><summary>Q8. LINQ internally kaise kaam karta hai? yield return aur streaming vs buffering samjhao.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Iterator = bookmark wali kitaab. Har MoveNext() pe agle yield tak padho, bookmark lagao, ruk jao. OrderBy = poori kitaab pehle padhni padegi, tabhi pehla page sort karke de sakte ho.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"LINQ to Objects ke operators <code>IEnumerable&lt;T&gt;</code> pe extension methods hain jo internally iterators hain, yaani <code>yield return</code> use karte hain. Compiler aise method ko ek state machine class mein convert karta hai jo <code>IEnumerator&lt;T&gt;</code> implement karti hai. Method call pe body nahi chalti, har <code>MoveNext()</code> pe code agle <code>yield</code> tak chalta hai, isliye execution deferred hoti hai. <code>Where</code>, <code>Select</code>, <code>Take</code> streaming hain: ek item aaya aur aage gaya, memory O(1). <code>OrderBy</code>, <code>GroupBy</code>, <code>Reverse</code> buffering hain: pehla result dene se pehle poora source padhte hain. Main khud <code>MyWhere</code> likh ke dikha sakta hoon: foreach, if predicate, yield return. Aur argument validation turant ho, iske liye iterator ko local function mein rakhte hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"State machine", "MoveNext", "streaming vs buffering" teeno words bolo. Mauka mile to 5 line ka <code>MyWhere</code> likh do: senior-level impression.</div>
+          </details>
+
+          <details class="step"><summary>Q9. (Coding) Employees list se second highest salary nikalo.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>3 edge cases: (1) do log same top salary pe (ties), (2) sirf ek salary hai, (3) list khaali. Distinct + nullable = teeno handle.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main salaries ko project karunga, <code>Distinct()</code> lagaunga taaki top salary ke ties second na ban jaayein, phir <code>OrderByDescending</code>, <code>Skip(1)</code> aur <code>FirstOrDefault()</code>. Salary ko <code>decimal?</code> mein cast karta hoon taaki second highest na ho to null aaye, 0 nahi, kyunki 0 confusing hai. Code: <code>emps.Select(e =&gt; (decimal?)e.Salary).Distinct().OrderByDescending(s =&gt; s).Skip(1).FirstOrDefault()</code>. Nth highest ke liye <code>Skip(n - 1)</code>. Complexity O(n log n) hai sort ki wajah se; agar sirf second chahiye to ek single pass mein do variables (max, second) se O(n) bhi kar sakte hain. EF Core pe yahi query <code>SELECT DISTINCT ... ORDER BY ... OFFSET 1 ROWS FETCH NEXT 1</code> ban jaati hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Code ke baad khud edge cases aur complexity bolo, bina pooche. O(n) alternative ka zikr extra points deta hai.</div>
+          </details>
+
+          <details class="step"><summary>Q10. (Coding) Department-wise employee count aur har dept ka highest paid employee nikalo.</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>GroupBy = baaltiyan. Har baalti pe <code>Count()</code> aur <code>MaxBy()</code>. SQL ka GROUP BY + aggregate.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main <code>GroupBy(e =&gt; e.Dept)</code> karke har group pe projection karunga: <code>new { Dept = g.Key, Count = g.Count(), Top = g.MaxBy(e =&gt; e.Salary)!.Name }</code>, aur count ke hisaab se descending sort. Group kabhi khaali nahi hota, isliye <code>MaxBy</code> yahan safe hai. Agar sirf count chahiye aur .NET 9 hai, to <code>emps.CountBy(e =&gt; e.Dept)</code> zyada efficient hai kyunki wo groups allocate nahi karta. Top N per group chahiye to <code>g.OrderByDescending(e =&gt; e.Salary).Take(n)</code> ko <code>SelectMany</code> se flatten karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek hi jawab mein 3 level dikhao: basic GroupBy, .NET 9 CountBy, aur "top N per group" extension. Interviewer ke 2 follow-ups pehle hi cover.</div>
+          </details>
+
+          <details class="step"><summary>Q11. (Coding) List mein duplicates aur har item ki frequency kaise nikaloge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Do raste: GroupBy (readable, O(n)) ya HashSet.Add (single pass, kam allocation). Case-insensitive ka sawal zaroor aata hai.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Duplicates ke liye <code>items.GroupBy(x =&gt; x).Where(g =&gt; g.Count() &gt; 1).Select(g =&gt; g.Key)</code>. Strings ho to <code>StringComparer.OrdinalIgnoreCase</code> pass karta hoon. Frequency ke liye <code>GroupBy(x =&gt; x).ToDictionary(g =&gt; g.Key, g =&gt; g.Count())</code>, ya .NET 9 mein seedha <code>CountBy(x =&gt; x)</code>. Performance-critical ho to single pass <code>HashSet</code>: <code>!seen.Add(x)</code> true hai matlab duplicate. Lekin lambda mein side effect hai, isliye result ko turant materialize karta hoon, warna dobara enumerate karne pe galat result aayega."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Side effect wale lambda ko ek hi baar enumerate karo" bolna senior signal hai. Comparer ka mention bhi.</div>
+          </details>
+
+          <details class="step"><summary>Q12. ToLookup vs GroupBy, aur OfType vs Cast mein kya fark hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>GroupBy = recipe (har baar dobara banegi). ToLookup = bana hua phone directory (turant, O(1) lookup). OfType = chalni (galat type skip). Cast = zabardasti (galat type pe crash).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>GroupBy</code> deferred hai, har enumeration pe grouping dobara hoti hai, aur IQueryable pe SQL GROUP BY ban sakta hai. <code>ToLookup</code> immediate hai, ek immutable <code>ILookup</code> banata hai jisme key se O(1) access hai, aur missing key pe exception ki jagah empty sequence milta hai, Dictionary ke ulat. Jab ek baar group karke baar-baar key se dhoondhna ho, main ToLookup use karta hoon. <code>OfType&lt;T&gt;</code> sirf wahi elements deta hai jo T type ke hain, baaki aur null skip. <code>Cast&lt;T&gt;</code> har element cast karta hai aur mismatch pe <code>InvalidCastException</code> deta hai, aur ye numeric conversion nahi karta, sirf reference cast ya unboxing. Dono deferred hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Do-do comparisons ek saath aaye to table jaisa bolo: "execution, return type, missing case". Structured jawab yaad rehta hai.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">LINQ = <code>Enumerable</code>/<code>Queryable</code> ke extension methods. Query syntax compile time pe method calls ban jaata hai (<code>let</code> → anonymous type, <code>into</code> → continuation).</li>
+            <li class="step">Deferred = iterator + <code>yield</code>. Har enumerate = dobara execution. Reuse karna hai → ek baar <code>ToList()</code>. Lambda variable capture karta hai, value nahi.</li>
+            <li class="step">Streaming: <code>Where/Select/Take</code>. Buffering: <code>OrderBy/GroupBy/Reverse</code>. Immediate: <code>ToList/Count/Sum/First/ToLookup</code>.</li>
+            <li class="step">Left join = <code>GroupJoin + SelectMany + DefaultIfEmpty</code> (ya <code>join..into..from..DefaultIfEmpty()</code>). .NET 10: <code>LeftJoin</code>.</li>
+            <li class="step">OfType = filter, Cast = crash on mismatch. ToLookup = immediate + O(1) + missing key empty. GroupBy = deferred.</li>
+            <li class="step">Concat = UNION ALL, Union = UNION. *By variants (.NET 6), MinBy/MaxBy/Chunk, CountBy/AggregateBy/Index (.NET 9).</li>
+            <li class="step">FirstOrDefault = <code>default(T)</code> (int → 0). Max/Average empty pe throw, Sum safe. Single 2+ pe throw.</li>
+            <li class="step">Perf: <code>Any()</code> &gt; <code>Count() &gt; 0</code>, <code>.Count</code> property, HashSet for Contains, MinBy instead of sort. PLINQ sirf CPU-bound bade data pe.</li>
+            <li class="step">Coding: 2nd highest = <code>Distinct → OrderByDescending → Skip(1) → FirstOrDefault</code> (nullable). Duplicates = <code>GroupBy → Count() &gt; 1</code>. Top N per group = <code>GroupBy → SelectMany(OrderBy..Take)</code>.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-ienumerable-vs-iqueryable.html">Agla: ⚖️ IEnumerable vs IQueryable ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const beltProducts = [
+    { n: '🍎 Apple', p: 120 }, { n: '📱 Phone', p: 15000 }, { n: '🖊️ Pen', p: 20 },
+    { n: '🎧 Earbuds', p: 2500 }, { n: '⌚ Watch', p: 4000 }, { n: '💻 Laptop', p: 60000 }, { n: '📚 Book', p: 450 }
+  ];
+  let beltRun = 0;
+  function chipHtml(text, cls) { return '<span class="item ' + (cls || '') + '">' + text + '</span>'; }
+  function playBelt() {
+    const run = ++beltRun;
+    const $ = id => document.getElementById(id);
+    const src = $('srcItems'), log = $('beltLog');
+    src.innerHTML = beltProducts.map((x, i) => '<span class="item" id="bi' + i + '">' + x.n + ' ₹' + x.p + '</span>').join('');
+    ['whereSlot','selectSlot','takeSlot','outSlot'].forEach(id => $(id).innerHTML = '');
+    ['sSrc','sWhere','sSelect','sTake','sOut'].forEach(id => $(id).classList.remove('busy','stop'));
+    ['track','track2'].forEach(id => $(id).classList.add('moving'));
+    log.textContent = '// foreach ne pehla item maanga, belt chalu...';
+    const ev = []; let taken = 0;
+    for (let i = 0; i < beltProducts.length && taken < 2; i++) {
+      const it = beltProducts[i], pass = it.p > 1000;
+      ev.push({ t: 'pull', i });
+      ev.push({ t: 'where', i, pass });
+      if (pass) { ev.push({ t: 'select', i }); taken++; ev.push({ t: 'take', i, k: taken }); ev.push({ t: 'out', i }); }
+    }
+    ev.push({ t: 'stop' });
+    const busy = id => { ['sSrc','sWhere','sSelect','sTake','sOut'].forEach(s => $(s).classList.remove('busy')); if (id) $(id).classList.add('busy'); };
+    ev.forEach((e, k) => setTimeout(() => {
+      if (run !== beltRun) return;
+      const it = e.i !== undefined ? beltProducts[e.i] : null;
+      if (e.t === 'pull') { busy('sSrc'); $('bi' + e.i).classList.add('cur'); log.textContent += '\n📦 Source se nikla: ' + it.n; }
+      if (e.t === 'where') {
+        busy('sWhere'); $('bi' + e.i).classList.remove('cur'); $('bi' + e.i).classList.add('used');
+        $('whereSlot').innerHTML = chipHtml(it.n, e.pass ? 'pass' : 'fail');
+        log.textContent += e.pass ? '  → Where: ₹' + it.p + ' > 1000 ✅ aage jao' : '  → Where: ₹' + it.p + ' ❌ reject, agla item lao';
+      }
+      if (e.t === 'select') { busy('sSelect'); $('selectSlot').innerHTML = chipHtml(it.n.split(' ')[1].toUpperCase(), 'pass'); log.textContent += '\n  → Select: naam UPPERCASE'; }
+      if (e.t === 'take') { busy('sTake'); $('takeSlot').innerHTML = chipHtml(e.k + ' / 2', 'pass'); log.textContent += '  → Take: ' + e.k + '/2'; }
+      if (e.t === 'out') { busy('sOut'); $('outSlot').innerHTML += chipHtml(it.n.split(' ')[1].toUpperCase(), 'pass'); log.textContent += '  → yield ✅'; }
+      if (e.t === 'stop') {
+        busy(null); $('sTake').classList.add('stop');
+        ['track','track2'].forEach(id => $(id).classList.remove('moving'));
+        beltProducts.forEach((x, i) => { const el = $('bi' + i); if (!el.classList.contains('used')) el.classList.add('never'); });
+        log.textContent += '\n🛑 Take(2) poora! Belt ruk gayi. Baaki items (dashed) ko kisi ne chhua bhi nahi = laziness ka fayda.';
+      }
+    }, 300 + k * 650));
+  }
+
+  let defRun = 0;
+  function playDeferred() {
+    const run = ++defRun;
+    const $ = id => document.getElementById(id);
+    const log = $('dLog');
+    let calls = 0;
+    const setCalls = v => { calls = v; $('vCalls').textContent = v; const m = $('mCalls'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); };
+    const hl = id => { for (let i = 1; i <= 6; i++) $('d' + i).classList.toggle('hl', 'd' + i === id); };
+    $('vCalls').textContent = '0'; $('vNums').textContent = '-'; $('vSnap').textContent = '-';
+    log.textContent = '// Line by line chal raha hai...';
+    const steps = [
+      () => { hl('d1'); $('vNums').textContent = '[1,2,3,4]'; log.textContent = '1️⃣ List bani: [1,2,3,4]'; },
+      () => { hl('d2'); setCalls(0); log.textContent += '\n2️⃣ Query define hui... predicate calls = 0. 😴 Kuch nahi chala! Sirf recipe bani.'; },
+      () => { hl('d3'); $('vNums').textContent = '[1,2,3,4,6]'; log.textContent += '\n3️⃣ Query ke BAAD 6 add kiya.'; },
+      () => { hl('d4'); setCalls(calls + 5); log.textContent += '\n4️⃣ foreach #1 → ab query chali! 5 items check hue → output: 2, 4, 6 (6 bhi aaya!)'; },
+      () => { hl('d5'); setCalls(calls + 5); log.textContent += '\n5️⃣ foreach #2 → query DOBARA poori chali (calls ' + calls + '). DB hota to 2nd hit!'; },
+      () => { hl('d6'); setCalls(calls + 5); $('vSnap').textContent = '[2,4,6]'; $('vNums').textContent = '[1,2,3,4,6,8]'; log.textContent += '\n6️⃣ ToList() = immediate. snap = [2,4,6] snapshot. Phir 8 add kiya, snap NAHI badla. 📸'; },
+      () => { hl(null); }
+    ];
+    steps.forEach((fn, k) => setTimeout(() => { if (run === defRun) fn(); }, 200 + k * 1300));
+  }
+
+  const ipData = [5, 2, 8, 1, 6];
+  let ipToken = 0;
+  function ipRun(mode) {
+    const run = ++ipToken;
+    const $ = id => document.getElementById(id);
+    const log = $('ipLog');
+    if (!log) return;
+    const later = (fn, ms) => setTimeout(() => { if (run === ipToken) fn(); }, ms);
+    const busy = id => { ['ipSrcBox','ipOpBox','ipOutBox'].forEach(b => $(b).classList.remove('busy')); if (id) $(id).classList.add('busy'); };
+    $('ipSrc').innerHTML = ipData.map((v, i) => '<span class="item" id="ips' + i + '">' + v + '</span>').join('');
+    $('ipOut').innerHTML = ''; $('ipBuf').innerHTML = ''; $('ipBuf').classList.remove('full'); busy(null);
+    const ev = [];
+    if (mode === 'stream') {
+      $('ipOpName').textContent = 'Where(x > 3) · streaming';
+      log.textContent = '// Streaming: har MoveNext() sirf utna padhta hai jitna zaroori';
+      let pending = true;
+      ipData.forEach((v, i) => {
+        if (pending) { ev.push(() => { busy('ipOutBox'); log.textContent += '\n🧑‍💻 foreach: MoveNext()?'; }); pending = false; }
+        ev.push(() => { busy('ipSrcBox'); $('ips' + i).classList.add('cur'); log.textContent += '\n  📦 source se pull: ' + v; });
+        if (v > 3) {
+          ev.push(() => { busy('ipOpBox'); $('ips' + i).classList.remove('cur'); $('ips' + i).classList.add('used'); $('ipBuf').innerHTML = '<span class="item pass">' + v + ' ✅</span>'; log.textContent += '  → ' + v + ' > 3 ✅ yield return'; });
+          ev.push(() => { busy('ipOutBox'); $('ipOut').innerHTML += '<span class="item pass">' + v + '</span>'; log.textContent += '\n  🧑‍💻 consumer ko mila: ' + v + ' (baaki source abhi padha hi nahi)'; });
+          pending = true;
+        } else {
+          ev.push(() => { busy('ipOpBox'); $('ips' + i).classList.remove('cur'); $('ips' + i).classList.add('used'); $('ipBuf').innerHTML = '<span class="item fail">' + v + '</span>'; log.textContent += '  → ' + v + ' ❌ skip, agla pull'; });
+        }
+      });
+      ev.push(() => { busy(null); log.textContent += '\n🏁 MoveNext() = false. Buffer kabhi 1 item se bada nahi hua → O(1) memory.'; });
+    } else {
+      $('ipOpName').textContent = 'OrderBy(x) · buffering';
+      log.textContent = '// Buffering: pehle hi MoveNext() pe poora source padhna padega';
+      ev.push(() => { busy('ipOutBox'); log.textContent += '\n🧑‍💻 foreach: MoveNext()? (pehla item chahiye)'; });
+      ipData.forEach((v, i) => ev.push(() => {
+        busy('ipSrcBox'); $('ips' + i).classList.add('used');
+        $('ipBuf').innerHTML += '<span class="item cur">' + v + '</span>';
+        log.textContent += '\n  📦 buffer mein: ' + v + ' (consumer abhi bhi wait kar raha hai ⏳)';
+      }));
+      ev.push(() => {
+        busy('ipOpBox'); $('ipBuf').classList.add('full');
+        $('ipBuf').innerHTML = ipData.slice().sort((a, b) => a - b).map(v => '<span class="item pass">' + v + '</span>').join('');
+        log.textContent += '\n  🔀 poora source aa gaya → sort kiya. Ab jaake pehla item ready.';
+      });
+      ipData.slice().sort((a, b) => a - b).forEach(v => ev.push(() => {
+        busy('ipOutBox'); $('ipOut').innerHTML += '<span class="item pass">' + v + '</span>';
+        log.textContent += '\n  🧑‍💻 yield ' + v;
+      }));
+      ev.push(() => { busy(null); log.textContent += '\n🏁 Pehla result aane mein poora source lag gaya → O(n) memory. Infinite source pe kabhi khatam nahi hota!'; });
+    }
+    ev.forEach((fn, k) => later(fn, 300 + k * 600));
+  }
+  function playIterPull() { ipRun('stream'); }
+  function playIterBuffer() { ipRun('buffer'); }
+
+  renderQuiz('quiz', [
+    { q: "var q = list.Where(x => x > 5); is line ke baad kya hota hai?", o: ["Filter turant chal jaata hai", "Kuch nahi chalta, sirf query define hoti hai", "Nayi List ban jaati hai", "Compile error"], a: 1, why: "Where deferred hai. foreach/ToList/Count pe hi chalega." },
+    { q: "Ek employee ki unique Id se record chahiye, duplicate ho to bug pakadna hai. Kya use karoge?", o: ["First()", "FirstOrDefault()", "SingleOrDefault()", "Last()"], a: 2, why: "SingleOrDefault: 0 pe null, 2+ pe exception. Duplicate bug turant dikhta hai." },
+    { q: "Har customer ki Orders list se ek flat list of orders chahiye. Kaunsa operator?", o: ["Select", "SelectMany", "GroupBy", "Join"], a: 1, why: "SelectMany one-to-many projection karke flatten karta hai." },
+    { q: "products.Where(...).Take(2) mein agar pehle 2 item hi match ho gaye, to 3rd item ka kya hoga?", o: ["Wo bhi Where se check hoga", "Use kabhi pull hi nahi kiya jaayega", "Exception aayega", "Use list ke end mein daal diya jaayega"], a: 1, why: "LINQ to Objects streaming + lazy hai. Take poora hote hi source se maangna band." },
+    { q: "Query syntax vs method syntax: performance?", o: ["Query syntax fast hai", "Method syntax fast hai", "Same, compiler query syntax ko method calls mein badalta hai", "Depends on .NET version"], a: 2 },
+    { q: "LINQ mein left outer join ka classic pattern kya hai?", o: ["Join + Where", "GroupJoin + SelectMany + DefaultIfEmpty", "Zip + Concat", "Union + Distinct"], a: 1, why: "GroupJoin khaali group deta hai, DefaultIfEmpty usme null daalta hai, SelectMany flatten karta hai." },
+    { q: "object[] mix = {1, \"two\", 3}; mix.OfType&lt;int&gt;().Count() kya dega?", o: ["3", "2", "InvalidCastException", "0"], a: 1, why: "OfType galat type ko skip karta hai. Cast&lt;int&gt;() hota to enumerate pe InvalidCastException." },
+    { q: "Inme se kaunsa operator BUFFERING karta hai (pehla item dene se pehle poora source padhta hai)?", o: ["Where", "Select", "OrderBy", "Take"], a: 2, why: "Sort ke liye saare items chahiye. Where/Select/Take streaming hain." }
+  ]);
+</script>
+</body>
+</html>

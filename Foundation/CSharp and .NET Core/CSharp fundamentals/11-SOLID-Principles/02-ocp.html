@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔌 O · Open/Closed | SOLID in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  p code, li code, td code, .box code { overflow-wrap: anywhere; }
+  .codepanel { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px 12px; font-family: Consolas, monospace; font-size: clamp(.72rem, 2.2vw, .88rem); max-width: 460px; margin: 0 auto; transition: border-color .3s; overflow-x: auto; }
+  .codepanel.mod { border-color: var(--red); }
+  .codepanel div { white-space: pre; padding: 1px 4px; border-radius: 4px; }
+  .codepanel .risk { animation: blinkred 1.2s 2; }
+  .codepanel .newline { background: #7f1d1d; color: #fecaca; animation: slidein .6s cubic-bezier(.2,.8,.2,1); }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: .78rem; font-weight: 700; }
+  .badge.red { background: var(--red); color: #0f172a; } .badge.green { background: var(--green); color: #0f172a; }
+  @keyframes blinkred { 0%,100% { background: transparent; } 50% { background: #7f1d1d; } }
+  @keyframes slidein { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .board { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .core { background: #0c3b2e; border: 3px solid var(--green); border-radius: 12px; padding: 10px 16px; text-align: center; font-family: Consolas, monospace; width: min(300px, 100%); }
+  .core small { display: block; color: var(--muted); font-family: "Segoe UI", sans-serif; }
+  .socket { font-size: .8rem; color: var(--green); }
+  .plugs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .plug { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 8px 10px; text-align: center; font-family: Consolas, monospace; font-size: .82rem; width: min(140px, 44vw); transition: border-color .4s, box-shadow .4s; }
+  .plug small { display: block; color: var(--muted); font-family: "Segoe UI", sans-serif; }
+  .plug.untouched { border-color: var(--green); box-shadow: 0 0 12px #4ade8066; }
+  .plug.fresh { border-color: var(--yellow); background: #3b2f0b; animation: plugin .9s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes plugin { 0% { transform: translate(120px, 40px) rotate(20deg); opacity: 0; } 70% { transform: translate(0, -8px); opacity: 1; } 100% { transform: none; } }
+  .pl-row { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .pl-st { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 6px 12px; width: min(280px, 100%); text-align: center; font-family: Consolas, monospace; font-size: .85rem; transition: border-color .25s, background .25s, transform .25s; position: relative; }
+  .pl-st.hot { border-color: var(--green); background: #0c3b2e; transform: scale(1.04); }
+  .pl-st.newmw { border-color: var(--yellow); background: #3b2f0b; animation: plnew .8s cubic-bezier(.34,1.56,.64,1); }
+  .pl-st.newmw.hot { border-color: var(--green); }
+  .pl-st:not(:last-child)::after { content: "⬇"; position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); color: var(--muted); font-size: .7rem; }
+  @keyframes plnew { from { transform: translateX(-140px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔌 O · Open/Closed Principle</h1>
+  <p>SOLID Principle 2 · "Naya feature jodo, purana code mat chhedo"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-srp.html">S · SRP</a>
+    <a href="02-ocp.html" class="active">O · OCP</a>
+    <a href="03-lsp.html">L · LSP</a>
+    <a href="04-isp.html">I · ISP</a>
+    <a href="05-dip.html">D · DIP</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ OCP kya hai?</h2>
+    <p class="step">Official definition (Bertrand Meyer, 1988; Uncle Bob ne popular kiya): <b>"Software entities (classes, modules, functions) should be open for extension, but closed for modification."</b></p>
+    <p class="step"><b>Open for extension:</b> system mein naya behaviour (naya discount, naya payment method) jod sakte ho.</p>
+    <p class="step"><b>Closed for modification:</b> ye karne ke liye <b>purani, tested, chal rahi class ko kholna nahi padta</b>.</p>
+    <p class="step">C# mein ye mostly <b>abstraction + polymorphism</b> se hota hai: ek <code>interface</code> banao, har naya case ek <b>nayi class</b> ho (Strategy pattern).</p>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ 🗣️ Samjho aise</h2>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Laptop ka USB port</b>Naya mouse, pen drive, webcam: sab USB mein plug ho jaate hain. Kisi naye device ke liye <b>laptop khol ke motherboard pe solder nahi karte</b>. USB port = interface, devices = nayi classes.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Mobile apps</b>Naya app install karne ke liye Android ka source code nahi badalna padta. OS <b>extension ke liye open</b> hai (apps), lekin <b>modification ke liye closed</b> (kernel ko koi nahi chhedta).</div>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: switch vs plug-in</h2>
+    <p class="step">Business ne bola: <b>"Festival sale ke liye naya 30% discount chahiye."</b> Pehle dekho <code>switch</code> wale code mein kya hota hai:</p>
+    <div class="demo step" data-onshow="switchGrow">
+      <span class="tag">ANIMATION · modification</span>
+      <div class="codepanel" id="swPanel"></div>
+      <div class="center" style="margin-top:10px"><span class="badge" id="swBadge"></span></div>
+      <div class="center"><button class="danger" onclick="switchGrow()">▶ Phir se naya case ghusao</button></div>
+      <div class="log" id="swLog">// ...</div>
+    </div>
+    <p class="step">Ab wahi requirement <b>OCP</b> ke saath: <code>DiscountCalculator</code> ek <code>IDiscountStrategy</code> socket deta hai, aur har discount ek <b>plug-in class</b> hai.</p>
+    <div class="demo step" data-onshow="plugDemo">
+      <span class="tag">ANIMATION · extension</span>
+      <div class="board">
+        <div class="core">DiscountCalculator<small>🔒 closed: is file ko koi nahi chhedega</small></div>
+        <div class="socket">⬇ IDiscountStrategy socket ⬇</div>
+        <div class="plugs" id="plugs"></div>
+      </div>
+      <div class="center" style="margin-top:10px">
+        <button class="ok" onclick="addPlug('FestivalDiscount', '30% off')">+ FestivalDiscount</button>
+        <button class="ok" onclick="addPlug('StudentDiscount', '15% off')">+ StudentDiscount</button>
+        <button class="ghost" onclick="plugDemo()">↺ Phir se chalao</button>
+      </div>
+      <div class="log" id="plugLog">// ...</div>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Fark dekha?</b><code>switch</code> mein naya case = <b>purani method modify</b> + saare cases retest. OCP mein naya case = <b>nayi class</b> + sirf uska test. Purane, tested code ko haath bhi nahi lagaya.</div>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: switch ❌ vs Strategy ✅</h2>
+    <h3 class="step">❌ Violation: har naye discount pe yahi method khulegi</h3>
+<pre class="step"><code><span class="kw">public enum</span> <span class="ty">CustomerType</span> { Regular, Premium, Vip }
+
+<span class="kw">public class</span> <span class="ty">DiscountCalculator</span>
+{
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> price, <span class="ty">CustomerType</span> type) =&gt; type <span class="kw">switch</span>
+    {
+        <span class="ty">CustomerType</span>.Regular =&gt; price * 0.95m,
+        <span class="ty">CustomerType</span>.Premium =&gt; price * 0.80m,
+        <span class="ty">CustomerType</span>.Vip     =&gt; price * 0.70m,
+        <span class="cm">// 😰 Festival aaya? Student aaya? Har baar enum + ye method badlo</span>
+        _ =&gt; price
+    };
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b>Modern <b>switch expression</b> dikhne mein sundar hai, lekin OCP ka violation utna hi hai. Har naye type pe: enum badlo, ye method badlo, aur aksar 3-4 aur jagah jahan same <code>switch</code> copy hua hai (shipping, loyalty points...). Ek jagah bhool gaye = bug.</div>
+
+    <h3 class="step">✅ Fix: IDiscountStrategy + har discount ki apni class</h3>
+<pre class="step"><code><span class="cm">// 🔌 Socket (contract)</span>
+<span class="kw">public interface</span> <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">string</span> Code { <span class="kw">get</span>; }                    <span class="cm">// "regular", "premium" ...</span>
+    <span class="kw">decimal</span> Apply(<span class="kw">decimal</span> price);
+}
+
+<span class="cm">// 🔌 Plug-ins: har ek apni file mein, apne test ke saath</span>
+<span class="kw">public sealed class</span> <span class="ty">RegularDiscount</span> : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public string</span> Code =&gt; <span class="st">"regular"</span>;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> price) =&gt; price * 0.95m;
+}
+<span class="kw">public sealed class</span> <span class="ty">PremiumDiscount</span> : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public string</span> Code =&gt; <span class="st">"premium"</span>;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> price) =&gt; price * 0.80m;
+}
+
+<span class="cm">// 🔒 Closed: ye class ab kabhi nahi badlegi</span>
+<span class="kw">public class</span> <span class="ty">DiscountCalculator</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IDiscountStrategy</span>&gt; strategies)
+{
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="ty">IDiscountStrategy</span>&gt; _map =
+        strategies.ToDictionary(s =&gt; s.Code, <span class="ty">StringComparer</span>.OrdinalIgnoreCase);
+
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> price, <span class="kw">string</span> code) =&gt;
+        _map.TryGetValue(code, <span class="kw">out var</span> strategy) ? strategy.Apply(price) : price;
+}
+
+<span class="cm">// 🆕 Naya requirement: Festival sale. Bas ek NAYI class, purana code untouched!</span>
+<span class="kw">public sealed class</span> <span class="ty">FestivalDiscount</span> : <span class="ty">IDiscountStrategy</span>
+{
+    <span class="kw">public string</span> Code =&gt; <span class="st">"festival"</span>;
+    <span class="kw">public decimal</span> Apply(<span class="kw">decimal</span> price) =&gt; price * 0.70m;
+}</code></pre>
+    <ul>
+      <li class="step"><code>DiscountCalculator</code> ko pata hi nahi ki kitne discounts hain. Wo sirf <b>contract</b> jaanta hai.</li>
+      <li class="step"><code>Dictionary</code> lookup ne <code>switch</code> ki jagah le li. Naya code = nayi entry, apne aap.</li>
+      <li class="step">Har strategy <code>sealed</code> aur chhoti hai: <b>SRP</b> bhi follow ho raha hai, aur alag se test ho jaati hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Real project: ASP.NET Core DI ke saath</h2>
+    <p class="step">ASP.NET Core ka DI container ek interface ki <b>saari registrations</b> ko <code>IEnumerable&lt;T&gt;</code> mein inject kar deta hai. OCP ke liye perfect!</p>
+<pre class="step"><code><span class="cm">// Program.cs (composition root)</span>
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>, <span class="ty">RegularDiscount</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>, <span class="ty">PremiumDiscount</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IDiscountStrategy</span>, <span class="ty">FestivalDiscount</span>&gt;();  <span class="cm">// 🆕 bas ye line jodi</span>
+builder.Services.AddSingleton&lt;<span class="ty">DiscountCalculator</span>&gt;();
+
+app.MapGet(<span class="st">"/api/price"</span>, (<span class="kw">decimal</span> amount, <span class="kw">string</span> code, <span class="ty">DiscountCalculator</span> calc) =&gt;
+    <span class="ty">Results</span>.Ok(<span class="kw">new</span> { amount, code, final = calc.Apply(amount, code) }));</code></pre>
+    <p class="step"><b>.NET 8+ Keyed services:</b> agar seedha ek specific strategy chahiye, to key se register aur inject karo:</p>
+<pre class="step"><code>builder.Services.AddKeyedSingleton&lt;<span class="ty">IDiscountStrategy</span>, <span class="ty">PremiumDiscount</span>&gt;(<span class="st">"premium"</span>);
+
+app.MapGet(<span class="st">"/api/price/premium"</span>,
+    (<span class="kw">decimal</span> amount, [<span class="ty">FromKeyedServices</span>(<span class="st">"premium"</span>)] <span class="ty">IDiscountStrategy</span> d) =&gt; d.Apply(amount));</code></pre>
+    <ul>
+      <li class="step">🧱 ASP.NET Core khud OCP pe bana hai: <b>middleware pipeline</b> mein <code>app.UseMiddleware&lt;MyMiddleware&gt;()</code> se naya behaviour jodo, framework ka code nahi badalta.</li>
+      <li class="step">🧩 <b>Action filters</b>, <code>IHostedService</code> background jobs, health checks (<code>AddCheck&lt;T&gt;()</code>): sab "nayi class likho, register karo" model hai.</li>
+      <li class="step">📝 Haan, <code>Program.cs</code> mein ek line add hui. Ye <b>composition root</b> hai: wiring ki jagah. Business logic closed rahi, OCP ka matlab yahi hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Common galtiyan &amp; over-engineering ⚠️</h2>
+    <ul>
+      <li class="step">❌ <b>Premature abstraction:</b> sirf 2 discount types hain aur kabhi badalne nahi, phir bhi poora strategy + factory + plugin framework. <b>Rule of three</b>: teesri baar same <code>switch</code> badle, tab refactor karo.</li>
+      <li class="step">❌ "OCP matlab kabhi code edit mat karo": galat! <b>Bug fix</b> aur refactoring to karoge hi. OCP <b>naye features</b> ke baare mein hai.</li>
+      <li class="step">❌ Har jagah <b>inheritance</b> se extend karna (deep hierarchy). Interface + composition zyada flexible hai.</li>
+      <li class="step">✅ <b>Closed, stable set</b> pe <code>switch</code> bilkul theek hai: <code>DayOfWeek</code>, HTTP verbs, ya ek hi jagah use hone wala chhota mapping.</li>
+      <li class="step">✅ Chhote cases ke liye class ki jagah <b>delegate</b> bhi chalta hai: <code>Dictionary&lt;string, Func&lt;decimal, decimal&gt;&gt;</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Bertrand Meyer (1988) vs Robert Martin (1996) wala OCP</h2>
+    <p class="step">OCP ke <b>do version</b> hain. Interview mein ye fark bolna senior-level depth dikhata hai.</p>
+    <div class="tbl step"><table>
+      <tr><th>Point</th><th>Meyer ka OCP (original)</th><th>Martin ka "Polymorphic OCP"</th></tr>
+      <tr><td>Kitaab</td><td><i>Object-Oriented Software Construction</i> (1988)</td><td>C++ Report article "The Open-Closed Principle" (1996)</td></tr>
+      <tr><td>Extension kaise?</td><td><b>Implementation inheritance</b>: released class ko subclass karo, naya behaviour child mein</td><td><b>Abstraction + polymorphism</b>: interface / abstract base, kai implementations</td></tr>
+      <tr><td>"Closed" ka matlab</td><td>Class release ho gayi, ab uska source/compiled form freeze (sirf bug fix)</td><td>Client code abstraction pe depend kare, isliye naye implementations se client nahi badalta</td></tr>
+      <tr><td>Problem</td><td>Deep hierarchies, fragile base class, tight coupling to parent</td><td>Galat jagah abstraction = over-engineering</td></tr>
+      <tr><td>Aaj ka C#</td><td>Kam use (inheritance ki jagah composition prefer)</td><td>Interfaces, Strategy, Decorator, DI: yahi default</td></tr>
+    </table></div>
+<pre class="step"><code><span class="cm">// Meyer style: released class ko inherit karke extend karo</span>
+<span class="kw">public class</span> <span class="ty">ReportPrinter</span>              { <span class="kw">public virtual string</span> Header() =&gt; <span class="st">"Report"</span>; }
+<span class="kw">public class</span> <span class="ty">BrandedReportPrinter</span> : <span class="ty">ReportPrinter</span> { <span class="kw">public override string</span> Header() =&gt; <span class="st">"🏢 ACME Report"</span>; }
+
+<span class="cm">// Martin style: client sirf abstraction jaanta hai</span>
+<span class="kw">public interface</span> <span class="ty">IHeaderProvider</span> { <span class="kw">string</span> Header(); }
+<span class="kw">public sealed class</span> <span class="ty">ComposedReportPrinter</span>(<span class="ty">IHeaderProvider</span> header) { <span class="kw">public string</span> Print(<span class="kw">string</span> body) =&gt; header.Header() + <span class="st">"\n"</span> + body; }</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Yaad rakho</b>"Protected variation" (Craig Larman, GRASP) bhi yahi kehta hai: <b>jahan change ki sambhavna hai</b> (variation point), wahan ek stable interface khada karo. Har jagah nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: C# mein extension ke 6 tarike</h2>
+    <ul>
+      <li class="step">1️⃣ <b>Polymorphism</b> (abstract / virtual / interface): naya subtype, client unchanged.</li>
+      <li class="step">2️⃣ <b>Strategy:</b> algorithm ko object bana do (upar wala <code>IDiscountStrategy</code>).</li>
+      <li class="step">3️⃣ <b>Decorator:</b> existing object ko wrap karke behaviour jodo (caching, logging, retry).</li>
+      <li class="step">4️⃣ <b>Pipeline / middleware / chain of responsibility:</b> naya step list mein jodo.</li>
+      <li class="step">5️⃣ <b>Plugins:</b> runtime pe nayi DLL load karo, app recompile nahi.</li>
+      <li class="step">6️⃣ <b>Delegates / events / extension methods:</b> halka-phulka extension, bina class hierarchy ke.</li>
+    </ul>
+    <h3 class="step">Decorator: repository ko chhede bina caching</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">CachedProductRepository</span>(<span class="ty">IProductRepository</span> inner, <span class="ty">IMemoryCache</span> cache)
+    : <span class="ty">IProductRepository</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt; GetAsync(<span class="kw">int</span> id, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="kw">await</span> cache.GetOrCreateAsync(<span class="st">$"product:{id}"</span>, _ =&gt; inner.GetAsync(id, ct));  <span class="cm">// miss pe asli repo</span>
+}
+
+<span class="cm">// Scrutor library: existing registration ko decorate karo</span>
+builder.Services.AddScoped&lt;<span class="ty">IProductRepository</span>, <span class="ty">SqlProductRepository</span>&gt;();
+builder.Services.Decorate&lt;<span class="ty">IProductRepository</span>, <span class="ty">CachedProductRepository</span>&gt;();   <span class="cm">// SqlProductRepository: 0 lines changed</span></code></pre>
+    <h3 class="step">Middleware: pipeline mein naya step</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">RequestTimingMiddleware</span>(<span class="ty">RequestDelegate</span> next, <span class="ty">ILogger</span>&lt;<span class="ty">RequestTimingMiddleware</span>&gt; log)
+{
+    <span class="kw">public async</span> <span class="ty">Task</span> InvokeAsync(<span class="ty">HttpContext</span> ctx)
+    {
+        <span class="kw">var</span> start = <span class="ty">Stopwatch</span>.GetTimestamp();
+        <span class="kw">await</span> next(ctx);                                     <span class="cm">// baaki pipeline ko aage bhejo</span>
+        log.LogInformation(<span class="st">"{Path} took {Ms} ms"</span>, ctx.Request.Path,
+                           <span class="ty">Stopwatch</span>.GetElapsedTime(start).TotalMilliseconds);
+    }
+}
+app.UseMiddleware&lt;<span class="ty">RequestTimingMiddleware</span>&gt;();   <span class="cm">// framework ka code untouched</span></code></pre>
+    <div class="demo step" data-onshow="ocpPipeline">
+      <span class="tag">ANIMATION · middleware pipeline</span>
+      <div class="pl-row" id="plRow">
+        <div class="pl-st">🌐 Request</div>
+        <div class="pl-st">🧯 ExceptionHandler</div>
+        <div class="pl-st">🔐 Authentication</div>
+        <div class="pl-st">🛂 Authorization</div>
+        <div class="pl-st">🎯 Endpoint</div>
+      </div>
+      <div class="center" style="margin-top:10px"><button class="ok" onclick="ocpPipeline()">▶ Pipeline phir se chalao</button></div>
+      <div class="log" id="plLog">// ...</div>
+    </div>
+    <h3 class="step">Plugins: runtime pe nayi DLL</h3>
+<pre class="step"><code><span class="cm">// Contract ek shared "Contracts" assembly mein, jise host aur plugin dono reference karein</span>
+<span class="kw">public interface</span> <span class="ty">IExporter</span> { <span class="kw">string</span> Format { <span class="kw">get</span>; } <span class="kw">byte</span>[] Export(<span class="ty">Report</span> r); }
+
+<span class="kw">foreach</span> (<span class="kw">var</span> dll <span class="kw">in</span> <span class="ty">Directory</span>.GetFiles(<span class="st">"plugins"</span>, <span class="st">"*.dll"</span>))
+{
+    <span class="kw">var</span> asm = <span class="ty">AssemblyLoadContext</span>.Default.LoadFromAssemblyPath(<span class="ty">Path</span>.GetFullPath(dll));
+    <span class="kw">foreach</span> (<span class="kw">var</span> t <span class="kw">in</span> asm.GetTypes().Where(t =&gt; <span class="kw">typeof</span>(<span class="ty">IExporter</span>).IsAssignableFrom(t) &amp;&amp; !t.IsAbstract))
+        builder.Services.AddSingleton(<span class="kw">typeof</span>(<span class="ty">IExporter</span>), t);   <span class="cm">// naya format = nayi DLL drop karo</span>
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Plugin tip</b>Unload/isolation chahiye to custom collectible <code>AssemblyLoadContext</code> use karo, lekin contract assembly ko <b>default context se share</b> karo, warna <code>typeof(IExporter)</code> do alag types ban jaayenge aur cast fail hoga.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🚩 Violation kaise pehchaane (code smells checklist)</h2>
+    <ul>
+      <li class="step">🔁 Same <code>switch</code> / <code>if-else</code> on type (<code>enum</code>, <code>string</code> code) <b>kai files mein copy</b> hai.</li>
+      <li class="step">🕵️ <b>Type checking:</b> <code>if (payment is PayPal) ... else if (payment is Stripe)</code>: polymorphism ki jagah manual dispatch.</li>
+      <li class="step">📈 Har sprint mein wahi file "naya case" ke liye khulti hai (git history dekho: commits like "add X type").</li>
+      <li class="step">🧨 Naya feature add karne pe <b>purane features ke tests</b> toot jaate hain.</li>
+      <li class="step">🧱 Base class mein <code>if (this is PdfReport)</code>: parent ko apne children ka pata hai = ulta dependency.</li>
+      <li class="step">⚙️ Bool flags parameters badhte ja rahe hain: <code>Export(report, isPdf, isZip, isEncrypted, ...)</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🛠️ Refactoring step-by-step: "Replace Conditional with Polymorphism"</h2>
+    <h3 class="step">Step 0: ❌ Shipping cost ka switch</h3>
+<pre class="step"><code><span class="kw">public decimal</span> ShippingCost(<span class="ty">Order</span> o) =&gt; o.Method <span class="kw">switch</span>
+{
+    <span class="st">"standard"</span> =&gt; 50m,
+    <span class="st">"express"</span>  =&gt; o.WeightKg * 20m + 100m,
+    <span class="st">"pickup"</span>   =&gt; 0m,
+    _ =&gt; <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(o.Method)
+};</code></pre>
+    <h3 class="step">Step 1: Variation point ke liye interface nikaalo</h3>
+<pre class="step"><code><span class="kw">public interface</span> <span class="ty">IShippingRule</span>
+{
+    <span class="kw">string</span> Method { <span class="kw">get</span>; }
+    <span class="kw">decimal</span> Cost(<span class="ty">Order</span> order);
+}</code></pre>
+    <h3 class="step">Step 2: Har case ko apni class mein move karo (ek-ek karke, har baar tests chalao)</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">StandardShipping</span> : <span class="ty">IShippingRule</span> { <span class="kw">public string</span> Method =&gt; <span class="st">"standard"</span>; <span class="kw">public decimal</span> Cost(<span class="ty">Order</span> o) =&gt; 50m; }
+<span class="kw">public sealed class</span> <span class="ty">ExpressShipping</span>  : <span class="ty">IShippingRule</span> { <span class="kw">public string</span> Method =&gt; <span class="st">"express"</span>;  <span class="kw">public decimal</span> Cost(<span class="ty">Order</span> o) =&gt; o.WeightKg * 20m + 100m; }
+<span class="kw">public sealed class</span> <span class="ty">PickupShipping</span>   : <span class="ty">IShippingRule</span> { <span class="kw">public string</span> Method =&gt; <span class="st">"pickup"</span>;   <span class="kw">public decimal</span> Cost(<span class="ty">Order</span> o) =&gt; 0m; }</code></pre>
+    <h3 class="step">Step 3: Resolver: switch ki jagah lookup</h3>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">ShippingCalculator</span>(<span class="ty">IEnumerable</span>&lt;<span class="ty">IShippingRule</span>&gt; rules)
+{
+    <span class="kw">private readonly</span> <span class="ty">FrozenDictionary</span>&lt;<span class="kw">string</span>, <span class="ty">IShippingRule</span>&gt; _rules =
+        rules.ToFrozenDictionary(r =&gt; r.Method, <span class="ty">StringComparer</span>.OrdinalIgnoreCase);   <span class="cm">// .NET 8 fast read-only map</span>
+
+    <span class="kw">public decimal</span> Cost(<span class="ty">Order</span> o) =&gt; _rules.TryGetValue(o.Method, <span class="kw">out var</span> r)
+        ? r.Cost(o)
+        : <span class="kw">throw new</span> <span class="ty">NotSupportedException</span>(<span class="st">$"Shipping '{o.Method}' supported nahi"</span>);
+}</code></pre>
+    <h3 class="step">Step 4: Register karo, purana switch delete karo</h3>
+<pre class="step"><code>builder.Services.AddSingleton&lt;<span class="ty">IShippingRule</span>, <span class="ty">StandardShipping</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IShippingRule</span>, <span class="ty">ExpressShipping</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">IShippingRule</span>, <span class="ty">PickupShipping</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="ty">ShippingCalculator</span>&gt;();
+<span class="cm">// 🆕 Kal "drone" shipping? Sirf DroneShipping class + ek line. ShippingCalculator closed.</span></code></pre>
+    <div class="box tip step"><b class="lbl">💡 Startup safety</b>Do rules ka same <code>Method</code> hua to <code>ToFrozenDictionary</code> startup pe hi exception dega: duplicate config jaldi pakda jaata hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🏗️ .NET / ASP.NET Core framework mein OCP kahan dikhta hai</h2>
+    <div class="tbl step"><table>
+      <tr><th>Extension point</th><th>Aap kya likhte ho</th><th>Framework mein kya nahi badalta</th></tr>
+      <tr><td>Middleware</td><td>class with <code>InvokeAsync(HttpContext)</code> ya <code>IMiddleware</code></td><td>Kestrel / routing pipeline</td></tr>
+      <tr><td>MVC filters</td><td><code>IAsyncActionFilter</code>, <code>IExceptionFilter</code></td><td>Controller invoker</td></tr>
+      <tr><td>Background jobs</td><td><code>BackgroundService</code> subclass</td><td>Generic Host</td></tr>
+      <tr><td>Health checks</td><td><code>IHealthCheck</code> + <code>AddCheck&lt;T&gt;()</code></td><td>Health endpoint middleware</td></tr>
+      <tr><td>JSON</td><td><code>JsonConverter&lt;T&gt;</code></td><td><code>System.Text.Json</code> serializer</td></tr>
+      <tr><td>EF Core</td><td><code>ValueConverter</code>, interceptors (<code>SaveChangesInterceptor</code>)</td><td>DbContext / query pipeline</td></tr>
+      <tr><td>HttpClient</td><td><code>DelegatingHandler</code>, resilience pipeline (<code>AddStandardResilienceHandler</code>)</td><td><code>HttpClient</code> class</td></tr>
+      <tr><td>Logging / config</td><td><code>ILoggerProvider</code>, <code>IConfigurationSource</code></td><td><code>ILogger</code>, <code>IConfiguration</code></td></tr>
+      <tr><td>LINQ</td><td>Apna extension method on <code>IEnumerable&lt;T&gt;</code></td><td><code>IEnumerable&lt;T&gt;</code> interface</td></tr>
+    </table></div>
+    <p class="step">Pattern ek hi hai: framework ek <b>stable abstraction</b> deta hai aur aapki nayi class ko <b>discover / register</b> karta hai. Framework team ko aapke feature ke liye release nahi karna padta.</p>
+  </div>
+
+  <div class="card step">
+    <h2>🚦 Feature flags aur OCP</h2>
+    <p class="step">Feature flags (<code>Microsoft.FeatureManagement</code>, Azure App Configuration) naya behaviour <b>bina deploy ke on/off</b> karte hain. Lekin agar <code>if (flag)</code> poore code mein bikhra hai, to wo khud ek naya switch ban jaata hai.</p>
+<pre class="step"><code><span class="cm">// ❌ Flag har jagah: har nayi pricing pe ye if-else badhega</span>
+<span class="kw">if</span> (<span class="kw">await</span> features.IsEnabledAsync(<span class="st">"NewPricing"</span>)) total = NewPrice(cart); <span class="kw">else</span> total = OldPrice(cart);
+
+<span class="cm">// ✅ Flag ek jagah, strategy chunne ke liye: callers sirf IPricingEngine jaante hain</span>
+<span class="kw">public sealed class</span> <span class="ty">FeatureToggledPricing</span>(
+    <span class="ty">IFeatureManager</span> features,
+    [<span class="ty">FromKeyedServices</span>(<span class="st">"v1"</span>)] <span class="ty">IPricingEngine</span> v1,
+    [<span class="ty">FromKeyedServices</span>(<span class="st">"v2"</span>)] <span class="ty">IPricingEngine</span> v2) : <span class="ty">IPricingEngine</span>
+{
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">decimal</span>&gt; PriceAsync(<span class="ty">Cart</span> cart, <span class="ty">CancellationToken</span> ct) =&gt;
+        <span class="kw">await</span> features.IsEnabledAsync(<span class="st">"NewPricing"</span>)
+            ? <span class="kw">await</span> v2.PriceAsync(cart, ct)
+            : <span class="kw">await</span> v1.PriceAsync(cart, ct);
+}</code></pre>
+    <ul>
+      <li class="step">✅ Flag = <b>composition decision</b>, business logic ka hissa nahi. Rollout ke baad flag + purani class delete (flag debt mat jama karo).</li>
+      <li class="step">🧪 Dono versions alag classes hain, isliye dono ke alag tests; A/B testing ke liye <code>IVariantFeatureManager</code> (variants) bhi milta hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔗 Rishta + ⚖️ Trade-offs: switch kab bilkul theek hai?</h2>
+    <ul>
+      <li class="step"><b>OCP ↔ LSP:</b> plug-in tabhi safe hai jab har implementation contract nibhaye. LSP tootega to OCP ka "client unchanged" jhooth ban jaayega.</li>
+      <li class="step"><b>OCP ↔ DIP:</b> client abstraction pe depend karega tabhi naye implementations bina client change ke aa sakte hain.</li>
+      <li class="step"><b>OCP ↔ SRP:</b> har strategy class ek hi rule rakhti hai.</li>
+      <li class="step"><b>Patterns:</b> Strategy, Decorator, Template Method, Chain of Responsibility, Observer (events), Visitor, Factory (switch ko ek jagah band karne ke liye).</li>
+    </ul>
+    <div class="box analogy step"><b class="lbl">🧠 Expression problem (senior concept)</b>OOP mein <b>naya type</b> jodna aasaan (nayi class), lekin <b>naya operation</b> jodna mushkil (har class badlo). Functional / <code>switch</code> style mein ulta: naya operation aasaan (naya switch function), naya type mushkil. Isliye pehle socho: <b>"kya zyada badlega: types ya operations?"</b></div>
+<pre class="step"><code><span class="cm">// ✅ Closed, stable hierarchy pe switch + pattern matching bilkul theek</span>
+<span class="kw">public abstract record</span> <span class="ty">Shape</span>;
+<span class="kw">public sealed record</span> <span class="ty">Circle</span>(<span class="kw">double</span> R) : <span class="ty">Shape</span>;
+<span class="kw">public sealed record</span> <span class="ty">Rect</span>(<span class="kw">double</span> W, <span class="kw">double</span> H) : <span class="ty">Shape</span>;
+
+<span class="kw">static double</span> Area(<span class="ty">Shape</span> s) =&gt; s <span class="kw">switch</span>
+{
+    <span class="ty">Circle</span> c =&gt; <span class="ty">Math</span>.PI * c.R * c.R,
+    <span class="ty">Rect</span> r   =&gt; r.W * r.H,
+    _        =&gt; <span class="kw">throw new</span> <span class="ty">UnreachableException</span>()   <span class="cm">// .NET 7+</span>
+};</code></pre>
+    <ul>
+      <li class="step">⚖️ <b>Switch theek hai jab:</b> set stable hai (DayOfWeek, HTTP verbs), switch <b>ek hi jagah</b> hai (factory / composition root), ya cases 2-3 hain aur badalne ki ummeed nahi.</li>
+      <li class="step">⚖️ <b>Over-engineering ki nishani:</b> ek implementation wala interface "future ke liye", plugin framework jab sirf 2 cases, <code>IStrategyFactoryProvider</code> jaise naam.</li>
+      <li class="step">🎯 <b>Rule of three:</b> pehli baar seedha likho, doosri baar note karo, teesri baar abstraction nikaalo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧩 Scenario: code review mein kya bologe?</h2>
+    <h3 class="step">Snippet 1</h3>
+<pre class="step"><code><span class="kw">public byte</span>[] Export(<span class="ty">Report</span> r, <span class="kw">string</span> format)
+{
+    <span class="kw">if</span> (format == <span class="st">"csv"</span>)  { <span class="cm">/* 40 lines */</span> }
+    <span class="kw">else if</span> (format == <span class="st">"pdf"</span>)  { <span class="cm">/* 80 lines */</span> }
+    <span class="kw">else if</span> (format == <span class="st">"xlsx"</span>) { <span class="cm">/* 60 lines, is PR mein add hua */</span> }
+    <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(format);
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>OCP (aur SRP) violation:</b> har naye format ke liye ye method khulti hai, aur xlsx add karte waqt csv/pdf bhi risk mein.</p>
+      <p><b>Fix:</b> <code>IExporter { string Format; byte[] Export(Report) }</code>, har format ek class, <code>ExportService</code> DI se <code>IEnumerable&lt;IExporter&gt;</code> le ke dictionary lookup kare.</p>
+    </details>
+    <h3 class="step">Snippet 2</h3>
+<pre class="step"><code><span class="kw">public void</span> Pay(<span class="ty">IPaymentMethod</span> m, <span class="kw">decimal</span> amt)
+{
+    <span class="kw">if</span> (m <span class="kw">is</span> <span class="ty">CardPayment</span> c)     c.ChargeCard(amt);
+    <span class="kw">else if</span> (m <span class="kw">is</span> <span class="ty">UpiPayment</span> u) u.CollectViaVpa(amt);
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>OCP violation (type checking):</b> interface hai, phir bhi concrete type check karke dispatch ho raha hai. Naya <code>WalletPayment</code> = ye method badlo. LSP smell bhi: client ko subtype jaanna pad raha hai.</p>
+      <p><b>Fix:</b> <code>IPaymentMethod</code> mein <code>Task PayAsync(decimal amount, CancellationToken ct)</code> rakho; har class apna logic khud implement kare. Client sirf <code>m.PayAsync(amt, ct)</code> bole.</p>
+    </details>
+    <h3 class="step">Snippet 3</h3>
+<pre class="step"><code><span class="kw">static bool</span> IsWeekend(<span class="ty">DayOfWeek</span> d) =&gt; d <span class="kw">switch</span>
+{
+    <span class="ty">DayOfWeek</span>.Saturday <span class="kw">or</span> <span class="ty">DayOfWeek</span>.Sunday =&gt; <span class="kw">true</span>,
+    _ =&gt; <span class="kw">false</span>
+};</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>Koi violation nahi.</b> <code>DayOfWeek</code> fixed set hai, switch ek jagah hai. Strategy lagana over-engineering hoga.</p>
+      <p><b>Caveat:</b> agar business bole "har country ka weekend alag" (UAE mein Fri-Sat tha), tab ye volatile ho jaata hai: <code>IWeekendPolicy</code> per region socho.</p>
+    </details>
+    <h3 class="step">Snippet 4</h3>
+<pre class="step"><code><span class="kw">public abstract class</span> <span class="ty">Notification</span>
+{
+    <span class="kw">public void</span> Send()
+    {
+        <span class="kw">if</span> (<span class="kw">this is</span> <span class="ty">SmsNotification</span>) TrimTo160Chars();   <span class="cm">// base ko child ka pata hai</span>
+        Deliver();
+    }
+    <span class="kw">protected abstract void</span> Deliver();
+    <span class="kw">private void</span> TrimTo160Chars() { }
+}</code></pre>
+    <details class="step"><summary>👀 Jawab dekho</summary>
+      <p><b>OCP violation:</b> har naye channel ke special case ke liye <b>base class</b> modify hogi. Base ko derived types ka pata nahi hona chahiye.</p>
+      <p><b>Fix:</b> Template Method hook: <code>protected virtual string Prepare(string msg) =&gt; msg;</code> aur <code>SmsNotification</code> isse override karke trim kare.</p>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Q: Bug fix karna OCP todta hai?</b><br>➡️ Nahi. OCP naye behaviour ke liye hai; bugs, refactoring, performance fix ke liye code khulega hi.</li>
+      <li class="step"><b>Q: Har class ke liye interface banana OCP hai?</b><br>➡️ Nahi. Abstraction sirf <b>variation points</b> pe jahan change expected hai; baaki pe concrete class theek.</li>
+      <li class="step"><b>Q: <code>sealed</code> class OCP ke against hai?</b><br>➡️ Nahi. Modern OCP composition/interface se aata hai, inheritance se nahi. <code>sealed</code> + interface best combo hai (performance bhi).</li>
+      <li class="step"><b>Q: Extension methods se OCP kaise?</b><br>➡️ Type ko modify kiye bina naya behaviour jud jaata hai (LINQ on <code>IEnumerable&lt;T&gt;</code>). Lekin ye polymorphic nahi, compile-time static binding hai.</li>
+      <li class="step"><b>Q: Strategy aur Decorator mein OCP ke hisaab se fark?</b><br>➡️ Strategy behaviour <b>replace</b> karta hai (kaunsa algorithm), Decorator behaviour <b>add</b> karta hai (wrap karke extra kaam).</li>
+      <li class="step"><b>Q: Strategy select kaun karega agar switch hata diya?</b><br>➡️ Dictionary lookup, keyed services (.NET 8), ya ek factory. Switch reh bhi jaaye to ek jagah (composition root) theek hai.</li>
+      <li class="step"><b>Q: Public API / NuGet library mein OCP kyun zyada important hai?</b><br>➡️ Consumers ka code aap badal nahi sakte; breaking change mehenga hai. Extension points (interfaces, options, events) do, internals closed rakho.</li>
+      <li class="step"><b>Q: Enum mein naya value add karna breaking hai?</b><br>➡️ Consumers ke exhaustive switch ka default branch hit hoga ya warning aayegi; isliye volatile cases enum se model mat karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Open/Closed Principle kya hai? Example ke saath.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + switch ka problem + Strategy fix. Teen hisse.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"OCP kehta hai ki classes extension ke liye open aur modification ke liye closed honi chahiye. Matlab naya behaviour add karne ke liye purana tested code badalna na pade. Jaise discount calculation mein agar <code>switch</code> on customer type hai, to har naye discount pe wahi method edit karni padti hai. Main ek <code>IDiscountStrategy</code> interface banata hoon, har discount ek alag class hoti hai, aur calculator saari strategies DI se <code>IEnumerable</code> mein le leta hai. Naya festival discount aaya to sirf ek nayi class aur ek registration line."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Strategy pattern" ka naam zaroor lo. Principle ko pattern se jodna strong signal hai.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Kya switch/if-else hamesha OCP violation hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Trap question. Jawab: "nahi, depend karta hai ki set kitna stable hai".</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, hamesha nahi. Agar cases ka set fixed aur stable hai, jaise week ke din ya HTTP methods, aur switch ek hi jagah hai, to switch simple aur readable hai. Problem tab hai jab cases business ke saath badhte rehte hain, aur wahi switch kai jagah copy hota hai. Tab har naya case kai files modify karwata hai. Waisi situation mein main polymorphism ya strategy pe shift karta hoon. Aur kabhi-kabhi ek switch factory mein reh jaata hai, wo acceptable hai kyunki wo ek hi jagah hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Stable vs volatile" shabd use karo. Dikhata hai ki aap principle blindly follow nahi karte.</div>
+    </details>
+
+    <details class="step"><summary>Q3. C# mein OCP achieve karne ke kaun-kaun se tarike hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ek list: interface/strategy, abstract class + override, delegates, decorator, DI se multiple registrations, extension methods.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Sabse common hai interface ke saath Strategy pattern. Doosra, abstract base class aur virtual methods, jahan derived class behaviour override karti hai. Teesra, delegates jaise <code>Func&lt;T&gt;</code> chhote cases ke liye. Chautha, Decorator pattern, jisse existing service ko wrap karke caching ya logging add kar sakte hain bina usko chhede. Aur ASP.NET Core mein middleware aur filters bhi OCP ke examples hain. Extension methods bhi ek type ko bina modify kiye naye methods dete hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Decorator ka example ("caching add kiya bina repository chhede") bahut impressive lagta hai, use zaroor bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Naye strategy ke liye Program.cs to badalna pada. Kya OCP toot gaya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Composition root ka concept. Wiring code alag hai, business logic alag.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Nahi, Program.cs composition root hai, jiska kaam hi objects ko wire karna hai. OCP ka goal ye hai ki business logic wali classes, jaise <code>DiscountCalculator</code>, naye feature ke liye modify na hon. Registration ki ek line add karna expected hai. Agar wo bhi avoid karna ho to assembly scanning, jaise Scrutor library, se saari <code>IDiscountStrategy</code> implementations automatically register ho sakti hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Composition root" term + Scrutor ka mention = practical .NET experience.</div>
+    </details>
+
+    <details class="step"><summary>Q5. Real project mein OCP kahan use kiya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Payment gateways, notification channels, file exporters (CSV/Excel/PDF): ye classic stories hain.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Hamare e-commerce project mein notifications pehle ek bade if-else mein the: email, SMS, push. Jab WhatsApp channel add karna tha, humne <code>INotificationChannel</code> interface banaya, har channel ek alag class ban gaya, aur dispatcher saare channels DI se le leta tha. WhatsApp sirf ek nayi class aur registration se add ho gaya, aur existing email/SMS code ka ek bhi test fail nahi hua. Release risk kaafi kam ho gaya."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line mein "existing tests fail nahi hue" bolo. Yahi OCP ka business value hai.</div>
+    </details>
+
+    <details class="step"><summary>Q6. Bertrand Meyer aur Robert Martin ke OCP mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Meyer = inheritance se extension (1988). Martin = abstraction/polymorphism se (1996). Aaj Martin wala chalta hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"OCP originally Bertrand Meyer ne 1988 mein diya tha. Unka idea tha ki ek baar class release ho gayi to use modify mat karo, naya behaviour chahiye to usse inherit karke subclass banao. Isse deep inheritance hierarchies aur fragile base class problem aati thi. 1996 mein Robert Martin ne Polymorphic OCP diya: client ek abstraction, jaise interface, pe depend kare aur naye implementations plug hon. Aaj C# mein hum mostly Martin wala version use karte hain: interfaces, strategy, decorator aur DI ke saath, aur inheritance ki jagah composition prefer karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Saal aur naam bolna (1988 Meyer, 1996 Martin) history ki samajh dikhata hai; phir turant modern C# pe aa jao.</div>
+    </details>
+
+    <details class="step"><summary>Q7. Decorator pattern se OCP kaise follow hota hai? Example do.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Wrap karo, chhedo mat. Caching / logging / retry classic examples.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Decorator same interface implement karta hai aur andar asli object ko wrap karta hai. Jaise <code>CachedProductRepository</code> bhi <code>IProductRepository</code> implement karti hai: pehle cache check karti hai, miss hone pe inner repository ko call karti hai. Is tarah caching add ho gayi aur <code>SqlProductRepository</code> ki ek line nahi badli. DI mein Scrutor ka <code>Decorate</code> method use karke main isse register karta hoon. Isi tarah logging, retry ya metrics decorators bana sakte hain aur unhe stack bhi kar sakte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Stack kar sakte hain" bolna dikhata hai ki aap composition ki power samajhte ho.</div>
+    </details>
+
+    <details class="step"><summary>Q8. ASP.NET Core middleware pipeline OCP ka example kaise hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Pipeline = chain of responsibility. Naya middleware = naya step, framework code untouched.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"ASP.NET Core ka request pipeline <code>RequestDelegate</code> ke chain se bana hai. Har middleware ek kaam karta hai aur <code>next</code> call karke aage bhejta hai. Agar mujhe request timing ya correlation ID chahiye, main ek nayi middleware class likhta hoon aur <code>app.UseMiddleware</code> se register kar deta hoon. Kestrel, routing, ya baaki middlewares mein koi change nahi hota. Framework extension ke liye open hai aur modification ke liye closed. Order matter karta hai, isliye registration order dhyan se rakhta hoon, jaise authentication authorization se pehle."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Order matters" wali line extra point deti hai: practical gotcha.</div>
+    </details>
+
+    <details class="step"><summary>Q9. Feature flags OCP ki madad karte hain ya todte hain?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Depends kahan lagaye. Bikhre <code>if (flag)</code> = naya switch. Ek jagah strategy select = OCP friendly.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Dono ho sakta hai. Agar flags business code mein jagah-jagah <code>if</code> ki tarah bikhre hain, to har naye flag pe purane methods modify hote hain, wo OCP ke against hai aur flag debt banata hai. Main flag ko composition point pe rakhta hoon: ek <code>FeatureToggledPricing</code> jaisi class jo flag dekh ke v1 ya v2 strategy chunti hai, baaki code sirf <code>IPricingEngine</code> jaanta hai. Rollout complete hone ke baad flag aur purani implementation dono hata deta hoon. Microsoft.FeatureManagement aur Azure App Configuration isme use karte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Flag debt" aur "cleanup after rollout" bolna production maturity dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q10. .NET mein plugin architecture kaise design karoge?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Shared contract assembly + discovery (folder scan) + AssemblyLoadContext + DI registration.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Pehle ek alag Contracts assembly banata hoon jisme sirf interfaces hon, jaise <code>IExporter</code>. Host aur plugins dono isi ko reference karte hain. Startup pe host plugins folder scan karta hai, har DLL ko <code>AssemblyLoadContext</code> se load karta hai, aur jo types <code>IExporter</code> implement karte hain unhe DI mein register kar deta hai. Agar unloading ya dependency isolation chahiye to custom collectible load context use karta hoon, lekin contract assembly default context se share karta hoon taaki type identity same rahe. Isse naya export format sirf ek DLL drop karke aa jaata hai, host recompile nahi hota."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Type identity" wala gotcha senior interviewers ko bahut pasand aata hai.</div>
+    </details>
+  </div>
+
+  <div class="card step">
+    <h2>⚡ 60-second revision</h2>
+    <ul>
+      <li class="step">📜 Open for extension, closed for modification. Meyer 1988 (inheritance) → Martin 1996 (polymorphism).</li>
+      <li class="step">🔌 Tools: Strategy, Decorator, middleware/pipeline, plugins, delegates/events, extension methods.</li>
+      <li class="step">🚩 Smells: same switch kai jagah, <code>is</code> type checks, base class ko child ka pata, bool flags parameters.</li>
+      <li class="step">🛠️ Refactor: interface nikaalo → har case class → dictionary/keyed lookup → register → switch delete.</li>
+      <li class="step">🏗️ .NET: middleware, filters, BackgroundService, IHealthCheck, JsonConverter, DelegatingHandler, EF interceptors.</li>
+      <li class="step">🚦 Feature flag = composition decision, ek jagah. Rollout ke baad cleanup.</li>
+      <li class="step">⚖️ Stable set / ek jagah switch theek. Rule of three. Expression problem: types badlenge ya operations?</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="01-srp.html">◀ Pichla: S · SRP</a>
+    <a href="03-lsp.html">Agla: L · Liskov ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  const timers = {};
+  function clearT(k) { (timers[k] || []).forEach(clearTimeout); timers[k] = []; }
+  function at(k, ms, fn) { (timers[k] = timers[k] || []).push(setTimeout(fn, ms)); }
+
+  const baseLines = [
+    'decimal Apply(decimal price, CustomerType t) =&gt; t switch',
+    '{',
+    '    Regular =&gt; price * 0.95m,',
+    '    Premium =&gt; price * 0.80m,',
+    '    Vip     =&gt; price * 0.70m,',
+    '    _       =&gt; price',
+    '};'
+  ];
+  function switchGrow() {
+    clearT('sw');
+    const p = document.getElementById('swPanel'), b = document.getElementById('swBadge'), log = document.getElementById('swLog');
+    p.className = 'codepanel'; b.className = 'badge'; b.textContent = '';
+    p.innerHTML = baseLines.map(l => '<div>' + l + '</div>').join('');
+    log.textContent = '📄 DiscountCalculator.cs: tested, production mein chal raha hai.';
+    at('sw', 900, () => { log.textContent += '\n📨 Requirement: Festival discount (30%) chahiye!'; });
+    at('sw', 1800, () => {
+      const nl = document.createElement('div');
+      nl.className = 'newline'; nl.innerHTML = '    Festival =&gt; price * 0.70m,  // ✏️ EDIT';
+      p.insertBefore(nl, p.children[5]);
+      p.classList.add('mod');
+      log.textContent += '\n✏️ enum CustomerType mein Festival joda + is method mein naya case ghusaya';
+    });
+    at('sw', 2700, () => {
+      [2, 3, 4].forEach(i => p.children[i].classList.add('risk'));
+      b.className = 'badge red'; b.textContent = '⚠️ MODIFIED: saare purane cases retest karo';
+      log.textContent += '\n😰 Purane Regular/Premium/Vip cases bhi risk mein. Poori class phir se test + deploy.';
+    });
+  }
+
+  function plugCard(name, info, fresh) {
+    const d = document.createElement('div');
+    d.className = 'plug' + (fresh ? ' fresh' : '');
+    d.innerHTML = name + '<small>' + info + (fresh ? ' · 🆕 nayi class' : ' · 🔒 untouched') + '</small>';
+    return d;
+  }
+  function addPlug(name, info) {
+    const box = document.getElementById('plugs'), log = document.getElementById('plugLog');
+    if (Array.from(box.children).some(c => c.textContent.startsWith(name))) { log.textContent += `\nℹ️ ${name} pehle se plugged hai.`; return; }
+    Array.from(box.children).forEach(c => { c.classList.remove('fresh'); c.classList.add('untouched'); });
+    box.appendChild(plugCard(name, info, true));
+    log.textContent += `\n🔌 ${name} : IDiscountStrategy plug hua.\n   DiscountCalculator.cs: 0 lines changed ✅ | Purani classes: 0 lines changed ✅`;
+  }
+  function plugDemo() {
+    clearT('plug');
+    const box = document.getElementById('plugs'), log = document.getElementById('plugLog');
+    box.innerHTML = '';
+    box.appendChild(plugCard('RegularDiscount', '5% off', false));
+    box.appendChild(plugCard('PremiumDiscount', '20% off', false));
+    log.textContent = '🔒 Calculator + 2 strategies production mein hain.';
+    at('plug', 1000, () => addPlug('FestivalDiscount', '30% off'));
+    at('plug', 2600, () => { log.textContent += '\n👉 Aur plug karne ke liye upar ke buttons dabao.'; });
+  }
+
+  // Middleware pipeline: request flow, phir naya middleware insert, phir dobara flow
+  function ocpPipeline() {
+    clearT('pl');
+    const row = document.getElementById('plRow'), log = document.getElementById('plLog');
+    if (!row || !log) return;
+    row.querySelectorAll('.newmw').forEach(n => n.remove());
+    const pass = (startMs, label) => {
+      const items = Array.from(row.children);
+      items.forEach((el, i) => {
+        at('pl', startMs + i * 450, () => {
+          items.forEach(x => x.classList.remove('hot'));
+          el.classList.add('hot');
+        });
+      });
+      at('pl', startMs + items.length * 450, () => { items.forEach(x => x.classList.remove('hot')); log.textContent += '\n' + label; });
+      return startMs + items.length * 450;
+    };
+    log.textContent = '🌐 Request aayi: pipeline se guzar rahi hai...';
+    const t1 = pass(300, '✅ Response gaya (4 middlewares).');
+    at('pl', t1 + 600, () => {
+      const n = document.createElement('div');
+      n.className = 'pl-st newmw';
+      n.textContent = '⏱️ RequestTimingMiddleware (🆕)';
+      row.insertBefore(n, row.children[2]);
+      log.textContent += '\n🆕 app.UseMiddleware<RequestTimingMiddleware>(): ek nayi class + ek line.';
+    });
+    at('pl', t1 + 1500, () => {
+      log.textContent += '\n🌐 Agli request...';
+      pass(0, '✅ Timing log hua. Kestrel, Auth, Endpoint: 0 lines changed 🔒');
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "OCP ke hisaab se class kis cheez ke liye 'closed' honi chahiye?", o: ["Extension", "Modification", "Inheritance", "Testing"], a: 1, why: "Open for extension, closed for modification." },
+    { q: "Naya discount type add karna hai. OCP-friendly tarika kaunsa hai?", o: ["switch mein naya case", "Nayi class jo IDiscountStrategy implement kare", "enum mein naya value aur if-else", "Purani class copy-paste karo"], a: 1, why: "Purana code untouched, sirf nayi class + registration." },
+    { q: "ASP.NET Core mein ek interface ki saari registered implementations kaise milti hain?", o: ["IServiceProvider.GetAll()", "Constructor mein IEnumerable<IDiscountStrategy> maango", "Reflection se dhoondo", "Possible nahi hai"], a: 1, why: "Built-in container multiple registrations ko IEnumerable&lt;T&gt; mein inject karta hai." },
+    { q: "Kis situation mein switch rakhna theek hai?", o: ["Cases har sprint badhte hain", "Same switch 5 jagah copy hai", "Set chhota, fixed aur stable hai (jaise DayOfWeek)", "Kabhi nahi"], a: 2, why: "Stable set pe abstraction lagana over-engineering hai." },
+    { q: "Existing repository ko chhede bina caching add karni hai. Kaunsa pattern?", o: ["Singleton", "Decorator", "Service Locator", "Copy-paste"], a: 1, why: "Decorator same interface implement karke inner object wrap karta hai (Scrutor: Decorate&lt;TInterface, TDecorator&gt;())." },
+    { q: "Robert Martin ka 'Polymorphic OCP' extension kaise karta hai?", o: ["Released class ko inherit karke", "Abstraction (interface) + multiple implementations se", "Source code copy karke", "Reflection se private fields badal ke"], a: 1, why: "Meyer (1988) = implementation inheritance; Martin (1996) = abstraction + polymorphism." }
+  ]);
+</script>
+</body>
+</html>

@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💊 Encapsulation | OOP in C#</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  :root { --accent: var(--green); }
+  .capsule { width: min(320px, 90%); height: 150px; border-radius: 75px; border: 4px solid var(--green); display: flex; align-items: center; justify-content: center; flex-direction: column; position: relative; background: #052e16; transition: box-shadow .3s, border-color .3s; }
+  .capsule.shake { animation: shake .5s; border-color: var(--red); box-shadow: 0 0 25px var(--red); }
+  .capsule.glow { box-shadow: 0 0 25px var(--green); }
+  .private { background: #14532d; padding: 4px 10px; border-radius: 6px; font-family: Consolas; font-size: .85rem; }
+  .arrow { position: absolute; font-size: 2rem; left: -50px; top: 50px; opacity: 0; }
+  .arrow.fly { animation: fly 1s forwards; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-10px)} 40%,80%{transform:translateX(10px)} }
+  @keyframes fly { 0%{left:-50px;opacity:1} 80%{left:16px;opacity:1} 100%{left:16px;opacity:0} }
+  .door { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .room { padding: 10px 14px; border-radius: 10px; text-align: center; min-width: 120px; opacity: .25; transition: opacity .4s, transform .4s; }
+  .room.lit { opacity: 1; transform: scale(1.06); }
+  .leakGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px; }
+  .lk { background: #0b1120; border: 2px solid #334155; border-radius: 10px; padding: 10px; text-align: center; transition: border-color .3s, box-shadow .3s, transform .3s; }
+  .lk small { display: block; color: var(--muted); font-family: Consolas, monospace; font-size: .75rem; overflow-wrap: anywhere; }
+  .lk .lkRes { font-size: 1.5rem; margin-top: 6px; min-height: 2rem; }
+  .lk.run { transform: scale(1.05); border-color: var(--yellow); }
+  .lk.bad { border-color: var(--red); box-shadow: 0 0 16px #f8717188; }
+  .lk.good { border-color: var(--green); box-shadow: 0 0 16px #4ade8088; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💊 Encapsulation</h1>
+  <p>OOP Pillar 1 · "Apna data apne paas, bahar sirf control se"</p>
+</header>
+
+<div class="toolbar">
+  <div class="links">
+    <a href="../index.html">📚 C# Home</a>
+    <a href="index.html">🏠 Shuruaat</a>
+    <a href="01-encapsulation.html" class="active">💊 Encapsulation</a>
+    <a href="02-abstraction.html">🎭 Abstraction</a>
+    <a href="03-inheritance.html">🌳 Inheritance</a>
+    <a href="04-polymorphism.html">🦎 Polymorphism</a>
+  </div>
+  <div class="ctrls">
+    <button class="ghost" onclick="Reveal.prev()">◀ Peeche</button>
+    <span id="counter"></span>
+    <button onclick="Reveal.next()">Aage ▶</button>
+    <button class="alt" onclick="Reveal.showAll()">Sab dikhao</button>
+    <button class="ghost" onclick="Reveal.reset()">↺ Reset</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<main>
+
+  <div class="card step">
+    <h2>1️⃣ Encapsulation kya hai?</h2>
+    <p class="step">Encapsulation ka matlab hai <b>data (fields)</b> aur us data pe kaam karne wale <b>methods</b> ko ek hi unit, yaani <b>class</b>, mein band kar dena.</p>
+    <p class="step">Aur sabse important baat: <b>bahar ka code us data ko seedha chhoo nahi sakta</b>. Data sirf class ke diye hue controlled raste (property ya method) se hi badlega.</p>
+    <p class="step">Simple formula: <b>fields ko <code>private</code> rakho</b> + <b>public property/method do jo pehle rules check kare</b>.</p>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: Medicine capsule</b>Capsule ke andar dawai band hai. Aap seedha powder ko haath nahi laga sakte. Bahar ka cover andar ki cheez ko <b>protect</b> karta hai. Class bhi apne data ke saath yahi karti hai.</div>
+    <div class="box analogy step"><b class="lbl">🗣️ Samjho aise: ATM machine</b>ATM ke andar ka cash aap seedha nahi nikaal sakte. Pehle card, phir PIN, phir balance check, tab paisa milta hai. <b>ATM ka screen = public method</b>, <b>andar ka cash = private data</b>.</div>
+  </div>
+
+  <div class="card step">
+    <h2>2️⃣ Ye zaroori kyun hai?</h2>
+    <ul>
+      <li class="step">🛡️ <b>Data galat value se bachta hai.</b> Koi <code>Age = -5</code> ya <code>Balance = -10000</code> nahi kar payega.</li>
+      <li class="step">📍 <b>Validation ek hi jagah.</b> Rules class ke andar hain, poore project mein bikhre nahi hain.</li>
+      <li class="step">🔧 <b>Andar badlo, bahar kuch na toote.</b> Andar ka logic badal do, bahar wale code ko pata bhi nahi chalega.</li>
+      <li class="step">🔐 <b>Security.</b> Sensitive cheezein (password hash, internal IDs) bahar leak nahi hoti.</li>
+      <li class="step">🧪 <b>Debugging aasaan.</b> Data sirf ek raste se badalta hai, to bug dhoondhna easy hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>3️⃣ 🎬 Animation: Bank Account</h2>
+    <p class="step">Neeche ek <code>BankAccount</code> object hai. Uska <code>_balance</code> <b>private</b> hai, jaise capsule ke andar band ho.</p>
+    <div class="demo step" data-onshow="hackBalance">
+      <span class="tag">ANIMATION · buttons dabao</span>
+      <div class="row">
+        <div class="capsule" id="capsule">
+          <span class="arrow" id="arrow">🗡️</span>
+          <div>🔒 <span class="private">private decimal _balance</span></div>
+          <div style="font-size:1.6rem;margin-top:6px">₹<span id="bal">1000</span></div>
+        </div>
+      </div>
+      <div class="center" style="margin-top:12px">
+        <button class="danger" onclick="hackBalance()">😈 account._balance = -5000</button>
+        <button class="ok" onclick="deposit(500)">Deposit(500)</button>
+        <button class="ok" onclick="deposit(-100)">Deposit(-100)</button>
+        <button class="alt" onclick="withdraw(3000)">Withdraw(3000)</button>
+        <button onclick="withdraw(200)">Withdraw(200)</button>
+      </div>
+      <div class="log" id="encLog">// Button dabao aur dekho kya hota hai</div>
+    </div>
+    <p class="step">Dekha? <b>Hacker seedha balance nahi badal paaya</b> (compile error). Aur galat amount pe method ne khud mana kar diya. Yahi hai encapsulation!</p>
+  </div>
+
+  <div class="card step">
+    <h2>4️⃣ Code: Bina encapsulation ❌ vs Encapsulation ✅</h2>
+    <h3 class="step">❌ Kharab tarika</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">BankAccount</span>
+{
+    <span class="kw">public decimal</span> Balance;     <span class="cm">// koi bhi kuch bhi daal sakta hai</span>
+}
+
+<span class="kw">var</span> acc = <span class="kw">new</span> <span class="ty">BankAccount</span>();
+acc.Balance = -50000;           <span class="cm">// 😱 koi rokne wala nahi!</span></code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Problem</b>Field <code>public</code> hai, to koi bhi negative ya galat value daal sakta hai. Koi validation nahi, koi control nahi.</div>
+    <h3 class="step">✅ Sahi tarika</h3>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">BankAccount</span>
+{
+    <span class="kw">private decimal</span> _balance;                       <span class="cm">// 🔒 chhupa hua data</span>
+
+    <span class="kw">public decimal</span> Balance => _balance;              <span class="cm">// bahar sirf padh sakte ho</span>
+
+    <span class="kw">public void</span> Deposit(<span class="kw">decimal</span> amount)
+    {
+        <span class="kw">if</span> (amount <= 0)
+            <span class="kw">throw new</span> <span class="ty">ArgumentException</span>(<span class="st">"Amount positive hona chahiye"</span>);
+        _balance += amount;
+    }
+
+    <span class="kw">public void</span> Withdraw(<span class="kw">decimal</span> amount)
+    {
+        <span class="kw">if</span> (amount > _balance)
+            <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Balance kam hai"</span>);
+        _balance -= amount;
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>_balance</code> private hai, to bahar se seedha nahi chhoo sakte.</li>
+      <li class="step"><code>Balance</code> sirf <b>get</b> hai (read-only), to bahar wale dekh sakte hain, badal nahi sakte.</li>
+      <li class="step"><code>Deposit</code>/<code>Withdraw</code> pehle <b>rule check</b> karte hain, phir data badalte hain.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>5️⃣ Access Modifiers: kaun kahan tak dekh sakta hai?</h2>
+    <p class="step">Encapsulation ke <b>hathiyaar</b> access modifiers hain. Socho ek ghar hai aur har modifier ek darwaza hai.</p>
+    <div class="demo step" data-onshow="playRooms">
+      <span class="tag">ANIMATION</span>
+      <div class="door">
+        <div class="room" id="r1" style="background:#7f1d1d">🔒 <b>private</b><br><small>Sirf apni class</small></div>
+        <div class="room" id="r2" style="background:#78350f">👨‍👦 <b>protected</b><br><small>Class + child classes</small></div>
+        <div class="room" id="r3" style="background:#1e3a8a">🏢 <b>internal</b><br><small>Same project (assembly)</small></div>
+        <div class="room" id="r4" style="background:#14532d">🌍 <b>public</b><br><small>Sab log</small></div>
+      </div>
+      <div class="center"><button onclick="playRooms()">▶ Phir se dikhao</button></div>
+    </div>
+    <div class="tbl step">
+      <table>
+        <tr><th>Modifier</th><th>Kaun access kar sakta hai?</th><th>Kab use karein?</th></tr>
+        <tr><td><code>private</code></td><td>Sirf wahi class</td><td>Fields ke liye default choice</td></tr>
+        <tr><td><code>protected</code></td><td>Wahi class + uski child classes</td><td>Jab child ko access dena ho</td></tr>
+        <tr><td><code>internal</code></td><td>Same assembly (project) ke andar</td><td>Library ke andar ka helper code</td></tr>
+        <tr><td><code>protected internal</code></td><td>Same assembly <b>YA</b> child class (kahin bhi)</td><td>Rarely, framework design mein</td></tr>
+        <tr><td><code>private protected</code></td><td>Same assembly <b>AUR</b> child class, dono shart</td><td>Bahut strict sharing (C# 7.2+)</td></tr>
+        <tr><td><code>public</code></td><td>Koi bhi, kahin se bhi</td><td>Public API / contract</td></tr>
+      </table>
+    </div>
+    <div class="box tip step"><b class="lbl">💡 Default yaad rakho</b>Class ke members ka default <code>private</code> hai. Top-level class ka default <code>internal</code> hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>6️⃣ Modern C# mein properties ke smart tarike</h2>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">User</span>
+{
+    <span class="kw">public int</span> Id { <span class="kw">get</span>; <span class="kw">private set</span>; }           <span class="cm">// bahar se sirf read, andar se set</span>
+    <span class="kw">public string</span> Email { <span class="kw">get</span>; <span class="kw">init</span>; }           <span class="cm">// sirf object banate waqt set hoga (C# 9)</span>
+    <span class="kw">public required string</span> Name { <span class="kw">get</span>; <span class="kw">init</span>; } <span class="cm">// dena hi padega (C# 11)</span>
+
+    <span class="kw">private int</span> _age;
+    <span class="kw">public int</span> Age
+    {
+        <span class="kw">get</span> => _age;
+        <span class="kw">set</span> => _age = value <span class="kw">is</span> >= 0 <span class="kw">and</span> <= 120
+                     ? value
+                     : <span class="kw">throw new</span> <span class="ty">ArgumentOutOfRangeException</span>(<span class="kw">nameof</span>(Age));
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>private set</code>: bahar se sirf padh sakte ho, value class khud badalti hai.</li>
+      <li class="step"><code>init</code>: ek baar object banate waqt set karo, phir value lock (immutable).</li>
+      <li class="step"><code>required</code>: object banate waqt ye value dena compulsory hai.</li>
+      <li class="step">Full property (<code>get</code>/<code>set</code> with logic): set karte waqt validation lagao.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>7️⃣ Real project mein (ASP.NET Core Web API)</h2>
+    <p class="step">Real project mein <code>Order</code> entity ka <code>Status</code> koi bhi seedha nahi badal sakta. Uske liye methods hain jo <b>business rules</b> check karte hain.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Order</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="ty">OrderItem</span>&gt; _items = [];
+    <span class="kw">public</span> <span class="ty">IReadOnlyList</span>&lt;<span class="ty">OrderItem</span>&gt; Items => _items;   <span class="cm">// bahar sirf read-only list</span>
+    <span class="kw">public</span> <span class="ty">OrderStatus</span> Status { <span class="kw">get</span>; <span class="kw">private set</span>; } = <span class="ty">OrderStatus</span>.Pending;
+
+    <span class="kw">public void</span> AddItem(<span class="ty">OrderItem</span> item)
+    {
+        <span class="kw">if</span> (Status != <span class="ty">OrderStatus</span>.Pending)
+            <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Confirm hone ke baad item nahi jod sakte"</span>);
+        _items.Add(item);
+    }
+
+    <span class="kw">public void</span> Cancel()
+    {
+        <span class="kw">if</span> (Status == <span class="ty">OrderStatus</span>.Shipped)
+            <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Ship hua order cancel nahi hoga"</span>);
+        Status = <span class="ty">OrderStatus</span>.Cancelled;
+    }
+}</code></pre>
+    <ul>
+      <li class="step"><code>IReadOnlyList</code> return kiya, to bahar wala <code>Items.Add()</code> nahi kar sakta.</li>
+      <li class="step"><b>DTO use karo:</b> API response mein entity seedha mat bhejo. DTO se sirf zaroori fields bahar jaate hain, aur <b>overposting</b> attack se bhi bachav hota hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>8️⃣ Common galtiyan ⚠️</h2>
+    <ul>
+      <li class="step">❌ <code>public decimal Balance { get; set; }</code> likh ke sochna ki encapsulation ho gaya. Nahi hua! Koi bhi kuch bhi set kar sakta hai.</li>
+      <li class="step">❌ <code>List&lt;T&gt;</code> ko public property se return karna. Bahar wala list mein add/remove kar dega. <code>IReadOnlyList&lt;T&gt;</code> do.</li>
+      <li class="step">❌ Har field ke liye bina soche getter-setter bana dena (anemic model). Behaviour wale methods banao.</li>
+      <li class="step">❌ Entity ko seedha API se return karna. DTO use karo.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 1: Property andar se kya hai? + const / readonly / static readonly / init</h2>
+    <p class="step">Property dikhti field jaisi hai, lekin compiler use <b>do methods</b> mein badal deta hai: <code>get_Name()</code> aur <code>set_Name(value)</code>. Auto-property ke liye compiler ek chhupa hua <b>backing field</b> bhi banata hai.</p>
+<pre class="step"><code><span class="cm">// Aap ye likhte ho:</span>
+<span class="kw">public class</span> <span class="ty">User</span> { <span class="kw">public int</span> Age { <span class="kw">get</span>; <span class="kw">set</span>; } }
+
+<span class="cm">// Compiler (IL level pe) kuch aisa banata hai:</span>
+<span class="kw">public class</span> <span class="ty">User</span>
+{
+    <span class="kw">private int</span> &lt;Age&gt;k__BackingField;                 <span class="cm">// naam aisa ki C# mein likh hi na sako</span>
+    <span class="kw">public int</span> get_Age() => &lt;Age&gt;k__BackingField;
+    <span class="kw">public void</span> set_Age(<span class="kw">int</span> value) => &lt;Age&gt;k__BackingField = value;
+}
+<span class="cm">// u.Age = 5  ➜  IL mein: call set_Age(5)   (ldfld/stfld nahi, method call hai)</span></code></pre>
+    <ul>
+      <li class="step">Isliye property mein validation, logging, lazy loading daal sakte ho: wo asal mein method hi hai.</li>
+      <li class="step">Same class mein apna <code>get_Age()</code> method banaoge to error <b>CS0082</b> aayega, kyunki naam already reserved hai.</li>
+      <li class="step"><b>Binary compatibility:</b> public field ko baad mein property banaya to IL badal jaata hai (field access se method call). Purane compiled callers toot jaate hain. Isliye shuru se property rakho.</li>
+      <li class="step">C# 13 / .NET 9 preview mein <code>field</code> keyword aaya (C# 14 mein stable): <code>set =&gt; field = value.Trim();</code> se backing field khud likhne ki zaroorat nahi.</li>
+    </ul>
+    <div class="tbl step">
+      <table>
+        <tr><th>Cheez</th><th>Value kab fix hoti hai?</th><th>Kahan set kar sakte ho?</th><th>Yaad rakhne wali baat</th></tr>
+        <tr><td><code>const</code></td><td>Compile time</td><td>Sirf declaration pe</td><td>Implicitly static. Value caller ki DLL mein <b>copy (bake)</b> ho jaati hai. Sirf primitive/string/enum/null.</td></tr>
+        <tr><td><code>readonly</code> field</td><td>Runtime, har object ke liye</td><td>Declaration, constructor, ya <code>init</code> accessor</td><td>Reference readonly hai, object nahi. <code>readonly List</code> mein Add chal jaayega.</td></tr>
+        <tr><td><code>static readonly</code></td><td>Runtime, type load pe ek baar</td><td>Declaration ya static constructor</td><td>Versioning safe: library update hui to naya value milega. Objects (jaise <code>TimeSpan</code>) bhi rakh sakte ho.</td></tr>
+        <tr><td><code>init</code> accessor</td><td>Object initialization ke waqt</td><td>Constructor ya object initializer <code>{ }</code> ya <code>with</code></td><td>Uske baad set kiya to <b>CS8852</b> error.</td></tr>
+        <tr><td><code>private set</code></td><td>Kabhi bhi</td><td>Class ke andar kahin bhi</td><td>Bahar read-only, andar mutable.</td></tr>
+      </table>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Config</span>
+{
+    <span class="kw">public const int</span> MaxRetry = 3;                                   <span class="cm">// compile-time, DLL mein bake</span>
+    <span class="kw">public static readonly</span> <span class="ty">TimeSpan</span> Timeout = <span class="ty">TimeSpan</span>.FromSeconds(30); <span class="cm">// const nahi ho sakta (struct object)</span>
+    <span class="kw">private readonly</span> <span class="ty">Guid</span> _id;                                      <span class="cm">// har object ka alag, constructor mein set</span>
+    <span class="kw">public string</span> Env { <span class="kw">get</span>; <span class="kw">init</span>; } = <span class="st">"Dev"</span>;                     <span class="cm">// object banate waqt hi</span>
+
+    <span class="kw">public</span> Config() => _id = <span class="ty">Guid</span>.NewGuid();
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ const versioning trap</b>Library ka <code>public const</code> badla aur app ko recompile nahi kiya, to app <b>purani value</b> hi use karegi. Public API mein jo value kabhi badal sakti hai, uske liye <code>static readonly</code> use karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 2: Immutability: records aur with-expression</h2>
+    <p class="step"><b>Immutable object</b> = ek baar bana, phir kabhi nahi badlega. Ye encapsulation ka sabse strong form hai: state badalne ka koi raasta hi nahi, to invalid state ka sawal hi nahi.</p>
+<pre class="step"><code><span class="kw">public record</span> <span class="ty">Money</span>(<span class="kw">decimal</span> Amount, <span class="kw">string</span> Currency)
+{
+    <span class="cm">// positional record class ki properties = { get; init; }</span>
+    <span class="kw">public decimal</span> Amount { <span class="kw">get</span>; <span class="kw">init</span>; } = Amount &gt;= 0
+        ? Amount : <span class="kw">throw new</span> <span class="ty">ArgumentOutOfRangeException</span>(<span class="kw">nameof</span>(Amount));
+
+    <span class="kw">public</span> <span class="ty">Money</span> Add(<span class="ty">Money</span> other) =&gt; <span class="kw">this with</span> { Amount = Amount + other.Amount }; <span class="cm">// naya object</span>
+}
+
+<span class="kw">var</span> a = <span class="kw">new</span> <span class="ty">Money</span>(100, <span class="st">"INR"</span>);
+<span class="kw">var</span> b = a <span class="kw">with</span> { Amount = 250 };   <span class="cm">// a same rahega, b naya clone</span>
+<span class="ty">Console</span>.WriteLine(a == <span class="kw">new</span> <span class="ty">Money</span>(100, <span class="st">"INR"</span>)); <span class="cm">// True: records mein value equality</span></code></pre>
+    <ul>
+      <li class="step"><code>with</code> andar se compiler-generated <b>clone + copy constructor</b> chalata hai, phir sirf di hui properties set karta hai (init accessors ke through).</li>
+      <li class="step">Ye <b>shallow copy</b> hai: agar record mein <code>List</code> hai to dono copies <b>same list</b> share karengi. Deep immutability ke liye <code>ImmutableList</code> ya <code>IReadOnlyList</code> + copy use karo.</li>
+      <li class="step"><code>record struct</code> ki positional properties by default <b>mutable</b> (<code>get; set;</code>) hoti hain. Immutable chahiye to <code>readonly record struct</code> likho.</li>
+      <li class="step">Immutable objects <b>thread-safe</b> by default hain (koi likh hi nahi raha), aur Dictionary key ke liye safe hain (hash code nahi badalta).</li>
+    </ul>
+    <div class="box tip step"><b class="lbl">💡 Kab kya?</b>Value objects (Money, Address, DateRange), DTOs, events, messages: <b>record</b>. Entity jiski identity aur lifecycle hai (Order, Customer): <b>class</b> with private setters + methods.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 3: Collections ko encapsulate kaise karein?</h2>
+    <p class="step">Sabse common leak: class ke andar <code>List&lt;T&gt;</code> hai aur bahar wo kisi bhi roop mein chala gaya. Chaar tarike hain, aur har ek ki guarantee alag hai.</p>
+    <div class="tbl step">
+      <table>
+        <tr><th>Tarika</th><th>Bahar wala Add kar sakta?</th><th>Andar ke changes dikhenge?</th><th>Cost</th></tr>
+        <tr><td><code>IReadOnlyList&lt;T&gt; Items =&gt; _items;</code></td><td>Seedha nahi, lekin <b>cast karke haan</b> 😬</td><td>Haan (same object)</td><td>Zero</td></tr>
+        <tr><td><code>_items.AsReadOnly()</code> (<code>ReadOnlyCollection&lt;T&gt;</code>)</td><td>Nahi. Cast fail, <code>IList.Add</code> pe <code>NotSupportedException</code></td><td>Haan (live wrapper/view)</td><td>Ek chhota wrapper object</td></tr>
+        <tr><td>Defensive copy: <code>_items.ToList()</code> / <code>[.. _items]</code></td><td>Copy mein kar sakta hai, original safe</td><td>Nahi (snapshot)</td><td>Har call pe O(n) allocation</td></tr>
+        <tr><td><code>ImmutableList&lt;T&gt;</code> / <code>ImmutableArray&lt;T&gt;</code></td><td>Nahi. <code>Add()</code> <b>naya list</b> return karta hai</td><td>Kabhi badalta hi nahi</td><td>Updates mehenge, reads/sharing free</td></tr>
+      </table>
+    </div>
+    <div class="demo step" data-onshow="leakTestPlay">
+      <span class="tag">ANIMATION · Leak test: hacker har tarike pe Add() try karta hai</span>
+      <div class="leakGrid">
+        <div class="lk" id="lk0"><b>List&lt;T&gt; public</b><small>public List&lt;T&gt; Items</small><div class="lkRes" id="lkr0">⏳</div></div>
+        <div class="lk" id="lk1"><b>IReadOnlyList&lt;T&gt;</b><small>=&gt; _items</small><div class="lkRes" id="lkr1">⏳</div></div>
+        <div class="lk" id="lk2"><b>AsReadOnly()</b><small>ReadOnlyCollection&lt;T&gt;</small><div class="lkRes" id="lkr2">⏳</div></div>
+        <div class="lk" id="lk3"><b>ImmutableList&lt;T&gt;</b><small>System.Collections.Immutable</small><div class="lkRes" id="lkr3">⏳</div></div>
+      </div>
+      <div class="center" style="margin-top:10px"><button onclick="leakTestPlay()">▶ Phir se chalao</button></div>
+      <div class="log" id="leakLog">// Hacker aa raha hai...</div>
+    </div>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Classroom</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="ty">Student</span>&gt; _students = [];
+    <span class="kw">public</span> <span class="ty">IReadOnlyCollection</span>&lt;<span class="ty">Student</span>&gt; Students =&gt; _students.AsReadOnly(); <span class="cm">// cast-proof</span>
+
+    <span class="kw">public void</span> Enroll(<span class="ty">Student</span> s)
+    {
+        <span class="kw">if</span> (_students.Count &gt;= 40) <span class="kw">throw new</span> <span class="ty">InvalidOperationException</span>(<span class="st">"Class full hai"</span>);
+        _students.Add(s);                                    <span class="cm">// rule ke saath hi add hoga</span>
+    }
+}</code></pre>
+    <div class="box warn step"><b class="lbl">⚠️ Constructor mein bhi defensive copy</b>Agar constructor mein bahar se list aayi aur aapne <code>_items = items;</code> kar diya, to caller ke paas abhi bhi reference hai. Wo baad mein badal dega. <code>_items = [.. items];</code> (copy) karo.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 4: Information hiding, Tell-Don't-Ask, Law of Demeter</h2>
+    <ul>
+      <li class="step"><b>Information hiding</b> ek <b>design principle</b> hai (David Parnas, 1972): jo decision badal sakta hai, use module ke andar chhupao. <b>Encapsulation</b> wo <b>language mechanism</b> hai (class + access modifiers) jisse hum ye karte hain.</li>
+      <li class="step">Matlab: encapsulation ho sakta hai bina information hiding ke (sab <code>public get; set;</code>), lekin achha design dono saath chahta hai.</li>
+    </ul>
+    <h3 class="step">🗣️ Tell, Don't Ask</h3>
+<pre class="step"><code><span class="cm">// ❌ Ask: data maango, decision bahar lo (logic bikhar gaya)</span>
+<span class="kw">if</span> (account.Balance &gt;= amount) account.Balance -= amount;
+
+<span class="cm">// ✅ Tell: object ko bolo kaam karo, decision uske andar</span>
+account.Withdraw(amount);</code></pre>
+    <p class="step">Jab bhi bahar code <code>if (obj.X ...) obj.Y = ...</code> kar raha ho, wo logic shayad <code>obj</code> ki class mein hona chahiye. Isse <b>anemic domain model</b> (sirf getters/setters wali classes) se bachte ho.</p>
+    <h3 class="step">🚂 Law of Demeter ("sirf apne dost se baat karo")</h3>
+<pre class="step"><code><span class="cm">// ❌ Train wreck: Order ko Customer ke Address ki andar ki structure pata hai</span>
+<span class="kw">var</span> city = order.Customer.Address.City;
+
+<span class="cm">// ✅ Order khud batayega</span>
+<span class="kw">var</span> city = order.ShippingCity();</code></pre>
+    <div class="box tip step"><b class="lbl">💡 Exception</b>Fluent APIs (LINQ, builders) aur plain DTO navigation pe Demeter ko strict mat lagao. Rule behaviour wale objects ke liye hai, data bags ke liye nahi.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 5: DDD Aggregate invariants + internal / InternalsVisibleTo</h2>
+    <p class="step"><b>Aggregate</b> = objects ka ek group (jaise <code>Order</code> + uske <code>OrderLine</code>s) jiska ek hi <b>root</b> hota hai. Bahar se sirf root ke through hi change hota hai, taaki <b>invariants</b> (hamesha sach rehne wale rules) kabhi na tootein.</p>
+<pre class="step"><code><span class="kw">public class</span> <span class="ty">Order</span>                                   <span class="cm">// Aggregate Root</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="ty">OrderLine</span>&gt; _lines = [];
+    <span class="kw">public decimal</span> Total { <span class="kw">get</span>; <span class="kw">private set</span>; }
+
+    <span class="kw">public void</span> AddLine(<span class="ty">Guid</span> productId, <span class="kw">int</span> qty, <span class="kw">decimal</span> price)
+    {
+        <span class="kw">if</span> (qty &lt;= 0) <span class="kw">throw new</span> <span class="ty">ArgumentOutOfRangeException</span>(<span class="kw">nameof</span>(qty));
+        <span class="kw">if</span> (Total + qty * price &gt; 100_000) <span class="kw">throw new</span> <span class="ty">DomainException</span>(<span class="st">"Order limit cross"</span>);
+        _lines.Add(<span class="kw">new</span> <span class="ty">OrderLine</span>(productId, qty, price));
+        Total += qty * price;                          <span class="cm">// invariant: Total == sum(lines) hamesha</span>
+    }
+}
+
+<span class="kw">public class</span> <span class="ty">OrderLine</span>
+{
+    <span class="kw">internal</span> OrderLine(<span class="ty">Guid</span> p, <span class="kw">int</span> q, <span class="kw">decimal</span> pr) { <span class="cm">/* ... */</span> } <span class="cm">// bahar ki assembly new nahi kar sakti</span>
+}</code></pre>
+    <ul>
+      <li class="step">Agar <code>OrderLine</code> ko koi bhi <code>new</code> karke list mein daal de, to <code>Total</code> galat ho jaayega. Isliye constructor <code>internal</code> aur list private.</li>
+      <li class="step">EF Core private fields aur private setters ko map kar leta hai (backing field mapping), to encapsulation ke liye persistence compromise nahi karna padta.</li>
+    </ul>
+    <h3 class="step">🧪 internal members ko test kaise karein?</h3>
+<pre class="step"><code><span class="cm">&lt;!-- MyApp.Domain.csproj --&gt;</span>
+&lt;ItemGroup&gt;
+  &lt;InternalsVisibleTo Include=<span class="st">"MyApp.Domain.Tests"</span> /&gt;
+  &lt;InternalsVisibleTo Include=<span class="st">"DynamicProxyGenAssembly2"</span> /&gt; <span class="cm">&lt;!-- Moq/Castle ko internal interfaces mock karne ke liye --&gt;</span>
+&lt;/ItemGroup&gt;
+
+<span class="cm">// ya purana tarika, kisi bhi .cs file mein:</span>
+[<span class="kw">assembly</span>: <span class="ty">InternalsVisibleTo</span>(<span class="st">"MyApp.Domain.Tests"</span>)]</code></pre>
+    <div class="box frame step"><b class="lbl">🎯 Senior view</b><code>private</code> methods ko test mat karo (reflection se bhi nahi). Unhe <b>public behaviour</b> ke through test karo. Agar private method itna bada hai ki alag test chahiye, to wo shayad alag class banne ka signal hai.</div>
+  </div>
+
+  <div class="card step">
+    <h2>🔬 Deep Dive 6: Encapsulation aur thread-safety</h2>
+    <p class="step">Agar state <b>sirf class ke methods</b> se badalti hai, to lock bhi <b>sirf wahin</b> lagana padta hai. Encapsulation thread-safety ko possible banata hai; leak hui state ko koi lock nahi bacha sakta.</p>
+<pre class="step"><code><span class="kw">public sealed class</span> <span class="ty">HitCounter</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">Lock</span> _gate = <span class="kw">new</span>();             <span class="cm">// .NET 9 / C# 13: System.Threading.Lock</span>
+    <span class="kw">private readonly</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; _hits = [];
+    <span class="kw">private long</span> _total;
+
+    <span class="kw">public void</span> Hit(<span class="kw">string</span> url)
+    {
+        <span class="kw">lock</span> (_gate)                                      <span class="cm">// saara mutation ek hi jagah, ek hi lock</span>
+        {
+            _hits[url] = _hits.GetValueOrDefault(url) + 1;
+            _total++;
+        }
+    }
+
+    <span class="kw">public long</span> Total =&gt; <span class="ty">Interlocked</span>.Read(<span class="kw">ref</span> _total);
+
+    <span class="kw">public</span> <span class="ty">IReadOnlyDictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt; Snapshot()
+    {
+        <span class="kw">lock</span> (_gate) <span class="kw">return new</span> <span class="ty">Dictionary</span>&lt;<span class="kw">string</span>, <span class="kw">int</span>&gt;(_hits); <span class="cm">// copy do, live dictionary nahi</span>
+    }
+}</code></pre>
+    <ul>
+      <li class="step">Lock object <b>private</b> rakho. <code>lock(this)</code> ya <code>lock(typeof(X))</code> mat karo: bahar wala bhi usi pe lock lagakar deadlock kara sakta hai.</li>
+      <li class="step">Live <code>_hits</code> return kiya to caller bina lock ke enumerate karega aur <code>InvalidOperationException: Collection was modified</code> aa sakta hai. Isliye snapshot.</li>
+      <li class="step">Sabse simple thread-safety: <b>immutable objects</b>. Koi likhta hi nahi, to lock ki zaroorat nahi.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🧪 Output batao (tricky code)</h2>
+    <p class="step">Pehle khud socho, phir jawab kholo. Interview mein yahi type ke snippets aate hain.</p>
+    <div class="step"><h3>Puzzle 1: readonly list</h3>
+<pre><code><span class="kw">class</span> <span class="ty">Bag</span> { <span class="kw">public readonly</span> <span class="ty">List</span>&lt;<span class="kw">int</span>&gt; Items = <span class="kw">new</span>(); }
+
+<span class="kw">var</span> b = <span class="kw">new</span> <span class="ty">Bag</span>();
+b.Items.Add(1); b.Items.Add(2);
+<span class="ty">Console</span>.WriteLine(b.Items.Count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>2</b>. <code>readonly</code> sirf <b>reference</b> ko lock karta hai (<code>b.Items = new()</code> error dega), list ke andar ka data nahi. Encapsulation ke liye readonly kaafi nahi hai.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 2: record with + list</h3>
+<pre><code><span class="kw">record</span> <span class="ty">Person</span>(<span class="kw">string</span> Name, <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; Tags);
+
+<span class="kw">var</span> p1 = <span class="kw">new</span> <span class="ty">Person</span>(<span class="st">"Aman"</span>, [<span class="st">"dev"</span>]);
+<span class="kw">var</span> p2 = p1 <span class="kw">with</span> { Name = <span class="st">"Riya"</span> };
+p2.Tags.Add(<span class="st">"lead"</span>);
+<span class="ty">Console</span>.WriteLine(p1.Tags.Count);
+<span class="ty">Console</span>.WriteLine(p1.Tags == p2.Tags);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>2</b> aur <b>True</b>. <code>with</code> shallow copy karta hai: <code>Tags</code> ka reference copy hua, list nahi. p2 mein add kiya to p1 mein bhi dikha. Record "immutable" tabhi hai jab andar ki cheezein bhi immutable hon.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 3: IReadOnlyList cast</h3>
+<pre><code><span class="kw">class</span> <span class="ty">Order</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">List</span>&lt;<span class="kw">string</span>&gt; _items = [];
+    <span class="kw">public</span> <span class="ty">IReadOnlyList</span>&lt;<span class="kw">string</span>&gt; Items =&gt; _items;
+}
+
+<span class="kw">var</span> o = <span class="kw">new</span> <span class="ty">Order</span>();
+((<span class="ty">List</span>&lt;<span class="kw">string</span>&gt;)o.Items).Add(<span class="st">"hack"</span>);
+<span class="ty">Console</span>.WriteLine(o.Items.Count);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>1</b>. Interface sirf compile-time ka parda hai; runtime pe object asli <code>List</code> hi hai, to cast chal gaya. <code>_items.AsReadOnly()</code> return karte to yahan <b>InvalidCastException</b> aata.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 4: const vs static readonly (library update)</h3>
+<pre><code><span class="cm">// Library v1 (alag DLL)</span>
+<span class="kw">public class</span> <span class="ty">Limits</span> { <span class="kw">public const int</span> A = 10; <span class="kw">public static readonly int</span> B = 10; }
+
+<span class="cm">// App ne v1 ke against compile kiya:</span>
+<span class="ty">Console</span>.WriteLine(<span class="ty">Limits</span>.A + <span class="st">" "</span> + <span class="ty">Limits</span>.B);
+
+<span class="cm">// Ab sirf Library DLL v2 deploy hui (A = 20, B = 20). App recompile NAHI hua.</span></code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>10 20</b>. <code>const</code> ki value app ki DLL mein compile time pe hi copy ho gayi thi, isliye purani 10. <code>static readonly</code> runtime pe library se padha jaata hai, isliye naya 20.</div></details>
+    </div>
+    <div class="step"><h3>Puzzle 5: struct property ko badalna</h3>
+<pre><code><span class="kw">struct</span> <span class="ty">Point</span> { <span class="kw">public int</span> X; }
+<span class="kw">class</span> <span class="ty">Shape</span> { <span class="kw">public</span> <span class="ty">Point</span> P { <span class="kw">get</span>; <span class="kw">set</span>; } }
+
+<span class="kw">var</span> s = <span class="kw">new</span> <span class="ty">Shape</span>();
+s.P.X = 5;
+<span class="ty">Console</span>.WriteLine(s.P.X);</code></pre>
+      <details><summary>👀 Jawab dekho</summary><div class="box tip"><b>Compile error CS1612</b>: "Cannot modify the return value of 'Shape.P' because it is not a variable". Property ek method (<code>get_P()</code>) hai jo struct ki <b>copy</b> deta hai. Copy badalne ka koi matlab nahi, isliye compiler rok deta hai. Fix: <code>s.P = s.P with { X = 5 };</code> ya <code>new Point { X = 5 }</code>.</div></details>
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2>🔁 Interviewer ke cross-questions</h2>
+    <ul>
+      <li class="step"><b>Reflection se private field access ho sakta hai?</b> Haan, <code>BindingFlags.NonPublic</code> se. Encapsulation compile-time design safety hai, security boundary nahi.</li>
+      <li class="step"><b>Ek object doosre object ka private field padh sakta hai?</b> Haan, agar dono same class ke hain. <code>private</code> type-level hai, object-level nahi (<code>other._balance</code> chalega).</li>
+      <li class="step"><b>Nested class outer class ke private members access kar sakti hai?</b> Haan, nested type outer type ke saare members dekh sakta hai.</li>
+      <li class="step"><b><code>init</code> aur <code>private set</code> mein fark?</b> <code>init</code> sirf construction/object initializer/<code>with</code> ke waqt; <code>private set</code> class ke andar kabhi bhi.</li>
+      <li class="step"><b><code>required</code> property aur constructor saath mein?</b> Agar constructor saari required values set karta hai to us par <code>[SetsRequiredMembers]</code> lagao, warna caller ko phir bhi dena padega.</li>
+      <li class="step"><b>Getter se mutable object return karna theek hai?</b> Nahi, caller andar ki state badal dega. Copy, read-only wrapper ya immutable type do.</li>
+      <li class="step"><b>Public field ko baad mein property bana sakte hain?</b> Source compatible hai, lekin binary breaking change hai (IL mein field access vs method call). Isliye shuru se property.</li>
+      <li class="step"><b><code>readonly struct</code> kyun?</b> Saare fields readonly guarantee hote hain, aur compiler <code>in</code> parameters/readonly fields pe defensive copies nahi banata, to performance bhi milti hai.</li>
+      <li class="step"><b>Static class mein encapsulation hota hai?</b> Haan, private static fields + public static methods. Lekin global mutable static state testing aur thread-safety ke liye kharab hai.</li>
+    </ul>
+  </div>
+
+  <div class="card step">
+    <h2>🎤 Interview Q&amp;A</h2>
+    <p class="step">Har sawal pe click karke kholo. Pehle <b>samjho</b>, phir <b>interview mein kaise bolna hai</b>, phir <b>framing tip</b>.</p>
+
+    <details class="step"><summary>Q1. Encapsulation kya hai? Example ke saath batao.</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Definition + bank account example + benefit. Bas itna. Ratta mat maaro, apne shabdon mein bolo.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Encapsulation ka matlab hai data aur uspe kaam karne wale methods ko ek class mein bundle karna, aur internal state ko bahar se direct access se rokna. Jaise ek <code>BankAccount</code> class mein <code>_balance</code> private hota hai, aur wo sirf <code>Deposit()</code> aur <code>Withdraw()</code> se badalta hai, jo pehle validation karte hain. Isse object kabhi invalid state mein nahi jaata, aur saare business rules ek jagah rehte hain."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Last line mein <b>benefit</b> zaroor bolo ("invalid state nahi hoti, rules ek jagah"). Interviewer "kyun" sunna chahta hai, sirf "kya" nahi.</div>
+    </details>
+
+    <details class="step"><summary>Q2. Agar sab properties public get; set; hain to kya encapsulation hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye trick question hai. Technically property ek layer deti hai, lekin agar koi rule nahi hai to practically data khula hi hai.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Technically auto-property field ko wrap karti hai, to baad mein logic add karna aasaan hai bina public API tode. Lekin agar har property public <code>get; set;</code> hai to real encapsulation nahi hai, kyunki koi bhi kuch bhi set kar sakta hai. Asli encapsulation tab hai jab hum <code>private set</code>, <code>init</code>, ya validation wale methods use karke state ko control karein."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>Dono side bolo: "technically haan, practically nahi". Isse balanced thinking dikhti hai.</div>
+    </details>
+
+    <details class="step"><summary>Q3. Field aur Property mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Field = asli dabba jisme data rakha hai. Property = dabbe ka darwaza, jisme taala (validation) laga sakte ho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Field ek variable hai jo directly data store karta hai. Property ek member hai jisme <code>get</code> aur <code>set</code> accessors hote hain, jo andar se methods ki tarah kaam karte hain. Property se hum validation, lazy loading, ya read-only access de sakte hain. Best practice ye hai ki fields private rakho aur bahar property expose karo. Data binding aur serialization bhi properties pe hi kaam karta hai."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Property andar se method hai" bolna depth dikhata hai.</div>
+    </details>
+
+    <details class="step"><summary>Q4. Real project mein encapsulation kaise use kiya?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ye experience check hai. Order entity, private setters, DTOs aur overposting, ye story ready rakho.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Mere Web API project mein domain entities jaise <code>Order</code> mein private setters the, aur state sirf <code>AddItem()</code>, <code>Cancel()</code> jaise methods se badalti thi, jo business rules enforce karte the. Jaise shipped order cancel nahi ho sakta. API layer pe humne entities ki jagah DTOs use kiye, to internal fields leak nahi hue aur overposting se bhi bachav hua. Isse bugs kam hue aur rules ek jagah rahe."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b><b>STAR</b> format: Situation → Task → Action → Result. Result mein "bugs kam hue" jaisa impact bolo.</div>
+    </details>
+
+    <details class="step"><summary>Q5. protected internal aur private protected mein kya fark hai?</summary>
+      <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><b>protected internal = YA (OR)</b>: same project ho ya child class ho, koi ek bhi chalega. <b>private protected = AUR (AND)</b>: same project bhi ho aur child class bhi ho, dono chahiye.</div>
+      <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>protected internal</code> ka matlab hai member same assembly mein kahin bhi, ya kisi bhi assembly ki derived class mein accessible hai, yaani OR condition. <code>private protected</code>, jo C# 7.2 mein aaya, zyada strict hai: sirf same assembly ke andar ki derived classes access kar sakti hain, yaani AND condition."</div>
+      <div class="box frame"><b class="lbl">🎯 Framing tip</b>"OR vs AND" wali line yaad rakho. Ek second mein clear ho jaata hai.</div>
+    </details>
+
+          <details class="step"><summary>Q6. const, readonly aur static readonly mein kya fark hai? Kab kaunsa?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b><code>const</code> = kitaab mein chhapa hua number (print ho gaya, badlega nahi). <code>readonly</code> = har object ka apna sticker, banate waqt chipka diya. <code>static readonly</code> = poori class ka ek sticker, app start pe ek baar.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"<code>const</code> compile-time constant hai, implicitly static, aur sirf primitives/string/enum ho sakta hai. Uski value caller ki assembly mein bake ho jaati hai, isliye public API mein badalne wali value ke liye risky hai. <code>readonly</code> field runtime pe declaration ya constructor mein set hota hai aur har instance ka alag ho sakta hai. <code>static readonly</code> type ke liye ek baar runtime pe initialize hota hai aur koi bhi type rakh sakta hai, jaise <code>TimeSpan</code>. Main truly fixed values (jaise Pi) ke liye const, aur config jaisi values ke liye static readonly use karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"const value bake hoti hai, recompile chahiye" ye versioning point bolo. Ye senior-level detail hai jo zyada log miss karte hain.</div>
+          </details>
+
+          <details class="step"><summary>Q7. Class ke andar ki List ko bahar safely kaise expose karoge?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Museum ka showcase: log dekh sakte hain, chhoo nahi sakte. Glass = read-only wrapper. Photo dena = defensive copy.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Field ko <code>private readonly List&lt;T&gt;</code> rakhta hoon aur bahar <code>IReadOnlyCollection</code> ya <code>IReadOnlyList</code> expose karta hoon. Lekin sirf interface return karna cast se bypass ho sakta hai, isliye strict case mein <code>AsReadOnly()</code> deta hoon jo ek <code>ReadOnlyCollection</code> wrapper hai. Agar caller ko snapshot chahiye to defensive copy, aur agar data kabhi badalna hi nahi to <code>ImmutableList</code>. Add/remove sirf domain methods se hota hai jo rules check karte hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Cast wala loophole bolna aapko baaki candidates se alag karta hai. Trade-off (live view vs snapshot vs cost) bhi mention karo.</div>
+          </details>
+
+          <details class="step"><summary>Q8. Encapsulation aur information hiding same hain?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Information hiding = "kya chhupana hai" ka soch (principle). Encapsulation = "kaise chhupana hai" ka auzaar (class, private).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Closely related hain par same nahi. Information hiding ek design principle hai ki jo implementation decisions badal sakte hain unhe module ke andar chhupa do. Encapsulation language-level mechanism hai: data aur behaviour ko class mein bundle karna aur access modifiers se access control karna. Aap encapsulate kar sakte ho bina hide kiye, jaise sab public getters/setters, lekin tab design ka fayda nahi milta."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Principle vs mechanism" do shabd yaad rakho. Parnas ka naam lena bonus hai.</div>
+          </details>
+
+          <details class="step"><summary>Q9. Tell-Don't-Ask aur anemic domain model kya hai?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Waiter ko bolo "ek chai lao" (Tell). Kitchen mein jaake doodh, patti, cheeni khud check mat karo (Ask).</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Tell-Don't-Ask kehta hai ki object se data maang kar bahar decision mat lo, balki object ko bolo kaam karo aur decision uske andar rakho. Jaise <code>if (acc.Balance &gt;= x) acc.Balance -= x</code> ki jagah <code>acc.Withdraw(x)</code>. Jab classes sirf getters/setters ka bag hoti hain aur saara logic services mein hota hai, use anemic domain model kehte hain. Wo encapsulation ko kamzor karta hai kyunki rules har jagah duplicate hote hain."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Balanced raho: simple CRUD apps mein anemic model chal jaata hai; complex business rules ho to rich domain model behtar hai.</div>
+          </details>
+
+          <details class="step"><summary>Q10. (Senior) DDD mein aggregate invariants encapsulation se kaise protect karte ho?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Ghar ka ek hi main gate (aggregate root). Andar ke kamron (child entities) mein seedha khidki se koi nahi ghusega.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Aggregate root hi ek entry point hota hai. Child entities ki collection private hoti hai, unke constructors internal hote hain, aur saare changes root ke methods se hote hain jaise <code>order.AddLine()</code>. Har method change ke saath invariant check karta hai, jaise Total hamesha lines ke sum ke barabar ho, ya limit cross na ho. Ek transaction mein ek aggregate save hota hai. EF Core backing fields aur private setters ko map kar leta hai, to persistence ke liye encapsulation todna nahi padta."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Ek concrete invariant example (Total = sum of lines) zaroor do. Abstract baatein senior interview mein kamzor lagti hain.</div>
+          </details>
+
+          <details class="step"><summary>Q11. private/internal methods ko unit test kaise karte ho?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Car test karte waqt engine ke har bolt ko alag test nahi karte; gaadi chala ke dekhte ho. Private methods = bolts.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Private methods ko main seedha test nahi karta; unhe public behaviour ke through cover karta hoon, taaki refactoring pe tests na tootein. Agar koi private logic bahut complex hai, to wo alag class mein extract karne ka signal hai. Internal types ke liye test project ko <code>InternalsVisibleTo</code> se access deta hoon, csproj mein ya assembly attribute se, aur Moq ke liye <code>DynamicProxyGenAssembly2</code> bhi add karta hoon."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>"Reflection se private test" kabhi mat bolo. "Behaviour test karo, implementation nahi" line bolo.</div>
+          </details>
+
+          <details class="step"><summary>Q12. (Scenario) Ek thread-safe in-memory cache class design karo. Encapsulation kaise help karega?</summary>
+            <div class="box analogy"><b class="lbl">🧠 Samjho pehle</b>Bank locker room mein ek hi guard aur ek hi darwaza. Agar khidki khuli chhod di (state leak), to guard bekaar.</div>
+            <div class="box say"><b class="lbl">🎤 Interview mein aise bolo</b>"Main class ko <code>sealed</code> rakhunga, andar ek private <code>ConcurrentDictionary</code> ya <code>Dictionary</code> + private lock object. Bahar sirf <code>Get</code>, <code>Set</code>, <code>TryRemove</code> jaise methods honge; dictionary kabhi expose nahi hogi, sirf snapshot ya immutable values. Kyunki saara mutation in methods mein hai, locking ek jagah hai aur race conditions control mein hain. Values ko immutable records rakhunga, taaki caller ke haath mein aayi value bhi badal na sake. Production mein main <code>IMemoryCache</code> use karunga, jo yahi design deta hai."</div>
+            <div class="box frame"><b class="lbl">🎯 Framing tip</b>Design question mein end mein "real project mein built-in (IMemoryCache) use karunga" bolna practical maturity dikhata hai.</div>
+          </details>
+        </div>
+
+        <div class="card step">
+          <h2>⚡ 60-second revision</h2>
+          <ul>
+            <li class="step">Encapsulation = data + behaviour ek class mein, state sirf controlled raste se badle.</li>
+            <li class="step">Property = <code>get_X</code>/<code>set_X</code> methods + compiler ka backing field. Field se property banana binary breaking.</li>
+            <li class="step"><code>const</code> compile-time + bake; <code>readonly</code> per-object constructor tak; <code>static readonly</code> type pe ek baar; <code>init</code> sirf construction pe.</li>
+            <li class="step"><code>readonly</code> reference lock karta hai, object ka data nahi.</li>
+            <li class="step">Collections: private <code>List</code> + <code>AsReadOnly()</code> / defensive copy / <code>ImmutableList</code>. Sirf interface return karna cast se tootta hai.</li>
+            <li class="step">Records = value equality + <code>with</code> (shallow copy). <code>record struct</code> mutable, <code>readonly record struct</code> immutable.</li>
+            <li class="step">Tell-Don't-Ask, Law of Demeter, rich domain model; aggregate root invariants protect karta hai.</li>
+            <li class="step">Private ko public behaviour se test karo; internal ke liye <code>InternalsVisibleTo</code>.</li>
+            <li class="step">Thread-safety: state private + lock private; snapshot return karo; immutable best.</li>
+          </ul>
+  </div>
+
+  <div class="card step">
+    <h2>📝 Quick Quiz</h2>
+    <div id="quiz" class="no-advance"></div>
+  </div>
+
+  <div class="pager step">
+    <a href="index.html">◀ Shuruaat</a>
+    <a href="02-abstraction.html">Agla: 🎭 Abstraction ▶</a>
+  </div>
+
+</main>
+<div class="hint">👆 Kahin bhi click karo (ya → / Space dabao)</div>
+
+<script src="../assets/reveal.js"></script>
+<script>
+  let balance = 1000;
+  const cap = document.getElementById('capsule'), encLog = document.getElementById('encLog');
+  function flash(cls) { cap.classList.remove('shake','glow'); void cap.offsetWidth; cap.classList.add(cls); }
+  function hackBalance() {
+    const a = document.getElementById('arrow'); a.classList.remove('fly'); void a.offsetWidth; a.classList.add('fly');
+    setTimeout(() => { flash('shake'); encLog.textContent = "❌ Compile error CS0122: '_balance' is inaccessible due to its protection level.\n→ Private data ko bahar se chhoo hi nahi sakte. Encapsulation ne bacha liya! 🛡️"; }, 800);
+  }
+  function deposit(x) {
+    if (x <= 0) { flash('shake'); encLog.textContent = `❌ Deposit(${x}) → ArgumentException: Amount positive hona chahiye.\n→ Method ke rule ne galat value andar nahi aane di.`; return; }
+    balance += x; document.getElementById('bal').textContent = balance; flash('glow');
+    encLog.textContent = `✅ Deposit(${x}): rule check hua (amount > 0) → balance ab ₹${balance}`;
+  }
+  function withdraw(x) {
+    if (x > balance) { flash('shake'); encLog.textContent = `❌ Withdraw(${x}) → InvalidOperationException: Balance kam hai (sirf ₹${balance}).\n→ Method ne state ko kharab hone se bachaya.`; return; }
+    balance -= x; document.getElementById('bal').textContent = balance; flash('glow');
+    encLog.textContent = `✅ Withdraw(${x}): rule check hua → balance ab ₹${balance}`;
+  }
+  function playRooms() {
+    ['r1','r2','r3','r4'].forEach(id => document.getElementById(id).classList.remove('lit'));
+    ['r1','r2','r3','r4'].forEach((id, i) => setTimeout(() => document.getElementById(id).classList.add('lit'), i * 450));
+  }
+
+  let leakTimers = [];
+  function leakTestPlay() {
+    leakTimers.forEach(clearTimeout); leakTimers = [];
+    const log = document.getElementById('leakLog');
+    const cases = [
+      { ok: false, icon: '💥', msg: "List<T> public: items.Add(\"hack\") ✅ chal gaya → invariant toot gaya! (bilkul encapsulation nahi)" },
+      { ok: false, icon: '😬', msg: "IReadOnlyList<T>: Add() method hi nahi dikhta... par ((List<T>)Items).Add(\"hack\") → chal gaya! Cast se loophole." },
+      { ok: true, icon: '🛡️', msg: "AsReadOnly(): cast → InvalidCastException, ((IList<T>)Items).Add → NotSupportedException. Safe! (live view)" },
+      { ok: true, icon: '🧊', msg: "ImmutableList<T>: Items.Add(\"hack\") ek NAYA list return karta hai, original same. Safe aur thread-safe!" }
+    ];
+    log.textContent = '// Hacker aa raha hai...';
+    cases.forEach((c, i) => {
+      const box = document.getElementById('lk' + i), res = document.getElementById('lkr' + i);
+      box.classList.remove('run', 'bad', 'good'); res.textContent = '⏳';
+      leakTimers.push(setTimeout(() => { box.classList.add('run'); res.textContent = '🗡️'; }, 300 + i * 1300));
+      leakTimers.push(setTimeout(() => {
+        box.classList.remove('run'); box.classList.add(c.ok ? 'good' : 'bad'); res.textContent = c.icon;
+        log.textContent += '\n' + (c.ok ? '✅ ' : '❌ ') + c.msg;
+      }, 900 + i * 1300));
+    });
+  }
+
+  renderQuiz('quiz', [
+    { q: "Encapsulation mainly kis cheez se achieve hota hai?", o: ["Inheritance se", "Private fields + controlled public members se", "Method overloading se", "Static classes se"], a: 1, why: "Fields private, aur bahar sirf validated property/method." },
+    { q: "public decimal Balance { get; set; }: kya ye proper encapsulation hai?", o: ["Haan, bilkul", "Nahi, koi bhi koi bhi value set kar sakta hai", "Sirf static ho to", "Compile error aayega"], a: 1, why: "private set, init ya validation lagao, tab real encapsulation hai." },
+    { q: "Class member ka default access modifier kya hai?", o: ["public", "internal", "private", "protected"], a: 2 },
+    { q: "Same assembly AUR derived class, dono shart: ye kaunsa modifier hai?",     o: ["protected internal", "private protected", "internal", "protected"], a: 1, why: "private protected = AND, protected internal = OR." },
+        { q: "Library ka public const badla, app recompile nahi hua. App kaunsi value use karegi?", o: ["Nayi value", "Purani value (compile time pe bake hui)", "Runtime exception", "0"], a: 1, why: "const caller ki DLL mein copy hota hai. Badalne wali value ke liye static readonly use karo." },
+        { q: "Private List ko bahar cast-proof read-only kaise doge?", o: ["IReadOnlyList<T> Items => _items", "_items.AsReadOnly()", "public readonly List<T>", "protected List<T>"], a: 1, why: "AsReadOnly() ReadOnlyCollection wrapper deta hai; cast karke List nahi ban sakta." },
+        { q: "record ka 'with' expression kis tarah ki copy banata hai?", o: ["Deep copy", "Shallow copy", "Reference same rehta hai", "Serialize karke copy"], a: 1, why: "Reference-type properties (jaise List) dono copies mein share hoti hain." }
+  ]);
+</script>
+</body>
+</html>
